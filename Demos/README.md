@@ -14,7 +14,7 @@ local instance. Cleanup operations describe which resources they preserve.
 | [MetaTransformBindingCliIntegration](MetaTransformBindingCliIntegration) | Focused persisted-schema Binding evidence. |
 | [MetaTransformScriptCliIntegration](MetaTransformScriptCliIntegration) | Small semantic SQL import/export round-trip. |
 | [MetaTransformScriptReferenceCorpusCliIntegration](MetaTransformScriptReferenceCorpusCliIntegration) | Broader supported syntax round-trip coverage. |
-| [MetaTransformScriptTpcDsCliIntegration](MetaTransformScriptTpcDsCliIntegration) | Historical 99-module syntax corpus; separate Binding probe currently fails. Not an executable SQL Server baseline. |
+| [MetaTransformScriptTpcDsCliIntegration](MetaTransformScriptTpcDsCliIntegration) | [Syntax corpus and verified Binding results](MetaTransformScriptTpcDsCliIntegration/CURRENT_GAPS.md). |
 | [RawDataVaultCliIntegration](RawDataVaultCliIntegration) | Authored Raw Vault generation, deployment and empty verification diff. |
 | [BusinessDataVaultCliIntegration](BusinessDataVaultCliIntegration) | Authored Business Vault generation, deployment and empty verification diff. |
 | [RawDataVaultFromMetaSchemaCliIntegration](RawDataVaultFromMetaSchemaCliIntegration) | Customer/Orders SQL schema extraction followed by Raw Vault generation and deployment. |
