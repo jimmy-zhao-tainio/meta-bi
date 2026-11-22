@@ -112,10 +112,6 @@ use paths under the mesh root; references to existing inputs remain workspace
 references. The owning CLI creates and validates each output. No placeholder
 workspaces or MetaMesh engine changes are needed.
 
-Warehouse deployment explicitly owns schema `dw`. Its persisted manifest scope
-keeps separately deployed `dq` views outside desired-state reconciliation.
-Omitting `--schema` retains the database-wide deployment contract.
-
 Pipeline also reloads the complete TransformScript and Binding workspaces per
 task in MetaPipelineModeledExecutionResolver through
 MetaPipelineExecutionWorkspaceResolver.ResolveByIds. On this 120-task demo that

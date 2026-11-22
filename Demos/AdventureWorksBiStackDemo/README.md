@@ -116,10 +116,6 @@ Operations address their generated destinations through paths under the mesh roo
 so checked-in generated outputs are not prerequisites for regeneration. Run the
 operations in the documented order so each consuming operation has its inputs.
 
-Warehouse deployment selects `deploy-plan --schema dw`. The manifest records this
-scope and deployment checks the same scoped live fingerprint. Separately deployed
-`dq` views are preserved. Omitting `--schema` retains database-wide reconciliation.
-
 ## Run and verify
 
 Execute the inferred graph across all three pipelines, then reconcile the result to the source:

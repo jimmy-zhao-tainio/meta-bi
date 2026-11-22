@@ -3598,7 +3598,7 @@
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:deploy-dimensional-warehouse:plan-dimensional-warehouse-deployment" OperationId="operation:deploy-dimensional-warehouse" PreviousStepId="operation-step:deploy-dimensional-warehouse:convert-dimensional-warehouse-to-sql">
-      <Arguments>deploy-plan --source-workspace {mesh.root}\Runs\dw\Sql --connection-env {env:AW_DW_SQL} --output-xml {mesh.root}\Runs\dw\DeployManifest --schema dw</Arguments>
+      <Arguments>deploy-plan --source-workspace {mesh.root}\Runs\dw\Sql --connection-env {env:AW_DW_SQL} --output-xml {mesh.root}\Runs\dw\DeployManifest</Arguments>
       <Executable>meta-sql.exe</Executable>
       <Name>plan-dimensional-warehouse-deployment</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
