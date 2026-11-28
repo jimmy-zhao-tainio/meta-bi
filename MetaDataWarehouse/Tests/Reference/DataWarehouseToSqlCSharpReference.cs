@@ -723,8 +723,8 @@ internal static class DataWarehouseToSqlCSharpReference
         private const string SqlServerTypeSystemId = "SqlServer";
 
         public static readonly SqlServerTypeLowering Default = Create(
-            MetaDataTypeInstance.BuiltIn,
-            MetaDataTypeConversionInstance.BuiltIn);
+            MetaDataTypeInstance.Create(),
+            MetaDataTypeConversionInstance.Create());
 
         private readonly IReadOnlyDictionary<string, DataType> dataTypesById;
         private readonly IReadOnlyDictionary<string, string> sqlServerTypesByLogicalTypeId;

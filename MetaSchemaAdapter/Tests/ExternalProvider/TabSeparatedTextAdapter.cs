@@ -27,7 +27,7 @@ internal sealed class TabSeparatedTextAdapter :
     public TabSeparatedTextAdapter(IReadOnlyDictionary<string, string> rootsByConnectionReference, MetaDataTypeModel? catalog = null)
     {
         this.rootsByConnectionReference = rootsByConnectionReference;
-        typeValidator = new SqlServerSchemaTypeValidator(catalog ?? MetaDataTypeInstance.BuiltIn);
+        typeValidator = new SqlServerSchemaTypeValidator(catalog ?? MetaDataTypeInstance.Create());
         textTypeId = typeValidator.ResolveSqlTypeName("nvarchar");
     }
 

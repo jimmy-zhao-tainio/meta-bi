@@ -434,7 +434,7 @@ public sealed class TransformScriptConversionIntegrationTests
         public string Input => Path.Combine(Root, "Input");
         public string SourcePath => Path.Combine(Root, "Source");
         public MetaTransformScriptSqlService Syntax { get; } = new();
-        public MetaDataTypeModel Catalog { get; } = MetaDataTypeInstance.CreateBuiltIn();
+        public MetaDataTypeModel Catalog { get; } = MetaDataTypeInstance.Create();
         public MetaDataTypeConversionModel Conversions { get; } = MetaDataTypeConversionModel.CreateEmpty();
         public MetaSchemaModel Source { get; }
         public string PathOf(string name) => Path.Combine(Root, name);

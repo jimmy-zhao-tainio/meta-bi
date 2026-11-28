@@ -211,7 +211,7 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
     private sealed class Fixture : IDisposable
     {
         private readonly string root = Path.Combine(Path.GetTempPath(), "BindingExpressionTypes", Guid.NewGuid().ToString("N"));
-        private readonly MetaDataTypeModel catalog = MetaDataTypeInstance.CreateBuiltIn();
+        private readonly MetaDataTypeModel catalog = MetaDataTypeInstance.Create();
         public string Output => Path.Combine(root, "Binding");
         private string PathOf(string name) => Path.Combine(root, name);
         public string TypeId(string name) => catalog.DataTypeList.Single(t => t.Name == name && t.DataTypeSystem.Name == "SqlServer").Id;

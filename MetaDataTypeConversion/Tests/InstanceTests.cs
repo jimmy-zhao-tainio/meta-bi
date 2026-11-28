@@ -7,7 +7,7 @@ public sealed class InstanceTests
     [Fact]
     public void BuiltIn_ProvidesSanctionedWorkspaceInstance()
     {
-        var model = MetaDataTypeConversionInstance.BuiltIn;
+        var model = MetaDataTypeConversionInstance.Create();
 
         Assert.NotEmpty(model.ConversionImplementationList);
         Assert.NotEmpty(model.DataTypeMappingList);

@@ -58,7 +58,7 @@ public sealed class WorkspaceRoundTripTests
         try
         {
             Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(
-                MetaDataWarehouseImplementation.MetaDataWarehouseImplementationInstance.BuiltIn,
+                MetaDataWarehouseImplementation.MetaDataWarehouseImplementationInstance.Create(),
                 path, global::MetaDataWarehouse.Core.DataWarehouseImplementationModels.LoadContract(), new global::MetaDataWarehouseImplementation.MetaDataWarehouseImplementationWorkspaceBinding());
 
             var loaded = Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Load<MetaDataWarehouseImplementation.MetaDataWarehouseImplementationModel>(path, new global::MetaDataWarehouseImplementation.MetaDataWarehouseImplementationWorkspaceBinding(), searchUpward: false);

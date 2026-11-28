@@ -302,7 +302,7 @@ public sealed class TabSeparatedTextAdapterTests
 
     private static MetaDataTypeModel CreateCatalogWorkspace(string path, bool arbitraryIds)
     {
-        var catalog = MetaDataTypeInstance.CreateBuiltIn();
+        var catalog = MetaDataTypeInstance.Create();
         if (arbitraryIds)
         {
             catalog.DataTypeList.Single(type => type.Name == "nvarchar" && type.DataTypeSystem.Name == "SqlServer").Id = "adapter-user-text";

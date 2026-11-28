@@ -99,7 +99,7 @@ public sealed class SqlServerSchemaTypeContractTests
         var destination = TypedWorkspaceModelMapper.Load<MetaSchemaModel>(fixture.Target, new global::MetaSchema.MetaSchemaWorkspaceBinding(), searchUpward: false);
         (target ? destination : source).FieldList.Single().MetaDataTypeId = "";
         var ex = Assert.Throws<SchemaTypeValidationException>(() =>
-            new SqlServerSchemaTypeValidator(MetaDataTypeInstance.BuiltIn).Validate(target ? destination : source));
+            new SqlServerSchemaTypeValidator(MetaDataTypeInstance.Create()).Validate(target ? destination : source));
         Assert.Equal("Missing", ex.Code);
         Assert.Contains(target ? "TargetRows.Value" : "SourceRows.Value", ex.Message);
     }
@@ -110,7 +110,7 @@ public sealed class SqlServerSchemaTypeContractTests
     public void MatchingForeignIdsAndSqlLookingIds_AreRejected(string id)
     {
         using var fixture = new Fixture(id, id);
-        var catalog = MetaDataTypeInstance.CreateBuiltIn();
+        var catalog = MetaDataTypeInstance.Create();
         if (id.StartsWith("sqlserver:"))
             catalog.DataTypeList.Add(new DataType { Id = id, Name = "int", DataTypeSystem = catalog.DataTypeSystemList.Single(system => system.Name == "Meta") });
         fixture.SaveCatalog(catalog);
@@ -191,7 +191,7 @@ public sealed class SqlServerSchemaTypeContractTests
     public void SqlServerLookingSystemIdentity_DoesNotOverrideItsModeledName()
     {
         using var fixture = new Fixture("sqlserver:type:int", "sqlserver:type:int");
-        var catalog = MetaDataTypeInstance.CreateBuiltIn();
+        var catalog = MetaDataTypeInstance.Create();
         catalog.DataTypeSystemList.Single(system => system.Name == "SqlServer").Name = "OtherPlatform";
         fixture.SaveCatalog(catalog);
         var ex = Assert.Throws<TransformBindingValidationException>(() => fixture.Bind());

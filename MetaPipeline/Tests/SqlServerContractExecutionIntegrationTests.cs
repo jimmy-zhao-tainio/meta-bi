@@ -107,7 +107,7 @@ public sealed class SqlServerContractExecutionIntegrationTests
 
     private static MetaDataTypeModel Catalog(bool arbitraryIds)
     {
-        var catalog = MetaDataTypeInstance.CreateBuiltIn();
+        var catalog = MetaDataTypeInstance.Create();
         if (arbitraryIds)
         {
             foreach (var type in catalog.DataTypeList.Where(type => type.DataTypeSystem.Name == "SqlServer")) type.Id = "user-" + type.Name;

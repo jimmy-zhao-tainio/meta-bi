@@ -22,8 +22,8 @@ internal static partial class BusinessDataVaultToSqlCSharpReference
             databaseName,
             implementation,
             SqlServerBusinessTypeLowering.Create(
-                MetaDataTypeInstance.BuiltIn,
-                MetaDataTypeConversionInstance.BuiltIn));
+                MetaDataTypeInstance.Create(),
+                MetaDataTypeConversionInstance.Create()));
         return ConvertBusiness(model, context);
     }
 

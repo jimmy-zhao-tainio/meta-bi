@@ -734,7 +734,7 @@ FROM sales.Customer AS c
     [Fact]
     public void ImportFromSqlCode_SupportsAllSanctionedSqlServerDataTypes_FromMetaDataType()
     {
-        var sanctionedSqlServerTypeNames = MetaDataTypeInstance.BuiltIn.DataTypeList
+        var sanctionedSqlServerTypeNames = MetaDataTypeInstance.Create().DataTypeList
             .Where(row =>
                 string.Equals(row.DataTypeSystem.Id, "SqlServer", StringComparison.Ordinal) &&
                 !string.IsNullOrWhiteSpace(row.Name))

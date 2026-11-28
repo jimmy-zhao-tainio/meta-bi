@@ -81,8 +81,8 @@ public sealed class ConvertToMetaSqlTests
             {
                 ["raw"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(raw, global::MetaDataVault.Core.RawDataVaultModels.LoadContract(), new global::MetaRawDataVault.MetaRawDataVaultWorkspaceBinding()),
                 ["implementation"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(implementation, global::MetaDataVault.Core.DataVaultImplementationModels.LoadContract(), new global::MetaDataVaultImplementation.MetaDataVaultImplementationWorkspaceBinding()),
-                ["dataTypes"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeInstance.BuiltIn, global::MetaDataType.Core.MetaDataTypeWorkspaceProvider.LoadContract(), new global::MetaDataType.MetaDataTypeWorkspaceBinding()),
-                ["typeConversions"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeConversionInstance.BuiltIn, global::MetaDataTypeConversion.Core.MetaDataTypeConversionWorkspaceProvider.LoadContract(), new global::MetaDataTypeConversion.MetaDataTypeConversionWorkspaceBinding()),
+                ["dataTypes"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeInstance.Create(), global::MetaDataType.Core.MetaDataTypeWorkspaceProvider.LoadContract(), new global::MetaDataType.MetaDataTypeWorkspaceBinding()),
+                ["typeConversions"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeConversionInstance.Create(), global::MetaDataTypeConversion.Core.MetaDataTypeConversionWorkspaceProvider.LoadContract(), new global::MetaDataTypeConversion.MetaDataTypeConversionWorkspaceBinding()),
             },
             TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaSqlModel.CreateEmpty(), global::MetaSql.MetaSqlModels.LoadContract(), new global::MetaSql.MetaSqlWorkspaceBinding()),
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -135,8 +135,8 @@ public sealed class ConvertToMetaSqlTests
             {
                 ["business"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(business, global::MetaDataVault.Core.BusinessDataVaultModels.LoadContract(), new global::MetaBusinessDataVault.MetaBusinessDataVaultWorkspaceBinding()),
                 ["implementation"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(implementation, global::MetaDataVault.Core.DataVaultImplementationModels.LoadContract(), new global::MetaDataVaultImplementation.MetaDataVaultImplementationWorkspaceBinding()),
-                ["dataTypes"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeInstance.BuiltIn, global::MetaDataType.Core.MetaDataTypeWorkspaceProvider.LoadContract(), new global::MetaDataType.MetaDataTypeWorkspaceBinding()),
-                ["typeConversions"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeConversionInstance.BuiltIn, global::MetaDataTypeConversion.Core.MetaDataTypeConversionWorkspaceProvider.LoadContract(), new global::MetaDataTypeConversion.MetaDataTypeConversionWorkspaceBinding()),
+                ["dataTypes"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeInstance.Create(), global::MetaDataType.Core.MetaDataTypeWorkspaceProvider.LoadContract(), new global::MetaDataType.MetaDataTypeWorkspaceBinding()),
+                ["typeConversions"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeConversionInstance.Create(), global::MetaDataTypeConversion.Core.MetaDataTypeConversionWorkspaceProvider.LoadContract(), new global::MetaDataTypeConversion.MetaDataTypeConversionWorkspaceBinding()),
             },
             TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaSqlModel.CreateEmpty(), global::MetaSql.MetaSqlModels.LoadContract(), new global::MetaSql.MetaSqlWorkspaceBinding()),
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -191,8 +191,8 @@ public sealed class ConvertToMetaSqlTests
             {
                 ["business"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(business, global::MetaDataVault.Core.BusinessDataVaultModels.LoadContract(), new global::MetaBusinessDataVault.MetaBusinessDataVaultWorkspaceBinding()),
                 ["implementation"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(implementation, global::MetaDataVault.Core.DataVaultImplementationModels.LoadContract(), new global::MetaDataVaultImplementation.MetaDataVaultImplementationWorkspaceBinding()),
-                ["dataTypes"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeInstance.BuiltIn, global::MetaDataType.Core.MetaDataTypeWorkspaceProvider.LoadContract(), new global::MetaDataType.MetaDataTypeWorkspaceBinding()),
-                ["typeConversions"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeConversionInstance.BuiltIn, global::MetaDataTypeConversion.Core.MetaDataTypeConversionWorkspaceProvider.LoadContract(), new global::MetaDataTypeConversion.MetaDataTypeConversionWorkspaceBinding()),
+                ["dataTypes"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeInstance.Create(), global::MetaDataType.Core.MetaDataTypeWorkspaceProvider.LoadContract(), new global::MetaDataType.MetaDataTypeWorkspaceBinding()),
+                ["typeConversions"] = TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaDataTypeConversionInstance.Create(), global::MetaDataTypeConversion.Core.MetaDataTypeConversionWorkspaceProvider.LoadContract(), new global::MetaDataTypeConversion.MetaDataTypeConversionWorkspaceBinding()),
             },
             TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaSqlModel.CreateEmpty(), global::MetaSql.MetaSqlModels.LoadContract(), new global::MetaSql.MetaSqlWorkspaceBinding()),
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

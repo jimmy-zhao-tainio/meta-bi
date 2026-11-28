@@ -5,7 +5,7 @@ public sealed class InstanceTests
     [Fact]
     public void BuiltIn_ProvidesSanctionedWorkspaceInstance()
     {
-        var model = MetaDataTypeInstance.BuiltIn;
+        var model = MetaDataTypeInstance.Create();
 
         Assert.NotEmpty(model.DataTypeSystemList);
         Assert.NotEmpty(model.DataTypeList);
