@@ -56,7 +56,8 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(expected, output));
         Assert.Equal(progress[^1].TotalTaskCount, progress[^1].CompletedTaskCount);
         foreach (var targetEntity in LoadSanctionedDirection().Transformations
-                     .Select(transformation => transformation.TargetEntityName))
+                     .Select(transformation => transformation.TargetEntityName)
+                     .Where(name => name is not ("NamedSet" or "MdxCalculation")))
         {
             Assert.True(
                 output.Instance.RecordsByEntity.TryGetValue(targetEntity, out var records) && records.Count > 0,
@@ -81,7 +82,39 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
         Assert.Same(salesGroup, usage.MeasureGroup);
         Assert.Equal("SalesAmount", salesAmount.SourceName);
         Assert.Equal("Sum", salesAmount.AggregateFunction);
-        Assert.Equal("OrderDate", usage.RoleName);
+        Assert.Null(usage.RoleName);
+    }
+
+    [Fact]
+    public void SanctionedWeave_UsesOneScoreAndDynamicPeerSetForKeyedCalculations()
+    {
+        var source = CreateConvertibleAnalyticsModel();
+        var input = Assert.Single(source.MeasureList);
+        var relationship = Assert.Single(source.RelationshipList);
+        relationship.FromAttribute.SourceName = relationship.ToAttribute.SourceName ?? relationship.ToAttribute.Name;
+        var score = new AnalyticsMeasure { Id = "score", Name = "Date Score", Table = input.Table };
+        var average = new AnalyticsMeasure { Id = "average", Name = "Mean Date Score", Table = input.Table };
+        var rank = new AnalyticsMeasure { Id = "rank", Name = "Date Rank", Table = input.Table };
+        source.MeasureList.AddRange([score, average, rank]);
+        var definition = new KeyedMeasure
+        {
+            Id = "date-score",
+            Measure = score,
+            SourceMeasure = input,
+            Relationship = relationship,
+        };
+        source.KeyedMeasures.Add(definition);
+        source.KeyedMeasureAverages.Add(new() { Id = "date-mean", Measure = average, KeyedMeasure = definition });
+        source.KeyedMeasureRanks.Add(new() { Id = "date-rank", Measure = rank, KeyedMeasure = definition });
+
+        var target = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Equal("Preserve", Assert.Single(target.MeasureList).NullProcessing);
+        var peers = Assert.Single(target.NamedSetList);
+        Assert.Equal("true", peers.IsDynamic);
+        Assert.Equal("EXISTING [Date].[DateKey].[DateKey].MEMBERS", peers.Expression);
+        Assert.Contains("Count(Exists(", target.MdxCalculations["score"].Expression);
+        Assert.Contains("Avg([__MetaKeyedPeers_date-score], [Measures].[Date Score])", target.MdxCalculations["average"].Expression);
+        Assert.Contains("NonEmpty([__MetaKeyedPeers_date-score], {[Measures].[Date Score]})", target.MdxCalculations["rank"].Expression);
     }
 
     [Theory]
@@ -96,7 +129,7 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
         string targetFunction)
     {
         var source = CreateConvertibleAnalyticsModel();
-        SetAggregateFunctionType(source, source.MeasureList.Single().AggregateFunction, aggregateFunctionType);
+        SetAggregateFunctionType(source, Assert.IsType<AggregateFunction>(source.MeasureList.Single().AggregateFunction), aggregateFunctionType);
 
         var expected = AnalyticsToMultiDimensionalCSharpReference.Convert(source);
         var converted = AnalyticsToMultiDimensionalConverter.Convert(source);
@@ -116,7 +149,7 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             Id = "SalesTablePermission",
             SecurityRole = role,
             Table = sales,
-            MetadataPermission = "None",
+            MetadataPermission = source.MetadataPermissions["None"],
         });
 
         var ex = Assert.Throws<InvalidOperationException>(() => AnalyticsToMultiDimensionalConverter.Convert(source));
@@ -132,7 +165,7 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             Id = "SalesTablePermission",
             SecurityRole = source.SecurityRoleList.Single(),
             Table = source.TableList.Single(row => row.Id == "Sales"),
-            MetadataPermission = "None",
+            MetadataPermission = source.MetadataPermissions["None"],
         });
 
         var result = await ExecuteSanctionedWeaveAsync(source);
@@ -153,7 +186,7 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
         string expectedEvidence)
     {
         var source = CreateConvertibleAnalyticsModel();
-        var aggregateFunction = source.MeasureList.Single().AggregateFunction;
+        var aggregateFunction = Assert.IsType<AggregateFunction>(source.MeasureList.Single().AggregateFunction);
         if (addOverlappingVariant)
         {
             source.AverageAggregateFunctionList.Add(new AverageAggregateFunction
@@ -177,9 +210,181 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
         Assert.Contains(expectedEvidence, issue.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SanctionedWeave_ComposesArithmeticAndRatioAndRejectsCycles(bool cycle)
+    {
+        var source = CreateConvertibleAnalyticsModel();
+        var operand = Assert.Single(source.MeasureList);
+        var ratio = new AnalyticsMeasure { Id = "a-ratio", Name = "Sales Ratio", Table = operand.Table };
+        var delta = new AnalyticsMeasure { Id = "z-delta", Name = "Sales Delta", Table = operand.Table };
+        source.MeasureList.AddRange([ratio, delta]);
+        source.MeasureArithmetics.Add(new()
+        {
+            Id = "delta",
+            Measure = delta,
+            LeftMeasure = cycle ? ratio : operand,
+            RightMeasure = operand,
+            ArithmeticOperation = source.ArithmeticOperations["Subtract"],
+            MissingOperandPolicy = source.MissingOperandPolicys["Propagate"],
+        });
+        source.RatioMeasures.Add(new RatioMeasure
+        {
+            Id = "ratio",
+            Measure = ratio,
+            NumeratorMeasure = delta,
+            DenominatorMeasure = operand,
+        });
+
+        var result = await ExecuteSanctionedWeaveAsync(source);
+        if (cycle)
+        {
+            Assert.False(result.IsSuccess);
+            Assert.Null(result.OutputWorkspace);
+            Assert.Contains(result.Issues, issue => issue.Code == "MeasureDependencyCycle");
+            return;
+        }
+
+        Assert.True(result.IsSuccess, FormatIssues(result));
+        var cube = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Equal("Preserve", Assert.Single(cube.MeasureList).NullProcessing);
+        Assert.Contains("IsEmpty([Measures].[Sales Amount])", cube.MdxCalculations[delta.Id].Expression);
+        Assert.Contains("Divide([Measures].[Sales Delta], [Measures].[Sales Amount])", cube.MdxCalculations[ratio.Id].Expression);
+    }
+
+    [Fact]
+    public void SanctionedWeave_ExcludesExplicitFilterPathsFromDefaultCubeUsages()
+    {
+        var source = CreateConvertibleAnalyticsModel();
+        var relationship = Assert.Single(source.RelationshipList);
+        relationship.ExplicitFilterPath = source.ExplicitFilterPaths["explicit"];
+
+        var target = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Empty(target.DimensionUsageList);
+        Assert.Single(target.CubeDimensionList);
+    }
+
+    [Fact]
+    public void SanctionedWeave_MapsCorrespondingDayByItsPositionAndKeepsEmptyObservations()
+    {
+        var source = CreateConvertibleAnalyticsModel();
+        var sales = Assert.Single(source.MeasureList);
+        var relationship = Assert.Single(source.RelationshipList);
+        relationship.FromAttribute.DataTypeId = relationship.ToAttribute.DataTypeId = "meta:type:DateTime";
+        var hierarchy = Assert.Single(source.HierarchyList);
+        hierarchy.HierarchyKind = source.HierarchyKinds["Natural"];
+        var period = Assert.Single(source.HierarchyLevelList);
+        var day = new HierarchyLevel
+        {
+            Id = "DateLevel", Hierarchy = hierarchy, Attribute = relationship.ToAttribute, Name = "Day", Ordinal = "20",
+        };
+        source.HierarchyLevels.Add(day);
+        var window = new CalendarWindow { Id = "position", DayLevel = day };
+        source.CalendarWindows.Add(window);
+        source.CalendarPeriods.Add(new()
+        {
+            Id = "prior-position", CalendarWindow = window, PeriodLevel = period,
+            Offset = "-1", CalendarDaySelection = source.CalendarDaySelections["CorrespondingDay"],
+        });
+        var measure = new AnalyticsMeasure { Id = "previous", Name = "Previous", Table = sales.Table };
+        source.Measures.Add(measure);
+        source.CalendarMeasures.Add(new()
+        {
+            Id = "previous", Measure = measure, SourceMeasure = sales,
+            CalendarWindow = window, CalendarResult = source.CalendarResults["LastPresent"], Relationship = relationship,
+        });
+
+        var target = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Equal("OrderDateKey", target.DimensionUsages[relationship.Id].FactKeySourceName);
+        Assert.Equal("Preserve", Assert.Single(target.MeasureList).NullProcessing);
+        Assert.Equal("Key", target.DimensionAttributes[day.Attribute.Id].OrderBy);
+        Assert.Equal("Key", target.DimensionAttributes[period.Attribute.Id].OrderBy);
+        var expression = target.MdxCalculations["previous"].Expression;
+        Assert.Contains("Tail(NonEmpty(Subset(Descendants(Ancestor(", expression);
+        Assert.Contains(".Lead(-1)", expression);
+        Assert.Contains("Count(PeriodsToDate(", expression);
+        Assert.Contains(")) - 1, 1)", expression);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SanctionedWeave_TracksConditionalMissingBranchAsADependency(bool cycle)
+    {
+        var source = CreateConvertibleAnalyticsModel();
+        var sales = Assert.Single(source.MeasureList);
+        var zero = new AnalyticsMeasure { Id = "zero", Name = "Zero", Table = sales.Table };
+        var conditional = new AnalyticsMeasure { Id = "checked", Name = "Checked Sales", Table = sales.Table };
+        source.MeasureList.AddRange([zero, conditional]);
+        source.MeasureConstants.Add(new() { Id = zero.Id, Measure = zero, IntegerValue = "0" });
+        var comparison = new MeasureComparison
+        {
+            Id = "nonnegative", LeftMeasure = sales, RightMeasure = zero, ComparisonOperator = source.ComparisonOperators["GreaterOrEqual"],
+        };
+        source.MeasureComparisons.Add(comparison);
+        source.ConditionalMeasures.Add(new()
+        {
+            Id = conditional.Id, Measure = conditional, MeasureComparison = comparison,
+            WhenTrue = sales, WhenFalse = zero, WhenMissing = cycle ? conditional : zero,
+        });
+
+        var result = await ExecuteSanctionedWeaveAsync(source);
+        if (cycle)
+        {
+            Assert.False(result.IsSuccess);
+            Assert.Null(result.OutputWorkspace);
+            Assert.Contains(result.Issues, issue => issue.Code == "MeasureDependencyCycle");
+            return;
+        }
+
+        Assert.True(result.IsSuccess, FormatIssues(result));
+        var target = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Equal("Preserve", Assert.Single(target.MeasureList).NullProcessing);
+        Assert.Contains("IIF(IsEmpty([Measures].[Sales Amount]) OR IsEmpty([Measures].[Zero]), [Measures].[Zero],",
+            target.MdxCalculations[conditional.Id].Expression);
+        Assert.Contains("IIF([Measures].[Sales Amount] >= [Measures].[Zero]",
+            target.MdxCalculations[conditional.Id].Expression);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SanctionedWeave_TracksPresenceInACompoundConditionAsAMeasureDependency(bool cycle)
+    {
+        var source = CreateConvertibleAnalyticsModel();
+        var sales = Assert.Single(source.MeasureList);
+        var resultMeasure = new AnalyticsMeasure { Id = "check", Name = "Sales Check", Table = sales.Table };
+        source.Measures.Add(resultMeasure);
+        var condition = new MeasureCondition { Id = "check-value", ConditionCombination = source.ConditionCombinations["All"] };
+        source.MeasureConditions.Add(condition);
+        source.MeasureConditionPresences.Add(new()
+        {
+            Id = "has-value", MeasureCondition = condition, Measure = cycle ? resultMeasure : sales, PresenceExpectation = source.PresenceExpectations["Present"],
+        });
+        source.ConditionalMeasures.Add(new()
+        {
+            Id = resultMeasure.Id, Measure = resultMeasure, MeasureCondition = condition, WhenTrue = sales,
+        });
+
+        var result = await ExecuteSanctionedWeaveAsync(source);
+        if (cycle)
+        {
+            Assert.False(result.IsSuccess);
+            Assert.Null(result.OutputWorkspace);
+            Assert.Contains(result.Issues, issue => issue.Code == "MeasureDependencyCycle");
+            return;
+        }
+
+        Assert.True(result.IsSuccess, FormatIssues(result));
+        var target = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Equal("Preserve", Assert.Single(target.MeasureList).NullProcessing);
+        Assert.Contains("NOT IsEmpty([Measures].[Sales Amount])", target.MdxCalculations[resultMeasure.Id].Expression);
+    }
+
     private static MetaAnalyticsModel CreateConvertibleAnalyticsModel()
     {
-        var model = MetaAnalyticsModel.CreateEmpty();
+        var model = MetaAnalyticsInstance.Create();
         var analytics = Add(model.AnalyticsModelList, new AnalyticsModel
         {
             Id = "Commerce",
@@ -191,9 +396,9 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             Id = "CommerceSource",
             AnalyticsModel = analytics,
             Name = "CommerceSource",
-            Provider = "SQL Server",
+            DataProvider = model.DataProviders["SQL Server"],
             ConnectionReference = "Commerce",
-            SourceKind = "Relational",
+            DataSourceKind = model.DataSourceKinds["Relational"],
         });
 
         var date = Add(model.TableList, new AnalyticsTable
@@ -201,8 +406,8 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             Id = "Date",
             AnalyticsModel = analytics,
             Name = "Date",
-            Kind = "Dimension",
-            DataCategory = "Time",
+            TableKind = model.TableKinds["Dimension"],
+            DataCategory = model.DataCategorys["Time"],
         });
         var dateKey = Add(model.AttributeList, new AnalyticsAttribute
         {
@@ -227,7 +432,7 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             Id = "CalendarYearToDateKey",
             ChildAttribute = calendarYear,
             ParentAttribute = dateKey,
-            RelationshipType = "Rigid",
+            AttributeRelationshipType = model.AttributeRelationshipTypes["Rigid"],
         });
         var calendar = Add(model.HierarchyList, new Hierarchy
         {
@@ -249,7 +454,7 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             Id = "Sales",
             AnalyticsModel = analytics,
             Name = "Sales",
-            Kind = "Fact",
+            TableKind = model.TableKinds["Fact"],
         });
         var orderDateKey = Add(model.AttributeList, new AnalyticsAttribute
         {
@@ -274,10 +479,8 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             FromAttribute = orderDateKey,
             ToTable = date,
             ToAttribute = dateKey,
-            Name = "OrderDate",
-            RoleName = "OrderDate",
-            RelationshipKind = "Regular",
-            Cardinality = "ManyToOne",
+            RelationshipKind = model.RelationshipKinds["Regular"],
+            RelationshipCardinality = model.RelationshipCardinalitys["ManyToOne"],
         });
         var aggregateFunction = Add(model.AggregateFunctionList, new AggregateFunction
         {
@@ -327,7 +530,7 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             Id = "Readers",
             AnalyticsModel = analytics,
             Name = "Readers",
-            Permission = "Read",
+            ModelPermission = model.ModelPermissions["Read"],
         });
         Add(model.RoleMemberList, new MetaAnalytics.RoleMember
         {

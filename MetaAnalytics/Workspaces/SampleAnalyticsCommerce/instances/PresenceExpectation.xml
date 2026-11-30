@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaAnalytics>
+  <PresenceExpectationList>
+    <PresenceExpectation Id="Missing" />
+    <PresenceExpectation Id="Present" />
+  </PresenceExpectationList>
+</MetaAnalytics>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <ExistsPredicateList>
+    <ExistsPredicate Id="ExistsPredicate:10" BooleanExpressionId="BooleanExpression:700" />
+    <ExistsPredicate Id="ExistsPredicate:11" BooleanExpressionId="BooleanExpression:704" />
+    <ExistsPredicate Id="ExistsPredicate:12" BooleanExpressionId="BooleanExpression:872" />
+    <ExistsPredicate Id="ExistsPredicate:13" BooleanExpressionId="BooleanExpression:900" />
+    <ExistsPredicate Id="ExistsPredicate:14" BooleanExpressionId="BooleanExpression:928" />
+    <ExistsPredicate Id="ExistsPredicate:6" BooleanExpressionId="BooleanExpression:568" />
+    <ExistsPredicate Id="ExistsPredicate:7" BooleanExpressionId="BooleanExpression:588" />
+    <ExistsPredicate Id="ExistsPredicate:8" BooleanExpressionId="BooleanExpression:598" />
+    <ExistsPredicate Id="ExistsPredicate:9" BooleanExpressionId="BooleanExpression:685" />
+  </ExistsPredicateList>
+</MetaWeave>

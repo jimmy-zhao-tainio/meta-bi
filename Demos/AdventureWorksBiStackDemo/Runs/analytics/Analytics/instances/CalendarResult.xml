@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaAnalytics>
+  <CalendarResultList>
+    <CalendarResult Id="FirstDay" />
+    <CalendarResult Id="FirstPresent" />
+    <CalendarResult Id="LastDay" />
+    <CalendarResult Id="LastPresent" />
+    <CalendarResult Id="Total" />
+  </CalendarResultList>
+</MetaAnalytics>

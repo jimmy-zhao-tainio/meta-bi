@@ -25,7 +25,7 @@
     <Transformation Id="forward/TabularHierarchyTranslation" DirectionId="forward" SelectStatementId="SelectStatement:8">
       <TargetEntityName>TabularHierarchyTranslation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/TabularMeasure" DirectionId="forward" SelectStatementId="SelectStatement:27">
+    <Transformation Id="forward/TabularMeasure" DirectionId="forward" SelectStatementId="SelectStatement:122">
       <TargetEntityName>TabularMeasure</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/TabularMeasureTranslation" DirectionId="forward" SelectStatementId="SelectStatement:9">
@@ -52,7 +52,7 @@
     <Transformation Id="forward/TabularPerspectiveTranslation" DirectionId="forward" SelectStatementId="SelectStatement:16">
       <TargetEntityName>TabularPerspectiveTranslation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/TabularRelationship" DirectionId="forward" SelectStatementId="SelectStatement:17">
+    <Transformation Id="forward/TabularRelationship" DirectionId="forward" SelectStatementId="SelectStatement:125">
       <TargetEntityName>TabularRelationship</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/TabularRoleMember" DirectionId="forward" SelectStatementId="SelectStatement:18">

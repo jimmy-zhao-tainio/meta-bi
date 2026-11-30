@@ -20,6 +20,7 @@ using MetaMultiDimensional;
 namespace MetaConvert.AnalyticsToMultiDimensional;
 
 // Frozen imperative oracle retained only to verify sanctioned-weave equivalence.
+// Baseline for the stock fixtures, whose choice IDs match the prior scalar codes.
 internal static class AnalyticsToMultiDimensionalCSharpReference
 {
     public static MetaMultiDimensionalModel Convert(MetaAnalytics.MetaAnalyticsModel source)
@@ -74,9 +75,9 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Id = row.Id,
                 MultiDimensionalDatabase = databases[row.AnalyticsModel],
                 Name = row.Name,
-                Provider = row.Provider,
+                Provider = row.DataProvider?.Name,
                 ConnectionReference = row.ConnectionReference,
-                SourceKind = row.SourceKind,
+                SourceKind = row.DataSourceKind?.Id,
                 Description = row.Description,
             });
             dataSources[row] = converted;
@@ -89,7 +90,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Id = row.Id,
                 MultiDimensionalDatabase = databases[row.AnalyticsModel],
                 Name = row.Name,
-                DimensionType = row.DataCategory,
+                DimensionType = row.DataCategory?.Name,
                 SourceName = row.Name,
                 Description = row.Description,
             });
@@ -115,7 +116,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 DataTypeId = row.DataTypeId,
                 Ordinal = row.Ordinal,
                 SourceName = row.SourceName ?? row.Name,
-                Usage = row.IsKey == "true" ? "Key" : row.Kind,
+                Usage = row.IsKey == "true" ? "Key" : row.AttributeKind?.Id,
                 AttributeHierarchyEnabled = "true",
                 AttributeHierarchyVisible = row.IsHidden == "true" ? "false" : "true",
                 IsKey = row.IsKey,
@@ -137,7 +138,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Id = row.Id,
                 ChildAttribute = dimensionAttributes[row.ChildAttribute],
                 ParentAttribute = dimensionAttributes[row.ParentAttribute],
-                RelationshipType = row.RelationshipType,
+                RelationshipType = row.AttributeRelationshipType?.Id,
                 Description = row.Description,
             });
         }
@@ -149,7 +150,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Id = row.Id,
                 Dimension = dimensions[row.Table],
                 Name = row.Name,
-                HierarchyType = row.Kind,
+                HierarchyType = row.HierarchyKind?.Id,
                 Description = row.Description,
             });
             hierarchies[row] = converted;
@@ -187,8 +188,8 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Id = row.Id,
                 MeasureGroup = measureGroups[row.Table],
                 Name = row.Name,
-                DataTypeId = row.DataTypeId ?? row.SourceAttribute.DataTypeId,
-                SourceName = row.SourceAttribute.SourceName ?? row.SourceAttribute.Name,
+                DataTypeId = row.DataTypeId ?? row.SourceAttribute!.DataTypeId,
+                SourceName = row.SourceAttribute!.SourceName ?? row.SourceAttribute.Name,
                 AggregateFunction = aggregateFunctions.ToMultiDimensionalFunction(row),
                 FormatString = row.FormatString,
                 DisplayFolder = row.DisplayFolder,
@@ -199,7 +200,8 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
 
         foreach (var row in source.RelationshipList)
         {
-            if (!measureGroups.TryGetValue(row.FromTable, out var group) ||
+            if (row.ExplicitFilterPath is not null ||
+                !measureGroups.TryGetValue(row.FromTable, out var group) ||
                 !cubeDimensions.TryGetValue(row.ToTable, out var cubeDimension))
             {
                 continue;
@@ -211,10 +213,9 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 MeasureGroup = group,
                 CubeDimension = cubeDimension,
                 GranularityAttribute = dimensionAttributes.GetValueOrDefault(row.ToAttribute),
-                UsageKind = row.RelationshipKind,
-                RoleName = row.RoleName,
-                IsRequired = row.IsRequired,
-                Description = row.Description,
+                UsageKind = row.RelationshipKind.Id,
+                IsRequired = row.ReferentialIntegrityGuarantee is null ? "false" : "true",
+                FactKeySourceName = row.FromAttribute.SourceName ?? row.FromAttribute.Name,
             });
         }
 
@@ -251,7 +252,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Id = row.Id,
                 MultiDimensionalDatabase = databases[row.AnalyticsModel],
                 Name = row.Name,
-                Permission = row.Permission == "Read" ? "Allowed" : row.Permission,
+                Permission = row.ModelPermission.Id == "Read" ? "Allowed" : row.ModelPermission.Id,
                 Description = row.Description,
             });
             roles[row] = converted;
@@ -349,10 +350,10 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
         private static void AddIf(
             ICollection<string> matches,
             IReadOnlySet<MetaAnalytics.AggregateFunction> functions,
-            MetaAnalytics.AggregateFunction candidate,
+            MetaAnalytics.AggregateFunction? candidate,
             string targetName)
         {
-            if (functions.Contains(candidate))
+            if (candidate is not null && functions.Contains(candidate))
             {
                 matches.Add(targetName);
             }

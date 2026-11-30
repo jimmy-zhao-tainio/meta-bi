@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <SqlDataTypeReferenceList>
+    <SqlDataTypeReference Id="SqlDataTypeReference:10" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:10">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:11" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:11">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:12" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:12">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:15" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:15">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:16" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:16">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:17" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:17">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:18" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:18">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:19" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:19">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:20" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:20">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:21" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:21">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:22" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:22">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+  </SqlDataTypeReferenceList>
+</MetaWeave>

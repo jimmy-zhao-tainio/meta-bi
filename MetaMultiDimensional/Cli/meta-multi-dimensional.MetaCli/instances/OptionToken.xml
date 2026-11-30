@@ -208,6 +208,9 @@
     <OptionToken Id="tok-add-dimension-attribute-name" OptionId="opt-add-dimension-attribute-name">
       <Token>--name</Token>
     </OptionToken>
+    <OptionToken Id="tok-add-dimension-attribute-order-by" OptionId="opt-add-dimension-attribute-order-by">
+      <Token>--order-by</Token>
+    </OptionToken>
     <OptionToken Id="tok-add-dimension-attribute-ordinal" OptionId="opt-add-dimension-attribute-ordinal">
       <Token>--ordinal</Token>
     </OptionToken>
@@ -336,6 +339,9 @@
     </OptionToken>
     <OptionToken Id="tok-add-dimension-usage-description" OptionId="opt-add-dimension-usage-description">
       <Token>--description</Token>
+    </OptionToken>
+    <OptionToken Id="tok-add-dimension-usage-fact-key-source-name" OptionId="opt-add-dimension-usage-fact-key-source-name">
+      <Token>--fact-key-source-name</Token>
     </OptionToken>
     <OptionToken Id="tok-add-dimension-usage-granularity-attribute" OptionId="opt-add-dimension-usage-granularity-attribute">
       <Token>--granularity-attribute</Token>
@@ -493,6 +499,9 @@
     <OptionToken Id="tok-add-measure-name" OptionId="opt-add-measure-name">
       <Token>--name</Token>
     </OptionToken>
+    <OptionToken Id="tok-add-measure-null-processing" OptionId="opt-add-measure-null-processing">
+      <Token>--null-processing</Token>
+    </OptionToken>
     <OptionToken Id="tok-add-measure-source-name" OptionId="opt-add-measure-source-name">
       <Token>--source-name</Token>
     </OptionToken>
@@ -573,6 +582,9 @@
     </OptionToken>
     <OptionToken Id="tok-add-named-set-id" OptionId="opt-add-named-set-id">
       <Token>--id</Token>
+    </OptionToken>
+    <OptionToken Id="tok-add-named-set-is-dynamic" OptionId="opt-add-named-set-is-dynamic">
+      <Token>--is-dynamic</Token>
     </OptionToken>
     <OptionToken Id="tok-add-named-set-name" OptionId="opt-add-named-set-name">
       <Token>--name</Token>

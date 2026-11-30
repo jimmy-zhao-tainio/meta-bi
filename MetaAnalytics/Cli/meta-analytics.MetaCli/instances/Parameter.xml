@@ -2,7 +2,7 @@
 <MetaCli>
   <ParameterList>
     <Parameter Id="param-add-attribute-data-category" ValueShapeId="shape-text">
-      <Description>Data category.</Description>
+      <Description>DataCategory record ID.</Description>
       <Name>data-category</Name>
     </Parameter>
     <Parameter Id="param-add-attribute-data-type-id" ValueShapeId="shape-text">
@@ -36,7 +36,7 @@
       <Name>is-nullable</Name>
     </Parameter>
     <Parameter Id="param-add-attribute-kind" ValueShapeId="shape-text">
-      <Description>Attribute kind.</Description>
+      <Description>AttributeKind record ID.</Description>
       <Name>kind</Name>
     </Parameter>
     <Parameter Id="param-add-attribute-name" ValueShapeId="shape-text">
@@ -63,7 +63,7 @@
       <Name>id</Name>
     </Parameter>
     <Parameter Id="param-add-attribute-permission-metadata-permission" ValueShapeId="shape-text">
-      <Description>Metadata permission.</Description>
+      <Description>MetadataPermission record ID.</Description>
       <IsRequired>true</IsRequired>
       <Name>metadata-permission</Name>
     </Parameter>
@@ -96,7 +96,7 @@
       <Name>parent-attribute</Name>
     </Parameter>
     <Parameter Id="param-add-attribute-relationship-relationship-type" ValueShapeId="shape-text">
-      <Description>Relationship type.</Description>
+      <Description>AttributeRelationshipType record ID.</Description>
       <Name>relationship-type</Name>
     </Parameter>
     <Parameter Id="param-add-attribute-relationship-workspace" ValueShapeId="shape-path">
@@ -108,7 +108,7 @@
       <Name>source-name</Name>
     </Parameter>
     <Parameter Id="param-add-attribute-summarize-by" ValueShapeId="shape-text">
-      <Description>Summarize by.</Description>
+      <Description>AttributeSummarization record ID.</Description>
       <Name>summarize-by</Name>
     </Parameter>
     <Parameter Id="param-add-attribute-table" ValueShapeId="shape-text">
@@ -194,11 +194,11 @@
       <Name>name</Name>
     </Parameter>
     <Parameter Id="param-add-data-source-provider" ValueShapeId="shape-text">
-      <Description>Provider name.</Description>
+      <Description>DataProvider record ID.</Description>
       <Name>provider</Name>
     </Parameter>
     <Parameter Id="param-add-data-source-source-kind" ValueShapeId="shape-text">
-      <Description>Source kind.</Description>
+      <Description>DataSourceKind record ID.</Description>
       <Name>source-kind</Name>
     </Parameter>
     <Parameter Id="param-add-data-source-workspace" ValueShapeId="shape-path">
@@ -223,7 +223,7 @@
       <Name>is-hidden</Name>
     </Parameter>
     <Parameter Id="param-add-hierarchy-kind" ValueShapeId="shape-text">
-      <Description>Hierarchy kind.</Description>
+      <Description>HierarchyKind record ID.</Description>
       <Name>kind</Name>
     </Parameter>
     <Parameter Id="param-add-hierarchy-level-attribute" ValueShapeId="shape-text">
@@ -520,17 +520,13 @@
       <Name>workspace</Name>
     </Parameter>
     <Parameter Id="param-add-relationship-cardinality" ValueShapeId="shape-text">
-      <Description>Cardinality.</Description>
+      <Description>RelationshipCardinality record ID.</Description>
       <IsRequired>true</IsRequired>
       <Name>cardinality</Name>
     </Parameter>
     <Parameter Id="param-add-relationship-cross-filter-direction" ValueShapeId="shape-text">
-      <Description>Cross-filter direction.</Description>
+      <Description>CrossFilterDirection record ID.</Description>
       <Name>cross-filter-direction</Name>
-    </Parameter>
-    <Parameter Id="param-add-relationship-description" ValueShapeId="shape-text">
-      <Description>Description.</Description>
-      <Name>description</Name>
     </Parameter>
     <Parameter Id="param-add-relationship-from-attribute" ValueShapeId="shape-text">
       <Description>From attribute id.</Description>
@@ -555,27 +551,18 @@
       <Description>Intermediate table id.</Description>
       <Name>intermediate-table</Name>
     </Parameter>
-    <Parameter Id="param-add-relationship-is-active" ValueShapeId="shape-bool">
-      <Description>Whether the relationship is active.</Description>
-      <Name>is-active</Name>
+    <Parameter Id="param-add-relationship-explicit-filter-path" ValueShapeId="shape-text">
+      <Description>ExplicitFilterPath record ID. Omit to use the default filter path.</Description>
+      <Name>explicit-filter-path</Name>
     </Parameter>
-    <Parameter Id="param-add-relationship-is-required" ValueShapeId="shape-bool">
-      <Description>Whether the relationship is required.</Description>
-      <Name>is-required</Name>
-    </Parameter>
-    <Parameter Id="param-add-relationship-name" ValueShapeId="shape-text">
-      <Description>Relationship name.</Description>
-      <IsRequired>true</IsRequired>
-      <Name>name</Name>
+    <Parameter Id="param-add-relationship-referential-integrity-guarantee" ValueShapeId="shape-text">
+      <Description>ReferentialIntegrityGuarantee record ID. Supply only if each source row has a matching target key.</Description>
+      <Name>referential-integrity-guarantee</Name>
     </Parameter>
     <Parameter Id="param-add-relationship-relationship-kind" ValueShapeId="shape-text">
-      <Description>Relationship kind.</Description>
+      <Description>RelationshipKind record ID.</Description>
       <IsRequired>true</IsRequired>
       <Name>relationship-kind</Name>
-    </Parameter>
-    <Parameter Id="param-add-relationship-role-name" ValueShapeId="shape-text">
-      <Description>Role name.</Description>
-      <Name>role-name</Name>
     </Parameter>
     <Parameter Id="param-add-relationship-to-attribute" ValueShapeId="shape-text">
       <Description>To attribute id.</Description>
@@ -597,7 +584,7 @@
       <Name>id</Name>
     </Parameter>
     <Parameter Id="param-add-role-member-member-kind" ValueShapeId="shape-text">
-      <Description>Member kind.</Description>
+      <Description>RoleMemberKind record ID.</Description>
       <Name>member-kind</Name>
     </Parameter>
     <Parameter Id="param-add-role-member-member-name" ValueShapeId="shape-text">
@@ -634,7 +621,7 @@
       <Name>name</Name>
     </Parameter>
     <Parameter Id="param-add-security-role-permission" ValueShapeId="shape-text">
-      <Description>Permission.</Description>
+      <Description>ModelPermission record ID.</Description>
       <IsRequired>true</IsRequired>
       <Name>permission</Name>
     </Parameter>
@@ -666,7 +653,7 @@
       <Name>workspace</Name>
     </Parameter>
     <Parameter Id="param-add-table-data-category" ValueShapeId="shape-text">
-      <Description>Data category.</Description>
+      <Description>DataCategory record ID.</Description>
       <Name>data-category</Name>
     </Parameter>
     <Parameter Id="param-add-table-description" ValueShapeId="shape-text">
@@ -687,7 +674,7 @@
       <Name>is-hidden</Name>
     </Parameter>
     <Parameter Id="param-add-table-kind" ValueShapeId="shape-text">
-      <Description>Table kind.</Description>
+      <Description>TableKind record ID.</Description>
       <IsRequired>true</IsRequired>
       <Name>kind</Name>
     </Parameter>
@@ -711,7 +698,7 @@
       <Name>id</Name>
     </Parameter>
     <Parameter Id="param-add-table-permission-metadata-permission" ValueShapeId="shape-text">
-      <Description>Metadata permission.</Description>
+      <Description>MetadataPermission record ID.</Description>
       <IsRequired>true</IsRequired>
       <Name>metadata-permission</Name>
     </Parameter>

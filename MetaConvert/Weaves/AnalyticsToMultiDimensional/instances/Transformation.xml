@@ -10,7 +10,7 @@
     <Transformation Id="forward/Cube" DirectionId="forward" SelectStatementId="SelectStatement:4">
       <TargetEntityName>Cube</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/CubeDimension" DirectionId="forward" SelectStatementId="SelectStatement:7">
+    <Transformation Id="forward/CubeDimension" DirectionId="forward" SelectStatementId="SelectStatement:141">
       <TargetEntityName>CubeDimension</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/Culture" DirectionId="forward" SelectStatementId="SelectStatement:21">
@@ -19,7 +19,7 @@
     <Transformation Id="forward/Dimension" DirectionId="forward" SelectStatementId="SelectStatement:6">
       <TargetEntityName>Dimension</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/DimensionAttribute" DirectionId="forward" SelectStatementId="SelectStatement:8">
+    <Transformation Id="forward/DimensionAttribute" DirectionId="forward" SelectStatementId="SelectStatement:67">
       <TargetEntityName>DimensionAttribute</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/DimensionHierarchy" DirectionId="forward" SelectStatementId="SelectStatement:10">
@@ -31,10 +31,16 @@
     <Transformation Id="forward/DimensionTranslation" DirectionId="forward" SelectStatementId="SelectStatement:22">
       <TargetEntityName>DimensionTranslation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/DimensionUsage" DirectionId="forward" SelectStatementId="SelectStatement:14">
+    <Transformation Id="forward/DimensionUsage" DirectionId="forward" SelectStatementId="SelectStatement:144">
       <TargetEntityName>DimensionUsage</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/Measure" DirectionId="forward" SelectStatementId="SelectStatement:13">
+    <Transformation Id="forward/KeyedMeasureCalculation" DirectionId="forward" SelectStatementId="SelectStatement:37">
+      <TargetEntityName>MdxCalculation</TargetEntityName>
+    </Transformation>
+    <Transformation Id="forward/KeyedMeasurePeerSet" DirectionId="forward" SelectStatementId="SelectStatement:140">
+      <TargetEntityName>NamedSet</TargetEntityName>
+    </Transformation>
+    <Transformation Id="forward/Measure" DirectionId="forward" SelectStatementId="SelectStatement:87">
       <TargetEntityName>Measure</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/MeasureGroup" DirectionId="forward" SelectStatementId="SelectStatement:12">

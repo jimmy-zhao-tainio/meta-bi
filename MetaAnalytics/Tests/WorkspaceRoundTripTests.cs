@@ -18,7 +18,7 @@ public sealed class WorkspaceRoundTripTests
             var perspectiveMeasure = Assert.Single(loaded.PerspectiveMeasureList, row => row.Measure.Id == salesAmount.Id);
 
             Assert.Same(sales, salesAmount.Table);
-            Assert.Equal("Sales Amount", salesAmount.SourceAttribute.Name);
+            Assert.Equal("Sales Amount", Assert.IsType<Attribute>(salesAmount.SourceAttribute).Name);
             Assert.Same(sales, relationship.FromTable);
             Assert.Same(date, relationship.ToTable);
             Assert.Same(salesAmount, perspectiveMeasure.Measure);

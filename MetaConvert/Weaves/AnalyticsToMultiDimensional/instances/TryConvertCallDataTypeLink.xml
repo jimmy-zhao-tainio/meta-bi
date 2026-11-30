@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <TryConvertCallDataTypeLinkList>
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:10" DataTypeReferenceId="DataTypeReference:10" TryConvertCallId="TryConvertCall:10" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:11" DataTypeReferenceId="DataTypeReference:11" TryConvertCallId="TryConvertCall:11" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:12" DataTypeReferenceId="DataTypeReference:12" TryConvertCallId="TryConvertCall:12" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:15" DataTypeReferenceId="DataTypeReference:15" TryConvertCallId="TryConvertCall:15" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:16" DataTypeReferenceId="DataTypeReference:16" TryConvertCallId="TryConvertCall:16" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:17" DataTypeReferenceId="DataTypeReference:17" TryConvertCallId="TryConvertCall:17" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:18" DataTypeReferenceId="DataTypeReference:18" TryConvertCallId="TryConvertCall:18" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:19" DataTypeReferenceId="DataTypeReference:19" TryConvertCallId="TryConvertCall:19" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:20" DataTypeReferenceId="DataTypeReference:20" TryConvertCallId="TryConvertCall:20" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:21" DataTypeReferenceId="DataTypeReference:21" TryConvertCallId="TryConvertCall:21" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:22" DataTypeReferenceId="DataTypeReference:22" TryConvertCallId="TryConvertCall:22" />
+  </TryConvertCallDataTypeLinkList>
+</MetaWeave>

@@ -34,7 +34,7 @@ public sealed class AnalyticsAuthoringService : IAnalyticsAuthoringService
 {
     private const string ModelName = "MetaAnalytics";
 
-    public MetaAnalyticsModel CreateWorkspace() => MetaAnalyticsModel.CreateEmpty();
+    public MetaAnalyticsModel CreateWorkspace() => MetaAnalyticsInstance.Create();
 
     public MetaAnalyticsModel AddRecord(AnalyticsAuthoringRequest request) =>
         AddRecordAsync(request).GetAwaiter().GetResult();
@@ -163,6 +163,8 @@ public sealed class AnalyticsAuthoringService : IAnalyticsAuthoringService
                 ValidateRelationship(relationship);
                 break;
             case Measure measure:
+                if (measure.SourceAttribute is null || measure.AggregateFunction is null)
+                    throw new InvalidOperationException($"Source-backed measure '{measure.Id}' requires a source attribute and an aggregate function.");
                 ValidateTableAttributePair(measure.Table, measure.SourceAttribute, nameof(Measure), measure.Id);
                 ValidateAggregateFunction(model, measure);
                 break;

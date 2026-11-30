@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <QuerySpecificationGroupByClauseLinkList>
-    <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:1" GroupByClauseId="GroupByClause:1" QuerySpecificationId="QuerySpecification:39" />
+    <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:3" GroupByClauseId="GroupByClause:3" QuerySpecificationId="QuerySpecification:67" />
+    <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:4" GroupByClauseId="GroupByClause:4" QuerySpecificationId="QuerySpecification:69" />
+    <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:5" GroupByClauseId="GroupByClause:5" QuerySpecificationId="QuerySpecification:112" />
+    <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:6" GroupByClauseId="GroupByClause:6" QuerySpecificationId="QuerySpecification:244" />
+    <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:7" GroupByClauseId="GroupByClause:7" QuerySpecificationId="QuerySpecification:289" />
   </QuerySpecificationGroupByClauseLinkList>
 </MetaWeave>

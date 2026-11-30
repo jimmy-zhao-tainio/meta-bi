@@ -764,115 +764,115 @@
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-saleslines-customer" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-attribute-salesterritory-territoryname">
-      <Arguments>add-relationship --id "SalesLines_Customer" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Sales Lines Customer" --relationship-kind "Regular" --role-name "Customer" --from-attribute "SalesLines_CustomerKey" --from-table "SalesLines" --to-attribute "Customer_CustomerKey" --to-table "Customer" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesLines_Customer" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesLines_CustomerKey" --from-table "SalesLines" --to-attribute "Customer_CustomerKey" --to-table "Customer" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-saleslines-customer</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-saleslines-orderdate" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-saleslines-customer">
-      <Arguments>add-relationship --id "SalesLines_OrderDate" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Sales Lines Order Date" --relationship-kind "Regular" --role-name "OrderDate" --from-attribute "SalesLines_OrderDateKey" --from-table "SalesLines" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesLines_OrderDate" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesLines_OrderDateKey" --from-table "SalesLines" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-saleslines-orderdate</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-saleslines-product" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-saleslines-orderdate">
-      <Arguments>add-relationship --id "SalesLines_Product" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Product" --relationship-kind "Regular" --role-name "Product" --from-attribute "SalesLines_ProductKey" --from-table "SalesLines" --to-attribute "Product_ProductKey" --to-table "Product" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesLines_Product" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesLines_ProductKey" --from-table "SalesLines" --to-attribute "Product_ProductKey" --to-table "Product" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-saleslines-product</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-saleslines-saleschannel" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-saleslines-product">
-      <Arguments>add-relationship --id "SalesLines_SalesChannel" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Sales Lines Sales Channel" --relationship-kind "Regular" --role-name "SalesChannel" --from-attribute "SalesLines_SalesChannelKey" --from-table "SalesLines" --to-attribute "SalesChannel_SalesChannelKey" --to-table "SalesChannel" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesLines_SalesChannel" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesLines_SalesChannelKey" --from-table "SalesLines" --to-attribute "SalesChannel_SalesChannelKey" --to-table "SalesChannel" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-saleslines-saleschannel</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-saleslines-salesperson" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-saleslines-saleschannel">
-      <Arguments>add-relationship --id "SalesLines_Salesperson" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "false" --name "Sales Lines Salesperson" --relationship-kind "Regular" --role-name "Salesperson" --from-attribute "SalesLines_SalespersonKey" --from-table "SalesLines" --to-attribute "Salesperson_SalespersonKey" --to-table "Salesperson" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesLines_Salesperson" --cardinality "ManyToOne" --cross-filter-direction "Single" --relationship-kind "Regular" --from-attribute "SalesLines_SalespersonKey" --from-table "SalesLines" --to-attribute "Salesperson_SalespersonKey" --to-table "Salesperson" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-saleslines-salesperson</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-saleslines-salesterritory" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-saleslines-salesperson">
-      <Arguments>add-relationship --id "SalesLines_SalesTerritory" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "false" --name "Sales Lines Sales Territory" --relationship-kind "Regular" --role-name "SalesTerritory" --from-attribute "SalesLines_SalesTerritoryKey" --from-table "SalesLines" --to-attribute "SalesTerritory_SalesTerritoryKey" --to-table "SalesTerritory" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesLines_SalesTerritory" --cardinality "ManyToOne" --cross-filter-direction "Single" --relationship-kind "Regular" --from-attribute "SalesLines_SalesTerritoryKey" --from-table "SalesLines" --to-attribute "SalesTerritory_SalesTerritoryKey" --to-table "SalesTerritory" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-saleslines-salesterritory</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-saleslines-shiptogeography" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-saleslines-salesterritory">
-      <Arguments>add-relationship --id "SalesLines_ShipToGeography" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Sales Lines Ship To Geography" --relationship-kind "Regular" --role-name "ShipToGeography" --from-attribute "SalesLines_ShipToGeographyKey" --from-table "SalesLines" --to-attribute "Geography_GeographyKey" --to-table "Geography" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesLines_ShipToGeography" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesLines_ShipToGeographyKey" --from-table "SalesLines" --to-attribute "Geography_GeographyKey" --to-table "Geography" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-saleslines-shiptogeography</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-billtogeography" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-saleslines-shiptogeography">
-      <Arguments>add-relationship --id "SalesOrders_BillToGeography" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Bill To Geography" --relationship-kind "Regular" --role-name "BillToGeography" --from-attribute "SalesOrders_BillToGeographyKey" --from-table "SalesOrders" --to-attribute "Geography_GeographyKey" --to-table "Geography" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_BillToGeography" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesOrders_BillToGeographyKey" --from-table "SalesOrders" --to-attribute "Geography_GeographyKey" --to-table "Geography" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-billtogeography</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-customer" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-billtogeography">
-      <Arguments>add-relationship --id "SalesOrders_Customer" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Sales Orders Customer" --relationship-kind "Regular" --role-name "Customer" --from-attribute "SalesOrders_CustomerKey" --from-table "SalesOrders" --to-attribute "Customer_CustomerKey" --to-table "Customer" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_Customer" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesOrders_CustomerKey" --from-table "SalesOrders" --to-attribute "Customer_CustomerKey" --to-table "Customer" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-customer</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-duedate" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-customer">
-      <Arguments>add-relationship --id "SalesOrders_DueDate" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "false" --is-required "true" --name "Due Date" --relationship-kind "Regular" --role-name "DueDate" --from-attribute "SalesOrders_DueDateKey" --from-table "SalesOrders" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_DueDate" --cardinality "ManyToOne" --cross-filter-direction "Single" --explicit-filter-path explicit --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesOrders_DueDateKey" --from-table "SalesOrders" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-duedate</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-orderdate" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-duedate">
-      <Arguments>add-relationship --id "SalesOrders_OrderDate" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Sales Orders Order Date" --relationship-kind "Regular" --role-name "OrderDate" --from-attribute "SalesOrders_OrderDateKey" --from-table "SalesOrders" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_OrderDate" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesOrders_OrderDateKey" --from-table "SalesOrders" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-orderdate</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-orderstatus" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-orderdate">
-      <Arguments>add-relationship --id "SalesOrders_OrderStatus" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Order Status" --relationship-kind "Regular" --role-name "OrderStatus" --from-attribute "SalesOrders_OrderStatusKey" --from-table "SalesOrders" --to-attribute "OrderStatus_OrderStatusKey" --to-table "OrderStatus" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_OrderStatus" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesOrders_OrderStatusKey" --from-table "SalesOrders" --to-attribute "OrderStatus_OrderStatusKey" --to-table "OrderStatus" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-orderstatus</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-saleschannel" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-orderstatus">
-      <Arguments>add-relationship --id "SalesOrders_SalesChannel" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Sales Orders Sales Channel" --relationship-kind "Regular" --role-name "SalesChannel" --from-attribute "SalesOrders_SalesChannelKey" --from-table "SalesOrders" --to-attribute "SalesChannel_SalesChannelKey" --to-table "SalesChannel" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_SalesChannel" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesOrders_SalesChannelKey" --from-table "SalesOrders" --to-attribute "SalesChannel_SalesChannelKey" --to-table "SalesChannel" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-saleschannel</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-salesperson" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-saleschannel">
-      <Arguments>add-relationship --id "SalesOrders_Salesperson" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "false" --name "Sales Orders Salesperson" --relationship-kind "Regular" --role-name "Salesperson" --from-attribute "SalesOrders_SalespersonKey" --from-table "SalesOrders" --to-attribute "Salesperson_SalespersonKey" --to-table "Salesperson" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_Salesperson" --cardinality "ManyToOne" --cross-filter-direction "Single" --relationship-kind "Regular" --from-attribute "SalesOrders_SalespersonKey" --from-table "SalesOrders" --to-attribute "Salesperson_SalespersonKey" --to-table "Salesperson" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-salesperson</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-salesterritory" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-salesperson">
-      <Arguments>add-relationship --id "SalesOrders_SalesTerritory" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "false" --name "Sales Orders Sales Territory" --relationship-kind "Regular" --role-name "SalesTerritory" --from-attribute "SalesOrders_SalesTerritoryKey" --from-table "SalesOrders" --to-attribute "SalesTerritory_SalesTerritoryKey" --to-table "SalesTerritory" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_SalesTerritory" --cardinality "ManyToOne" --cross-filter-direction "Single" --relationship-kind "Regular" --from-attribute "SalesOrders_SalesTerritoryKey" --from-table "SalesOrders" --to-attribute "SalesTerritory_SalesTerritoryKey" --to-table "SalesTerritory" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-salesterritory</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-shipdate" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-salesterritory">
-      <Arguments>add-relationship --id "SalesOrders_ShipDate" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "false" --is-required "false" --name "Ship Date" --relationship-kind "Regular" --role-name "ShipDate" --from-attribute "SalesOrders_ShipDateKey" --from-table "SalesOrders" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_ShipDate" --cardinality "ManyToOne" --cross-filter-direction "Single" --explicit-filter-path explicit --relationship-kind "Regular" --from-attribute "SalesOrders_ShipDateKey" --from-table "SalesOrders" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-shipdate</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salesorders-shiptogeography" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-shipdate">
-      <Arguments>add-relationship --id "SalesOrders_ShipToGeography" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "false" --is-required "true" --name "Sales Orders Ship To Geography" --relationship-kind "Regular" --role-name "ShipToGeography" --from-attribute "SalesOrders_ShipToGeographyKey" --from-table "SalesOrders" --to-attribute "Geography_GeographyKey" --to-table "Geography" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalesOrders_ShipToGeography" --cardinality "ManyToOne" --cross-filter-direction "Single" --explicit-filter-path explicit --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalesOrders_ShipToGeographyKey" --from-table "SalesOrders" --to-attribute "Geography_GeographyKey" --to-table "Geography" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salesorders-shiptogeography</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salespersonquotas-quotaperiod" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salesorders-shiptogeography">
-      <Arguments>add-relationship --id "SalespersonQuotas_QuotaPeriod" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Quota Period" --relationship-kind "Regular" --role-name "QuotaPeriod" --from-attribute "SalespersonQuotas_QuotaPeriodKey" --from-table "SalespersonQuotas" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalespersonQuotas_QuotaPeriod" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalespersonQuotas_QuotaPeriodKey" --from-table "SalespersonQuotas" --to-attribute "Date_DateKey" --to-table "Date" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salespersonquotas-quotaperiod</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-analytics:add-relationship-salespersonquotas-salesperson" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:add-relationship-salespersonquotas-quotaperiod">
-      <Arguments>add-relationship --id "SalespersonQuotas_Salesperson" --cardinality "ManyToOne" --cross-filter-direction "Single" --is-active "true" --is-required "true" --name "Salesperson Quotas Salesperson" --relationship-kind "Regular" --role-name "Salesperson" --from-attribute "SalespersonQuotas_SalespersonKey" --from-table "SalespersonQuotas" --to-attribute "Salesperson_SalespersonKey" --to-table "Salesperson" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
+      <Arguments>add-relationship --id "SalespersonQuotas_Salesperson" --cardinality "ManyToOne" --cross-filter-direction "Single" --referential-integrity-guarantee guaranteed --relationship-kind "Regular" --from-attribute "SalespersonQuotas_SalespersonKey" --from-table "SalespersonQuotas" --to-attribute "Salesperson_SalespersonKey" --to-table "Salesperson" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship-salespersonquotas-salesperson</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>

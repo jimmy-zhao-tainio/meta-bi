@@ -346,6 +346,11 @@
       <IsRequired>true</IsRequired>
       <Name>name</Name>
     </Parameter>
+    <Parameter Id="param-add-dimension-attribute-order-by" ValueShapeId="shape-text">
+      <Description>Order attribute members by key or name.</Description>
+      <IsRequired>false</IsRequired>
+      <Name>order-by</Name>
+    </Parameter>
     <Parameter Id="param-add-dimension-attribute-ordinal" ValueShapeId="shape-text">
       <Description>Ordinal.</Description>
       <IsRequired>false</IsRequired>
@@ -560,6 +565,11 @@
       <Description>Description.</Description>
       <IsRequired>false</IsRequired>
       <Name>description</Name>
+    </Parameter>
+    <Parameter Id="param-add-dimension-usage-fact-key-source-name" ValueShapeId="shape-text">
+      <Description>Fact-side source column for this dimension usage.</Description>
+      <IsRequired>false</IsRequired>
+      <Name>fact-key-source-name</Name>
     </Parameter>
     <Parameter Id="param-add-dimension-usage-granularity-attribute" ValueShapeId="shape-text">
       <Description>DimensionAttribute id for GranularityAttributeId.</Description>
@@ -821,6 +831,11 @@
       <IsRequired>true</IsRequired>
       <Name>name</Name>
     </Parameter>
+    <Parameter Id="param-add-measure-null-processing" ValueShapeId="shape-text">
+      <Description>Native source null processing. Omit to use the engine default.</Description>
+      <IsRequired>false</IsRequired>
+      <Name>null-processing</Name>
+    </Parameter>
     <Parameter Id="param-add-measure-source-name" ValueShapeId="shape-text">
       <Description>SourceName.</Description>
       <IsRequired>false</IsRequired>
@@ -955,6 +970,11 @@
       <Description>NamedSet row id.</Description>
       <IsRequired>true</IsRequired>
       <Name>id</Name>
+    </Parameter>
+    <Parameter Id="param-add-named-set-is-dynamic" ValueShapeId="shape-text">
+      <Description>Use true to evaluate the named set in query context.</Description>
+      <IsRequired>false</IsRequired>
+      <Name>is-dynamic</Name>
     </Parameter>
     <Parameter Id="param-add-named-set-name" ValueShapeId="shape-text">
       <Description>Name.</Description>

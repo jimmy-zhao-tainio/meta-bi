@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <CoalesceExpressionExpressionsItemList>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:23" CoalesceExpressionId="CoalesceExpression:12" ScalarExpressionId="ScalarExpression:1443">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:24" CoalesceExpressionId="CoalesceExpression:12" ScalarExpressionId="ScalarExpression:1444">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:33" CoalesceExpressionId="CoalesceExpression:17" ScalarExpressionId="ScalarExpression:3050">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:34" CoalesceExpressionId="CoalesceExpression:17" ScalarExpressionId="ScalarExpression:3051">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:35" CoalesceExpressionId="CoalesceExpression:18" ScalarExpressionId="ScalarExpression:3650">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:36" CoalesceExpressionId="CoalesceExpression:18" ScalarExpressionId="ScalarExpression:3651">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:37" CoalesceExpressionId="CoalesceExpression:19" ScalarExpressionId="ScalarExpression:4293">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:38" CoalesceExpressionId="CoalesceExpression:19" ScalarExpressionId="ScalarExpression:4294">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:39" CoalesceExpressionId="CoalesceExpression:20" ScalarExpressionId="ScalarExpression:4299">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:40" CoalesceExpressionId="CoalesceExpression:20" ScalarExpressionId="ScalarExpression:4300">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:41" CoalesceExpressionId="CoalesceExpression:21" ScalarExpressionId="ScalarExpression:4337">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:42" CoalesceExpressionId="CoalesceExpression:21" ScalarExpressionId="ScalarExpression:4338">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:43" CoalesceExpressionId="CoalesceExpression:22" ScalarExpressionId="ScalarExpression:4408">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:44" CoalesceExpressionId="CoalesceExpression:22" ScalarExpressionId="ScalarExpression:4409">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:45" CoalesceExpressionId="CoalesceExpression:23" ScalarExpressionId="ScalarExpression:4412">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:46" CoalesceExpressionId="CoalesceExpression:23" ScalarExpressionId="ScalarExpression:4413">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+  </CoalesceExpressionExpressionsItemList>
+</MetaWeave>

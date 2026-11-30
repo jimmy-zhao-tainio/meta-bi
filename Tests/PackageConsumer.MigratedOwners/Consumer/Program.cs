@@ -106,9 +106,14 @@ Require(!new MetaDataTypeConversionService(nextTypes).Check(defaultConversions).
 const string unicode = " Åsa äter räksmörgås.\r\n\t ";
 var graph = new MetaAnalytics.MetaAnalyticsModel();
 var root = new MetaAnalytics.AnalyticsModel { Id = "opaque/root", Name = unicode, DefaultCulture = "", Description = null };
-var table = new MetaAnalytics.Table { Id = "opaque/table", Name = "Text", Kind = "Dimension", Description = "", DisplayFolder = "\r\n\t ", AnalyticsModel = root };
+var tableKind = new MetaAnalytics.TableKind { Id = "opaque/table-kind" };
+var provider = new MetaAnalytics.DataProvider { Id = "opaque/provider", Name = unicode };
+var table = new MetaAnalytics.Table { Id = "opaque/table", Name = "Text", TableKind = tableKind, Description = "", DisplayFolder = "\r\n\t ", AnalyticsModel = root };
 var attribute = new MetaAnalytics.Attribute { Id = "opaque/attribute", Name = "Value", DataTypeId = "opaque/type", Ordinal = "0", Description = unicode, FormatString = "", SourceName = null, Table = table };
-var source = new MetaAnalytics.DataSource { Id = "opaque/source", Name = "Local", Description = "", Provider = unicode, ConnectionReference = null, AnalyticsModel = root };
+var source = new MetaAnalytics.DataSource { Id = "opaque/source", Name = "Local", Description = "", DataProvider = provider, ConnectionReference = null, AnalyticsModel = root };
+graph.TableKinds.Add(tableKind);
+graph.DimensionTableList.Add(new() { Id = "opaque/dimension", TableKind = tableKind });
+graph.DataProviders.Add(provider);
 graph.AnalyticsModelList.Add(root);
 graph.TableList.Add(table);
 graph.AttributeList.Add(attribute);
@@ -127,8 +132,10 @@ foreach (var representation in new[] { "xml", "csharp" })
     Require(ReferenceEquals(first.TableList.Single().AnalyticsModel, first.AnalyticsModelList.Single()) &&
         ReferenceEquals(first.AttributeList.Single().Table, first.TableList.Single()) &&
         ReferenceEquals(first.DataSourceList.Single().AnalyticsModel, first.AnalyticsModelList.Single()), representation + " loaded graph uses canonical references");
+    Require(ReferenceEquals(first.DimensionTableList.Single().TableKind, first.TableList.Single().TableKind),
+        representation + " table and structural variant refer to the same table kind");
     Require(first.AnalyticsModelList.Single().Name == unicode && first.AttributeList.Single().Description == unicode &&
-        first.DataSourceList.Single().Provider == unicode && first.TableList.Single().DisplayFolder == "\r\n\t ", representation + " Unicode and whitespace survive exactly");
+        first.DataSourceList.Single().DataProvider?.Name == unicode && first.TableList.Single().DisplayFolder == "\r\n\t ", representation + " Unicode and whitespace survive exactly");
     Require(first.AnalyticsModelList.Single().Description is null && first.AttributeList.Single().SourceName is null &&
         first.DataSourceList.Single().ConnectionReference is null, representation + " NULL survives exactly");
     Require(first.AnalyticsModelList.Single().DefaultCulture == "" && first.TableList.Single().Description == "" &&

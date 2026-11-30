@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <DataTypeReferenceNameLinkList>
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:10" DataTypeReferenceId="DataTypeReference:10" SchemaObjectNameId="SchemaObjectName:344" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:11" DataTypeReferenceId="DataTypeReference:11" SchemaObjectNameId="SchemaObjectName:346" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:12" DataTypeReferenceId="DataTypeReference:12" SchemaObjectNameId="SchemaObjectName:463" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:15" DataTypeReferenceId="DataTypeReference:15" SchemaObjectNameId="SchemaObjectName:827" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:16" DataTypeReferenceId="DataTypeReference:16" SchemaObjectNameId="SchemaObjectName:829" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:17" DataTypeReferenceId="DataTypeReference:17" SchemaObjectNameId="SchemaObjectName:830" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:18" DataTypeReferenceId="DataTypeReference:18" SchemaObjectNameId="SchemaObjectName:832" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:19" DataTypeReferenceId="DataTypeReference:19" SchemaObjectNameId="SchemaObjectName:833" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:20" DataTypeReferenceId="DataTypeReference:20" SchemaObjectNameId="SchemaObjectName:834" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:21" DataTypeReferenceId="DataTypeReference:21" SchemaObjectNameId="SchemaObjectName:835" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:22" DataTypeReferenceId="DataTypeReference:22" SchemaObjectNameId="SchemaObjectName:860" />
+  </DataTypeReferenceNameLinkList>
+</MetaWeave>

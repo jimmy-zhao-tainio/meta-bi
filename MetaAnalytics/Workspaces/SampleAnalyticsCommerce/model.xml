@@ -1,7 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <Model name="MetaAnalytics">
   <EntityList>
+    <Entity name="Addition">
+      <RelationshipList>
+        <Relationship entity="ArithmeticOperation" />
+      </RelationshipList>
+    </Entity>
     <Entity name="AggregateFunction" />
+    <Entity name="AllClauses">
+      <RelationshipList>
+        <Relationship entity="ConditionCombination" />
+      </RelationshipList>
+    </Entity>
     <Entity name="AnalyticsModel">
       <PropertyList>
         <Property name="DefaultCulture" isRequired="false" />
@@ -9,45 +19,57 @@
         <Property name="Name" />
       </PropertyList>
     </Entity>
+    <Entity name="AnyClause">
+      <RelationshipList>
+        <Relationship entity="ConditionCombination" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ArithmeticOperation" />
     <Entity name="Attribute">
       <PropertyList>
-        <Property name="DataCategory" isRequired="false" />
         <Property name="DataTypeId" />
         <Property name="Description" isRequired="false" />
         <Property name="FormatString" isRequired="false" />
         <Property name="IsHidden" isRequired="false" />
         <Property name="IsKey" isRequired="false" />
         <Property name="IsNullable" isRequired="false" />
-        <Property name="Kind" isRequired="false" />
         <Property name="Name" />
         <Property name="Ordinal" />
         <Property name="SourceName" isRequired="false" />
-        <Property name="SummarizeBy" isRequired="false" />
       </PropertyList>
       <RelationshipList>
+        <Relationship entity="AttributeKind" isRequired="false" />
+        <Relationship entity="AttributeSummarization" isRequired="false" />
+        <Relationship entity="DataCategory" isRequired="false" />
         <Relationship entity="Table" />
       </RelationshipList>
     </Entity>
+    <Entity name="AttributeKind">
+      </Entity>
     <Entity name="AttributePermission">
       <PropertyList>
         <Property name="Description" isRequired="false" />
-        <Property name="MetadataPermission" />
       </PropertyList>
       <RelationshipList>
         <Relationship entity="Attribute" />
+        <Relationship entity="MetadataPermission" />
         <Relationship entity="SecurityRole" />
       </RelationshipList>
     </Entity>
     <Entity name="AttributeRelationship">
       <PropertyList>
         <Property name="Description" isRequired="false" />
-        <Property name="RelationshipType" isRequired="false" />
       </PropertyList>
       <RelationshipList>
+        <Relationship entity="AttributeRelationshipType" isRequired="false" />
         <Relationship entity="Attribute" role="ChildAttribute" />
         <Relationship entity="Attribute" role="ParentAttribute" />
       </RelationshipList>
     </Entity>
+    <Entity name="AttributeRelationshipType">
+      </Entity>
+    <Entity name="AttributeSummarization">
+      </Entity>
     <Entity name="AttributeTranslation">
       <PropertyList>
         <Property name="Caption" isRequired="false" />
@@ -63,11 +85,75 @@
         <Relationship entity="AggregateFunction" />
       </RelationshipList>
     </Entity>
+    <Entity name="CalendarDaySelection" />
+    <Entity name="CalendarMeasure">
+      <RelationshipList>
+        <Relationship entity="CalendarResult" />
+        <Relationship entity="CalendarWindow" />
+        <Relationship entity="Measure" />
+        <Relationship entity="Relationship" />
+        <Relationship entity="Measure" role="SourceMeasure" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="CalendarPeriod">
+      <PropertyList>
+        <Property name="Offset" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="CalendarDaySelection" />
+        <Relationship entity="CalendarWindow" />
+        <Relationship entity="HierarchyLevel" role="PeriodLevel" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="CalendarResult" />
+    <Entity name="CalendarToDate">
+      <RelationshipList>
+        <Relationship entity="CalendarWindow" />
+        <Relationship entity="HierarchyLevel" role="PeriodLevel" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="CalendarTotal">
+      <RelationshipList>
+        <Relationship entity="CalendarResult" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="CalendarTrailingWindow">
+      <PropertyList>
+        <Property name="DayCount" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="CalendarWindow" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="CalendarWindow">
+      <RelationshipList>
+        <Relationship entity="HierarchyLevel" role="DayLevel" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ComparisonOperator" />
+    <Entity name="ConditionalMeasure">
+      <RelationshipList>
+        <Relationship entity="MeasureComparison" isRequired="false" />
+        <Relationship entity="MeasureCondition" isRequired="false" />
+        <Relationship entity="Measure" />
+        <Relationship entity="Measure" role="WhenFalse" isRequired="false" />
+        <Relationship entity="Measure" role="WhenMissing" isRequired="false" />
+        <Relationship entity="Measure" role="WhenTrue" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ConditionCombination" />
+    <Entity name="CorrespondingCalendarDay">
+      <RelationshipList>
+        <Relationship entity="CalendarDaySelection" />
+      </RelationshipList>
+    </Entity>
     <Entity name="CountAggregateFunction">
       <RelationshipList>
         <Relationship entity="AggregateFunction" />
       </RelationshipList>
     </Entity>
+    <Entity name="CrossFilterDirection">
+      </Entity>
     <Entity name="Culture">
       <PropertyList>
         <Property name="Description" isRequired="false" />
@@ -77,21 +163,43 @@
         <Relationship entity="AnalyticsModel" />
       </RelationshipList>
     </Entity>
+    <Entity name="DataCategory">
+      <PropertyList>
+        <Property name="Name" />
+      </PropertyList>
+    </Entity>
+    <Entity name="DataProvider">
+      <PropertyList>
+        <Property name="Name" />
+      </PropertyList>
+    </Entity>
     <Entity name="DataSource">
       <PropertyList>
         <Property name="ConnectionReference" isRequired="false" />
         <Property name="Description" isRequired="false" />
         <Property name="Name" />
-        <Property name="Provider" isRequired="false" />
-        <Property name="SourceKind" isRequired="false" />
       </PropertyList>
       <RelationshipList>
         <Relationship entity="AnalyticsModel" />
+        <Relationship entity="DataProvider" isRequired="false" />
+        <Relationship entity="DataSourceKind" isRequired="false" />
       </RelationshipList>
     </Entity>
+    <Entity name="DataSourceKind">
+      </Entity>
     <Entity name="DistinctCountAggregateFunction">
       <RelationshipList>
         <Relationship entity="AggregateFunction" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="FirstCalendarDay">
+      <RelationshipList>
+        <Relationship entity="CalendarResult" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="FirstPresentCalendarObservation">
+      <RelationshipList>
+        <Relationship entity="CalendarResult" />
       </RelationshipList>
     </Entity>
     <Entity name="Hierarchy">
@@ -99,13 +207,15 @@
         <Property name="Description" isRequired="false" />
         <Property name="DisplayFolder" isRequired="false" />
         <Property name="IsHidden" isRequired="false" />
-        <Property name="Kind" isRequired="false" />
         <Property name="Name" />
       </PropertyList>
       <RelationshipList>
+        <Relationship entity="HierarchyKind" isRequired="false" />
         <Relationship entity="Table" />
       </RelationshipList>
     </Entity>
+    <Entity name="HierarchyKind">
+      </Entity>
     <Entity name="HierarchyLevel">
       <PropertyList>
         <Property name="Name" />
@@ -126,6 +236,35 @@
         <Relationship entity="Hierarchy" />
       </RelationshipList>
     </Entity>
+    <Entity name="KeyedMeasure">
+      <RelationshipList>
+        <Relationship entity="Measure" />
+        <Relationship entity="Relationship" />
+        <Relationship entity="Measure" role="SourceMeasure" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="KeyedMeasureAverage">
+      <RelationshipList>
+        <Relationship entity="KeyedMeasure" />
+        <Relationship entity="Measure" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="KeyedMeasureRank">
+      <RelationshipList>
+        <Relationship entity="KeyedMeasure" />
+        <Relationship entity="Measure" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="LastCalendarDay">
+      <RelationshipList>
+        <Relationship entity="CalendarResult" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="LastPresentCalendarObservation">
+      <RelationshipList>
+        <Relationship entity="CalendarResult" />
+      </RelationshipList>
+    </Entity>
     <Entity name="MaximumAggregateFunction">
       <RelationshipList>
         <Relationship entity="AggregateFunction" />
@@ -141,9 +280,54 @@
         <Property name="Name" />
       </PropertyList>
       <RelationshipList>
-        <Relationship entity="AggregateFunction" />
-        <Relationship entity="Attribute" role="SourceAttribute" />
+        <Relationship entity="AggregateFunction" isRequired="false" />
+        <Relationship entity="Attribute" role="SourceAttribute" isRequired="false" />
         <Relationship entity="Table" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MeasureArithmetic">
+      <RelationshipList>
+        <Relationship entity="ArithmeticOperation" />
+        <Relationship entity="Measure" role="LeftMeasure" />
+        <Relationship entity="Measure" />
+        <Relationship entity="MissingOperandPolicy" />
+        <Relationship entity="Measure" role="RightMeasure" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MeasureComparison">
+      <RelationshipList>
+        <Relationship entity="ComparisonOperator" />
+        <Relationship entity="Measure" role="LeftMeasure" />
+        <Relationship entity="Measure" role="RightMeasure" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MeasureCondition">
+      <RelationshipList>
+        <Relationship entity="ConditionCombination" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MeasureConditionComparison">
+      <PropertyList>
+        <Property name="Negated" isRequired="false" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="MeasureComparison" />
+        <Relationship entity="MeasureCondition" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MeasureConditionPresence">
+      <RelationshipList>
+        <Relationship entity="MeasureCondition" />
+        <Relationship entity="Measure" />
+        <Relationship entity="PresenceExpectation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MeasureConstant">
+      <PropertyList>
+        <Property name="IntegerValue" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Measure" />
       </RelationshipList>
     </Entity>
     <Entity name="MeasureTranslation">
@@ -156,9 +340,54 @@
         <Relationship entity="Measure" />
       </RelationshipList>
     </Entity>
+    <Entity name="MetadataPermission">
+      </Entity>
     <Entity name="MinimumAggregateFunction">
       <RelationshipList>
         <Relationship entity="AggregateFunction" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MissingOperandPolicy" />
+    <Entity name="MissingValue">
+      <RelationshipList>
+        <Relationship entity="PresenceExpectation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ModelPermission">
+      </Entity>
+    <Entity name="Multiplication">
+      <RelationshipList>
+        <Relationship entity="ArithmeticOperation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="NumericEquality">
+      <RelationshipList>
+        <Relationship entity="ComparisonOperator" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="NumericGreaterOrEqual">
+      <RelationshipList>
+        <Relationship entity="ComparisonOperator" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="NumericGreaterThan">
+      <RelationshipList>
+        <Relationship entity="ComparisonOperator" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="NumericInequality">
+      <RelationshipList>
+        <Relationship entity="ComparisonOperator" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="NumericLessOrEqual">
+      <RelationshipList>
+        <Relationship entity="ComparisonOperator" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="NumericLessThan">
+      <RelationshipList>
+        <Relationship entity="ComparisonOperator" />
       </RelationshipList>
     </Entity>
     <Entity name="Perspective">
@@ -204,43 +433,62 @@
         <Relationship entity="Perspective" />
       </RelationshipList>
     </Entity>
-    <Entity name="Relationship">
-      <PropertyList>
-        <Property name="Cardinality" />
-        <Property name="CrossFilterDirection" isRequired="false" />
-        <Property name="Description" isRequired="false" />
-        <Property name="IsActive" isRequired="false" />
-        <Property name="IsRequired" isRequired="false" />
-        <Property name="Name" />
-        <Property name="RelationshipKind" />
-        <Property name="RoleName" isRequired="false" />
-      </PropertyList>
+    <Entity name="PresenceExpectation" />
+    <Entity name="PresentValue">
       <RelationshipList>
+        <Relationship entity="PresenceExpectation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="PropagateMissingOperands">
+      <RelationshipList>
+        <Relationship entity="MissingOperandPolicy" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RatioMeasure">
+      <RelationshipList>
+        <Relationship entity="Measure" role="DenominatorMeasure" />
+        <Relationship entity="Measure" />
+        <Relationship entity="Measure" role="NumeratorMeasure" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Relationship">
+      <RelationshipList>
+        <Relationship entity="CrossFilterDirection" isRequired="false" />
         <Relationship entity="Attribute" role="FromAttribute" />
         <Relationship entity="Table" role="FromTable" />
         <Relationship entity="Attribute" role="GranularityAttribute" isRequired="false" />
         <Relationship entity="Table" role="IntermediateTable" isRequired="false" />
+        <Relationship entity="RelationshipCardinality" />
+        <Relationship entity="RelationshipKind" />
         <Relationship entity="Attribute" role="ToAttribute" />
         <Relationship entity="Table" role="ToTable" />
+        <Relationship entity="ExplicitFilterPath" isRequired="false" />
+        <Relationship entity="ReferentialIntegrityGuarantee" isRequired="false" />
       </RelationshipList>
     </Entity>
+    <Entity name="RelationshipCardinality">
+      </Entity>
+    <Entity name="RelationshipKind">
+      </Entity>
     <Entity name="RoleMember">
       <PropertyList>
-        <Property name="MemberKind" isRequired="false" />
         <Property name="MemberName" />
       </PropertyList>
       <RelationshipList>
+        <Relationship entity="RoleMemberKind" isRequired="false" />
         <Relationship entity="SecurityRole" />
       </RelationshipList>
     </Entity>
+    <Entity name="RoleMemberKind">
+      </Entity>
     <Entity name="SecurityRole">
       <PropertyList>
         <Property name="Description" isRequired="false" />
         <Property name="Name" />
-        <Property name="Permission" />
       </PropertyList>
       <RelationshipList>
         <Relationship entity="AnalyticsModel" />
+        <Relationship entity="ModelPermission" />
       </RelationshipList>
     </Entity>
     <Entity name="SortByAttribute">
@@ -252,6 +500,11 @@
         <Relationship entity="Attribute" role="SourceAttribute" />
       </RelationshipList>
     </Entity>
+    <Entity name="Subtraction">
+      <RelationshipList>
+        <Relationship entity="ArithmeticOperation" />
+      </RelationshipList>
+    </Entity>
     <Entity name="SumAggregateFunction">
       <RelationshipList>
         <Relationship entity="AggregateFunction" />
@@ -259,23 +512,25 @@
     </Entity>
     <Entity name="Table">
       <PropertyList>
-        <Property name="DataCategory" isRequired="false" />
         <Property name="Description" isRequired="false" />
         <Property name="DisplayFolder" isRequired="false" />
         <Property name="IsHidden" isRequired="false" />
-        <Property name="Kind" />
         <Property name="Name" />
       </PropertyList>
       <RelationshipList>
         <Relationship entity="AnalyticsModel" />
+        <Relationship entity="DataCategory" isRequired="false" />
+        <Relationship entity="TableKind" />
       </RelationshipList>
     </Entity>
+    <Entity name="TableKind">
+      </Entity>
     <Entity name="TablePermission">
       <PropertyList>
         <Property name="Description" isRequired="false" />
-        <Property name="MetadataPermission" />
       </PropertyList>
       <RelationshipList>
+        <Relationship entity="MetadataPermission" />
         <Relationship entity="SecurityRole" />
         <Relationship entity="Table" />
       </RelationshipList>
@@ -290,5 +545,237 @@
         <Relationship entity="Table" />
       </RelationshipList>
     </Entity>
+    <Entity name="TreatMissingOperandsAsZero">
+      <RelationshipList>
+        <Relationship entity="MissingOperandPolicy" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="WholeCalendarPeriod">
+      <RelationshipList>
+        <Relationship entity="CalendarDaySelection" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="KeyAttribute">
+      <RelationshipList>
+        <Relationship entity="AttributeKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ParentAttribute">
+      <RelationshipList>
+        <Relationship entity="AttributeKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RegularAttribute">
+      <RelationshipList>
+        <Relationship entity="AttributeKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="FlexibleAttributeRelationship">
+      <RelationshipList>
+        <Relationship entity="AttributeRelationshipType" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RigidAttributeRelationship">
+      <RelationshipList>
+        <Relationship entity="AttributeRelationshipType" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AverageAttributeValues">
+      <RelationshipList>
+        <Relationship entity="AttributeSummarization" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="CountAttributeValues">
+      <RelationshipList>
+        <Relationship entity="AttributeSummarization" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DefaultAttributeSummary">
+      <RelationshipList>
+        <Relationship entity="AttributeSummarization" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="CountDistinctAttributeValues">
+      <RelationshipList>
+        <Relationship entity="AttributeSummarization" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MaximumAttributeValue">
+      <RelationshipList>
+        <Relationship entity="AttributeSummarization" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MinimumAttributeValue">
+      <RelationshipList>
+        <Relationship entity="AttributeSummarization" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DoNotSummarizeAttribute">
+      <RelationshipList>
+        <Relationship entity="AttributeSummarization" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="SumAttributeValues">
+      <RelationshipList>
+        <Relationship entity="AttributeSummarization" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AutomaticCrossFiltering">
+      <RelationshipList>
+        <Relationship entity="CrossFilterDirection" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="BidirectionalCrossFiltering">
+      <RelationshipList>
+        <Relationship entity="CrossFilterDirection" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="UnidirectionalCrossFiltering">
+      <RelationshipList>
+        <Relationship entity="CrossFilterDirection" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RelationalSource">
+      <RelationshipList>
+        <Relationship entity="DataSourceKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="NaturalHierarchy">
+      <RelationshipList>
+        <Relationship entity="HierarchyKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="UnnaturalHierarchy">
+      <RelationshipList>
+        <Relationship entity="HierarchyKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="UnspecifiedHierarchyStructure">
+      <RelationshipList>
+        <Relationship entity="HierarchyKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="InheritMetadataAccess">
+      <RelationshipList>
+        <Relationship entity="MetadataPermission" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DenyMetadataAccess">
+      <RelationshipList>
+        <Relationship entity="MetadataPermission" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ReadMetadata">
+      <RelationshipList>
+        <Relationship entity="MetadataPermission" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AdministerModel">
+      <RelationshipList>
+        <Relationship entity="ModelPermission" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AllowCubeRead">
+      <RelationshipList>
+        <Relationship entity="ModelPermission" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DenyModelAccess">
+      <RelationshipList>
+        <Relationship entity="ModelPermission" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ReadModel">
+      <RelationshipList>
+        <Relationship entity="ModelPermission" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ReadAndRefreshModel">
+      <RelationshipList>
+        <Relationship entity="ModelPermission" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RefreshModel">
+      <RelationshipList>
+        <Relationship entity="ModelPermission" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ManyToManyCardinality">
+      <RelationshipList>
+        <Relationship entity="RelationshipCardinality" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ManyToOneCardinality">
+      <RelationshipList>
+        <Relationship entity="RelationshipCardinality" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="OneToManyCardinality">
+      <RelationshipList>
+        <Relationship entity="RelationshipCardinality" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="OneToOneCardinality">
+      <RelationshipList>
+        <Relationship entity="RelationshipCardinality" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DataMiningRelationship">
+      <RelationshipList>
+        <Relationship entity="RelationshipKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="FactRelationship">
+      <RelationshipList>
+        <Relationship entity="RelationshipKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ManyToManyRelationship">
+      <RelationshipList>
+        <Relationship entity="RelationshipKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ReferencedRelationship">
+      <RelationshipList>
+        <Relationship entity="RelationshipKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RegularRelationship">
+      <RelationshipList>
+        <Relationship entity="RelationshipKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="UserRoleMember">
+      <RelationshipList>
+        <Relationship entity="RoleMemberKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="GroupRoleMember">
+      <RelationshipList>
+        <Relationship entity="RoleMemberKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="WindowsUserRoleMember">
+      <RelationshipList>
+        <Relationship entity="RoleMemberKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="WindowsGroupRoleMember">
+      <RelationshipList>
+        <Relationship entity="RoleMemberKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DimensionTable">
+      <RelationshipList>
+        <Relationship entity="TableKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="FactTable">
+      <RelationshipList>
+        <Relationship entity="TableKind" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ExplicitFilterPath" />
+    <Entity name="ReferentialIntegrityGuarantee" />
   </EntityList>
 </Model>

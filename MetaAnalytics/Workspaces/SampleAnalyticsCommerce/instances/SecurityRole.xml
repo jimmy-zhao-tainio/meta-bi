@@ -1,9 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <MetaAnalytics>
   <SecurityRoleList>
-    <SecurityRole Id="role:sales-region-reader" AnalyticsModelId="model:commerce">
+    <SecurityRole Id="role:sales-region-reader" AnalyticsModelId="model:commerce" ModelPermissionId="Read">
       <Name>Sales Region Reader</Name>
-      <Permission>Read</Permission>
     </SecurityRole>
   </SecurityRoleList>
 </MetaAnalytics>

@@ -1,6 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <QuerySpecificationWhereClauseLinkList>
-    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:3" QuerySpecificationId="QuerySpecification:40" WhereClauseId="WhereClause:3" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:12" QuerySpecificationId="QuerySpecification:113" WhereClauseId="WhereClause:12" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:17" QuerySpecificationId="QuerySpecification:153" WhereClauseId="WhereClause:17" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:18" QuerySpecificationId="QuerySpecification:154" WhereClauseId="WhereClause:18" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:19" QuerySpecificationId="QuerySpecification:155" WhereClauseId="WhereClause:19" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:25" QuerySpecificationId="QuerySpecification:193" WhereClauseId="WhereClause:25" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:26" QuerySpecificationId="QuerySpecification:194" WhereClauseId="WhereClause:26" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:27" QuerySpecificationId="QuerySpecification:195" WhereClauseId="WhereClause:27" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:28" QuerySpecificationId="QuerySpecification:196" WhereClauseId="WhereClause:28" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:29" QuerySpecificationId="QuerySpecification:197" WhereClauseId="WhereClause:29" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:30" QuerySpecificationId="QuerySpecification:198" WhereClauseId="WhereClause:30" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:34" QuerySpecificationId="QuerySpecification:229" WhereClauseId="WhereClause:34" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:35" QuerySpecificationId="QuerySpecification:230" WhereClauseId="WhereClause:35" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:36" QuerySpecificationId="QuerySpecification:232" WhereClauseId="WhereClause:36" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:37" QuerySpecificationId="QuerySpecification:233" WhereClauseId="WhereClause:37" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:38" QuerySpecificationId="QuerySpecification:234" WhereClauseId="WhereClause:38" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:39" QuerySpecificationId="QuerySpecification:235" WhereClauseId="WhereClause:39" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:40" QuerySpecificationId="QuerySpecification:236" WhereClauseId="WhereClause:40" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:41" QuerySpecificationId="QuerySpecification:237" WhereClauseId="WhereClause:41" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:42" QuerySpecificationId="QuerySpecification:238" WhereClauseId="WhereClause:42" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:44" QuerySpecificationId="QuerySpecification:290" WhereClauseId="WhereClause:44" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:45" QuerySpecificationId="QuerySpecification:416" WhereClauseId="WhereClause:45" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:46" QuerySpecificationId="QuerySpecification:417" WhereClauseId="WhereClause:46" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:47" QuerySpecificationId="QuerySpecification:418" WhereClauseId="WhereClause:47" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:48" QuerySpecificationId="QuerySpecification:419" WhereClauseId="WhereClause:48" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:49" QuerySpecificationId="QuerySpecification:420" WhereClauseId="WhereClause:49" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:50" QuerySpecificationId="QuerySpecification:421" WhereClauseId="WhereClause:50" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:51" QuerySpecificationId="QuerySpecification:422" WhereClauseId="WhereClause:51" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:52" QuerySpecificationId="QuerySpecification:432" WhereClauseId="WhereClause:52" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:6" QuerySpecificationId="QuerySpecification:68" WhereClauseId="WhereClause:6" />
+    <QuerySpecificationWhereClauseLink Id="QuerySpecificationWhereClauseLink:7" QuerySpecificationId="QuerySpecification:70" WhereClauseId="WhereClause:7" />
   </QuerySpecificationWhereClauseLinkList>
 </MetaWeave>

@@ -13,6 +13,317 @@ namespace MetaTabular.Tests;
 public sealed class AnalyticsToTabularConverterTests
 {
     [Fact]
+    public void SanctionedWeave_ProjectsExplicitFilterPathAndMatchingKeyGuaranteeIndependently()
+    {
+        var source = CloneSample();
+        var relationship = source.Relationships["relationship:sales:order-date"];
+        var path = new ExplicitFilterPath { Id = "authored-path" };
+        source.ExplicitFilterPaths.Add(path);
+        relationship.ExplicitFilterPath = path;
+        relationship.ReferentialIntegrityGuarantee = source.ReferentialIntegrityGuarantees["guaranteed"];
+
+        var target = AnalyticsToTabularConverter.Convert(source).TabularRelationships[relationship.Id];
+        Assert.Equal(relationship.Id, target.Name);
+        Assert.Equal("false", target.IsActive);
+        Assert.Equal("true", target.IsRequired);
+    }
+
+    [Fact]
+    public async Task SanctionedWeave_ReusesAKeyedMeasureForAverageAndRank()
+    {
+        var source = CloneSample();
+        var input = source.Measures["measure:sales-amount"];
+        var score = new Measure { Id = "score", Name = "Product Score", Table = input.Table };
+        var average = new Measure { Id = "average", Name = "Mean Product Score", Table = input.Table };
+        var rank = new Measure { Id = "rank", Name = "Product Rank", Table = input.Table };
+        source.MeasureList.AddRange([score, average, rank]);
+        var definition = new KeyedMeasure
+        {
+            Id = "product-score",
+            Measure = score,
+            SourceMeasure = input,
+            Relationship = source.Relationships["relationship:sales:product"],
+        };
+        source.KeyedMeasures.Add(definition);
+        source.KeyedMeasureAverages.Add(new() { Id = "product-mean", Measure = average, KeyedMeasure = definition });
+        source.KeyedMeasureRanks.Add(new() { Id = "product-rank", Measure = rank, KeyedMeasure = definition });
+
+        var target = AnalyticsToTabularConverter.Convert(source);
+        var scores = "ADDCOLUMNS(ALLSELECTED('Product'[ProductKey]), \"@MetaScore\", CALCULATE([Product Score]))";
+        var scoreExpression = target.TabularMeasures["score"].Expression;
+        var averageExpression = target.TabularMeasures["average"].Expression;
+        var rankExpression = target.TabularMeasures["rank"].Expression;
+        Assert.Contains("IF(ISEMPTY('Sales'), 0, [Sales Amount])", scoreExpression);
+        Assert.Contains(scores, averageExpression);
+        Assert.Contains("AVERAGEX(__Present, [@MetaScore])", averageExpression);
+        Assert.Contains(scores, rankExpression);
+        Assert.Contains("NOT ISBLANK([@MetaScore]) && [@MetaScore] > __Score", rankExpression);
+
+        definition.Relationship.ExplicitFilterPath = source.ExplicitFilterPaths["explicit"];
+        var rejected = await ExecuteSanctionedWeaveAsync(ToState(source));
+        Assert.Null(rejected.OutputWorkspace);
+        Assert.Contains(rejected.Issues, issue => issue.Code == "KeyedMeasureBindingInvalid");
+    }
+
+    [Fact]
+    public async Task SanctionedWeave_ConvertsRatioOfMeasures()
+    {
+        var source = CloneSample();
+        var ratio = AddRatio(source);
+        ratio.Measure.FormatString = "#,0.00";
+        ratio.Measure.DisplayFolder = "Sales";
+
+        var converted = AnalyticsToTabularConverter.Convert(source);
+        var result = await ExecuteSanctionedWeaveAsync(ToState(source));
+        Assert.True(result.IsSuccess, FormatIssues(result));
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(ToState(converted), result.OutputWorkspace!));
+
+        var generated = Assert.Single(converted.TabularMeasureList, row => row.Id == ratio.Measure.Id);
+        Assert.Equal("DIVIDE([Sales Amount], [Quantity])", generated.Expression);
+        Assert.Equal("table:sales", generated.TabularTable.Id);
+        Assert.Equal("#,0.00", generated.FormatString);
+        Assert.Equal("Sales", generated.DisplayFolder);
+    }
+
+    [Theory]
+    [InlineData("recursive operand")]
+    [InlineData("base definition")]
+    [InlineData("second ratio")]
+    public async Task SanctionedWeave_RejectsInvalidRatio(string invalidDefinition)
+    {
+        var source = CloneSample();
+        var ratio = AddRatio(source);
+        switch (invalidDefinition)
+        {
+            case "recursive operand":
+                ratio.NumeratorMeasure = ratio.Measure;
+                break;
+            case "base definition":
+                ratio.Measure.AggregateFunction = ratio.NumeratorMeasure.AggregateFunction;
+                ratio.Measure.SourceAttribute = ratio.NumeratorMeasure.SourceAttribute;
+                break;
+            case "second ratio":
+                source.RatioMeasures.Add(new RatioMeasure
+                {
+                    Id = "duplicate",
+                    Measure = ratio.Measure,
+                    NumeratorMeasure = ratio.NumeratorMeasure,
+                    DenominatorMeasure = ratio.DenominatorMeasure,
+                });
+                break;
+        }
+        var result = await ExecuteSanctionedWeaveAsync(ToState(source));
+
+        Assert.False(result.IsSuccess);
+        Assert.Null(result.OutputWorkspace);
+        var expectedCode = invalidDefinition == "recursive operand"
+            ? "MeasureDependencyCycle"
+            : "CalculatedMeasureDefinitionInvalid";
+        Assert.Contains(result.Issues, issue => issue.Code == expectedCode);
+    }
+
+    [Fact]
+    public void SanctionedWeave_ComposesARatioWithAnArithmeticOperand()
+    {
+        var source = CloneSample();
+        var ratio = AddRatio(source);
+        var operand = ratio.NumeratorMeasure;
+        var delta = new MetaAnalytics.Measure { Id = "delta", Name = "Delta", Table = operand.Table };
+        source.Measures.Add(delta);
+        source.MeasureArithmetics.Add(new()
+        {
+            Id = "delta",
+            Measure = delta,
+            LeftMeasure = operand,
+            RightMeasure = ratio.DenominatorMeasure,
+            ArithmeticOperation = source.ArithmeticOperations["Subtract"],
+            MissingOperandPolicy = source.MissingOperandPolicys["TreatAsZero"],
+        });
+        ratio.NumeratorMeasure = delta;
+
+        var target = AnalyticsToTabularConverter.Convert(source);
+        Assert.Equal("COALESCE([Sales Amount], 0) - COALESCE([Quantity], 0)", target.TabularMeasures["delta"].Expression);
+        Assert.Equal("DIVIDE([Delta], [Quantity])", target.TabularMeasures[ratio.Measure.Id].Expression);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SanctionedWeave_CalendarWindowSupportsSeveralResultsAndRequiresOneSelection(bool duplicateSelection)
+    {
+        var source = CloneSample();
+        var sales = source.Measures["measure:sales-amount"];
+        var relationship = source.Relationships["relationship:sales:order-date"];
+        relationship.FromAttribute.DataTypeId = relationship.ToAttribute.DataTypeId = "meta:type:DateTime";
+        var day = source.HierarchyLevels["hierarchy:date:calendar:level:30"];
+        day.Attribute = relationship.ToAttribute;
+        day.Hierarchy.HierarchyKind = source.HierarchyKinds["Natural"];
+        day.Hierarchy.HierarchyKind.Id = "declared-calendar";
+        relationship.RelationshipKind.Id = "declared-relationship";
+        relationship.RelationshipCardinality.Id = "declared-cardinality";
+        var filterDirection = source.CrossFilterDirections["Single"];
+        filterDirection.Id = "declared-filter-direction";
+        relationship.CrossFilterDirection = filterDirection;
+        var window = new CalendarWindow { Id = "annual", DayLevel = day };
+        source.CalendarWindows.Add(window);
+        source.CalendarToDates.Add(new()
+        {
+            Id = "year-to-date",
+            CalendarWindow = window,
+            PeriodLevel = source.HierarchyLevels["hierarchy:date:calendar:level:10"],
+        });
+        foreach (var resultKind in new[] { "Total", "LastPresent" })
+        {
+            var measure = new MetaAnalytics.Measure { Id = resultKind, Name = resultKind, Table = sales.Table };
+            source.Measures.Add(measure);
+            source.CalendarMeasures.Add(new()
+            {
+                Id = resultKind, Measure = measure, SourceMeasure = sales,
+                CalendarWindow = window, CalendarResult = source.CalendarResults[resultKind], Relationship = relationship,
+            });
+        }
+        if (duplicateSelection)
+            source.CalendarTrailingWindows.Add(new() { Id = "trailing", CalendarWindow = window, DayCount = "5" });
+
+        var result = await ExecuteSanctionedWeaveAsync(ToState(source));
+        if (duplicateSelection)
+        {
+            Assert.False(result.IsSuccess);
+            Assert.Contains(result.Issues, issue => issue.Code == "CalendarWindowShapeInvalid");
+            return;
+        }
+
+        Assert.True(result.IsSuccess, FormatIssues(result));
+        var generated = AnalyticsToTabularConverter.Convert(source);
+        Assert.Contains("VAR __ResultDays = __Window", generated.TabularMeasures["Total"].Expression);
+        var lastPresent = generated.TabularMeasures["LastPresent"].Expression;
+        Assert.Contains("NOT ISBLANK(CALCULATE([Sales Amount]", lastPresent);
+        Assert.Contains("VAR __ResultDays = TOPN(1, __Eligible", lastPresent);
+        Assert.Contains("REMOVEFILTERS('Date')", lastPresent);
+    }
+
+    [Theory]
+    [InlineData("-7", "Equal", null)]
+    [InlineData("1.25", "Equal", "MeasureConstantInvalid")]
+    [InlineData("2147483648", "Equal", "MeasureConstantInvalid")]
+    [InlineData("0", "Missing", "AnalyticsTypeVariantInvalid")]
+    [InlineData("0", "Ambiguous", "AnalyticsTypeVariantInvalid")]
+    public async Task SanctionedWeave_ValidatesConditionalMeasuresAndIntegerConstants(
+        string value, string comparisonOperator, string? expectedIssue)
+    {
+        var source = CloneSample();
+        var sales = source.Measures["measure:sales-amount"];
+        var threshold = new MetaAnalytics.Measure { Id = "threshold", Name = "Threshold", Table = sales.Table };
+        var resultMeasure = new MetaAnalytics.Measure { Id = "condition", Name = "Condition", Table = sales.Table };
+        source.MeasureList.AddRange([threshold, resultMeasure]);
+        source.MeasureConstants.Add(new() { Id = threshold.Id, Measure = threshold, IntegerValue = value });
+        var selectedOperator = new ComparisonOperator { Id = "authored-operator" };
+        source.ComparisonOperators.Add(selectedOperator);
+        if (comparisonOperator is "Equal" or "Ambiguous")
+            source.NumericEqualityList.Add(new() { Id = "authored-equality", ComparisonOperator = selectedOperator });
+        if (comparisonOperator == "Ambiguous")
+            source.NumericInequalityList.Add(new() { Id = "authored-inequality", ComparisonOperator = selectedOperator });
+        var comparison = new MeasureComparison
+        {
+            Id = "sales-equal", LeftMeasure = sales, RightMeasure = threshold, ComparisonOperator = selectedOperator,
+        };
+        source.MeasureComparisons.Add(comparison);
+        source.ConditionalMeasures.Add(new()
+        {
+            Id = resultMeasure.Id, Measure = resultMeasure, MeasureComparison = comparison,
+            WhenTrue = sales,
+        });
+
+        var result = await ExecuteSanctionedWeaveAsync(ToState(source));
+        if (expectedIssue is not null)
+        {
+            Assert.False(result.IsSuccess);
+            Assert.Null(result.OutputWorkspace);
+            Assert.Contains(result.Issues, issue => issue.Code == expectedIssue);
+            return;
+        }
+
+        Assert.True(result.IsSuccess, FormatIssues(result));
+        var generated = AnalyticsToTabularConverter.Convert(source);
+        Assert.Equal("-7", generated.TabularMeasures[threshold.Id].Expression);
+        Assert.Contains("IF(ISBLANK(__Left) || ISBLANK(__Right), BLANK(), IF(__Left == __Right",
+            generated.TabularMeasures[resultMeasure.Id].Expression);
+        Assert.EndsWith(", [Sales Amount], BLANK()))", generated.TabularMeasures[resultMeasure.Id].Expression);
+
+    }
+
+    [Theory]
+    [InlineData("valid", null)]
+    [InlineData("two predicates", "ConditionalMeasurePredicateInvalid")]
+    [InlineData("no predicate", "ConditionalMeasurePredicateInvalid")]
+    [InlineData("empty condition", "MeasureConditionInvalid")]
+    public async Task SanctionedWeave_ValidatesCompoundConditionAndPredicateOwnership(string scenario, string? expectedIssue)
+    {
+        var source = CloneSample();
+        var sales = source.Measures["measure:sales-amount"];
+        var quantity = source.Measures["measure:quantity"];
+        var resultMeasure = new MetaAnalytics.Measure { Id = "checked", Name = "Checked Sales", Table = sales.Table };
+        source.Measures.Add(resultMeasure);
+        var comparison = new MeasureComparison
+        {
+            Id = "sales-check", LeftMeasure = sales, RightMeasure = quantity, ComparisonOperator = source.ComparisonOperators["LessThan"],
+        };
+        source.MeasureComparisons.Add(comparison);
+        var condition = new MeasureCondition { Id = "sales-checks", ConditionCombination = source.ConditionCombinations["Any"] };
+        source.MeasureConditions.Add(condition);
+        if (scenario != "empty condition")
+        {
+            source.MeasureConditionComparisons.Add(new()
+            {
+                Id = "inverse-check", MeasureCondition = condition, MeasureComparison = comparison, Negated = "true",
+            });
+            source.MeasureConditionPresences.Add(new()
+            {
+                Id = "quantity-present", MeasureCondition = condition, Measure = quantity, PresenceExpectation = source.PresenceExpectations["Present"],
+            });
+        }
+        source.ConditionalMeasures.Add(new()
+        {
+            Id = resultMeasure.Id, Measure = resultMeasure,
+            MeasureCondition = scenario == "no predicate" ? null : condition,
+            MeasureComparison = scenario == "two predicates" ? comparison : null,
+            WhenTrue = sales,
+        });
+
+        var result = await ExecuteSanctionedWeaveAsync(ToState(source));
+        if (expectedIssue is not null)
+        {
+            Assert.False(result.IsSuccess);
+            Assert.Null(result.OutputWorkspace);
+            Assert.Contains(result.Issues, issue => issue.Code == expectedIssue);
+            return;
+        }
+
+        Assert.True(result.IsSuccess, FormatIssues(result));
+        var generated = AnalyticsToTabularConverter.Convert(source);
+        var expression = generated.TabularMeasures[resultMeasure.Id].Expression;
+        Assert.Contains("NOT ([Sales Amount] < [Quantity])", expression);
+        Assert.Contains("NOT ISBLANK([Quantity])", expression);
+        Assert.Contains("||", expression);
+    }
+
+    private static RatioMeasure AddRatio(MetaAnalyticsModel source)
+    {
+        var numerator = source.Measures["measure:sales-amount"];
+        var measure = new Measure { Id = "measure:unit-price", Name = "Unit Price", Table = numerator.Table };
+        var ratio = new RatioMeasure
+        {
+            Id = "ratio:unit-price",
+            Measure = measure,
+            NumeratorMeasure = numerator,
+            DenominatorMeasure = source.Measures["measure:quantity"],
+        };
+        source.Measures.Add(measure);
+        source.RatioMeasures.Add(ratio);
+        return ratio;
+    }
+
+    [Fact]
     public async Task SanctionedWeave_MatchesEstablishedConverter()
     {
         var source = LoadSampleCommerce();
@@ -58,7 +369,7 @@ public sealed class AnalyticsToTabularConverterTests
             Id = "permission:table",
             SecurityRole = source.SecurityRoleList[0],
             Table = source.TableList[0],
-            MetadataPermission = "Read",
+            MetadataPermission = source.MetadataPermissions["Read"],
         });
         var expected = ToState(AnalyticsToTabularCSharpReference.Convert(source));
         var converted = ToState(AnalyticsToTabularConverter.Convert(source));
@@ -86,7 +397,7 @@ public sealed class AnalyticsToTabularConverterTests
         string expectedEvidence)
     {
         var source = CloneSample();
-        var aggregateFunction = source.MeasureList[0].AggregateFunction;
+        var aggregateFunction = Assert.IsType<AggregateFunction>(source.MeasureList[0].AggregateFunction);
         if (addOverlappingVariant)
         {
             source.AverageAggregateFunctionList.Add(new AverageAggregateFunction
@@ -144,7 +455,7 @@ public sealed class AnalyticsToTabularConverterTests
         string daxFunction)
     {
         var source = CloneSample();
-        SetAggregateFunctionType(source, source.MeasureList[0].AggregateFunction, aggregateFunctionType);
+        SetAggregateFunctionType(source, Assert.IsType<AggregateFunction>(source.MeasureList[0].AggregateFunction), aggregateFunctionType);
 
         var expected = AnalyticsToTabularCSharpReference.Convert(source);
         var converted = AnalyticsToTabularConverter.Convert(source);
@@ -180,7 +491,7 @@ public sealed class AnalyticsToTabularConverterTests
     public void Convert_RejectsAnAggregateWithOverlappingConcreteTypes()
     {
         var unsupportedSource = CloneSample();
-        var aggregateFunction = unsupportedSource.MeasureList[0].AggregateFunction;
+        var aggregateFunction = Assert.IsType<AggregateFunction>(unsupportedSource.MeasureList[0].AggregateFunction);
         unsupportedSource.AverageAggregateFunctionList.Add(new AverageAggregateFunction
         {
             Id = aggregateFunction.Id + ":average-type",

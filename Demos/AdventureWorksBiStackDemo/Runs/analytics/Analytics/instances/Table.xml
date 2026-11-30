@@ -1,65 +1,48 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <MetaAnalytics>
   <TableList>
-    <Table Id="Customer" AnalyticsModelId="AdventureWorksSales">
-      <DataCategory>Customers</DataCategory>
+    <Table Id="Customer" AnalyticsModelId="AdventureWorksSales" DataCategoryId="Customers" TableKindId="Dimension">
       <Description>Conformed individual and store customer dimension.</Description>
-      <Kind>Dimension</Kind>
       <Name>Customer</Name>
     </Table>
-    <Table Id="Date" AnalyticsModelId="AdventureWorksSales">
-      <DataCategory>Time</DataCategory>
+    <Table Id="Date" AnalyticsModelId="AdventureWorksSales" DataCategoryId="Time" TableKindId="Dimension">
       <Description>Conformed calendar date dimension.</Description>
-      <Kind>Dimension</Kind>
       <Name>Date</Name>
     </Table>
-    <Table Id="Geography" AnalyticsModelId="AdventureWorksSales">
-      <DataCategory>Geography</DataCategory>
+    <Table Id="Geography" AnalyticsModelId="AdventureWorksSales" DataCategoryId="Geography" TableKindId="Dimension">
       <Description>Conformed address geography dimension.</Description>
-      <Kind>Dimension</Kind>
       <Name>Geography</Name>
     </Table>
-    <Table Id="OrderStatus" AnalyticsModelId="AdventureWorksSales">
+    <Table Id="OrderStatus" AnalyticsModelId="AdventureWorksSales" TableKindId="Dimension">
       <Description>AdventureWorks sales order status.</Description>
-      <Kind>Dimension</Kind>
       <Name>Order Status</Name>
     </Table>
-    <Table Id="Product" AnalyticsModelId="AdventureWorksSales">
-      <DataCategory>Products</DataCategory>
+    <Table Id="Product" AnalyticsModelId="AdventureWorksSales" DataCategoryId="Products" TableKindId="Dimension">
       <Description>Conformed product, subcategory, and category dimension.</Description>
-      <Kind>Dimension</Kind>
       <Name>Product</Name>
     </Table>
-    <Table Id="SalesChannel" AnalyticsModelId="AdventureWorksSales">
+    <Table Id="SalesChannel" AnalyticsModelId="AdventureWorksSales" TableKindId="Dimension">
       <Description>Online and store sales channels.</Description>
-      <Kind>Dimension</Kind>
       <Name>Sales Channel</Name>
     </Table>
-    <Table Id="SalesLines" AnalyticsModelId="AdventureWorksSales">
+    <Table Id="SalesLines" AnalyticsModelId="AdventureWorksSales" TableKindId="Fact">
       <Description>One row per sales order line.</Description>
-      <Kind>Fact</Kind>
       <Name>Sales Lines</Name>
     </Table>
-    <Table Id="SalesOrders" AnalyticsModelId="AdventureWorksSales">
+    <Table Id="SalesOrders" AnalyticsModelId="AdventureWorksSales" TableKindId="Fact">
       <Description>One row per sales order.</Description>
-      <Kind>Fact</Kind>
       <Name>Sales Orders</Name>
     </Table>
-    <Table Id="Salesperson" AnalyticsModelId="AdventureWorksSales">
-      <DataCategory>People</DataCategory>
+    <Table Id="Salesperson" AnalyticsModelId="AdventureWorksSales" DataCategoryId="People" TableKindId="Dimension">
       <Description>Conformed salesperson dimension.</Description>
-      <Kind>Dimension</Kind>
       <Name>Salesperson</Name>
     </Table>
-    <Table Id="SalespersonQuotas" AnalyticsModelId="AdventureWorksSales">
+    <Table Id="SalespersonQuotas" AnalyticsModelId="AdventureWorksSales" TableKindId="Fact">
       <Description>One row per salesperson and quota period.</Description>
-      <Kind>Fact</Kind>
       <Name>Salesperson Quotas</Name>
     </Table>
-    <Table Id="SalesTerritory" AnalyticsModelId="AdventureWorksSales">
-      <DataCategory>Geography</DataCategory>
+    <Table Id="SalesTerritory" AnalyticsModelId="AdventureWorksSales" DataCategoryId="Geography" TableKindId="Dimension">
       <Description>Conformed sales territory dimension.</Description>
-      <Kind>Dimension</Kind>
       <Name>Sales Territory</Name>
     </Table>
   </TableList>

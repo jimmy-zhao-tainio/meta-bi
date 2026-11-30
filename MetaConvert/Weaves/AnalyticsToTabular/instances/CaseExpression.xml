@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <CaseExpressionList>
+    <CaseExpression Id="CaseExpression:10" PrimaryExpressionId="PrimaryExpression:1779" />
+    <CaseExpression Id="CaseExpression:11" PrimaryExpressionId="PrimaryExpression:1781" />
+    <CaseExpression Id="CaseExpression:12" PrimaryExpressionId="PrimaryExpression:2169" />
+    <CaseExpression Id="CaseExpression:2" PrimaryExpressionId="PrimaryExpression:1702" />
+    <CaseExpression Id="CaseExpression:20" PrimaryExpressionId="PrimaryExpression:3100" />
+    <CaseExpression Id="CaseExpression:21" PrimaryExpressionId="PrimaryExpression:3127" />
+    <CaseExpression Id="CaseExpression:22" PrimaryExpressionId="PrimaryExpression:3137" />
+    <CaseExpression Id="CaseExpression:23" PrimaryExpressionId="PrimaryExpression:3180" />
+    <CaseExpression Id="CaseExpression:24" PrimaryExpressionId="PrimaryExpression:3192" />
+    <CaseExpression Id="CaseExpression:25" PrimaryExpressionId="PrimaryExpression:3220" />
+    <CaseExpression Id="CaseExpression:26" PrimaryExpressionId="PrimaryExpression:3246" />
+    <CaseExpression Id="CaseExpression:27" PrimaryExpressionId="PrimaryExpression:3256" />
+    <CaseExpression Id="CaseExpression:29" PrimaryExpressionId="PrimaryExpression:4658" />
+    <CaseExpression Id="CaseExpression:3" PrimaryExpressionId="PrimaryExpression:1709" />
+    <CaseExpression Id="CaseExpression:32" PrimaryExpressionId="PrimaryExpression:4764" />
+    <CaseExpression Id="CaseExpression:33" PrimaryExpressionId="PrimaryExpression:4768" />
+    <CaseExpression Id="CaseExpression:4" PrimaryExpressionId="PrimaryExpression:1715" />
+    <CaseExpression Id="CaseExpression:5" PrimaryExpressionId="PrimaryExpression:1738" />
+    <CaseExpression Id="CaseExpression:6" PrimaryExpressionId="PrimaryExpression:1740" />
+    <CaseExpression Id="CaseExpression:7" PrimaryExpressionId="PrimaryExpression:1742" />
+    <CaseExpression Id="CaseExpression:8" PrimaryExpressionId="PrimaryExpression:1760" />
+    <CaseExpression Id="CaseExpression:9" PrimaryExpressionId="PrimaryExpression:1771" />
+  </CaseExpressionList>
+</MetaWeave>

@@ -118,17 +118,14 @@
     <ExecutableCommandParameter Id="exec-add-perspective:parameter:param-add-perspective-workspace" ExecutableCommandId="exec-add-perspective" ParameterId="param-add-perspective-workspace" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-cardinality" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-cardinality" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-cross-filter-direction" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-cross-filter-direction" />
-    <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-description" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-description" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-from-attribute" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-from-attribute" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-from-table" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-from-table" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-granularity-attribute" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-granularity-attribute" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-id" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-id" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-intermediate-table" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-intermediate-table" />
-    <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-is-active" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-is-active" />
-    <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-is-required" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-is-required" />
-    <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-name" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-name" />
+    <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-explicit-filter-path" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-explicit-filter-path" />
+    <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-referential-integrity-guarantee" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-referential-integrity-guarantee" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-relationship-kind" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-relationship-kind" />
-    <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-role-name" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-role-name" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-to-attribute" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-to-attribute" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-to-table" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-to-table" />
     <ExecutableCommandParameter Id="exec-add-relationship:parameter:param-add-relationship-workspace" ExecutableCommandId="exec-add-relationship" ParameterId="param-add-relationship-workspace" />

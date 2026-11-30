@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <ScalarSubqueryList>
+    <ScalarSubquery Id="ScalarSubquery:10" PrimaryExpressionId="PrimaryExpression:3067" />
+    <ScalarSubquery Id="ScalarSubquery:11" PrimaryExpressionId="PrimaryExpression:3068" />
+    <ScalarSubquery Id="ScalarSubquery:12" PrimaryExpressionId="PrimaryExpression:4282" />
+    <ScalarSubquery Id="ScalarSubquery:13" PrimaryExpressionId="PrimaryExpression:4317" />
+    <ScalarSubquery Id="ScalarSubquery:14" PrimaryExpressionId="PrimaryExpression:4344" />
+    <ScalarSubquery Id="ScalarSubquery:6" PrimaryExpressionId="PrimaryExpression:2508" />
+    <ScalarSubquery Id="ScalarSubquery:7" PrimaryExpressionId="PrimaryExpression:2535" />
+    <ScalarSubquery Id="ScalarSubquery:8" PrimaryExpressionId="PrimaryExpression:2541" />
+    <ScalarSubquery Id="ScalarSubquery:9" PrimaryExpressionId="PrimaryExpression:3048" />
+  </ScalarSubqueryList>
+</MetaWeave>

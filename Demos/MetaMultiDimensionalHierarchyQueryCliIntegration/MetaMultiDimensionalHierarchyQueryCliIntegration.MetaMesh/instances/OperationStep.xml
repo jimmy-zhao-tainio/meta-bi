@@ -112,7 +112,7 @@
       <WorkingDirectory></WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:deploy-and-query-hierarchy:add-sales-order-date-relationship" OperationId="operation:deploy-and-query-hierarchy" PreviousStepId="operation-step:deploy-and-query-hierarchy:add-sales-amount-column">
-      <Arguments>add-relationship --workspace "{mesh.root}\AnalyticsWorkspace" --id SalesOrderDate --name OrderDate --role-name OrderDate --relationship-kind Regular --cardinality ManyToOne --from-table Sales --from-attribute OrderDateKey --to-table Date --to-attribute DateKey --granularity-attribute DateKey --is-active true</Arguments>
+      <Arguments>add-relationship --workspace "{mesh.root}\AnalyticsWorkspace" --id SalesOrderDate --relationship-kind Regular --cardinality ManyToOne --from-table Sales --from-attribute OrderDateKey --to-table Date --to-attribute DateKey --granularity-attribute DateKey</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-sales-order-date-relationship</Name>
       <WorkingDirectory></WorkingDirectory>

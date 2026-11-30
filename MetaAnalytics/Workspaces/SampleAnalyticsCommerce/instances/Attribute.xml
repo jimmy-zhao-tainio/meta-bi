@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <MetaAnalytics>
   <AttributeList>
     <Attribute Id="table:date:attribute:DateKey" TableId="table:date">
@@ -99,29 +99,26 @@
       <Name>ProductKey</Name>
       <Ordinal>30</Ordinal>
     </Attribute>
-    <Attribute Id="table:sales:attribute:Quantity" TableId="table:sales">
+    <Attribute Id="table:sales:attribute:Quantity" TableId="table:sales" AttributeSummarizationId="Sum">
       <DataTypeId>meta:type:Int32</DataTypeId>
       <IsHidden>true</IsHidden>
       <IsKey>false</IsKey>
       <Name>Quantity</Name>
       <Ordinal>40</Ordinal>
-      <SummarizeBy>Sum</SummarizeBy>
     </Attribute>
-    <Attribute Id="table:sales:attribute:SalesAmount" TableId="table:sales">
+    <Attribute Id="table:sales:attribute:SalesAmount" TableId="table:sales" AttributeSummarizationId="Sum">
       <DataTypeId>meta:type:Decimal</DataTypeId>
       <IsHidden>true</IsHidden>
       <IsKey>false</IsKey>
       <Name>Sales Amount</Name>
       <Ordinal>50</Ordinal>
-      <SummarizeBy>Sum</SummarizeBy>
     </Attribute>
-    <Attribute Id="table:sales:attribute:SalesTarget" TableId="table:sales">
+    <Attribute Id="table:sales:attribute:SalesTarget" TableId="table:sales" AttributeSummarizationId="Sum">
       <DataTypeId>meta:type:Decimal</DataTypeId>
       <IsHidden>true</IsHidden>
       <IsKey>false</IsKey>
       <Name>Sales Target</Name>
       <Ordinal>60</Ordinal>
-      <SummarizeBy>Sum</SummarizeBy>
     </Attribute>
   </AttributeList>
 </MetaAnalytics>

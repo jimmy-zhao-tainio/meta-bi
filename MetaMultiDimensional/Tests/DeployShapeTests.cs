@@ -30,6 +30,49 @@ public sealed class DeployShapeTests
     }
 
     [Fact]
+    public void BuildDatabase_UsesFactSideKeyInDsvAndMeasureGroupForEachDateRole()
+    {
+        var model = CreateModel();
+        var orderUsage = Assert.Single(model.DimensionUsageList);
+        orderUsage.FactKeySourceName = "OrderDateKey";
+        var shipDate = new CubeDimension
+        {
+            Id = "ship-date",
+            Cube = orderUsage.CubeDimension.Cube,
+            Dimension = orderUsage.CubeDimension.Dimension,
+            Name = "Ship Date",
+        };
+        model.CubeDimensions.Add(shipDate);
+        model.DimensionUsages.Add(new()
+        {
+            Id = "ship-date-usage",
+            MeasureGroup = orderUsage.MeasureGroup,
+            CubeDimension = shipDate,
+            GranularityAttribute = orderUsage.GranularityAttribute,
+            FactKeySourceName = "ShipDateKey",
+        });
+
+        var database = BuildDatabase(model, Assert.Single(model.MultiDimensionalDatabaseList), "Commerce");
+        var schema = Assert.Single(database.DataSourceViews.Cast<Amo.DataSourceView>()).Schema;
+        var relationships = schema.Relations.Cast<DataRelation>().ToDictionary(
+            relation => Assert.Single(relation.ChildColumns).ColumnName,
+            relation => Assert.Single(relation.ParentColumns).ColumnName);
+        Assert.Equal(2, relationships.Count);
+        Assert.Equal("DateKey", relationships["OrderDateKey"]);
+        Assert.Equal("DateKey", relationships["ShipDateKey"]);
+
+        var cube = Assert.Single(database.Cubes.Cast<Amo.Cube>());
+        var measureGroup = Assert.Single(cube.MeasureGroups.Cast<Amo.MeasureGroup>());
+        var bindings = measureGroup.Dimensions.Cast<Amo.RegularMeasureGroupDimension>().ToDictionary(
+            dimension => cube.Dimensions[dimension.CubeDimensionID].Name,
+            dimension => Assert.IsType<Amo.ColumnBinding>(Assert.Single(
+                Assert.Single(dimension.Attributes.Cast<Amo.MeasureGroupAttribute>()).KeyColumns.Cast<Amo.DataItem>()).Source).ColumnID);
+        Assert.Equal(2, bindings.Count);
+        Assert.Equal("OrderDateKey", bindings["Date"]);
+        Assert.Equal("ShipDateKey", bindings["Ship Date"]);
+    }
+
+    [Fact]
     public void BuildDatabase_EmitsModeSettings()
     {
         var model = CreateModel();
@@ -122,6 +165,7 @@ public sealed class DeployShapeTests
         var dimension = model.DimensionList.Single();
         var year = AddDimensionAttribute(model, dimension, "CalendarYear", "Calendar Year");
         var month = AddDimensionAttribute(model, dimension, "MonthName", "Month");
+        month.OrderBy = "Key";
         Add(model.AttributeRelationshipList, new AttributeRelationship
         {
             Id = "MonthToYear",
@@ -166,6 +210,7 @@ public sealed class DeployShapeTests
         Assert.Equal(["CalendarYear", "MonthName"], levels.Select(level => level.SourceAttributeID).ToArray());
 
         var targetMonth = targetDimension.Attributes.Cast<Amo.DimensionAttribute>().Single(attribute => attribute.ID == "MonthName");
+        Assert.Equal(Amo.OrderBy.Key, targetMonth.OrderBy);
         var relationship = Assert.Single(targetMonth.AttributeRelationships.Cast<Amo.AttributeRelationship>());
         Assert.Equal("CalendarYear", relationship.AttributeID);
         Assert.Equal(Amo.RelationshipType.Rigid, relationship.RelationshipType);

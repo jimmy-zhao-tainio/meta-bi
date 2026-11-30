@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaAnalytics>
+  <PropagateMissingOperandsList>
+    <PropagateMissingOperands Id="Propagate" MissingOperandPolicyId="Propagate" />
+  </PropagateMissingOperandsList>
+</MetaAnalytics>

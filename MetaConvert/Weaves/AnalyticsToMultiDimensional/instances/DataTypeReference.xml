@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <DataTypeReferenceList>
+    <DataTypeReference Id="DataTypeReference:10" />
+    <DataTypeReference Id="DataTypeReference:11" />
+    <DataTypeReference Id="DataTypeReference:12" />
+    <DataTypeReference Id="DataTypeReference:15" />
+    <DataTypeReference Id="DataTypeReference:16" />
+    <DataTypeReference Id="DataTypeReference:17" />
+    <DataTypeReference Id="DataTypeReference:18" />
+    <DataTypeReference Id="DataTypeReference:19" />
+    <DataTypeReference Id="DataTypeReference:20" />
+    <DataTypeReference Id="DataTypeReference:21" />
+    <DataTypeReference Id="DataTypeReference:22" />
+  </DataTypeReferenceList>
+</MetaWeave>

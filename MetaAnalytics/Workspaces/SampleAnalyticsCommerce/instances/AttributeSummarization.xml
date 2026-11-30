@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaAnalytics>
+  <AttributeSummarizationList>
+    <AttributeSummarization Id="Average">
+      </AttributeSummarization>
+    <AttributeSummarization Id="Count">
+      </AttributeSummarization>
+    <AttributeSummarization Id="Default">
+      </AttributeSummarization>
+    <AttributeSummarization Id="DistinctCount">
+      </AttributeSummarization>
+    <AttributeSummarization Id="Max">
+      </AttributeSummarization>
+    <AttributeSummarization Id="Min">
+      </AttributeSummarization>
+    <AttributeSummarization Id="None">
+      </AttributeSummarization>
+    <AttributeSummarization Id="Sum">
+      </AttributeSummarization>
+  </AttributeSummarizationList>
+</MetaAnalytics>

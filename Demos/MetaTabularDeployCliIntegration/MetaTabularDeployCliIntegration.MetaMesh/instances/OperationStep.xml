@@ -66,7 +66,7 @@
       <WorkingDirectory></WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:deploy-tabular-model:add-relationship" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:add-sales-amount-column">
-      <Arguments>add-relationship --workspace "{mesh.root}\AnalyticsWorkspace" --id SalesOrderDate --name OrderDate --role-name OrderDate --relationship-kind Regular --cardinality ManyToOne --from-table Sales --from-attribute OrderDateKey --to-table Date --to-attribute DateKey --is-active true</Arguments>
+      <Arguments>add-relationship --workspace "{mesh.root}\AnalyticsWorkspace" --id SalesOrderDate --relationship-kind Regular --cardinality ManyToOne --from-table Sales --from-attribute OrderDateKey --to-table Date --to-attribute DateKey</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-relationship</Name>
       <WorkingDirectory></WorkingDirectory>

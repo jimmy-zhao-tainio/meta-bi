@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaAnalytics>
+  <DimensionTableList>
+    <DimensionTable Id="Dimension" TableKindId="Dimension" />
+  </DimensionTableList>
+</MetaAnalytics>

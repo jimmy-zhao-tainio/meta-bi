@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <BooleanNotExpressionList>
+    <BooleanNotExpression Id="BooleanNotExpression:10" BooleanExpressionId="BooleanExpression:569" />
+    <BooleanNotExpression Id="BooleanNotExpression:11" BooleanExpressionId="BooleanExpression:580" />
+    <BooleanNotExpression Id="BooleanNotExpression:12" BooleanExpressionId="BooleanExpression:589" />
+    <BooleanNotExpression Id="BooleanNotExpression:13" BooleanExpressionId="BooleanExpression:599" />
+    <BooleanNotExpression Id="BooleanNotExpression:14" BooleanExpressionId="BooleanExpression:683" />
+    <BooleanNotExpression Id="BooleanNotExpression:15" BooleanExpressionId="BooleanExpression:686" />
+    <BooleanNotExpression Id="BooleanNotExpression:16" BooleanExpressionId="BooleanExpression:690" />
+    <BooleanNotExpression Id="BooleanNotExpression:17" BooleanExpressionId="BooleanExpression:693" />
+    <BooleanNotExpression Id="BooleanNotExpression:18" BooleanExpressionId="BooleanExpression:705" />
+    <BooleanNotExpression Id="BooleanNotExpression:19" BooleanExpressionId="BooleanExpression:873" />
+    <BooleanNotExpression Id="BooleanNotExpression:20" BooleanExpressionId="BooleanExpression:877" />
+    <BooleanNotExpression Id="BooleanNotExpression:21" BooleanExpressionId="BooleanExpression:891" />
+    <BooleanNotExpression Id="BooleanNotExpression:22" BooleanExpressionId="BooleanExpression:940" />
+    <BooleanNotExpression Id="BooleanNotExpression:23" BooleanExpressionId="BooleanExpression:960" />
+    <BooleanNotExpression Id="BooleanNotExpression:6" BooleanExpressionId="BooleanExpression:486" />
+    <BooleanNotExpression Id="BooleanNotExpression:7" BooleanExpressionId="BooleanExpression:489" />
+  </BooleanNotExpressionList>
+</MetaWeave>

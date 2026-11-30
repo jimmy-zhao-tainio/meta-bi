@@ -6,6 +6,7 @@ using MetaTabular;
 namespace MetaConvert.AnalyticsToTabular;
 
 // Frozen imperative oracle retained only to verify sanctioned-weave equivalence.
+// Baseline for the stock fixtures, whose choice IDs match the prior scalar codes.
 internal static class AnalyticsToTabularCSharpReference
 {
     public static MetaTabularModel Convert(MetaAnalyticsModel source)
@@ -44,7 +45,7 @@ internal static class AnalyticsToTabularCSharpReference
                 Id = row.Id,
                 TabularModel = models[row.AnalyticsModel],
                 Name = row.Name,
-                Provider = row.Provider,
+                Provider = row.DataProvider?.Name,
                 ConnectionReference = row.ConnectionReference,
                 Description = row.Description,
             });
@@ -58,7 +59,7 @@ internal static class AnalyticsToTabularCSharpReference
                 Id = row.Id,
                 TabularModel = models[row.AnalyticsModel],
                 Name = row.Name,
-                DataCategory = row.DataCategory,
+                DataCategory = row.DataCategory?.Name,
                 IsHidden = row.IsHidden,
                 Description = row.Description,
             });
@@ -79,8 +80,8 @@ internal static class AnalyticsToTabularCSharpReference
                 IsNullable = row.IsNullable,
                 IsHidden = row.IsHidden,
                 FormatString = row.FormatString,
-                SummarizeBy = row.SummarizeBy,
-                DataCategory = row.DataCategory,
+                SummarizeBy = row.AttributeSummarization?.Id,
+                DataCategory = row.DataCategory?.Name,
                 Description = row.Description,
             });
             columns[row] = converted;
@@ -131,11 +132,11 @@ internal static class AnalyticsToTabularCSharpReference
                 FromColumn = columns[row.FromAttribute],
                 ToTable = tables[row.ToTable],
                 ToColumn = columns[row.ToAttribute],
-                Name = row.Name,
-                Cardinality = row.Cardinality,
-                CrossFilterDirection = row.CrossFilterDirection,
-                IsActive = row.IsActive,
-                IsRequired = row.IsRequired,
+                Name = row.Id,
+                Cardinality = row.RelationshipCardinality.Id,
+                CrossFilterDirection = row.CrossFilterDirection?.Id,
+                IsActive = row.ExplicitFilterPath is null ? "true" : "false",
+                IsRequired = row.ReferentialIntegrityGuarantee is null ? "false" : "true",
             });
         }
 
@@ -180,15 +181,15 @@ internal static class AnalyticsToTabularCSharpReference
                 Id = row.Id,
                 TabularModel = models[row.AnalyticsModel],
                 Name = row.Name,
-                Permission = row.Permission,
+                Permission = row.ModelPermission.Id,
                 Description = row.Description,
             });
             roles[row] = converted;
         }
 
         foreach (var row in source.RoleMemberList) Add(target.TabularRoleMemberList, new TabularRoleMember { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], MemberName = row.MemberName });
-        foreach (var row in source.TablePermissionList) Add(target.TabularTablePermissionList, new TabularTablePermission { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], TabularTable = tables[row.Table], MetadataPermission = row.MetadataPermission });
-        foreach (var row in source.AttributePermissionList) Add(target.TabularColumnPermissionList, new TabularColumnPermission { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], TabularColumn = columns[row.Attribute], MetadataPermission = row.MetadataPermission });
+        foreach (var row in source.TablePermissionList) Add(target.TabularTablePermissionList, new TabularTablePermission { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], TabularTable = tables[row.Table], MetadataPermission = row.MetadataPermission.Id });
+        foreach (var row in source.AttributePermissionList) Add(target.TabularColumnPermissionList, new TabularColumnPermission { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], TabularColumn = columns[row.Attribute], MetadataPermission = row.MetadataPermission.Id });
 
         foreach (var row in source.CultureList)
         {
@@ -216,7 +217,7 @@ internal static class AnalyticsToTabularCSharpReference
         AggregateFunctionIndex aggregateFunctions)
     {
         var functionName = aggregateFunctions.ToDaxFunction(measure);
-        return $"{functionName}({DaxIdentifier(measure.Table.Name)}[{DaxColumnIdentifier(measure.SourceAttribute.Name)}])";
+        return $"{functionName}({DaxIdentifier(measure.Table.Name)}[{DaxColumnIdentifier(measure.SourceAttribute!.Name)}])";
     }
 
     private static string DaxIdentifier(string value)
@@ -275,10 +276,10 @@ internal static class AnalyticsToTabularCSharpReference
         private static void AddIf(
             ICollection<string> matches,
             IReadOnlySet<AggregateFunction> functions,
-            AggregateFunction candidate,
+            AggregateFunction? candidate,
             string targetName)
         {
-            if (functions.Contains(candidate))
+            if (candidate is not null && functions.Contains(candidate))
             {
                 matches.Add(targetName);
             }

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <InPredicateValuesItemList>
+    <InPredicateValuesItem Id="InPredicateValuesItem:14" InPredicateId="InPredicate:5" ScalarExpressionId="ScalarExpression:1747">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:15" InPredicateId="InPredicate:5" ScalarExpressionId="ScalarExpression:1748">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:16" InPredicateId="InPredicate:6" ScalarExpressionId="ScalarExpression:1767">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:17" InPredicateId="InPredicate:6" ScalarExpressionId="ScalarExpression:1768">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:18" InPredicateId="InPredicate:7" ScalarExpressionId="ScalarExpression:1775">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:19" InPredicateId="InPredicate:7" ScalarExpressionId="ScalarExpression:1776">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:20" InPredicateId="InPredicate:8" ScalarExpressionId="ScalarExpression:2105">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:21" InPredicateId="InPredicate:8" ScalarExpressionId="ScalarExpression:2106">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:22" InPredicateId="InPredicate:8" ScalarExpressionId="ScalarExpression:2107">
+      <Ordinal>2</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:23" InPredicateId="InPredicate:9" ScalarExpressionId="ScalarExpression:2109">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:24" InPredicateId="InPredicate:9" ScalarExpressionId="ScalarExpression:2110">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:25" InPredicateId="InPredicate:10" ScalarExpressionId="ScalarExpression:2522">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:26" InPredicateId="InPredicate:10" ScalarExpressionId="ScalarExpression:2523">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:27" InPredicateId="InPredicate:10" ScalarExpressionId="ScalarExpression:2524">
+      <Ordinal>2</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:28" InPredicateId="InPredicate:10" ScalarExpressionId="ScalarExpression:2525">
+      <Ordinal>3</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:29" InPredicateId="InPredicate:10" ScalarExpressionId="ScalarExpression:2526">
+      <Ordinal>4</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:30" InPredicateId="InPredicate:10" ScalarExpressionId="ScalarExpression:2527">
+      <Ordinal>5</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:31" InPredicateId="InPredicate:11" ScalarExpressionId="ScalarExpression:3043">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:32" InPredicateId="InPredicate:11" ScalarExpressionId="ScalarExpression:3044">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:33" InPredicateId="InPredicate:12" ScalarExpressionId="ScalarExpression:3053">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:34" InPredicateId="InPredicate:12" ScalarExpressionId="ScalarExpression:3054">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:35" InPredicateId="InPredicate:13" ScalarExpressionId="ScalarExpression:3057">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:36" InPredicateId="InPredicate:13" ScalarExpressionId="ScalarExpression:3058">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:37" InPredicateId="InPredicate:14" ScalarExpressionId="ScalarExpression:4284">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:38" InPredicateId="InPredicate:14" ScalarExpressionId="ScalarExpression:4285">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:39" InPredicateId="InPredicate:14" ScalarExpressionId="ScalarExpression:4286">
+      <Ordinal>2</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:40" InPredicateId="InPredicate:14" ScalarExpressionId="ScalarExpression:4287">
+      <Ordinal>3</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:41" InPredicateId="InPredicate:14" ScalarExpressionId="ScalarExpression:4288">
+      <Ordinal>4</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:42" InPredicateId="InPredicate:15" ScalarExpressionId="ScalarExpression:4304">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:43" InPredicateId="InPredicate:15" ScalarExpressionId="ScalarExpression:4305">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:44" InPredicateId="InPredicate:16" ScalarExpressionId="ScalarExpression:4357">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:45" InPredicateId="InPredicate:16" ScalarExpressionId="ScalarExpression:4358">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:46" InPredicateId="InPredicate:16" ScalarExpressionId="ScalarExpression:4359">
+      <Ordinal>2</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:47" InPredicateId="InPredicate:16" ScalarExpressionId="ScalarExpression:4360">
+      <Ordinal>3</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:48" InPredicateId="InPredicate:17" ScalarExpressionId="ScalarExpression:4373">
+      <Ordinal>0</Ordinal>
+    </InPredicateValuesItem>
+    <InPredicateValuesItem Id="InPredicateValuesItem:49" InPredicateId="InPredicate:17" ScalarExpressionId="ScalarExpression:4374">
+      <Ordinal>1</Ordinal>
+    </InPredicateValuesItem>
+  </InPredicateValuesItemList>
+</MetaWeave>

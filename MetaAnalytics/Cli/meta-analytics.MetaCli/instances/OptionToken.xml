@@ -349,9 +349,6 @@
     <OptionToken Id="tok-add-relationship-cross-filter-direction" OptionId="opt-add-relationship-cross-filter-direction">
       <Token>--cross-filter-direction</Token>
     </OptionToken>
-    <OptionToken Id="tok-add-relationship-description" OptionId="opt-add-relationship-description">
-      <Token>--description</Token>
-    </OptionToken>
     <OptionToken Id="tok-add-relationship-from-attribute" OptionId="opt-add-relationship-from-attribute">
       <Token>--from-attribute</Token>
     </OptionToken>
@@ -367,20 +364,14 @@
     <OptionToken Id="tok-add-relationship-intermediate-table" OptionId="opt-add-relationship-intermediate-table">
       <Token>--intermediate-table</Token>
     </OptionToken>
-    <OptionToken Id="tok-add-relationship-is-active" OptionId="opt-add-relationship-is-active">
-      <Token>--is-active</Token>
+    <OptionToken Id="tok-add-relationship-explicit-filter-path" OptionId="opt-add-relationship-explicit-filter-path">
+      <Token>--explicit-filter-path</Token>
     </OptionToken>
-    <OptionToken Id="tok-add-relationship-is-required" OptionId="opt-add-relationship-is-required">
-      <Token>--is-required</Token>
-    </OptionToken>
-    <OptionToken Id="tok-add-relationship-name" OptionId="opt-add-relationship-name">
-      <Token>--name</Token>
+    <OptionToken Id="tok-add-relationship-referential-integrity-guarantee" OptionId="opt-add-relationship-referential-integrity-guarantee">
+      <Token>--referential-integrity-guarantee</Token>
     </OptionToken>
     <OptionToken Id="tok-add-relationship-relationship-kind" OptionId="opt-add-relationship-relationship-kind">
       <Token>--relationship-kind</Token>
-    </OptionToken>
-    <OptionToken Id="tok-add-relationship-role-name" OptionId="opt-add-relationship-role-name">
-      <Token>--role-name</Token>
     </OptionToken>
     <OptionToken Id="tok-add-relationship-to-attribute" OptionId="opt-add-relationship-to-attribute">
       <Token>--to-attribute</Token>

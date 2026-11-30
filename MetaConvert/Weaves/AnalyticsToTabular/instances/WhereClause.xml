@@ -1,6 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <WhereClauseList>
-    <WhereClause Id="WhereClause:3" />
+    <WhereClause Id="WhereClause:12" />
+    <WhereClause Id="WhereClause:17" />
+    <WhereClause Id="WhereClause:18" />
+    <WhereClause Id="WhereClause:19" />
+    <WhereClause Id="WhereClause:25" />
+    <WhereClause Id="WhereClause:26" />
+    <WhereClause Id="WhereClause:27" />
+    <WhereClause Id="WhereClause:28" />
+    <WhereClause Id="WhereClause:29" />
+    <WhereClause Id="WhereClause:30" />
+    <WhereClause Id="WhereClause:34" />
+    <WhereClause Id="WhereClause:35" />
+    <WhereClause Id="WhereClause:36" />
+    <WhereClause Id="WhereClause:37" />
+    <WhereClause Id="WhereClause:38" />
+    <WhereClause Id="WhereClause:39" />
+    <WhereClause Id="WhereClause:40" />
+    <WhereClause Id="WhereClause:41" />
+    <WhereClause Id="WhereClause:42" />
+    <WhereClause Id="WhereClause:44" />
+    <WhereClause Id="WhereClause:45" />
+    <WhereClause Id="WhereClause:46" />
+    <WhereClause Id="WhereClause:47" />
+    <WhereClause Id="WhereClause:48" />
+    <WhereClause Id="WhereClause:49" />
+    <WhereClause Id="WhereClause:50" />
+    <WhereClause Id="WhereClause:51" />
+    <WhereClause Id="WhereClause:52" />
+    <WhereClause Id="WhereClause:6" />
+    <WhereClause Id="WhereClause:7" />
   </WhereClauseList>
 </MetaWeave>

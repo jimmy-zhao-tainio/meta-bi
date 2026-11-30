@@ -70,6 +70,7 @@
     <Option Id="opt-add-dimension-attribute-id" ParameterId="param-add-dimension-attribute-id" />
     <Option Id="opt-add-dimension-attribute-is-key" ParameterId="param-add-dimension-attribute-is-key" />
     <Option Id="opt-add-dimension-attribute-name" ParameterId="param-add-dimension-attribute-name" />
+    <Option Id="opt-add-dimension-attribute-order-by" ParameterId="param-add-dimension-attribute-order-by" />
     <Option Id="opt-add-dimension-attribute-ordinal" ParameterId="param-add-dimension-attribute-ordinal" />
     <Option Id="opt-add-dimension-attribute-source-name" ParameterId="param-add-dimension-attribute-source-name" />
     <Option Id="opt-add-dimension-attribute-usage" ParameterId="param-add-dimension-attribute-usage" />
@@ -113,6 +114,7 @@
     <Option Id="opt-add-dimension-translation-workspace" ParameterId="param-add-dimension-translation-workspace" />
     <Option Id="opt-add-dimension-usage-cube-dimension" ParameterId="param-add-dimension-usage-cube-dimension" />
     <Option Id="opt-add-dimension-usage-description" ParameterId="param-add-dimension-usage-description" />
+    <Option Id="opt-add-dimension-usage-fact-key-source-name" ParameterId="param-add-dimension-usage-fact-key-source-name" />
     <Option Id="opt-add-dimension-usage-granularity-attribute" ParameterId="param-add-dimension-usage-granularity-attribute" />
     <Option Id="opt-add-dimension-usage-id" ParameterId="param-add-dimension-usage-id" />
     <Option Id="opt-add-dimension-usage-intermediate-measure-group" ParameterId="param-add-dimension-usage-intermediate-measure-group" />
@@ -165,6 +167,7 @@
     <Option Id="opt-add-measure-id" ParameterId="param-add-measure-id" />
     <Option Id="opt-add-measure-measure-group" ParameterId="param-add-measure-measure-group" />
     <Option Id="opt-add-measure-name" ParameterId="param-add-measure-name" />
+    <Option Id="opt-add-measure-null-processing" ParameterId="param-add-measure-null-processing" />
     <Option Id="opt-add-measure-source-name" ParameterId="param-add-measure-source-name" />
     <Option Id="opt-add-measure-translation-caption" ParameterId="param-add-measure-translation-caption" />
     <Option Id="opt-add-measure-translation-culture" ParameterId="param-add-measure-translation-culture" />
@@ -192,6 +195,7 @@
     <Option Id="opt-add-named-set-display-folder" ParameterId="param-add-named-set-display-folder" />
     <Option Id="opt-add-named-set-expression" ParameterId="param-add-named-set-expression" />
     <Option Id="opt-add-named-set-id" ParameterId="param-add-named-set-id" />
+    <Option Id="opt-add-named-set-is-dynamic" ParameterId="param-add-named-set-is-dynamic" />
     <Option Id="opt-add-named-set-name" ParameterId="param-add-named-set-name" />
     <Option Id="opt-add-named-set-translation-caption" ParameterId="param-add-named-set-translation-caption" />
     <Option Id="opt-add-named-set-translation-culture" ParameterId="param-add-named-set-translation-culture" />

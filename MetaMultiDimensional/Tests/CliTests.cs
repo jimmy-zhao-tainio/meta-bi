@@ -96,19 +96,21 @@ public sealed class CliTests
             Assert.Equal(0, RunCli($"add-multi-dimensional-database --workspace \"{path}\" --id CommerceDb --name Commerce").ExitCode);
             Assert.Equal(0, RunCli($"add-cube --workspace \"{path}\" --id CommerceCube --multi-dimensional-database CommerceDb --name Commerce").ExitCode);
             Assert.Equal(0, RunCli($"add-dimension --workspace \"{path}\" --id Date --multi-dimensional-database CommerceDb --name Date").ExitCode);
-            Assert.Equal(0, RunCli($"add-dimension-attribute --workspace \"{path}\" --id DateKey --dimension Date --name DateKey --data-type-id meta:type:Int32 --is-key true").ExitCode);
+            Assert.Equal(0, RunCli($"add-dimension-attribute --workspace \"{path}\" --id DateKey --dimension Date --name DateKey --data-type-id meta:type:Int32 --is-key true --order-by Key").ExitCode);
             Assert.Equal(0, RunCli($"add-cube-dimension --workspace \"{path}\" --id DateCubeDimension --cube CommerceCube --dimension Date --name Date").ExitCode);
             Assert.Equal(0, RunCli($"add-measure-group --workspace \"{path}\" --id SalesMeasureGroup --cube CommerceCube --name Sales").ExitCode);
-            Assert.Equal(0, RunCli($"add-measure --workspace \"{path}\" --id SalesAmount --measure-group SalesMeasureGroup --name \"Sales Amount\" --data-type-id meta:type:Decimal --aggregate-function Sum").ExitCode);
-            Assert.Equal(0, RunCli($"add-dimension-usage --workspace \"{path}\" --id SalesDateUsage --measure-group SalesMeasureGroup --cube-dimension DateCubeDimension --usage-kind Regular --role-name OrderDate").ExitCode);
-            Assert.Equal(0, RunCli($"add-named-set --workspace \"{path}\" --id TopDates --cube CommerceCube --name TopDates --expression \"TOPCOUNT([Date].[DateKey].MEMBERS, 10)\"").ExitCode);
+            Assert.Equal(0, RunCli($"add-measure --workspace \"{path}\" --id SalesAmount --measure-group SalesMeasureGroup --name \"Sales Amount\" --data-type-id meta:type:Decimal --aggregate-function Sum --null-processing Preserve").ExitCode);
+            Assert.Equal(0, RunCli($"add-dimension-usage --workspace \"{path}\" --id SalesDateUsage --measure-group SalesMeasureGroup --cube-dimension DateCubeDimension --usage-kind Regular --role-name OrderDate --fact-key-source-name SalesDateKey").ExitCode);
+            Assert.Equal(0, RunCli($"add-named-set --workspace \"{path}\" --id TopDates --cube CommerceCube --name TopDates --expression \"TOPCOUNT([Date].[DateKey].MEMBERS, 10)\" --is-dynamic true").ExitCode);
 
             var model = Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Load<MetaMultiDimensionalModel>(path, new global::MetaMultiDimensional.MetaMultiDimensionalWorkspaceBinding(), searchUpward: false);
             Assert.Single(model.CubeList);
             Assert.Single(model.DimensionList);
+            Assert.Equal("Key", Assert.Single(model.DimensionAttributeList).OrderBy);
             Assert.Single(model.MeasureGroupList);
-            Assert.Single(model.DimensionUsageList);
-            Assert.Single(model.NamedSetList);
+            Assert.Equal("SalesDateKey", Assert.Single(model.DimensionUsageList).FactKeySourceName);
+            Assert.Equal("true", Assert.Single(model.NamedSetList).IsDynamic);
+            Assert.Equal("Preserve", Assert.Single(model.MeasureList).NullProcessing);
             Assert.Equal("Molap", model.CubeList.Single().StorageMode);
             Assert.Equal("Regular", model.CubeList.Single().ProcessingMode);
             Assert.Equal("Molap", model.DimensionList.Single().StorageMode);

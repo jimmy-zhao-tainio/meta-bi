@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaAnalytics>
+  <HierarchyKindList>
+    <HierarchyKind Id="Natural">
+      </HierarchyKind>
+    <HierarchyKind Id="Unnatural">
+      </HierarchyKind>
+    <HierarchyKind Id="Unknown" />
+  </HierarchyKindList>
+</MetaAnalytics>

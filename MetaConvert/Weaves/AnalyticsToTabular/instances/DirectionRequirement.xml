@@ -1,9 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <DirectionRequirementList>
-    <DirectionRequirement Id="forward/MeasureAggregateFunction" DirectionId="forward" SelectStatementId="SelectStatement:28">
+    <DirectionRequirement Id="forward/AnalyticsTypeVariant" DirectionId="forward" SelectStatementId="SelectStatement:88">
+      <Code>AnalyticsTypeVariantInvalid</Code>
+      <Message>Each analytics behavior type must have exactly one concrete variant.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/CalculatedMeasureDefinition" DirectionId="forward" SelectStatementId="SelectStatement:34">
+      <Code>CalculatedMeasureDefinitionInvalid</Code>
+      <Message>A calculated measure must have one definition and no physical aggregate definition.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/CalendarMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:120">
+      <Code>CalendarMeasureBindingInvalid</Code>
+      <Message>Calendar measures require a source sum, an active regular relationship to a calendar day key, valid windows, and a declared result.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/CalendarWindowShape" DirectionId="forward" SelectStatementId="SelectStatement:47">
+      <Code>CalendarWindowShapeInvalid</Code>
+      <Message>Each calendar window must have exactly one date selection.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/ConditionalMeasurePredicate" DirectionId="forward" SelectStatementId="SelectStatement:75">
+      <Code>ConditionalMeasurePredicateInvalid</Code>
+      <Message>A conditional measure must select exactly one comparison or compound condition.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/KeyedMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:121">
+      <Code>KeyedMeasureBindingInvalid</Code>
+      <Message>Keyed evaluation requires a source-backed measure and an active regular single-direction many-to-one relationship to a dimension key. Its calculated measures belong to the source fact table.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/MeasureAggregateFunction" DirectionId="forward" SelectStatementId="SelectStatement:33">
       <Code>MeasureAggregateFunctionInvalid</Code>
       <Message>Measure must reference exactly one concrete aggregate-function entity.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/MeasureArithmetic" DirectionId="forward" SelectStatementId="SelectStatement:59">
+      <Code>MeasureArithmeticInvalid</Code>
+      <Message>Arithmetic requires Add, Subtract or Multiply and a missing-operand policy of Propagate or TreatAsZero.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/MeasureComparison" DirectionId="forward" SelectStatementId="SelectStatement:68">
+      <Code>MeasureComparisonInvalid</Code>
+      <Message>A comparison needs a supported numeric operator and two defined measures in the same analytics model.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/MeasureCompositionBinding" DirectionId="forward" SelectStatementId="SelectStatement:66">
+      <Code>MeasureCompositionBindingInvalid</Code>
+      <Message>Both operands must have a measure definition in the same analytics model as the result.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/MeasureCondition" DirectionId="forward" SelectStatementId="SelectStatement:76">
+      <Code>MeasureConditionInvalid</Code>
+      <Message>A compound condition requires All or Any and at least one clause.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/MeasureConditionComparison" DirectionId="forward" SelectStatementId="SelectStatement:77">
+      <Code>MeasureConditionComparisonInvalid</Code>
+      <Message>Negated must be true or false.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/MeasureConditionPresence" DirectionId="forward" SelectStatementId="SelectStatement:78">
+      <Code>MeasureConditionPresenceInvalid</Code>
+      <Message>Presence requires Present or Missing and a defined measure.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/MeasureConstant" DirectionId="forward" SelectStatementId="SelectStatement:67">
+      <Code>MeasureConstantInvalid</Code>
+      <Message>IntegerValue must be a signed 32-bit integer.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/MeasureDependencyCycle" DirectionId="forward" SelectStatementId="SelectStatement:58">
+      <Code>MeasureDependencyCycle</Code>
+      <Message>A measure must not depend on itself directly or through other calculated measures.</Message>
     </DirectionRequirement>
   </DirectionRequirementList>
 </MetaWeave>

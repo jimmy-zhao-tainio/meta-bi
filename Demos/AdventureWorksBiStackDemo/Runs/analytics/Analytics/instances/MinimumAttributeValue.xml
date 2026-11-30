@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaAnalytics>
+  <MinimumAttributeValueList>
+    <MinimumAttributeValue Id="Min" AttributeSummarizationId="Min" />
+  </MinimumAttributeValueList>
+</MetaAnalytics>

@@ -1,24 +1,16 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <MetaAnalytics>
   <TableList>
-    <Table Id="table:date" AnalyticsModelId="model:commerce">
-      <DataCategory>Time</DataCategory>
-      <Kind>Dimension</Kind>
+    <Table Id="table:date" AnalyticsModelId="model:commerce" DataCategoryId="Time" TableKindId="Dimension">
       <Name>Date</Name>
     </Table>
-    <Table Id="table:customer" AnalyticsModelId="model:commerce">
-      <DataCategory>Customers</DataCategory>
-      <Kind>Dimension</Kind>
+    <Table Id="table:customer" AnalyticsModelId="model:commerce" DataCategoryId="Customers" TableKindId="Dimension">
       <Name>Customer</Name>
     </Table>
-    <Table Id="table:product" AnalyticsModelId="model:commerce">
-      <DataCategory>Products</DataCategory>
-      <Kind>Dimension</Kind>
+    <Table Id="table:product" AnalyticsModelId="model:commerce" DataCategoryId="Products" TableKindId="Dimension">
       <Name>Product</Name>
     </Table>
-    <Table Id="table:sales" AnalyticsModelId="model:commerce">
-      <DataCategory>Quantitative</DataCategory>
-      <Kind>Fact</Kind>
+    <Table Id="table:sales" AnalyticsModelId="model:commerce" DataCategoryId="Quantitative" TableKindId="Fact">
       <Name>Sales</Name>
     </Table>
   </TableList>

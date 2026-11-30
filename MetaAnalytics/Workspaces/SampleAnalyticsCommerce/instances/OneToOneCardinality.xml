@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaAnalytics>
+  <OneToOneCardinalityList>
+    <OneToOneCardinality Id="OneToOne" RelationshipCardinalityId="OneToOne" />
+  </OneToOneCardinalityList>
+</MetaAnalytics>

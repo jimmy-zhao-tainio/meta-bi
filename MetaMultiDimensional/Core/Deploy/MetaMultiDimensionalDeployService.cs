@@ -222,12 +222,12 @@ public sealed class MetaMultiDimensionalDeployService
 
             foreach (var usage in source.DimensionUsageList.Where(usage => ReferenceEquals(usage.MeasureGroup, measureGroup)))
             {
-                if (usage.GranularityAttribute != null)
+                if (usage.GranularityAttribute is { } attribute)
                 {
                     EnsureColumn(
                         table,
-                        SourceName(usage.GranularityAttribute.SourceName, usage.GranularityAttribute.Name, usage.GranularityAttribute.Id),
-                        MapClrDataType(catalog, usage.GranularityAttribute.DataTypeId));
+                        FactKeyColumnName(usage, attribute),
+                        MapClrDataType(catalog, attribute.DataTypeId));
                 }
             }
         }
@@ -265,7 +265,7 @@ public sealed class MetaMultiDimensionalDeployService
 
                 var keyColumnName = SourceName(attribute.SourceName, attribute.Name, attribute.Id);
                 var dimensionColumn = dimensionTable.Columns[keyColumnName];
-                var factColumn = factTable.Columns[keyColumnName];
+                var factColumn = factTable.Columns[FactKeyColumnName(usage, attribute)];
                 if (dimensionColumn == null || factColumn == null)
                 {
                     continue;
@@ -285,6 +285,11 @@ public sealed class MetaMultiDimensionalDeployService
             }
         }
     }
+
+    private static string FactKeyColumnName(DimensionUsage usage, DimensionAttribute attribute) =>
+        string.IsNullOrWhiteSpace(usage.FactKeySourceName)
+            ? SourceName(attribute.SourceName, attribute.Name, attribute.Id)
+            : usage.FactKeySourceName.Trim();
 
     private static Amo.DataSourceView? ResolveDefaultDataSourceView(
         MetaMultiDimensionalModel source,
@@ -373,6 +378,16 @@ public sealed class MetaMultiDimensionalDeployService
                         AttributeHierarchyEnabled = ParseNullableBool(attribute.AttributeHierarchyEnabled) ?? true,
                         AttributeHierarchyVisible = ParseNullableBool(attribute.AttributeHierarchyVisible) ?? true,
                     };
+                    if (!string.IsNullOrWhiteSpace(attribute.OrderBy))
+                    {
+                        var orderBy = ParseEnum<Amo.OrderBy>(attribute.OrderBy, "DimensionAttribute.OrderBy");
+                        if (orderBy is not (Amo.OrderBy.Key or Amo.OrderBy.Name))
+                        {
+                            throw new InvalidOperationException(
+                                $"DimensionAttribute '{attribute.Id}' must order members by Key or Name.");
+                        }
+                        targetAttribute.OrderBy = orderBy;
+                    }
                     targetAttribute.KeyColumns.Add(CreateDataItem(catalog, sourceTableName, sourceColumnName, attribute.DataTypeId));
                     targetAttribute.NameColumn = new Amo.DataItem(sourceTableName, AttributeNameColumnName(catalog, sourceColumnName, attribute.DataTypeId), Amo.DataType.String);
                     dimension.Attributes.Add(targetAttribute);
@@ -561,6 +576,15 @@ public sealed class MetaMultiDimensionalDeployService
                     cube.DefaultMeasure = $"[Measures].[{EscapeMdxIdentifier(measure.Name)}]";
                 }
 
+                var sourceData = CreateDataItem(catalog,
+                    SourceName(row.SourceName, row.Name, row.Id),
+                    SourceName(measure.SourceName, measure.Name, measure.Id),
+                    MapMeasureSourceDataType(catalog, measure.DataTypeId));
+                if (!string.IsNullOrWhiteSpace(measure.NullProcessing))
+                {
+                    sourceData.NullProcessing = ParseEnum<Amo.NullProcessing>(measure.NullProcessing, "Measure.NullProcessing");
+                }
+
                 var targetMeasure = new Amo.Measure
                 {
                     ID = StableId(measure.Id),
@@ -568,10 +592,7 @@ public sealed class MetaMultiDimensionalDeployService
                     Description = measure.Description,
                     AggregateFunction = MapAggregationFunction(measure.AggregateFunction),
                     DataType = MapMeasureDataType(catalog, measure.DataTypeId),
-                    Source = CreateDataItem(catalog,
-                        SourceName(row.SourceName, row.Name, row.Id),
-                        SourceName(measure.SourceName, measure.Name, measure.Id),
-                        MapMeasureSourceDataType(catalog, measure.DataTypeId)),
+                    Source = sourceData,
                     FormatString = measure.FormatString,
                     DisplayFolder = measure.DisplayFolder,
                     Visible = true,
@@ -583,14 +604,14 @@ public sealed class MetaMultiDimensionalDeployService
             foreach (var usage in source.DimensionUsageList.Where(usage => ReferenceEquals(usage.MeasureGroup, row)))
             {
                 var measureGroupDimension = new Amo.RegularMeasureGroupDimension(StableId(usage.CubeDimension.Id));
-                if (usage.GranularityAttribute != null)
+                if (usage.GranularityAttribute is { } granularity)
                 {
-                    var attribute = measureGroupDimension.Attributes.Add(StableId(usage.GranularityAttribute.Id));
+                    var attribute = measureGroupDimension.Attributes.Add(StableId(granularity.Id));
                     attribute.Type = Amo.MeasureGroupAttributeType.Granularity;
                     attribute.KeyColumns.Add(CreateDataItem(catalog,
                         SourceName(row.SourceName, row.Name, row.Id),
-                        SourceName(usage.GranularityAttribute.SourceName, usage.GranularityAttribute.Name, usage.GranularityAttribute.Id),
-                        usage.GranularityAttribute.DataTypeId));
+                        FactKeyColumnName(usage, granularity),
+                        granularity.DataTypeId));
                 }
 
                 measureGroup.Dimensions.Add(measureGroupDimension);
@@ -702,7 +723,9 @@ public sealed class MetaMultiDimensionalDeployService
             {
                 "CALCULATE;",
             };
-            commands.AddRange(cubeNamedSets.Select(row => $"CREATE SET CURRENTCUBE.[{EscapeMdxIdentifier(row.Name)}] AS {row.Expression};"));
+            commands.AddRange(cubeNamedSets.Select(row => ParseBool(row.IsDynamic)
+                ? $"CREATE DYNAMIC SET CURRENTCUBE.[{EscapeMdxIdentifier(row.Name)}] AS {row.Expression};"
+                : $"CREATE SET CURRENTCUBE.[{EscapeMdxIdentifier(row.Name)}] AS {row.Expression};"));
             commands.AddRange(cubeCalculations.Select(row => row.Expression.EndsWith(";", StringComparison.Ordinal) ? row.Expression : row.Expression + ";"));
 
             var script = new Amo.MdxScript

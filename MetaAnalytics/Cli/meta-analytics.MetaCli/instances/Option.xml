@@ -118,17 +118,14 @@
     <Option Id="opt-add-perspective-workspace" ParameterId="param-add-perspective-workspace" />
     <Option Id="opt-add-relationship-cardinality" ParameterId="param-add-relationship-cardinality" />
     <Option Id="opt-add-relationship-cross-filter-direction" ParameterId="param-add-relationship-cross-filter-direction" />
-    <Option Id="opt-add-relationship-description" ParameterId="param-add-relationship-description" />
     <Option Id="opt-add-relationship-from-attribute" ParameterId="param-add-relationship-from-attribute" />
     <Option Id="opt-add-relationship-from-table" ParameterId="param-add-relationship-from-table" />
     <Option Id="opt-add-relationship-granularity-attribute" ParameterId="param-add-relationship-granularity-attribute" />
     <Option Id="opt-add-relationship-id" ParameterId="param-add-relationship-id" />
     <Option Id="opt-add-relationship-intermediate-table" ParameterId="param-add-relationship-intermediate-table" />
-    <Option Id="opt-add-relationship-is-active" ParameterId="param-add-relationship-is-active" />
-    <Option Id="opt-add-relationship-is-required" ParameterId="param-add-relationship-is-required" />
-    <Option Id="opt-add-relationship-name" ParameterId="param-add-relationship-name" />
+    <Option Id="opt-add-relationship-explicit-filter-path" ParameterId="param-add-relationship-explicit-filter-path" />
+    <Option Id="opt-add-relationship-referential-integrity-guarantee" ParameterId="param-add-relationship-referential-integrity-guarantee" />
     <Option Id="opt-add-relationship-relationship-kind" ParameterId="param-add-relationship-relationship-kind" />
-    <Option Id="opt-add-relationship-role-name" ParameterId="param-add-relationship-role-name" />
     <Option Id="opt-add-relationship-to-attribute" ParameterId="param-add-relationship-to-attribute" />
     <Option Id="opt-add-relationship-to-table" ParameterId="param-add-relationship-to-table" />
     <Option Id="opt-add-relationship-workspace" ParameterId="param-add-relationship-workspace" />

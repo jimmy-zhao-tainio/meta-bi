@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaWeave>
+  <InPredicateList>
+    <InPredicate Id="InPredicate:10" BooleanExpressionId="BooleanExpression:578" />
+    <InPredicate Id="InPredicate:11" BooleanExpressionId="BooleanExpression:681" />
+    <InPredicate Id="InPredicate:12" BooleanExpressionId="BooleanExpression:688" />
+    <InPredicate Id="InPredicate:13" BooleanExpressionId="BooleanExpression:691" />
+    <InPredicate Id="InPredicate:14" BooleanExpressionId="BooleanExpression:875" />
+    <InPredicate Id="InPredicate:15" BooleanExpressionId="BooleanExpression:889" />
+    <InPredicate Id="InPredicate:16" BooleanExpressionId="BooleanExpression:938" />
+    <InPredicate Id="InPredicate:17" BooleanExpressionId="BooleanExpression:958" />
+    <InPredicate Id="InPredicate:5" BooleanExpressionId="BooleanExpression:450" />
+    <InPredicate Id="InPredicate:6" BooleanExpressionId="BooleanExpression:452" />
+    <InPredicate Id="InPredicate:7" BooleanExpressionId="BooleanExpression:453" />
+    <InPredicate Id="InPredicate:8" BooleanExpressionId="BooleanExpression:484" />
+    <InPredicate Id="InPredicate:9" BooleanExpressionId="BooleanExpression:487" />
+  </InPredicateList>
+</MetaWeave>

@@ -114,6 +114,7 @@ public sealed partial class DimensionAttribute
     public string? Description { get; set; }
     public string? IsKey { get; set; }
     public string Name { get; set; } = null!;
+    public string? OrderBy { get; set; }
     public string Ordinal { get; set; } = null!;
     public string? SourceName { get; set; }
     public string? Usage { get; set; }
@@ -164,6 +165,7 @@ public sealed partial class DimensionUsage
 {
     public string Id { get; set; } = null!;
     public string? Description { get; set; }
+    public string? FactKeySourceName { get; set; }
     public string? IsRequired { get; set; }
     public string? RoleName { get; set; }
     public string UsageKind { get; set; } = null!;
@@ -218,6 +220,7 @@ public sealed partial class Measure
     public string? DisplayFolder { get; set; }
     public string? FormatString { get; set; }
     public string Name { get; set; } = null!;
+    public string? NullProcessing { get; set; }
     public string? SourceName { get; set; }
     public MeasureGroup MeasureGroup { get; set; } = null!;
 }
@@ -268,6 +271,7 @@ public sealed partial class NamedSet
     public string? Description { get; set; }
     public string? DisplayFolder { get; set; }
     public string Expression { get; set; } = null!;
+    public string? IsDynamic { get; set; }
     public string Name { get; set; } = null!;
     public Cube Cube { get; set; } = null!;
 }

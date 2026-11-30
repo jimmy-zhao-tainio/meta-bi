@@ -1,8 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <WhenClauseList>
-    <WhenClause Id="WhenClause:1" />
-    <WhenClause Id="WhenClause:2" />
+    <WhenClause Id="WhenClause:19" />
+    <WhenClause Id="WhenClause:20" />
+    <WhenClause Id="WhenClause:21" />
+    <WhenClause Id="WhenClause:22" />
+    <WhenClause Id="WhenClause:23" />
+    <WhenClause Id="WhenClause:24" />
+    <WhenClause Id="WhenClause:25" />
+    <WhenClause Id="WhenClause:26" />
     <WhenClause Id="WhenClause:3" />
+    <WhenClause Id="WhenClause:4" />
+    <WhenClause Id="WhenClause:47" />
+    <WhenClause Id="WhenClause:5" />
+    <WhenClause Id="WhenClause:55" />
+    <WhenClause Id="WhenClause:56" />
+    <WhenClause Id="WhenClause:57" />
+    <WhenClause Id="WhenClause:58" />
+    <WhenClause Id="WhenClause:59" />
+    <WhenClause Id="WhenClause:60" />
+    <WhenClause Id="WhenClause:61" />
+    <WhenClause Id="WhenClause:62" />
+    <WhenClause Id="WhenClause:63" />
+    <WhenClause Id="WhenClause:64" />
+    <WhenClause Id="WhenClause:65" />
+    <WhenClause Id="WhenClause:66" />
+    <WhenClause Id="WhenClause:73" />
+    <WhenClause Id="WhenClause:74" />
+    <WhenClause Id="WhenClause:75" />
+    <WhenClause Id="WhenClause:76" />
+    <WhenClause Id="WhenClause:77" />
+    <WhenClause Id="WhenClause:78" />
+    <WhenClause Id="WhenClause:80" />
   </WhenClauseList>
 </MetaWeave>

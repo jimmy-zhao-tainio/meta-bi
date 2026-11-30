@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaAnalytics>
+  <RigidAttributeRelationshipList>
+    <RigidAttributeRelationship Id="Rigid" AttributeRelationshipTypeId="Rigid" />
+  </RigidAttributeRelationshipList>
+</MetaAnalytics>

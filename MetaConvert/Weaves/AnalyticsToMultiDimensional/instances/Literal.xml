@@ -4,14 +4,758 @@
     <Literal Id="Literal:1" ValueExpressionId="ValueExpression:1">
       <Value>TablePermission</Value>
     </Literal>
-    <Literal Id="Literal:10" ValueExpressionId="ValueExpression:10">
-      <Value>true</Value>
+    <Literal Id="Literal:1000" ValueExpressionId="ValueExpression:1000">
+      <Value>All</Value>
     </Literal>
-    <Literal Id="Literal:11" ValueExpressionId="ValueExpression:11">
+    <Literal Id="Literal:1001" ValueExpressionId="ValueExpression:1001">
+      <Value>ConditionCombination</Value>
+    </Literal>
+    <Literal Id="Literal:1002" ValueExpressionId="ValueExpression:1002">
+      <Value>Any</Value>
+    </Literal>
+    <Literal Id="Literal:1003" ValueExpressionId="ValueExpression:1003">
+      <Value>PresenceExpectation</Value>
+    </Literal>
+    <Literal Id="Literal:1004" ValueExpressionId="ValueExpression:1004">
+      <Value>Present</Value>
+    </Literal>
+    <Literal Id="Literal:1005" ValueExpressionId="ValueExpression:1005">
+      <Value>PresenceExpectation</Value>
+    </Literal>
+    <Literal Id="Literal:1006" ValueExpressionId="ValueExpression:1006">
+      <Value>Missing</Value>
+    </Literal>
+    <Literal Id="Literal:1007" ValueExpressionId="ValueExpression:1007">
+      <Value>AttributeKind</Value>
+    </Literal>
+    <Literal Id="Literal:1008" ValueExpressionId="ValueExpression:1008">
+      <Value>Key</Value>
+    </Literal>
+    <Literal Id="Literal:1009" ValueExpressionId="ValueExpression:1009">
+      <Value>AttributeKind</Value>
+    </Literal>
+    <Literal Id="Literal:1010" ValueExpressionId="ValueExpression:1010">
+      <Value>Parent</Value>
+    </Literal>
+    <Literal Id="Literal:1011" ValueExpressionId="ValueExpression:1011">
+      <Value>AttributeKind</Value>
+    </Literal>
+    <Literal Id="Literal:1012" ValueExpressionId="ValueExpression:1012">
+      <Value>Regular</Value>
+    </Literal>
+    <Literal Id="Literal:1013" ValueExpressionId="ValueExpression:1013">
+      <Value>AttributeRelationshipType</Value>
+    </Literal>
+    <Literal Id="Literal:1014" ValueExpressionId="ValueExpression:1014">
+      <Value>Flexible</Value>
+    </Literal>
+    <Literal Id="Literal:1015" ValueExpressionId="ValueExpression:1015">
+      <Value>AttributeRelationshipType</Value>
+    </Literal>
+    <Literal Id="Literal:1016" ValueExpressionId="ValueExpression:1016">
+      <Value>Rigid</Value>
+    </Literal>
+    <Literal Id="Literal:1017" ValueExpressionId="ValueExpression:1017">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1018" ValueExpressionId="ValueExpression:1018">
+      <Value>Average</Value>
+    </Literal>
+    <Literal Id="Literal:1019" ValueExpressionId="ValueExpression:1019">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1020" ValueExpressionId="ValueExpression:1020">
+      <Value>Count</Value>
+    </Literal>
+    <Literal Id="Literal:1021" ValueExpressionId="ValueExpression:1021">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1022" ValueExpressionId="ValueExpression:1022">
+      <Value>Default</Value>
+    </Literal>
+    <Literal Id="Literal:1023" ValueExpressionId="ValueExpression:1023">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1024" ValueExpressionId="ValueExpression:1024">
+      <Value>DistinctCount</Value>
+    </Literal>
+    <Literal Id="Literal:1025" ValueExpressionId="ValueExpression:1025">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1026" ValueExpressionId="ValueExpression:1026">
+      <Value>Max</Value>
+    </Literal>
+    <Literal Id="Literal:1027" ValueExpressionId="ValueExpression:1027">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1028" ValueExpressionId="ValueExpression:1028">
+      <Value>Min</Value>
+    </Literal>
+    <Literal Id="Literal:1029" ValueExpressionId="ValueExpression:1029">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1030" ValueExpressionId="ValueExpression:1030">
+      <Value>None</Value>
+    </Literal>
+    <Literal Id="Literal:1031" ValueExpressionId="ValueExpression:1031">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1032" ValueExpressionId="ValueExpression:1032">
+      <Value>Sum</Value>
+    </Literal>
+    <Literal Id="Literal:1033" ValueExpressionId="ValueExpression:1033">
+      <Value>CrossFilterDirection</Value>
+    </Literal>
+    <Literal Id="Literal:1034" ValueExpressionId="ValueExpression:1034">
+      <Value>Automatic</Value>
+    </Literal>
+    <Literal Id="Literal:1035" ValueExpressionId="ValueExpression:1035">
+      <Value>CrossFilterDirection</Value>
+    </Literal>
+    <Literal Id="Literal:1036" ValueExpressionId="ValueExpression:1036">
+      <Value>Both</Value>
+    </Literal>
+    <Literal Id="Literal:1037" ValueExpressionId="ValueExpression:1037">
+      <Value>CrossFilterDirection</Value>
+    </Literal>
+    <Literal Id="Literal:1038" ValueExpressionId="ValueExpression:1038">
+      <Value>Single</Value>
+    </Literal>
+    <Literal Id="Literal:1039" ValueExpressionId="ValueExpression:1039">
+      <Value>DataSourceKind</Value>
+    </Literal>
+    <Literal Id="Literal:1040" ValueExpressionId="ValueExpression:1040">
+      <Value>Relational</Value>
+    </Literal>
+    <Literal Id="Literal:1041" ValueExpressionId="ValueExpression:1041">
+      <Value>HierarchyKind</Value>
+    </Literal>
+    <Literal Id="Literal:1042" ValueExpressionId="ValueExpression:1042">
+      <Value>Natural</Value>
+    </Literal>
+    <Literal Id="Literal:1043" ValueExpressionId="ValueExpression:1043">
+      <Value>HierarchyKind</Value>
+    </Literal>
+    <Literal Id="Literal:1044" ValueExpressionId="ValueExpression:1044">
+      <Value>Unnatural</Value>
+    </Literal>
+    <Literal Id="Literal:1045" ValueExpressionId="ValueExpression:1045">
+      <Value>HierarchyKind</Value>
+    </Literal>
+    <Literal Id="Literal:1046" ValueExpressionId="ValueExpression:1046">
+      <Value>Unknown</Value>
+    </Literal>
+    <Literal Id="Literal:1047" ValueExpressionId="ValueExpression:1047">
+      <Value>MetadataPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1048" ValueExpressionId="ValueExpression:1048">
+      <Value>Default</Value>
+    </Literal>
+    <Literal Id="Literal:1049" ValueExpressionId="ValueExpression:1049">
+      <Value>MetadataPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1050" ValueExpressionId="ValueExpression:1050">
+      <Value>None</Value>
+    </Literal>
+    <Literal Id="Literal:1051" ValueExpressionId="ValueExpression:1051">
+      <Value>MetadataPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1052" ValueExpressionId="ValueExpression:1052">
+      <Value>Read</Value>
+    </Literal>
+    <Literal Id="Literal:1053" ValueExpressionId="ValueExpression:1053">
+      <Value>ModelPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1054" ValueExpressionId="ValueExpression:1054">
+      <Value>Admin</Value>
+    </Literal>
+    <Literal Id="Literal:1055" ValueExpressionId="ValueExpression:1055">
+      <Value>ModelPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1056" ValueExpressionId="ValueExpression:1056">
+      <Value>Allowed</Value>
+    </Literal>
+    <Literal Id="Literal:1057" ValueExpressionId="ValueExpression:1057">
+      <Value>ModelPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1058" ValueExpressionId="ValueExpression:1058">
+      <Value>None</Value>
+    </Literal>
+    <Literal Id="Literal:1059" ValueExpressionId="ValueExpression:1059">
+      <Value>ModelPermission</Value>
+    </Literal>
+    <Literal Id="Literal:106" ValueExpressionId="ValueExpression:106">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:1060" ValueExpressionId="ValueExpression:1060">
+      <Value>Read</Value>
+    </Literal>
+    <Literal Id="Literal:1061" ValueExpressionId="ValueExpression:1061">
+      <Value>ModelPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1062" ValueExpressionId="ValueExpression:1062">
+      <Value>ReadRefresh</Value>
+    </Literal>
+    <Literal Id="Literal:1063" ValueExpressionId="ValueExpression:1063">
+      <Value>ModelPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1064" ValueExpressionId="ValueExpression:1064">
+      <Value>Refresh</Value>
+    </Literal>
+    <Literal Id="Literal:1065" ValueExpressionId="ValueExpression:1065">
+      <Value>RelationshipCardinality</Value>
+    </Literal>
+    <Literal Id="Literal:1066" ValueExpressionId="ValueExpression:1066">
+      <Value>ManyToMany</Value>
+    </Literal>
+    <Literal Id="Literal:1067" ValueExpressionId="ValueExpression:1067">
+      <Value>RelationshipCardinality</Value>
+    </Literal>
+    <Literal Id="Literal:1068" ValueExpressionId="ValueExpression:1068">
+      <Value>ManyToOne</Value>
+    </Literal>
+    <Literal Id="Literal:1069" ValueExpressionId="ValueExpression:1069">
+      <Value>RelationshipCardinality</Value>
+    </Literal>
+    <Literal Id="Literal:107" ValueExpressionId="ValueExpression:107">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:1070" ValueExpressionId="ValueExpression:1070">
+      <Value>OneToMany</Value>
+    </Literal>
+    <Literal Id="Literal:1071" ValueExpressionId="ValueExpression:1071">
+      <Value>RelationshipCardinality</Value>
+    </Literal>
+    <Literal Id="Literal:1072" ValueExpressionId="ValueExpression:1072">
+      <Value>OneToOne</Value>
+    </Literal>
+    <Literal Id="Literal:1073" ValueExpressionId="ValueExpression:1073">
+      <Value>RelationshipKind</Value>
+    </Literal>
+    <Literal Id="Literal:1074" ValueExpressionId="ValueExpression:1074">
+      <Value>DataMining</Value>
+    </Literal>
+    <Literal Id="Literal:1075" ValueExpressionId="ValueExpression:1075">
+      <Value>RelationshipKind</Value>
+    </Literal>
+    <Literal Id="Literal:1076" ValueExpressionId="ValueExpression:1076">
+      <Value>Fact</Value>
+    </Literal>
+    <Literal Id="Literal:1077" ValueExpressionId="ValueExpression:1077">
+      <Value>RelationshipKind</Value>
+    </Literal>
+    <Literal Id="Literal:1078" ValueExpressionId="ValueExpression:1078">
+      <Value>ManyToMany</Value>
+    </Literal>
+    <Literal Id="Literal:1079" ValueExpressionId="ValueExpression:1079">
+      <Value>RelationshipKind</Value>
+    </Literal>
+    <Literal Id="Literal:108" ValueExpressionId="ValueExpression:108">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:1080" ValueExpressionId="ValueExpression:1080">
+      <Value>Referenced</Value>
+    </Literal>
+    <Literal Id="Literal:1081" ValueExpressionId="ValueExpression:1081">
+      <Value>RelationshipKind</Value>
+    </Literal>
+    <Literal Id="Literal:1082" ValueExpressionId="ValueExpression:1082">
+      <Value>Regular</Value>
+    </Literal>
+    <Literal Id="Literal:1083" ValueExpressionId="ValueExpression:1083">
+      <Value>RoleMemberKind</Value>
+    </Literal>
+    <Literal Id="Literal:1084" ValueExpressionId="ValueExpression:1084">
+      <Value>User</Value>
+    </Literal>
+    <Literal Id="Literal:1085" ValueExpressionId="ValueExpression:1085">
+      <Value>RoleMemberKind</Value>
+    </Literal>
+    <Literal Id="Literal:1086" ValueExpressionId="ValueExpression:1086">
+      <Value>Group</Value>
+    </Literal>
+    <Literal Id="Literal:1087" ValueExpressionId="ValueExpression:1087">
+      <Value>RoleMemberKind</Value>
+    </Literal>
+    <Literal Id="Literal:1088" ValueExpressionId="ValueExpression:1088">
+      <Value>WindowsUser</Value>
+    </Literal>
+    <Literal Id="Literal:1089" ValueExpressionId="ValueExpression:1089">
+      <Value>RoleMemberKind</Value>
+    </Literal>
+    <Literal Id="Literal:109" ValueExpressionId="ValueExpression:109">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:1090" ValueExpressionId="ValueExpression:1090">
+      <Value>WindowsGroup</Value>
+    </Literal>
+    <Literal Id="Literal:1091" ValueExpressionId="ValueExpression:1091">
+      <Value>TableKind</Value>
+    </Literal>
+    <Literal Id="Literal:1092" ValueExpressionId="ValueExpression:1092">
+      <Value>Dimension</Value>
+    </Literal>
+    <Literal Id="Literal:1093" ValueExpressionId="ValueExpression:1093">
+      <Value>TableKind</Value>
+    </Literal>
+    <Literal Id="Literal:1094" ValueExpressionId="ValueExpression:1094">
+      <Value>Fact</Value>
+    </Literal>
+    <Literal Id="Literal:1095" ValueExpressionId="ValueExpression:1095">
+      <Value>CalendarResult</Value>
+    </Literal>
+    <Literal Id="Literal:1096" ValueExpressionId="ValueExpression:1096">
+      <Value>CalendarDaySelection</Value>
+    </Literal>
+    <Literal Id="Literal:1097" ValueExpressionId="ValueExpression:1097">
+      <Value>ArithmeticOperation</Value>
+    </Literal>
+    <Literal Id="Literal:1098" ValueExpressionId="ValueExpression:1098">
+      <Value>MissingOperandPolicy</Value>
+    </Literal>
+    <Literal Id="Literal:1099" ValueExpressionId="ValueExpression:1099">
+      <Value>ComparisonOperator</Value>
+    </Literal>
+    <Literal Id="Literal:110" ValueExpressionId="ValueExpression:110">
+      <Value>Member</Value>
+    </Literal>
+    <Literal Id="Literal:1100" ValueExpressionId="ValueExpression:1100">
+      <Value>ConditionCombination</Value>
+    </Literal>
+    <Literal Id="Literal:1101" ValueExpressionId="ValueExpression:1101">
+      <Value>PresenceExpectation</Value>
+    </Literal>
+    <Literal Id="Literal:1102" ValueExpressionId="ValueExpression:1102">
+      <Value>AttributeKind</Value>
+    </Literal>
+    <Literal Id="Literal:1103" ValueExpressionId="ValueExpression:1103">
+      <Value>AttributeRelationshipType</Value>
+    </Literal>
+    <Literal Id="Literal:1104" ValueExpressionId="ValueExpression:1104">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1105" ValueExpressionId="ValueExpression:1105">
+      <Value>CrossFilterDirection</Value>
+    </Literal>
+    <Literal Id="Literal:1106" ValueExpressionId="ValueExpression:1106">
+      <Value>DataSourceKind</Value>
+    </Literal>
+    <Literal Id="Literal:1107" ValueExpressionId="ValueExpression:1107">
+      <Value>HierarchyKind</Value>
+    </Literal>
+    <Literal Id="Literal:1108" ValueExpressionId="ValueExpression:1108">
+      <Value>MetadataPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1109" ValueExpressionId="ValueExpression:1109">
+      <Value>ModelPermission</Value>
+    </Literal>
+    <Literal Id="Literal:111" ValueExpressionId="ValueExpression:111">
+      <Value>CREATE MEMBER CURRENTCUBE.[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:1110" ValueExpressionId="ValueExpression:1110">
+      <Value>RelationshipCardinality</Value>
+    </Literal>
+    <Literal Id="Literal:1111" ValueExpressionId="ValueExpression:1111">
+      <Value>RelationshipKind</Value>
+    </Literal>
+    <Literal Id="Literal:1112" ValueExpressionId="ValueExpression:1112">
+      <Value>RoleMemberKind</Value>
+    </Literal>
+    <Literal Id="Literal:1113" ValueExpressionId="ValueExpression:1113">
+      <Value>TableKind</Value>
+    </Literal>
+    <Literal Id="Literal:1114" ValueExpressionId="ValueExpression:1114">
+      <Value>AttributeKind</Value>
+    </Literal>
+    <Literal Id="Literal:1115" ValueExpressionId="ValueExpression:1115">
+      <Value>AttributeSummarization</Value>
+    </Literal>
+    <Literal Id="Literal:1116" ValueExpressionId="ValueExpression:1116">
+      <Value>MetadataPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1117" ValueExpressionId="ValueExpression:1117">
+      <Value>AttributeRelationshipType</Value>
+    </Literal>
+    <Literal Id="Literal:1118" ValueExpressionId="ValueExpression:1118">
+      <Value>DataSourceKind</Value>
+    </Literal>
+    <Literal Id="Literal:1119" ValueExpressionId="ValueExpression:1119">
+      <Value>HierarchyKind</Value>
+    </Literal>
+    <Literal Id="Literal:112" ValueExpressionId="ValueExpression:112">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:1123" ValueExpressionId="ValueExpression:1123">
+      <Value>RoleMemberKind</Value>
+    </Literal>
+    <Literal Id="Literal:1124" ValueExpressionId="ValueExpression:1124">
+      <Value>ModelPermission</Value>
+    </Literal>
+    <Literal Id="Literal:1125" ValueExpressionId="ValueExpression:1125">
+      <Value>TableKind</Value>
+    </Literal>
+    <Literal Id="Literal:1126" ValueExpressionId="ValueExpression:1126">
+      <Value>MetadataPermission</Value>
+    </Literal>
+    <Literal Id="Literal:113" ValueExpressionId="ValueExpression:113">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:1130" ValueExpressionId="ValueExpression:1130">
+      <Value>ratio</Value>
+    </Literal>
+    <Literal Id="Literal:1131" ValueExpressionId="ValueExpression:1131">
+      <Value>keyed</Value>
+    </Literal>
+    <Literal Id="Literal:1132" ValueExpressionId="ValueExpression:1132">
+      <Value>mean</Value>
+    </Literal>
+    <Literal Id="Literal:1133" ValueExpressionId="ValueExpression:1133">
+      <Value>rank</Value>
+    </Literal>
+    <Literal Id="Literal:1134" ValueExpressionId="ValueExpression:1134">
+      <Value>calendar</Value>
+    </Literal>
+    <Literal Id="Literal:1135" ValueExpressionId="ValueExpression:1135">
+      <Value>arithmetic</Value>
+    </Literal>
+    <Literal Id="Literal:1136" ValueExpressionId="ValueExpression:1136">
+      <Value>constant</Value>
+    </Literal>
+    <Literal Id="Literal:1137" ValueExpressionId="ValueExpression:1137">
+      <Value>conditional</Value>
+    </Literal>
+    <Literal Id="Literal:1138" ValueExpressionId="ValueExpression:1138">
+      <Value>Total</Value>
+    </Literal>
+    <Literal Id="Literal:1139" ValueExpressionId="ValueExpression:1139">
+      <Value>FirstDay</Value>
+    </Literal>
+    <Literal Id="Literal:114" ValueExpressionId="ValueExpression:114">
+      <Value>] AS </Value>
+    </Literal>
+    <Literal Id="Literal:1140" ValueExpressionId="ValueExpression:1140">
+      <Value>LastDay</Value>
+    </Literal>
+    <Literal Id="Literal:1141" ValueExpressionId="ValueExpression:1141">
+      <Value>FirstPresent</Value>
+    </Literal>
+    <Literal Id="Literal:1142" ValueExpressionId="ValueExpression:1142">
+      <Value>LastPresent</Value>
+    </Literal>
+    <Literal Id="Literal:1143" ValueExpressionId="ValueExpression:1143">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:1144" ValueExpressionId="ValueExpression:1144">
+      <Value>Natural</Value>
+    </Literal>
+    <Literal Id="Literal:1145" ValueExpressionId="ValueExpression:1145">
       <Value>false</Value>
     </Literal>
-    <Literal Id="Literal:12" ValueExpressionId="ValueExpression:12">
+    <Literal Id="Literal:1146" ValueExpressionId="ValueExpression:1146">
       <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:1147" ValueExpressionId="ValueExpression:1147">
+      <Value>meta:type:Date</Value>
+    </Literal>
+    <Literal Id="Literal:1148" ValueExpressionId="ValueExpression:1148">
+      <Value>meta:type:DateTime</Value>
+    </Literal>
+    <Literal Id="Literal:1149" ValueExpressionId="ValueExpression:1149">
+      <Value>Regular</Value>
+    </Literal>
+    <Literal Id="Literal:115" ValueExpressionId="ValueExpression:115">
+      <Value>, FORMAT_STRING = '</Value>
+    </Literal>
+    <Literal Id="Literal:1150" ValueExpressionId="ValueExpression:1150">
+      <Value>ManyToOne</Value>
+    </Literal>
+    <Literal Id="Literal:1151" ValueExpressionId="ValueExpression:1151">
+      <Value>Single</Value>
+    </Literal>
+    <Literal Id="Literal:1152" ValueExpressionId="ValueExpression:1152">
+      <Value>Single</Value>
+    </Literal>
+    <Literal Id="Literal:1153" ValueExpressionId="ValueExpression:1153">
+      <Value>meta:type:Date</Value>
+    </Literal>
+    <Literal Id="Literal:1154" ValueExpressionId="ValueExpression:1154">
+      <Value>meta:type:DateTime</Value>
+    </Literal>
+    <Literal Id="Literal:1155" ValueExpressionId="ValueExpression:1155">
+      <Value>meta:type:Int32</Value>
+    </Literal>
+    <Literal Id="Literal:1156" ValueExpressionId="ValueExpression:1156">
+      <Value>meta:type:Int64</Value>
+    </Literal>
+    <Literal Id="Literal:1157" ValueExpressionId="ValueExpression:1157">
+      <Value>Trailing</Value>
+    </Literal>
+    <Literal Id="Literal:1158" ValueExpressionId="ValueExpression:1158">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:1159" ValueExpressionId="ValueExpression:1159">
+      <Value>Period</Value>
+    </Literal>
+    <Literal Id="Literal:116" ValueExpressionId="ValueExpression:116">
+      <Value>'</Value>
+    </Literal>
+    <Literal Id="Literal:1160" ValueExpressionId="ValueExpression:1160">
+      <Value>-2147483648</Value>
+    </Literal>
+    <Literal Id="Literal:1161" ValueExpressionId="ValueExpression:1161">
+      <Value>WholePeriod</Value>
+    </Literal>
+    <Literal Id="Literal:1162" ValueExpressionId="ValueExpression:1162">
+      <Value>CorrespondingDay</Value>
+    </Literal>
+    <Literal Id="Literal:1163" ValueExpressionId="ValueExpression:1163">
+      <Value>Regular</Value>
+    </Literal>
+    <Literal Id="Literal:1164" ValueExpressionId="ValueExpression:1164">
+      <Value>ManyToOne</Value>
+    </Literal>
+    <Literal Id="Literal:1165" ValueExpressionId="ValueExpression:1165">
+      <Value>Single</Value>
+    </Literal>
+    <Literal Id="Literal:1166" ValueExpressionId="ValueExpression:1166">
+      <Value>Single</Value>
+    </Literal>
+    <Literal Id="Literal:1167" ValueExpressionId="ValueExpression:1167">
+      <Value>false</Value>
+    </Literal>
+    <Literal Id="Literal:1168" ValueExpressionId="ValueExpression:1168">
+      <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:1169" ValueExpressionId="ValueExpression:1169">
+      <Value>IIF(</Value>
+    </Literal>
+    <Literal Id="Literal:117" ValueExpressionId="ValueExpression:117">
+      <Value>''</Value>
+    </Literal>
+    <Literal Id="Literal:1170" ValueExpressionId="ValueExpression:1170">
+      <Value>.CurrentMember.Level IS </Value>
+    </Literal>
+    <Literal Id="Literal:1171" ValueExpressionId="ValueExpression:1171">
+      <Value>, IIF(Count(Exists({</Value>
+    </Literal>
+    <Literal Id="Literal:1172" ValueExpressionId="ValueExpression:1172">
+      <Value>.CurrentMember}, , </Value>
+    </Literal>
+    <Literal Id="Literal:1173" ValueExpressionId="ValueExpression:1173">
+      <Value>)) = 0, 0, </Value>
+    </Literal>
+    <Literal Id="Literal:1174" ValueExpressionId="ValueExpression:1174">
+      <Value>), NULL)</Value>
+    </Literal>
+    <Literal Id="Literal:1175" ValueExpressionId="ValueExpression:1175">
+      <Value>Avg(</Value>
+    </Literal>
+    <Literal Id="Literal:1176" ValueExpressionId="ValueExpression:1176">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:1177" ValueExpressionId="ValueExpression:1177">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:1178" ValueExpressionId="ValueExpression:1178">
+      <Value>IIF(IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1179" ValueExpressionId="ValueExpression:1179">
+      <Value>) OR Count(Intersect({</Value>
+    </Literal>
+    <Literal Id="Literal:118" ValueExpressionId="ValueExpression:118">
+      <Value>'</Value>
+    </Literal>
+    <Literal Id="Literal:1180" ValueExpressionId="ValueExpression:1180">
+      <Value>.CurrentMember}, </Value>
+    </Literal>
+    <Literal Id="Literal:1181" ValueExpressionId="ValueExpression:1181">
+      <Value>)) = 0, NULL, Rank(</Value>
+    </Literal>
+    <Literal Id="Literal:1182" ValueExpressionId="ValueExpression:1182">
+      <Value>.CurrentMember, NonEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1183" ValueExpressionId="ValueExpression:1183">
+      <Value>, {</Value>
+    </Literal>
+    <Literal Id="Literal:1184" ValueExpressionId="ValueExpression:1184">
+      <Value>}), </Value>
+    </Literal>
+    <Literal Id="Literal:1185" ValueExpressionId="ValueExpression:1185">
+      <Value>))</Value>
+    </Literal>
+    <Literal Id="Literal:1186" ValueExpressionId="ValueExpression:1186">
+      <Value>Sum(</Value>
+    </Literal>
+    <Literal Id="Literal:1187" ValueExpressionId="ValueExpression:1187">
+      <Value>FirstDay</Value>
+    </Literal>
+    <Literal Id="Literal:1188" ValueExpressionId="ValueExpression:1188">
+      <Value>Head(</Value>
+    </Literal>
+    <Literal Id="Literal:1189" ValueExpressionId="ValueExpression:1189">
+      <Value>, 1)</Value>
+    </Literal>
+    <Literal Id="Literal:119" ValueExpressionId="ValueExpression:119">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:1190" ValueExpressionId="ValueExpression:1190">
+      <Value>LastDay</Value>
+    </Literal>
+    <Literal Id="Literal:1191" ValueExpressionId="ValueExpression:1191">
+      <Value>Tail(</Value>
+    </Literal>
+    <Literal Id="Literal:1192" ValueExpressionId="ValueExpression:1192">
+      <Value>, 1)</Value>
+    </Literal>
+    <Literal Id="Literal:1193" ValueExpressionId="ValueExpression:1193">
+      <Value>FirstPresent</Value>
+    </Literal>
+    <Literal Id="Literal:1194" ValueExpressionId="ValueExpression:1194">
+      <Value>Head(NonEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1195" ValueExpressionId="ValueExpression:1195">
+      <Value>, {</Value>
+    </Literal>
+    <Literal Id="Literal:1196" ValueExpressionId="ValueExpression:1196">
+      <Value>}), 1)</Value>
+    </Literal>
+    <Literal Id="Literal:1197" ValueExpressionId="ValueExpression:1197">
+      <Value>LastPresent</Value>
+    </Literal>
+    <Literal Id="Literal:1198" ValueExpressionId="ValueExpression:1198">
+      <Value>Tail(NonEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1199" ValueExpressionId="ValueExpression:1199">
+      <Value>, {</Value>
+    </Literal>
+    <Literal Id="Literal:120" ValueExpressionId="ValueExpression:120">
+      <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:1200" ValueExpressionId="ValueExpression:1200">
+      <Value>}), 1)</Value>
+    </Literal>
+    <Literal Id="Literal:1201" ValueExpressionId="ValueExpression:1201">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:1202" ValueExpressionId="ValueExpression:1202">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:1203" ValueExpressionId="ValueExpression:1203">
+      <Value>Ratio</Value>
+    </Literal>
+    <Literal Id="Literal:1204" ValueExpressionId="ValueExpression:1204">
+      <Value>IIF(IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1205" ValueExpressionId="ValueExpression:1205">
+      <Value>) OR IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1206" ValueExpressionId="ValueExpression:1206">
+      <Value>), NULL, Divide(</Value>
+    </Literal>
+    <Literal Id="Literal:1207" ValueExpressionId="ValueExpression:1207">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:1208" ValueExpressionId="ValueExpression:1208">
+      <Value>))</Value>
+    </Literal>
+    <Literal Id="Literal:1209" ValueExpressionId="ValueExpression:1209">
+      <Value>TreatAsZero</Value>
+    </Literal>
+    <Literal Id="Literal:121" ValueExpressionId="ValueExpression:121">
+      <Value>, VISIBLE = 0</Value>
+    </Literal>
+    <Literal Id="Literal:1210" ValueExpressionId="ValueExpression:1210">
+      <Value>CoalesceEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1211" ValueExpressionId="ValueExpression:1211">
+      <Value>, 0)</Value>
+    </Literal>
+    <Literal Id="Literal:1212" ValueExpressionId="ValueExpression:1212">
+      <Value>CoalesceEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1213" ValueExpressionId="ValueExpression:1213">
+      <Value>, 0)</Value>
+    </Literal>
+    <Literal Id="Literal:1214" ValueExpressionId="ValueExpression:1214">
+      <Value>IIF(IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1215" ValueExpressionId="ValueExpression:1215">
+      <Value>) OR IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1216" ValueExpressionId="ValueExpression:1216">
+      <Value>), NULL, </Value>
+    </Literal>
+    <Literal Id="Literal:1217" ValueExpressionId="ValueExpression:1217">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:1218" ValueExpressionId="ValueExpression:1218">
+      <Value>IIF(IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:1219" ValueExpressionId="ValueExpression:1219">
+      <Value>) OR IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:122" ValueExpressionId="ValueExpression:122">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:1220" ValueExpressionId="ValueExpression:1220">
+      <Value>), </Value>
+    </Literal>
+    <Literal Id="Literal:1221" ValueExpressionId="ValueExpression:1221">
+      <Value>, IIF(</Value>
+    </Literal>
+    <Literal Id="Literal:1222" ValueExpressionId="ValueExpression:1222">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:1223" ValueExpressionId="ValueExpression:1223">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:1224" ValueExpressionId="ValueExpression:1224">
+      <Value>))</Value>
+    </Literal>
+    <Literal Id="Literal:1225" ValueExpressionId="ValueExpression:1225">
+      <Value>:cube</Value>
+    </Literal>
+    <Literal Id="Literal:1226" ValueExpressionId="ValueExpression:1226">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:1227" ValueExpressionId="ValueExpression:1227">
+      <Value>:peers</Value>
+    </Literal>
+    <Literal Id="Literal:1228" ValueExpressionId="ValueExpression:1228">
+      <Value>EXISTING </Value>
+    </Literal>
+    <Literal Id="Literal:1229" ValueExpressionId="ValueExpression:1229">
+      <Value>.MEMBERS</Value>
+    </Literal>
+    <Literal Id="Literal:1230" ValueExpressionId="ValueExpression:1230">
+      <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:1231" ValueExpressionId="ValueExpression:1231">
+      <Value>:cube-dimension</Value>
+    </Literal>
+    <Literal Id="Literal:1232" ValueExpressionId="ValueExpression:1232">
+      <Value>:cube</Value>
+    </Literal>
+    <Literal Id="Literal:1237" ValueExpressionId="ValueExpression:1237">
+      <Value>RelationshipCardinality</Value>
+    </Literal>
+    <Literal Id="Literal:1238" ValueExpressionId="ValueExpression:1238">
+      <Value>CrossFilterDirection</Value>
+    </Literal>
+    <Literal Id="Literal:1239" ValueExpressionId="ValueExpression:1239">
+      <Value>RelationshipKind</Value>
+    </Literal>
+    <Literal Id="Literal:1240" ValueExpressionId="ValueExpression:1240">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:1241" ValueExpressionId="ValueExpression:1241">
+      <Value>:cube-dimension</Value>
+    </Literal>
+    <Literal Id="Literal:1242" ValueExpressionId="ValueExpression:1242">
+      <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:1243" ValueExpressionId="ValueExpression:1243">
+      <Value>false</Value>
     </Literal>
     <Literal Id="Literal:13" ValueExpressionId="ValueExpression:13">
       <Value>:measure-group</Value>
@@ -19,59 +763,20 @@
     <Literal Id="Literal:14" ValueExpressionId="ValueExpression:14">
       <Value>:cube</Value>
     </Literal>
-    <Literal Id="Literal:15" ValueExpressionId="ValueExpression:15">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:16" ValueExpressionId="ValueExpression:16">
-      <Value>Sum</Value>
-    </Literal>
-    <Literal Id="Literal:17" ValueExpressionId="ValueExpression:17">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:18" ValueExpressionId="ValueExpression:18">
-      <Value>Average</Value>
-    </Literal>
-    <Literal Id="Literal:19" ValueExpressionId="ValueExpression:19">
-      <Value>:measure-group</Value>
-    </Literal>
     <Literal Id="Literal:2" ValueExpressionId="ValueExpression:2">
       <Value>AttributePermission</Value>
-    </Literal>
-    <Literal Id="Literal:20" ValueExpressionId="ValueExpression:20">
-      <Value>Count</Value>
-    </Literal>
-    <Literal Id="Literal:21" ValueExpressionId="ValueExpression:21">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:22" ValueExpressionId="ValueExpression:22">
-      <Value>DistinctCount</Value>
-    </Literal>
-    <Literal Id="Literal:23" ValueExpressionId="ValueExpression:23">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:24" ValueExpressionId="ValueExpression:24">
-      <Value>Min</Value>
-    </Literal>
-    <Literal Id="Literal:25" ValueExpressionId="ValueExpression:25">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:26" ValueExpressionId="ValueExpression:26">
-      <Value>Max</Value>
-    </Literal>
-    <Literal Id="Literal:27" ValueExpressionId="ValueExpression:27">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:28" ValueExpressionId="ValueExpression:28">
-      <Value>:cube-dimension</Value>
     </Literal>
     <Literal Id="Literal:29" ValueExpressionId="ValueExpression:29">
       <Value>:cube</Value>
     </Literal>
-    <Literal Id="Literal:3" ValueExpressionId="ValueExpression:3">
-      <Value>1</Value>
-    </Literal>
     <Literal Id="Literal:30" ValueExpressionId="ValueExpression:30">
       <Value>:cube-dimension</Value>
+    </Literal>
+    <Literal Id="Literal:305" ValueExpressionId="ValueExpression:305">
+      <Value>0</Value>
+    </Literal>
+    <Literal Id="Literal:306" ValueExpressionId="ValueExpression:306">
+      <Value>1</Value>
     </Literal>
     <Literal Id="Literal:31" ValueExpressionId="ValueExpression:31">
       <Value>:measure-group</Value>
@@ -82,23 +787,842 @@
     <Literal Id="Literal:33" ValueExpressionId="ValueExpression:33">
       <Value>Allowed</Value>
     </Literal>
+    <Literal Id="Literal:356" ValueExpressionId="ValueExpression:356">
+      <Value>:cube</Value>
+    </Literal>
+    <Literal Id="Literal:357" ValueExpressionId="ValueExpression:357">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:358" ValueExpressionId="ValueExpression:358">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:359" ValueExpressionId="ValueExpression:359">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:360" ValueExpressionId="ValueExpression:360">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:361" ValueExpressionId="ValueExpression:361">
+      <Value>[</Value>
+    </Literal>
+    <Literal Id="Literal:362" ValueExpressionId="ValueExpression:362">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:363" ValueExpressionId="ValueExpression:363">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:364" ValueExpressionId="ValueExpression:364">
+      <Value>].[</Value>
+    </Literal>
+    <Literal Id="Literal:365" ValueExpressionId="ValueExpression:365">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:366" ValueExpressionId="ValueExpression:366">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:367" ValueExpressionId="ValueExpression:367">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:368" ValueExpressionId="ValueExpression:368">
+      <Value>[</Value>
+    </Literal>
+    <Literal Id="Literal:369" ValueExpressionId="ValueExpression:369">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:370" ValueExpressionId="ValueExpression:370">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:371" ValueExpressionId="ValueExpression:371">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:372" ValueExpressionId="ValueExpression:372">
+      <Value>[</Value>
+    </Literal>
+    <Literal Id="Literal:373" ValueExpressionId="ValueExpression:373">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:374" ValueExpressionId="ValueExpression:374">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:375" ValueExpressionId="ValueExpression:375">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:376" ValueExpressionId="ValueExpression:376">
+      <Value>.</Value>
+    </Literal>
+    <Literal Id="Literal:377" ValueExpressionId="ValueExpression:377">
+      <Value>.</Value>
+    </Literal>
+    <Literal Id="Literal:378" ValueExpressionId="ValueExpression:378">
+      <Value>ClosingPeriod(</Value>
+    </Literal>
+    <Literal Id="Literal:379" ValueExpressionId="ValueExpression:379">
+      <Value>.</Value>
+    </Literal>
+    <Literal Id="Literal:380" ValueExpressionId="ValueExpression:380">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:381" ValueExpressionId="ValueExpression:381">
+      <Value>.CurrentMember)</Value>
+    </Literal>
+    <Literal Id="Literal:39" ValueExpressionId="ValueExpression:39">
+      <Value>1</Value>
+    </Literal>
     <Literal Id="Literal:4" ValueExpressionId="ValueExpression:4">
       <Value>:cube</Value>
     </Literal>
-    <Literal Id="Literal:5" ValueExpressionId="ValueExpression:5">
-      <Value>:cube-dimension</Value>
+    <Literal Id="Literal:40" ValueExpressionId="ValueExpression:40">
+      <Value>1</Value>
     </Literal>
-    <Literal Id="Literal:6" ValueExpressionId="ValueExpression:6">
-      <Value>:cube</Value>
+    <Literal Id="Literal:400" ValueExpressionId="ValueExpression:400">
+      <Value>ToDate</Value>
     </Literal>
-    <Literal Id="Literal:7" ValueExpressionId="ValueExpression:7">
+    <Literal Id="Literal:401" ValueExpressionId="ValueExpression:401">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:402" ValueExpressionId="ValueExpression:402">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:403" ValueExpressionId="ValueExpression:403">
+      <Value>Trailing</Value>
+    </Literal>
+    <Literal Id="Literal:404" ValueExpressionId="ValueExpression:404">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:405" ValueExpressionId="ValueExpression:405">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:406" ValueExpressionId="ValueExpression:406">
+      <Value>Period</Value>
+    </Literal>
+    <Literal Id="Literal:445" ValueExpressionId="ValueExpression:445">
+      <Value>ToDate</Value>
+    </Literal>
+    <Literal Id="Literal:446" ValueExpressionId="ValueExpression:446">
+      <Value>PeriodsToDate(</Value>
+    </Literal>
+    <Literal Id="Literal:447" ValueExpressionId="ValueExpression:447">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:448" ValueExpressionId="ValueExpression:448">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:449" ValueExpressionId="ValueExpression:449">
+      <Value>Trailing</Value>
+    </Literal>
+    <Literal Id="Literal:450" ValueExpressionId="ValueExpression:450">
+      <Value>LastPeriods(</Value>
+    </Literal>
+    <Literal Id="Literal:451" ValueExpressionId="ValueExpression:451">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:452" ValueExpressionId="ValueExpression:452">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:453" ValueExpressionId="ValueExpression:453">
+      <Value>CorrespondingDay</Value>
+    </Literal>
+    <Literal Id="Literal:454" ValueExpressionId="ValueExpression:454">
+      <Value>Subset(Descendants(Ancestor(</Value>
+    </Literal>
+    <Literal Id="Literal:455" ValueExpressionId="ValueExpression:455">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:456" ValueExpressionId="ValueExpression:456">
+      <Value>).Lead(</Value>
+    </Literal>
+    <Literal Id="Literal:457" ValueExpressionId="ValueExpression:457">
+      <Value>), </Value>
+    </Literal>
+    <Literal Id="Literal:458" ValueExpressionId="ValueExpression:458">
+      <Value>), Count(PeriodsToDate(</Value>
+    </Literal>
+    <Literal Id="Literal:459" ValueExpressionId="ValueExpression:459">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:460" ValueExpressionId="ValueExpression:460">
+      <Value>)) - 1, 1)</Value>
+    </Literal>
+    <Literal Id="Literal:461" ValueExpressionId="ValueExpression:461">
+      <Value>Descendants(Ancestor(</Value>
+    </Literal>
+    <Literal Id="Literal:462" ValueExpressionId="ValueExpression:462">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:463" ValueExpressionId="ValueExpression:463">
+      <Value>).Lead(</Value>
+    </Literal>
+    <Literal Id="Literal:464" ValueExpressionId="ValueExpression:464">
+      <Value>), </Value>
+    </Literal>
+    <Literal Id="Literal:465" ValueExpressionId="ValueExpression:465">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:466" ValueExpressionId="ValueExpression:466">
       <Value>true</Value>
     </Literal>
-    <Literal Id="Literal:8" ValueExpressionId="ValueExpression:8">
+    <Literal Id="Literal:467" ValueExpressionId="ValueExpression:467">
       <Value>Key</Value>
     </Literal>
-    <Literal Id="Literal:9" ValueExpressionId="ValueExpression:9">
+    <Literal Id="Literal:468" ValueExpressionId="ValueExpression:468">
       <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:469" ValueExpressionId="ValueExpression:469">
+      <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:470" ValueExpressionId="ValueExpression:470">
+      <Value>false</Value>
+    </Literal>
+    <Literal Id="Literal:471" ValueExpressionId="ValueExpression:471">
+      <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:472" ValueExpressionId="ValueExpression:472">
+      <Value>Key</Value>
+    </Literal>
+    <Literal Id="Literal:473" ValueExpressionId="ValueExpression:473">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:481" ValueExpressionId="ValueExpression:481">
+      <Value>Arithmetic</Value>
+    </Literal>
+    <Literal Id="Literal:482" ValueExpressionId="ValueExpression:482">
+      <Value>Divide</Value>
+    </Literal>
+    <Literal Id="Literal:483" ValueExpressionId="ValueExpression:483">
+      <Value>Propagate</Value>
+    </Literal>
+    <Literal Id="Literal:484" ValueExpressionId="ValueExpression:484">
+      <Value>Ratio</Value>
+    </Literal>
+    <Literal Id="Literal:485" ValueExpressionId="ValueExpression:485">
+      <Value>x</Value>
+    </Literal>
+    <Literal Id="Literal:486" ValueExpressionId="ValueExpression:486">
+      <Value>x</Value>
+    </Literal>
+    <Literal Id="Literal:487" ValueExpressionId="ValueExpression:487">
+      <Value>Add</Value>
+    </Literal>
+    <Literal Id="Literal:488" ValueExpressionId="ValueExpression:488">
+      <Value>Subtract</Value>
+    </Literal>
+    <Literal Id="Literal:489" ValueExpressionId="ValueExpression:489">
+      <Value>Multiply</Value>
+    </Literal>
+    <Literal Id="Literal:49" ValueExpressionId="ValueExpression:49">
+      <Value>ratio</Value>
+    </Literal>
+    <Literal Id="Literal:490" ValueExpressionId="ValueExpression:490">
+      <Value>Propagate</Value>
+    </Literal>
+    <Literal Id="Literal:491" ValueExpressionId="ValueExpression:491">
+      <Value>TreatAsZero</Value>
+    </Literal>
+    <Literal Id="Literal:492" ValueExpressionId="ValueExpression:492">
+      <Value>:cube</Value>
+    </Literal>
+    <Literal Id="Literal:493" ValueExpressionId="ValueExpression:493">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:494" ValueExpressionId="ValueExpression:494">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:495" ValueExpressionId="ValueExpression:495">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:496" ValueExpressionId="ValueExpression:496">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:497" ValueExpressionId="ValueExpression:497">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:498" ValueExpressionId="ValueExpression:498">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:499" ValueExpressionId="ValueExpression:499">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:50" ValueExpressionId="ValueExpression:50">
+      <Value>ratio</Value>
+    </Literal>
+    <Literal Id="Literal:500" ValueExpressionId="ValueExpression:500">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:501" ValueExpressionId="ValueExpression:501">
+      <Value>Add</Value>
+    </Literal>
+    <Literal Id="Literal:502" ValueExpressionId="ValueExpression:502">
+      <Value> + </Value>
+    </Literal>
+    <Literal Id="Literal:503" ValueExpressionId="ValueExpression:503">
+      <Value>Subtract</Value>
+    </Literal>
+    <Literal Id="Literal:504" ValueExpressionId="ValueExpression:504">
+      <Value> - </Value>
+    </Literal>
+    <Literal Id="Literal:505" ValueExpressionId="ValueExpression:505">
+      <Value> * </Value>
+    </Literal>
+    <Literal Id="Literal:51" ValueExpressionId="ValueExpression:51">
+      <Value>:cube</Value>
+    </Literal>
+    <Literal Id="Literal:52" ValueExpressionId="ValueExpression:52">
+      <Value>[</Value>
+    </Literal>
+    <Literal Id="Literal:53" ValueExpressionId="ValueExpression:53">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:54" ValueExpressionId="ValueExpression:54">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:55" ValueExpressionId="ValueExpression:55">
+      <Value>].[</Value>
+    </Literal>
+    <Literal Id="Literal:56" ValueExpressionId="ValueExpression:56">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:57" ValueExpressionId="ValueExpression:57">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:58" ValueExpressionId="ValueExpression:58">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:587" ValueExpressionId="ValueExpression:587">
+      <Value>Equal</Value>
+    </Literal>
+    <Literal Id="Literal:588" ValueExpressionId="ValueExpression:588">
+      <Value>NotEqual</Value>
+    </Literal>
+    <Literal Id="Literal:589" ValueExpressionId="ValueExpression:589">
+      <Value>LessThan</Value>
+    </Literal>
+    <Literal Id="Literal:59" ValueExpressionId="ValueExpression:59">
+      <Value>[</Value>
+    </Literal>
+    <Literal Id="Literal:590" ValueExpressionId="ValueExpression:590">
+      <Value>LessOrEqual</Value>
+    </Literal>
+    <Literal Id="Literal:591" ValueExpressionId="ValueExpression:591">
+      <Value>GreaterThan</Value>
+    </Literal>
+    <Literal Id="Literal:592" ValueExpressionId="ValueExpression:592">
+      <Value>GreaterOrEqual</Value>
+    </Literal>
+    <Literal Id="Literal:593" ValueExpressionId="ValueExpression:593">
+      <Value>constant</Value>
+    </Literal>
+    <Literal Id="Literal:594" ValueExpressionId="ValueExpression:594">
+      <Value>conditional</Value>
+    </Literal>
+    <Literal Id="Literal:60" ValueExpressionId="ValueExpression:60">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:61" ValueExpressionId="ValueExpression:61">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:62" ValueExpressionId="ValueExpression:62">
+      <Value>].[</Value>
+    </Literal>
+    <Literal Id="Literal:63" ValueExpressionId="ValueExpression:63">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:64" ValueExpressionId="ValueExpression:64">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:65" ValueExpressionId="ValueExpression:65">
+      <Value>].[</Value>
+    </Literal>
+    <Literal Id="Literal:66" ValueExpressionId="ValueExpression:66">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:67" ValueExpressionId="ValueExpression:67">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:68" ValueExpressionId="ValueExpression:68">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:69" ValueExpressionId="ValueExpression:69">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:70" ValueExpressionId="ValueExpression:70">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:709" ValueExpressionId="ValueExpression:709">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:71" ValueExpressionId="ValueExpression:71">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:710" ValueExpressionId="ValueExpression:710">
+      <Value>Sum</Value>
+    </Literal>
+    <Literal Id="Literal:711" ValueExpressionId="ValueExpression:711">
+      <Value>Preserve</Value>
+    </Literal>
+    <Literal Id="Literal:712" ValueExpressionId="ValueExpression:712">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:713" ValueExpressionId="ValueExpression:713">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:714" ValueExpressionId="ValueExpression:714">
+      <Value>Average</Value>
+    </Literal>
+    <Literal Id="Literal:715" ValueExpressionId="ValueExpression:715">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:716" ValueExpressionId="ValueExpression:716">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:717" ValueExpressionId="ValueExpression:717">
+      <Value>Count</Value>
+    </Literal>
+    <Literal Id="Literal:718" ValueExpressionId="ValueExpression:718">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:719" ValueExpressionId="ValueExpression:719">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:72" ValueExpressionId="ValueExpression:72">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:720" ValueExpressionId="ValueExpression:720">
+      <Value>DistinctCount</Value>
+    </Literal>
+    <Literal Id="Literal:721" ValueExpressionId="ValueExpression:721">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:722" ValueExpressionId="ValueExpression:722">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:723" ValueExpressionId="ValueExpression:723">
+      <Value>Min</Value>
+    </Literal>
+    <Literal Id="Literal:724" ValueExpressionId="ValueExpression:724">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:725" ValueExpressionId="ValueExpression:725">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:726" ValueExpressionId="ValueExpression:726">
+      <Value>Max</Value>
+    </Literal>
+    <Literal Id="Literal:727" ValueExpressionId="ValueExpression:727">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:73" ValueExpressionId="ValueExpression:73">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:74" ValueExpressionId="ValueExpression:74">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:75" ValueExpressionId="ValueExpression:75">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:76" ValueExpressionId="ValueExpression:76">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:762" ValueExpressionId="ValueExpression:762">
+      <Value>All</Value>
+    </Literal>
+    <Literal Id="Literal:763" ValueExpressionId="ValueExpression:763">
+      <Value>Any</Value>
+    </Literal>
+    <Literal Id="Literal:764" ValueExpressionId="ValueExpression:764">
+      <Value>false</Value>
+    </Literal>
+    <Literal Id="Literal:765" ValueExpressionId="ValueExpression:765">
+      <Value>false</Value>
+    </Literal>
+    <Literal Id="Literal:766" ValueExpressionId="ValueExpression:766">
+      <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:767" ValueExpressionId="ValueExpression:767">
+      <Value>Present</Value>
+    </Literal>
+    <Literal Id="Literal:768" ValueExpressionId="ValueExpression:768">
+      <Value>Missing</Value>
+    </Literal>
+    <Literal Id="Literal:769" ValueExpressionId="ValueExpression:769">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:77" ValueExpressionId="ValueExpression:77">
+      <Value>__MetaKeyedPeers_</Value>
+    </Literal>
+    <Literal Id="Literal:770" ValueExpressionId="ValueExpression:770">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:771" ValueExpressionId="ValueExpression:771">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:772" ValueExpressionId="ValueExpression:772">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:773" ValueExpressionId="ValueExpression:773">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:774" ValueExpressionId="ValueExpression:774">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:775" ValueExpressionId="ValueExpression:775">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:776" ValueExpressionId="ValueExpression:776">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:777" ValueExpressionId="ValueExpression:777">
+      <Value>Equal</Value>
+    </Literal>
+    <Literal Id="Literal:778" ValueExpressionId="ValueExpression:778">
+      <Value> = </Value>
+    </Literal>
+    <Literal Id="Literal:779" ValueExpressionId="ValueExpression:779">
+      <Value>NotEqual</Value>
+    </Literal>
+    <Literal Id="Literal:78" ValueExpressionId="ValueExpression:78">
+      <Value>[__MetaKeyedPeers_</Value>
+    </Literal>
+    <Literal Id="Literal:780" ValueExpressionId="ValueExpression:780">
+      <Value> &lt;&gt; </Value>
+    </Literal>
+    <Literal Id="Literal:781" ValueExpressionId="ValueExpression:781">
+      <Value>LessThan</Value>
+    </Literal>
+    <Literal Id="Literal:782" ValueExpressionId="ValueExpression:782">
+      <Value> &lt; </Value>
+    </Literal>
+    <Literal Id="Literal:783" ValueExpressionId="ValueExpression:783">
+      <Value>LessOrEqual</Value>
+    </Literal>
+    <Literal Id="Literal:784" ValueExpressionId="ValueExpression:784">
+      <Value> &lt;= </Value>
+    </Literal>
+    <Literal Id="Literal:785" ValueExpressionId="ValueExpression:785">
+      <Value>GreaterThan</Value>
+    </Literal>
+    <Literal Id="Literal:786" ValueExpressionId="ValueExpression:786">
+      <Value> &gt; </Value>
+    </Literal>
+    <Literal Id="Literal:787" ValueExpressionId="ValueExpression:787">
+      <Value> &gt;= </Value>
+    </Literal>
+    <Literal Id="Literal:788" ValueExpressionId="ValueExpression:788">
+      <Value>:cube</Value>
+    </Literal>
+    <Literal Id="Literal:789" ValueExpressionId="ValueExpression:789">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:79" ValueExpressionId="ValueExpression:79">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:790" ValueExpressionId="ValueExpression:790">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:791" ValueExpressionId="ValueExpression:791">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:792" ValueExpressionId="ValueExpression:792">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:793" ValueExpressionId="ValueExpression:793">
+      <Value>NULL</Value>
+    </Literal>
+    <Literal Id="Literal:794" ValueExpressionId="ValueExpression:794">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:795" ValueExpressionId="ValueExpression:795">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:796" ValueExpressionId="ValueExpression:796">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:797" ValueExpressionId="ValueExpression:797">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:798" ValueExpressionId="ValueExpression:798">
+      <Value>NULL</Value>
+    </Literal>
+    <Literal Id="Literal:799" ValueExpressionId="ValueExpression:799">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:80" ValueExpressionId="ValueExpression:80">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:800" ValueExpressionId="ValueExpression:800">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:801" ValueExpressionId="ValueExpression:801">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:802" ValueExpressionId="ValueExpression:802">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:803" ValueExpressionId="ValueExpression:803">
+      <Value>comparison:</Value>
+    </Literal>
+    <Literal Id="Literal:804" ValueExpressionId="ValueExpression:804">
+      <Value>IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:805" ValueExpressionId="ValueExpression:805">
+      <Value>) OR IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:806" ValueExpressionId="ValueExpression:806">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:807" ValueExpressionId="ValueExpression:807">
+      <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:808" ValueExpressionId="ValueExpression:808">
+      <Value>NOT (</Value>
+    </Literal>
+    <Literal Id="Literal:809" ValueExpressionId="ValueExpression:809">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:81" ValueExpressionId="ValueExpression:81">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:810" ValueExpressionId="ValueExpression:810">
+      <Value>presence:</Value>
+    </Literal>
+    <Literal Id="Literal:811" ValueExpressionId="ValueExpression:811">
+      <Value>0 = 1</Value>
+    </Literal>
+    <Literal Id="Literal:812" ValueExpressionId="ValueExpression:812">
+      <Value>Present</Value>
+    </Literal>
+    <Literal Id="Literal:813" ValueExpressionId="ValueExpression:813">
+      <Value>NOT </Value>
+    </Literal>
+    <Literal Id="Literal:814" ValueExpressionId="ValueExpression:814">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:815" ValueExpressionId="ValueExpression:815">
+      <Value>IsEmpty(</Value>
+    </Literal>
+    <Literal Id="Literal:816" ValueExpressionId="ValueExpression:816">
+      <Value>[Measures].[</Value>
+    </Literal>
+    <Literal Id="Literal:817" ValueExpressionId="ValueExpression:817">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:818" ValueExpressionId="ValueExpression:818">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:819" ValueExpressionId="ValueExpression:819">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:82" ValueExpressionId="ValueExpression:82">
+      <Value>"</Value>
+    </Literal>
+    <Literal Id="Literal:820" ValueExpressionId="ValueExpression:820">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:821" ValueExpressionId="ValueExpression:821">
+      <Value>(NOT (</Value>
+    </Literal>
+    <Literal Id="Literal:822" ValueExpressionId="ValueExpression:822">
+      <Value>) AND </Value>
+    </Literal>
+    <Literal Id="Literal:823" ValueExpressionId="ValueExpression:823">
+      <Value>All</Value>
+    </Literal>
+    <Literal Id="Literal:824" ValueExpressionId="ValueExpression:824">
+      <Value>NOT (</Value>
+    </Literal>
+    <Literal Id="Literal:825" ValueExpressionId="ValueExpression:825">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:826" ValueExpressionId="ValueExpression:826">
+      <Value>(</Value>
+    </Literal>
+    <Literal Id="Literal:827" ValueExpressionId="ValueExpression:827">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:828" ValueExpressionId="ValueExpression:828">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:829" ValueExpressionId="ValueExpression:829">
+      <Value> OR </Value>
+    </Literal>
+    <Literal Id="Literal:83" ValueExpressionId="ValueExpression:83">
+      <Value>"</Value>
+    </Literal>
+    <Literal Id="Literal:830" ValueExpressionId="ValueExpression:830">
+      <Value>(</Value>
+    </Literal>
+    <Literal Id="Literal:831" ValueExpressionId="ValueExpression:831">
+      <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:832" ValueExpressionId="ValueExpression:832">
+      <Value> OR </Value>
+    </Literal>
+    <Literal Id="Literal:833" ValueExpressionId="ValueExpression:833">
+      <Value>IIF(</Value>
+    </Literal>
+    <Literal Id="Literal:834" ValueExpressionId="ValueExpression:834">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:835" ValueExpressionId="ValueExpression:835">
+      <Value>All</Value>
+    </Literal>
+    <Literal Id="Literal:836" ValueExpressionId="ValueExpression:836">
+      <Value>, IIF(</Value>
+    </Literal>
+    <Literal Id="Literal:837" ValueExpressionId="ValueExpression:837">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:838" ValueExpressionId="ValueExpression:838">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:839" ValueExpressionId="ValueExpression:839">
+      <Value>All</Value>
+    </Literal>
+    <Literal Id="Literal:84" ValueExpressionId="ValueExpression:84">
+      <Value>""</Value>
+    </Literal>
+    <Literal Id="Literal:840" ValueExpressionId="ValueExpression:840">
+      <Value>))</Value>
+    </Literal>
+    <Literal Id="Literal:85" ValueExpressionId="ValueExpression:85">
+      <Value>"</Value>
+    </Literal>
+    <Literal Id="Literal:954" ValueExpressionId="ValueExpression:954">
+      <Value>0</Value>
+    </Literal>
+    <Literal Id="Literal:955" ValueExpressionId="ValueExpression:955">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:956" ValueExpressionId="ValueExpression:956">
+      <Value>CalendarResult</Value>
+    </Literal>
+    <Literal Id="Literal:957" ValueExpressionId="ValueExpression:957">
+      <Value>CalendarDaySelection</Value>
+    </Literal>
+    <Literal Id="Literal:958" ValueExpressionId="ValueExpression:958">
+      <Value>MissingOperandPolicy</Value>
+    </Literal>
+    <Literal Id="Literal:959" ValueExpressionId="ValueExpression:959">
+      <Value>ArithmeticOperation</Value>
+    </Literal>
+    <Literal Id="Literal:960" ValueExpressionId="ValueExpression:960">
+      <Value>ComparisonOperator</Value>
+    </Literal>
+    <Literal Id="Literal:961" ValueExpressionId="ValueExpression:961">
+      <Value>ConditionCombination</Value>
+    </Literal>
+    <Literal Id="Literal:962" ValueExpressionId="ValueExpression:962">
+      <Value>PresenceExpectation</Value>
+    </Literal>
+    <Literal Id="Literal:963" ValueExpressionId="ValueExpression:963">
+      <Value>CalendarResult</Value>
+    </Literal>
+    <Literal Id="Literal:964" ValueExpressionId="ValueExpression:964">
+      <Value>Total</Value>
+    </Literal>
+    <Literal Id="Literal:965" ValueExpressionId="ValueExpression:965">
+      <Value>CalendarResult</Value>
+    </Literal>
+    <Literal Id="Literal:966" ValueExpressionId="ValueExpression:966">
+      <Value>FirstDay</Value>
+    </Literal>
+    <Literal Id="Literal:967" ValueExpressionId="ValueExpression:967">
+      <Value>CalendarResult</Value>
+    </Literal>
+    <Literal Id="Literal:968" ValueExpressionId="ValueExpression:968">
+      <Value>LastDay</Value>
+    </Literal>
+    <Literal Id="Literal:969" ValueExpressionId="ValueExpression:969">
+      <Value>CalendarResult</Value>
+    </Literal>
+    <Literal Id="Literal:970" ValueExpressionId="ValueExpression:970">
+      <Value>FirstPresent</Value>
+    </Literal>
+    <Literal Id="Literal:971" ValueExpressionId="ValueExpression:971">
+      <Value>CalendarResult</Value>
+    </Literal>
+    <Literal Id="Literal:972" ValueExpressionId="ValueExpression:972">
+      <Value>LastPresent</Value>
+    </Literal>
+    <Literal Id="Literal:973" ValueExpressionId="ValueExpression:973">
+      <Value>CalendarDaySelection</Value>
+    </Literal>
+    <Literal Id="Literal:974" ValueExpressionId="ValueExpression:974">
+      <Value>WholePeriod</Value>
+    </Literal>
+    <Literal Id="Literal:975" ValueExpressionId="ValueExpression:975">
+      <Value>CalendarDaySelection</Value>
+    </Literal>
+    <Literal Id="Literal:976" ValueExpressionId="ValueExpression:976">
+      <Value>CorrespondingDay</Value>
+    </Literal>
+    <Literal Id="Literal:977" ValueExpressionId="ValueExpression:977">
+      <Value>ArithmeticOperation</Value>
+    </Literal>
+    <Literal Id="Literal:978" ValueExpressionId="ValueExpression:978">
+      <Value>Add</Value>
+    </Literal>
+    <Literal Id="Literal:979" ValueExpressionId="ValueExpression:979">
+      <Value>ArithmeticOperation</Value>
+    </Literal>
+    <Literal Id="Literal:980" ValueExpressionId="ValueExpression:980">
+      <Value>Subtract</Value>
+    </Literal>
+    <Literal Id="Literal:981" ValueExpressionId="ValueExpression:981">
+      <Value>ArithmeticOperation</Value>
+    </Literal>
+    <Literal Id="Literal:982" ValueExpressionId="ValueExpression:982">
+      <Value>Multiply</Value>
+    </Literal>
+    <Literal Id="Literal:983" ValueExpressionId="ValueExpression:983">
+      <Value>MissingOperandPolicy</Value>
+    </Literal>
+    <Literal Id="Literal:984" ValueExpressionId="ValueExpression:984">
+      <Value>Propagate</Value>
+    </Literal>
+    <Literal Id="Literal:985" ValueExpressionId="ValueExpression:985">
+      <Value>MissingOperandPolicy</Value>
+    </Literal>
+    <Literal Id="Literal:986" ValueExpressionId="ValueExpression:986">
+      <Value>TreatAsZero</Value>
+    </Literal>
+    <Literal Id="Literal:987" ValueExpressionId="ValueExpression:987">
+      <Value>ComparisonOperator</Value>
+    </Literal>
+    <Literal Id="Literal:988" ValueExpressionId="ValueExpression:988">
+      <Value>Equal</Value>
+    </Literal>
+    <Literal Id="Literal:989" ValueExpressionId="ValueExpression:989">
+      <Value>ComparisonOperator</Value>
+    </Literal>
+    <Literal Id="Literal:990" ValueExpressionId="ValueExpression:990">
+      <Value>NotEqual</Value>
+    </Literal>
+    <Literal Id="Literal:991" ValueExpressionId="ValueExpression:991">
+      <Value>ComparisonOperator</Value>
+    </Literal>
+    <Literal Id="Literal:992" ValueExpressionId="ValueExpression:992">
+      <Value>LessThan</Value>
+    </Literal>
+    <Literal Id="Literal:993" ValueExpressionId="ValueExpression:993">
+      <Value>ComparisonOperator</Value>
+    </Literal>
+    <Literal Id="Literal:994" ValueExpressionId="ValueExpression:994">
+      <Value>LessOrEqual</Value>
+    </Literal>
+    <Literal Id="Literal:995" ValueExpressionId="ValueExpression:995">
+      <Value>ComparisonOperator</Value>
+    </Literal>
+    <Literal Id="Literal:996" ValueExpressionId="ValueExpression:996">
+      <Value>GreaterThan</Value>
+    </Literal>
+    <Literal Id="Literal:997" ValueExpressionId="ValueExpression:997">
+      <Value>ComparisonOperator</Value>
+    </Literal>
+    <Literal Id="Literal:998" ValueExpressionId="ValueExpression:998">
+      <Value>GreaterOrEqual</Value>
+    </Literal>
+    <Literal Id="Literal:999" ValueExpressionId="ValueExpression:999">
+      <Value>ConditionCombination</Value>
     </Literal>
   </LiteralList>
 </MetaWeave>

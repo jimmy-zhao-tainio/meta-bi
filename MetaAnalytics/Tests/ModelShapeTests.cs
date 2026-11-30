@@ -21,6 +21,7 @@ public sealed class ModelShapeTests
         Assert.Contains("Hierarchy", entityNames);
         Assert.Contains("Relationship", entityNames);
         Assert.Contains("Measure", entityNames);
+        Assert.Contains("RatioMeasure", entityNames);
         Assert.Contains("AggregateFunction", entityNames);
         Assert.Contains("SumAggregateFunction", entityNames);
         Assert.Contains("AverageAggregateFunction", entityNames);

@@ -70,6 +70,7 @@
     <ExecutableCommandParameter Id="exec-add-dimension-attribute:parameter:param-add-dimension-attribute-id" ExecutableCommandId="exec-add-dimension-attribute" ParameterId="param-add-dimension-attribute-id" />
     <ExecutableCommandParameter Id="exec-add-dimension-attribute:parameter:param-add-dimension-attribute-is-key" ExecutableCommandId="exec-add-dimension-attribute" ParameterId="param-add-dimension-attribute-is-key" />
     <ExecutableCommandParameter Id="exec-add-dimension-attribute:parameter:param-add-dimension-attribute-name" ExecutableCommandId="exec-add-dimension-attribute" ParameterId="param-add-dimension-attribute-name" />
+    <ExecutableCommandParameter Id="exec-add-dimension-attribute:parameter:param-add-dimension-attribute-order-by" ExecutableCommandId="exec-add-dimension-attribute" ParameterId="param-add-dimension-attribute-order-by" />
     <ExecutableCommandParameter Id="exec-add-dimension-attribute:parameter:param-add-dimension-attribute-ordinal" ExecutableCommandId="exec-add-dimension-attribute" ParameterId="param-add-dimension-attribute-ordinal" />
     <ExecutableCommandParameter Id="exec-add-dimension-attribute:parameter:param-add-dimension-attribute-source-name" ExecutableCommandId="exec-add-dimension-attribute" ParameterId="param-add-dimension-attribute-source-name" />
     <ExecutableCommandParameter Id="exec-add-dimension-attribute:parameter:param-add-dimension-attribute-usage" ExecutableCommandId="exec-add-dimension-attribute" ParameterId="param-add-dimension-attribute-usage" />
@@ -104,6 +105,7 @@
     <ExecutableCommandParameter Id="exec-add-dimension-translation:parameter:param-add-dimension-translation-workspace" ExecutableCommandId="exec-add-dimension-translation" ParameterId="param-add-dimension-translation-workspace" />
     <ExecutableCommandParameter Id="exec-add-dimension-usage:parameter:param-add-dimension-usage-cube-dimension" ExecutableCommandId="exec-add-dimension-usage" ParameterId="param-add-dimension-usage-cube-dimension" />
     <ExecutableCommandParameter Id="exec-add-dimension-usage:parameter:param-add-dimension-usage-description" ExecutableCommandId="exec-add-dimension-usage" ParameterId="param-add-dimension-usage-description" />
+    <ExecutableCommandParameter Id="exec-add-dimension-usage:parameter:param-add-dimension-usage-fact-key-source-name" ExecutableCommandId="exec-add-dimension-usage" ParameterId="param-add-dimension-usage-fact-key-source-name" />
     <ExecutableCommandParameter Id="exec-add-dimension-usage:parameter:param-add-dimension-usage-granularity-attribute" ExecutableCommandId="exec-add-dimension-usage" ParameterId="param-add-dimension-usage-granularity-attribute" />
     <ExecutableCommandParameter Id="exec-add-dimension-usage:parameter:param-add-dimension-usage-id" ExecutableCommandId="exec-add-dimension-usage" ParameterId="param-add-dimension-usage-id" />
     <ExecutableCommandParameter Id="exec-add-dimension-usage:parameter:param-add-dimension-usage-intermediate-measure-group" ExecutableCommandId="exec-add-dimension-usage" ParameterId="param-add-dimension-usage-intermediate-measure-group" />
@@ -171,6 +173,7 @@
     <ExecutableCommandParameter Id="exec-add-measure:parameter:param-add-measure-id" ExecutableCommandId="exec-add-measure" ParameterId="param-add-measure-id" />
     <ExecutableCommandParameter Id="exec-add-measure:parameter:param-add-measure-measure-group" ExecutableCommandId="exec-add-measure" ParameterId="param-add-measure-measure-group" />
     <ExecutableCommandParameter Id="exec-add-measure:parameter:param-add-measure-name" ExecutableCommandId="exec-add-measure" ParameterId="param-add-measure-name" />
+    <ExecutableCommandParameter Id="exec-add-measure:parameter:param-add-measure-null-processing" ExecutableCommandId="exec-add-measure" ParameterId="param-add-measure-null-processing" />
     <ExecutableCommandParameter Id="exec-add-measure:parameter:param-add-measure-source-name" ExecutableCommandId="exec-add-measure" ParameterId="param-add-measure-source-name" />
     <ExecutableCommandParameter Id="exec-add-measure:parameter:param-add-measure-workspace" ExecutableCommandId="exec-add-measure" ParameterId="param-add-measure-workspace" />
     <ExecutableCommandParameter Id="exec-add-multi-dimensional-data-source:parameter:param-add-multi-dimensional-data-source-connection-reference" ExecutableCommandId="exec-add-multi-dimensional-data-source" ParameterId="param-add-multi-dimensional-data-source-connection-reference" />
@@ -198,6 +201,7 @@
     <ExecutableCommandParameter Id="exec-add-named-set:parameter:param-add-named-set-display-folder" ExecutableCommandId="exec-add-named-set" ParameterId="param-add-named-set-display-folder" />
     <ExecutableCommandParameter Id="exec-add-named-set:parameter:param-add-named-set-expression" ExecutableCommandId="exec-add-named-set" ParameterId="param-add-named-set-expression" />
     <ExecutableCommandParameter Id="exec-add-named-set:parameter:param-add-named-set-id" ExecutableCommandId="exec-add-named-set" ParameterId="param-add-named-set-id" />
+    <ExecutableCommandParameter Id="exec-add-named-set:parameter:param-add-named-set-is-dynamic" ExecutableCommandId="exec-add-named-set" ParameterId="param-add-named-set-is-dynamic" />
     <ExecutableCommandParameter Id="exec-add-named-set:parameter:param-add-named-set-name" ExecutableCommandId="exec-add-named-set" ParameterId="param-add-named-set-name" />
     <ExecutableCommandParameter Id="exec-add-named-set:parameter:param-add-named-set-workspace" ExecutableCommandId="exec-add-named-set" ParameterId="param-add-named-set-workspace" />
     <ExecutableCommandParameter Id="exec-add-partition:parameter:param-add-partition-description" ExecutableCommandId="exec-add-partition" ParameterId="param-add-partition-description" />

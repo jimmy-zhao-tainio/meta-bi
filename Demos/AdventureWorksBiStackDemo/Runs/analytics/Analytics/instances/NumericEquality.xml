@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaAnalytics>
+  <NumericEqualityList>
+    <NumericEquality Id="Equal" ComparisonOperatorId="Equal" />
+  </NumericEqualityList>
+</MetaAnalytics>
