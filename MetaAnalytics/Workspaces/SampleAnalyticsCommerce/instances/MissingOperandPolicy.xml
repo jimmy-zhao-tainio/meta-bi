@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<MetaAnalytics>
-  <MissingOperandPolicyList>
-    <MissingOperandPolicy Id="Propagate" />
-    <MissingOperandPolicy Id="TreatAsZero" />
-  </MissingOperandPolicyList>
-</MetaAnalytics>

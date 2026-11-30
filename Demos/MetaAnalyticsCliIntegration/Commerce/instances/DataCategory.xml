@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaAnalytics>
+  <DataCategoryList>
+    <DataCategory Id="Customers">
+      <Name>Customers</Name>
+    </DataCategory>
+    <DataCategory Id="Products">
+      <Name>Products</Name>
+    </DataCategory>
+    <DataCategory Id="Quantitative">
+      <Name>Quantitative</Name>
+    </DataCategory>
+    <DataCategory Id="Time">
+      <Name>Time</Name>
+    </DataCategory>
+  </DataCategoryList>
+</MetaAnalytics>

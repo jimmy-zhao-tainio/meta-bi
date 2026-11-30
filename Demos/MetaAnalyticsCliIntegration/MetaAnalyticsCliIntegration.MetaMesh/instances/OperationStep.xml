@@ -221,5 +221,120 @@
       <Executable>meta-analytics.exe</Executable>
       <Name>create-analytics-workspace</Name>
     </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:AttributeSummarization:Sum" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace">
+      <Arguments>insert AttributeSummarization "Sum" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-AttributeSummarization-Sum</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:DataCategory:Customers" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:AttributeSummarization:Sum">
+      <Arguments>insert DataCategory "Customers" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "Name=Customers"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataCategory-Customers</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:DataCategory:Time" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:DataCategory:Customers">
+      <Arguments>insert DataCategory "Time" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "Name=Time"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataCategory-Time</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:DataProvider:SqlServer" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:DataCategory:Time">
+      <Arguments>insert DataProvider "SqlServer" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "Name=SqlServer"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataProvider-SqlServer</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:DataSourceKind:Relational" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:DataProvider:SqlServer">
+      <Arguments>insert DataSourceKind "Relational" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataSourceKind-Relational</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:MetadataPermission:None" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:DataSourceKind:Relational">
+      <Arguments>insert MetadataPermission "None" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-MetadataPermission-None</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:MetadataPermission:Read" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:MetadataPermission:None">
+      <Arguments>insert MetadataPermission "Read" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-MetadataPermission-Read</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:ModelPermission:Read" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:MetadataPermission:Read">
+      <Arguments>insert ModelPermission "Read" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ModelPermission-Read</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:RelationshipCardinality:ManyToOne" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:ModelPermission:Read">
+      <Arguments>insert RelationshipCardinality "ManyToOne" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RelationshipCardinality-ManyToOne</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:RelationshipKind:Regular" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:RelationshipCardinality:ManyToOne">
+      <Arguments>insert RelationshipKind "Regular" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RelationshipKind-Regular</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:RoleMemberKind:WindowsGroup" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:RelationshipKind:Regular">
+      <Arguments>insert RoleMemberKind "WindowsGroup" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RoleMemberKind-WindowsGroup</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:TableKind:Dimension" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:RoleMemberKind:WindowsGroup">
+      <Arguments>insert TableKind "Dimension" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-TableKind-Dimension</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:TableKind:Fact" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:TableKind:Dimension">
+      <Arguments>insert TableKind "Fact" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-TableKind-Fact</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:DenyMetadataAccess:None" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:TableKind:Fact">
+      <Arguments>insert DenyMetadataAccess "None" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "MetadataPermissionId=None"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DenyMetadataAccess-None</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:DimensionTable:Dimension" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:DenyMetadataAccess:None">
+      <Arguments>insert DimensionTable "Dimension" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "TableKindId=Dimension"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DimensionTable-Dimension</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:FactTable:Fact" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:DimensionTable:Dimension">
+      <Arguments>insert FactTable "Fact" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "TableKindId=Fact"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-FactTable-Fact</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:ManyToOneCardinality:ManyToOne" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:FactTable:Fact">
+      <Arguments>insert ManyToOneCardinality "ManyToOne" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "RelationshipCardinalityId=ManyToOne"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ManyToOneCardinality-ManyToOne</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:ReadMetadata:Read" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:ManyToOneCardinality:ManyToOne">
+      <Arguments>insert ReadMetadata "Read" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "MetadataPermissionId=Read"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ReadMetadata-Read</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:ReadModel:Read" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:ReadMetadata:Read">
+      <Arguments>insert ReadModel "Read" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "ModelPermissionId=Read"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ReadModel-Read</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:RegularRelationship:Regular" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:ReadModel:Read">
+      <Arguments>insert RegularRelationship "Regular" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "RelationshipKindId=Regular"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RegularRelationship-Regular</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:RelationalSource:Relational" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:RegularRelationship:Regular">
+      <Arguments>insert RelationalSource "Relational" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "DataSourceKindId=Relational"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RelationalSource-Relational</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:SumAttributeValues:Sum" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:RelationalSource:Relational">
+      <Arguments>insert SumAttributeValues "Sum" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "AttributeSummarizationId=Sum"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-SumAttributeValues-Sum</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:prepare-workspaces:create-analytics-workspace:choice:WindowsGroupRoleMember:WindowsGroup" OperationId="operation:prepare-workspaces" PreviousStepId="operation-step:prepare-workspaces:create-analytics-workspace:choice:SumAttributeValues:Sum">
+      <Arguments>insert WindowsGroupRoleMember "WindowsGroup" --workspace "{mesh.root}\MetaAnalyticsCliIntegrationWorkspace" --strict --set "RoleMemberKindId=WindowsGroup"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-WindowsGroupRoleMember-WindowsGroup</Name>
+    </OperationStep>
   </OperationStepList>
 </MetaMesh>

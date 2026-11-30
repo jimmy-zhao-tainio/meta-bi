@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<MetaAnalytics>
+  <DataProviderList>
+    <DataProvider Id="SqlServer">
+      <Name>SqlServer</Name>
+    </DataProvider>
+  </DataProviderList>
+</MetaAnalytics>

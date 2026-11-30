@@ -19,12 +19,18 @@ meta-mesh show
 meta-mesh run --operation cleanup
 meta-mesh run --operation prepare-workspaces
 meta-mesh run --operation author-analytics-model
+meta-convert analytics-to-tabular --workspace ..\MetaAnalyticsCliIntegrationWorkspace --output-xml ..\TabularWorkspace
 ```
 
 ## Output
 
-`prepare-workspaces` creates the empty analytics workspace. The authoring operation
-then populates that existing workspace. Workspace references describe inputs
-available when an operation starts; creation uses an output path under the mesh root.
+`prepare-workspaces` creates an empty Analytics workspace and inserts the
+typed records the demo authoring steps reference. The authoring operation
+adds the analytical model, and the conversion produces a Tabular workspace.
 
 - `MetaAnalyticsCliIntegrationWorkspace`
+- `TabularWorkspace`
+
+The checked-in [Commerce workspace](Commerce) is another authored model
+you can convert directly to Tabular. Open it to see the model, its tables
+and measures, and the records that describe their relationships.

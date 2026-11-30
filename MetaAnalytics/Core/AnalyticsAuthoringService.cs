@@ -34,7 +34,7 @@ public sealed class AnalyticsAuthoringService : IAnalyticsAuthoringService
 {
     private const string ModelName = "MetaAnalytics";
 
-    public MetaAnalyticsModel CreateWorkspace() => MetaAnalyticsInstance.Create();
+    public MetaAnalyticsModel CreateWorkspace() => MetaAnalyticsModel.CreateEmpty();
 
     public MetaAnalyticsModel AddRecord(AnalyticsAuthoringRequest request) =>
         AddRecordAsync(request).GetAwaiter().GetResult();

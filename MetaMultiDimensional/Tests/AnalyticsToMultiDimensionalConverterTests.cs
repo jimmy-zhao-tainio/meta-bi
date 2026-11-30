@@ -384,7 +384,43 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
 
     private static MetaAnalyticsModel CreateConvertibleAnalyticsModel()
     {
-        var model = MetaAnalyticsInstance.Create();
+        var model = MetaAnalyticsModel.CreateEmpty();
+        model.ArithmeticOperations.Add(new() { Id = "Subtract" });
+        model.Subtractions.Add(new() { Id = "Subtract", ArithmeticOperation = model.ArithmeticOperations["Subtract"] });
+        model.AttributeRelationshipTypes.Add(new() { Id = "Rigid" });
+        model.RigidAttributeRelationships.Add(new() { Id = "Rigid", AttributeRelationshipType = model.AttributeRelationshipTypes["Rigid"] });
+        model.CalendarDaySelections.Add(new() { Id = "CorrespondingDay" });
+        model.CorrespondingCalendarDays.Add(new() { Id = "CorrespondingDay", CalendarDaySelection = model.CalendarDaySelections["CorrespondingDay"] });
+        model.CalendarResults.Add(new() { Id = "LastPresent" });
+        model.LastPresentCalendarObservations.Add(new() { Id = "LastPresent", CalendarResult = model.CalendarResults["LastPresent"] });
+        model.ComparisonOperators.Add(new() { Id = "GreaterOrEqual" });
+        model.NumericGreaterOrEquals.Add(new() { Id = "GreaterOrEqual", ComparisonOperator = model.ComparisonOperators["GreaterOrEqual"] });
+        model.ConditionCombinations.Add(new() { Id = "All" });
+        model.AllClausess.Add(new() { Id = "All", ConditionCombination = model.ConditionCombinations["All"] });
+        model.DataCategorys.Add(new() { Id = "Time", Name = "Time" });
+        model.DataProviders.Add(new() { Id = "SQL Server", Name = "SQL Server" });
+        model.DataSourceKinds.Add(new() { Id = "Relational" });
+        model.RelationalSources.Add(new() { Id = "Relational", DataSourceKind = model.DataSourceKinds["Relational"] });
+        model.ExplicitFilterPaths.Add(new() { Id = "explicit" });
+        model.HierarchyKinds.Add(new() { Id = "Natural" });
+        model.NaturalHierarchys.Add(new() { Id = "Natural", HierarchyKind = model.HierarchyKinds["Natural"] });
+        model.MetadataPermissions.Add(new() { Id = "None" });
+        model.DenyMetadataAccesss.Add(new() { Id = "None", MetadataPermission = model.MetadataPermissions["None"] });
+        model.MissingOperandPolicys.Add(new() { Id = "Propagate" });
+        model.PropagateMissingOperandss.Add(new() { Id = "Propagate", MissingOperandPolicy = model.MissingOperandPolicys["Propagate"] });
+        model.ModelPermissions.Add(new() { Id = "Read" });
+        model.ReadModels.Add(new() { Id = "Read", ModelPermission = model.ModelPermissions["Read"] });
+        model.PresenceExpectations.Add(new() { Id = "Present" });
+        model.PresentValues.Add(new() { Id = "Present", PresenceExpectation = model.PresenceExpectations["Present"] });
+        model.RelationshipCardinalitys.Add(new() { Id = "ManyToOne" });
+        model.ManyToOneCardinalitys.Add(new() { Id = "ManyToOne", RelationshipCardinality = model.RelationshipCardinalitys["ManyToOne"] });
+        model.RelationshipKinds.Add(new() { Id = "Regular" });
+        model.RegularRelationships.Add(new() { Id = "Regular", RelationshipKind = model.RelationshipKinds["Regular"] });
+        model.TableKinds.Add(new() { Id = "Dimension" });
+        model.DimensionTables.Add(new() { Id = "Dimension", TableKind = model.TableKinds["Dimension"] });
+        model.TableKinds.Add(new() { Id = "Fact" });
+        model.FactTables.Add(new() { Id = "Fact", TableKind = model.TableKinds["Fact"] });
+
         var analytics = Add(model.AnalyticsModelList, new AnalyticsModel
         {
             Id = "Commerce",

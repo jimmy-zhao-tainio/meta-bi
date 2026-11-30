@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<MetaAnalytics>
-  <BidirectionalCrossFilteringList>
-    <BidirectionalCrossFiltering Id="Both" CrossFilterDirectionId="Both" />
-    <BidirectionalCrossFiltering Id="BothDirections" CrossFilterDirectionId="BothDirections" />
-  </BidirectionalCrossFilteringList>
-</MetaAnalytics>

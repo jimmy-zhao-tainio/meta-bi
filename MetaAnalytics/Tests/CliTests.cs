@@ -1,3 +1,6 @@
+using Meta.Integration;
+using Meta.Surfaces.Xml;
+using MetaAnalytics.Core;
 using MetaBi.Tests.Common;
 
 namespace MetaAnalytics.Tests;
@@ -48,6 +51,15 @@ public sealed class CliTests
             var create = RunCli($"create --xml \"{path}\"");
             Assert.Equal(0, create.ExitCode);
             Assert.Contains("MetaAnalytics workspace created", create.Output);
+            var state = TypedWorkspaceModelMapper.LoadStateAsync(path).GetAwaiter().GetResult();
+            Assert.Empty(state.Instance.RecordsByEntity.Values.SelectMany(rows => rows));
+
+            var choices = CreateTableChoices();
+            choices.DataProviders.Add(new() { Id = "SqlServer", Name = "SqlServer" });
+            choices.DataCategorys.Add(new() { Id = "Time", Name = "Time" });
+            choices.ModelPermissions.Add(new() { Id = "Read" });
+            choices.ReadModels.Add(new() { Id = "read-model", ModelPermission = choices.ModelPermissions["Read"] });
+            SaveChoices(path, choices);
 
             Assert.Equal(0, RunCli($"add-model --workspace \"{path}\" --id Commerce --name Commerce --default-culture en-US").ExitCode);
             Assert.Equal(0, RunCli($"add-data-source --workspace \"{path}\" --id WarehouseSource --model Commerce --name Warehouse --provider SqlServer --connection-reference COMMERCE_DW").ExitCode);
@@ -88,6 +100,7 @@ public sealed class CliTests
         try
         {
             Assert.Equal(0, RunCli($"create --xml \"{path}\"").ExitCode);
+            SaveChoices(path, CreateTableChoices());
             Assert.Equal(0, RunCli($"add-model --workspace \"{path}\" --id Commerce --name Commerce").ExitCode);
             Assert.Equal(0, RunCli($"add-table --workspace \"{path}\" --id Date --model Commerce --name Date --kind Dimension").ExitCode);
             Assert.Equal(0, RunCli($"add-table --workspace \"{path}\" --id Product --model Commerce --name Product --kind Dimension").ExitCode);
@@ -125,6 +138,19 @@ public sealed class CliTests
             DeleteDirectoryIfExists(path);
         }
     }
+
+    private static MetaAnalyticsModel CreateTableChoices()
+    {
+        var choices = MetaAnalyticsModel.CreateEmpty();
+        choices.TableKinds.Add(new() { Id = "Dimension" });
+        choices.TableKinds.Add(new() { Id = "Fact" });
+        choices.DimensionTables.Add(new() { Id = "dimension-table", TableKind = choices.TableKinds["Dimension"] });
+        choices.FactTables.Add(new() { Id = "fact-table", TableKind = choices.TableKinds["Fact"] });
+        return choices;
+    }
+
+    private static void SaveChoices(string path, MetaAnalyticsModel choices) =>
+        TypedWorkspaceXmlSerializer.Save(choices, path, AnalyticsModels.LoadContract(), new MetaAnalyticsWorkspaceBinding());
 
     private static (int ExitCode, string Output) RunCli(string arguments, string? workingDirectory = null) =>
         CliTestRunner.RunStandardCli("meta-analytics", arguments, workingDirectory: workingDirectory);

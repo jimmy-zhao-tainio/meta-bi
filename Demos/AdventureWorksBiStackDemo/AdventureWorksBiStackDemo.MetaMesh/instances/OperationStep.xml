@@ -601,7 +601,7 @@
       <Name>add-measure-totaldue</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
-    <OperationStep Id="operation-step:create-analytics:add-model-adventureworkssales" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace">
+    <OperationStep Id="operation-step:create-analytics:add-model-adventureworkssales" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:UnidirectionalCrossFiltering:Single">
       <Arguments>add-model --id "AdventureWorksSales" --default-culture "en-US" --description "Sales orders, sales lines, and salesperson quotas from the conformed AdventureWorks warehouse." --name "AdventureWorks Sales" --workspace {mesh.root}\Runs\analytics\Analytics</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-model-adventureworkssales</Name>
@@ -961,6 +961,136 @@
       <Executable>meta-analytics.exe</Executable>
       <Name>create-workspace</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:AttributeSummarization:Average" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace">
+      <Arguments>insert AttributeSummarization "Average" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-AttributeSummarization-Average</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:AttributeSummarization:None" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:AttributeSummarization:Average">
+      <Arguments>insert AttributeSummarization "None" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-AttributeSummarization-None</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:AttributeSummarization:Sum" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:AttributeSummarization:None">
+      <Arguments>insert AttributeSummarization "Sum" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-AttributeSummarization-Sum</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:CrossFilterDirection:Single" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:AttributeSummarization:Sum">
+      <Arguments>insert CrossFilterDirection "Single" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-CrossFilterDirection-Single</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:DataCategory:Customers" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:CrossFilterDirection:Single">
+      <Arguments>insert DataCategory "Customers" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "Name=Customers"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataCategory-Customers</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:DataCategory:Geography" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:DataCategory:Customers">
+      <Arguments>insert DataCategory "Geography" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "Name=Geography"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataCategory-Geography</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:DataCategory:People" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:DataCategory:Geography">
+      <Arguments>insert DataCategory "People" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "Name=People"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataCategory-People</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:DataCategory:Products" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:DataCategory:People">
+      <Arguments>insert DataCategory "Products" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "Name=Products"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataCategory-Products</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:DataCategory:Time" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:DataCategory:Products">
+      <Arguments>insert DataCategory "Time" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "Name=Time"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataCategory-Time</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:DataProvider:SqlServer" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:DataCategory:Time">
+      <Arguments>insert DataProvider "SqlServer" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "Name=SqlServer"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataProvider-SqlServer</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:DataSourceKind:Relational" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:DataProvider:SqlServer">
+      <Arguments>insert DataSourceKind "Relational" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataSourceKind-Relational</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:ExplicitFilterPath:explicit" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:DataSourceKind:Relational">
+      <Arguments>insert ExplicitFilterPath "explicit" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ExplicitFilterPath-explicit</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:ReferentialIntegrityGuarantee:guaranteed" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:ExplicitFilterPath:explicit">
+      <Arguments>insert ReferentialIntegrityGuarantee "guaranteed" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ReferentialIntegrityGuarantee-guaranteed</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:RelationshipCardinality:ManyToOne" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:ReferentialIntegrityGuarantee:guaranteed">
+      <Arguments>insert RelationshipCardinality "ManyToOne" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RelationshipCardinality-ManyToOne</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:RelationshipKind:Regular" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:RelationshipCardinality:ManyToOne">
+      <Arguments>insert RelationshipKind "Regular" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RelationshipKind-Regular</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:TableKind:Dimension" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:RelationshipKind:Regular">
+      <Arguments>insert TableKind "Dimension" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-TableKind-Dimension</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:TableKind:Fact" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:TableKind:Dimension">
+      <Arguments>insert TableKind "Fact" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-TableKind-Fact</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:AverageAttributeValues:Average" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:TableKind:Fact">
+      <Arguments>insert AverageAttributeValues "Average" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "AttributeSummarizationId=Average"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-AverageAttributeValues-Average</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:DimensionTable:Dimension" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:AverageAttributeValues:Average">
+      <Arguments>insert DimensionTable "Dimension" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "TableKindId=Dimension"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DimensionTable-Dimension</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:DoNotSummarizeAttribute:None" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:DimensionTable:Dimension">
+      <Arguments>insert DoNotSummarizeAttribute "None" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "AttributeSummarizationId=None"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DoNotSummarizeAttribute-None</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:FactTable:Fact" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:DoNotSummarizeAttribute:None">
+      <Arguments>insert FactTable "Fact" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "TableKindId=Fact"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-FactTable-Fact</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:ManyToOneCardinality:ManyToOne" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:FactTable:Fact">
+      <Arguments>insert ManyToOneCardinality "ManyToOne" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "RelationshipCardinalityId=ManyToOne"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ManyToOneCardinality-ManyToOne</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:RegularRelationship:Regular" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:ManyToOneCardinality:ManyToOne">
+      <Arguments>insert RegularRelationship "Regular" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "RelationshipKindId=Regular"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RegularRelationship-Regular</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:RelationalSource:Relational" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:RegularRelationship:Regular">
+      <Arguments>insert RelationalSource "Relational" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "DataSourceKindId=Relational"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RelationalSource-Relational</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:SumAttributeValues:Sum" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:RelationalSource:Relational">
+      <Arguments>insert SumAttributeValues "Sum" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "AttributeSummarizationId=Sum"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-SumAttributeValues-Sum</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:create-analytics:create-workspace:choice:UnidirectionalCrossFiltering:Single" OperationId="operation:create-analytics" PreviousStepId="operation-step:create-analytics:create-workspace:choice:SumAttributeValues:Sum">
+      <Arguments>insert UnidirectionalCrossFiltering "Single" --workspace "{mesh.root}\Runs\analytics\Analytics" --strict --set "CrossFilterDirectionId=Single"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-UnidirectionalCrossFiltering-Single</Name>
     </OperationStep>
     <OperationStep Id="operation-step:create-business-vault:add-attribute-addresscity" OperationId="operation:create-business-vault" PreviousStepId="operation-step:create-business-vault:add-attribute-addressline2">
       <Arguments>add-satellite-attribute --id AddressCity --satellite AddressProfile --name City --data-type-id meta:type:String --length 30 --workspace {mesh.root}\Runs\bdv\BusinessVault</Arguments>

@@ -1,14 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <MetaAnalytics>
   <RelationshipKindList>
-    <RelationshipKind Id="DataMining">
-      </RelationshipKind>
-    <RelationshipKind Id="Fact">
-      </RelationshipKind>
-    <RelationshipKind Id="ManyToMany">
-      </RelationshipKind>
-    <RelationshipKind Id="Referenced">
-      </RelationshipKind>
     <RelationshipKind Id="Regular">
       </RelationshipKind>
   </RelationshipKindList>

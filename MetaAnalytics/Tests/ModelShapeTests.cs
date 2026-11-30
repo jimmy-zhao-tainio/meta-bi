@@ -1,3 +1,5 @@
+using Meta.Integration;
+
 namespace MetaAnalytics.Tests;
 
 public sealed class ModelShapeTests
@@ -5,6 +7,10 @@ public sealed class ModelShapeTests
     [Fact]
     public void MetaAnalyticsModel_UsesCleanNamesAndStaysConceptual()
     {
+        var workspace = Path.Combine(AppContext.BaseDirectory, "Workspaces", "MetaAnalytics");
+        var state = TypedWorkspaceModelMapper.LoadStateAsync(workspace).GetAwaiter().GetResult();
+        Assert.Empty(state.Instance.RecordsByEntity.Values.SelectMany(rows => rows));
+
         var entityNames = typeof(MetaAnalyticsModel)
             .GetProperties()
             .Where(property =>

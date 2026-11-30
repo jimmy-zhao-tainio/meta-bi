@@ -37,6 +37,7 @@ public sealed class CSharpWorkspaceContractTests
         model.KeyedMeasureAverages.Add(new() { Id = "mean", Measure = average, KeyedMeasure = keyed });
         model.KeyedMeasureRanks.Add(new() { Id = "rank", Measure = rank, KeyedMeasure = keyed });
         var date = model.Relationships["relationship:sales:order-date"];
+        model.ExplicitFilterPaths.Add(new() { Id = "explicit" });
         date.ExplicitFilterPath = model.ExplicitFilterPaths["explicit"];
         date.ReferentialIntegrityGuarantee = model.ReferentialIntegrityGuarantees["guaranteed"];
 

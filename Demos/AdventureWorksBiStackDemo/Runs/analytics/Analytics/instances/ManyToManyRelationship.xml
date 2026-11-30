@@ -1,6 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<MetaAnalytics>
-  <ManyToManyRelationshipList>
-    <ManyToManyRelationship Id="ManyToMany" RelationshipKindId="ManyToMany" />
-  </ManyToManyRelationshipList>
-</MetaAnalytics>

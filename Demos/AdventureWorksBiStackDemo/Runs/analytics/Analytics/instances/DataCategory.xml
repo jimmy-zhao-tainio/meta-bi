@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <MetaAnalytics>
   <DataCategoryList>
     <DataCategory Id="Customers">
@@ -7,17 +7,11 @@
     <DataCategory Id="Geography">
       <Name>Geography</Name>
     </DataCategory>
-    <DataCategory Id="Organization">
-      <Name>Organization</Name>
-    </DataCategory>
     <DataCategory Id="People">
       <Name>People</Name>
     </DataCategory>
     <DataCategory Id="Products">
       <Name>Products</Name>
-    </DataCategory>
-    <DataCategory Id="Quantitative">
-      <Name>Quantitative</Name>
     </DataCategory>
     <DataCategory Id="Time">
       <Name>Time</Name>

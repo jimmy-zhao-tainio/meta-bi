@@ -10,7 +10,7 @@
       <Name>cleanup</Name>
     </Operation>
     <Operation Id="operation:prepare-workspaces" MeshId="mesh:default">
-      <Description>Create the empty analytics workspace before authoring its model.</Description>
+      <Description>Create the analytics workspace and add the typed choices used by the demo.</Description>
       <Name>prepare-workspaces</Name>
     </Operation>
   </OperationList>

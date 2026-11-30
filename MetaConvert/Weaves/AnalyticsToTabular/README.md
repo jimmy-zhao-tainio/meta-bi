@@ -88,7 +88,7 @@ Execute the weave into a new target workspace:
 meta-weave show
 meta-weave execute \
   --workspace . \
-  --source-workspace ../../../MetaAnalytics/Workspaces/SampleAnalyticsCommerce \
+  --source-workspace ../../../Demos/MetaAnalyticsCliIntegration/Commerce \
   --target-workspace ../../../MetaTabular/Workspaces/MetaTabular \
   --xml <new-target-workspace>
 ```

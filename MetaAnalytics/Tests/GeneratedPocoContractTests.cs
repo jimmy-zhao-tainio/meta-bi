@@ -45,9 +45,8 @@ public sealed class GeneratedPocoContractTests
         Assert.Equal(typeof(ArithmeticOperation), typeof(MeasureArithmetic).GetProperty(nameof(MeasureArithmetic.ArithmeticOperation))!.PropertyType);
         Assert.Equal(typeof(CalendarResult), typeof(CalendarMeasure).GetProperty(nameof(CalendarMeasure.CalendarResult))!.PropertyType);
 
-        var choices = MetaAnalyticsInstance.Create();
-        Assert.Same(choices.ComparisonOperators["Equal"], Assert.Single(choices.NumericEqualityList).ComparisonOperator);
-        Assert.Same(choices.ConditionCombinations["All"], Assert.Single(choices.AllClausesList).ConditionCombination);
+        Assert.Equal(typeof(ComparisonOperator), typeof(NumericEquality).GetProperty(nameof(NumericEquality.ComparisonOperator))!.PropertyType);
+        Assert.Equal(typeof(ConditionCombination), typeof(AllClauses).GetProperty(nameof(AllClauses.ConditionCombination))!.PropertyType);
     }
 
     [Fact]
@@ -58,12 +57,9 @@ public sealed class GeneratedPocoContractTests
         Assert.Null(typeof(RelationshipCardinality).GetProperty("Name"));
         Assert.Null(typeof(CrossFilterDirection).GetProperty("Name"));
 
-        var choices = MetaAnalyticsInstance.Create();
-        Assert.Same(choices.HierarchyKinds["Natural"], Assert.Single(choices.NaturalHierarchyList).HierarchyKind);
-        Assert.Same(choices.RelationshipKinds["Regular"], Assert.Single(choices.RegularRelationshipList).RelationshipKind);
-        Assert.Same(choices.RelationshipCardinalitys["ManyToOne"],
-            Assert.Single(choices.ManyToOneCardinalityList).RelationshipCardinality);
-        Assert.Contains(choices.UnidirectionalCrossFilteringList,
-            variant => ReferenceEquals(variant.CrossFilterDirection, choices.CrossFilterDirections["Single"]));
+        Assert.Equal(typeof(HierarchyKind), typeof(NaturalHierarchy).GetProperty(nameof(NaturalHierarchy.HierarchyKind))!.PropertyType);
+        Assert.Equal(typeof(RelationshipKind), typeof(RegularRelationship).GetProperty(nameof(RegularRelationship.RelationshipKind))!.PropertyType);
+        Assert.Equal(typeof(RelationshipCardinality), typeof(ManyToOneCardinality).GetProperty(nameof(ManyToOneCardinality.RelationshipCardinality))!.PropertyType);
+        Assert.Equal(typeof(CrossFilterDirection), typeof(UnidirectionalCrossFiltering).GetProperty(nameof(UnidirectionalCrossFiltering.CrossFilterDirection))!.PropertyType);
     }
 }

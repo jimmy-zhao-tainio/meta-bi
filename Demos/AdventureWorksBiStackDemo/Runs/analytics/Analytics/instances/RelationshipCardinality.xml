@@ -1,13 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <MetaAnalytics>
   <RelationshipCardinalityList>
-    <RelationshipCardinality Id="ManyToMany">
-      </RelationshipCardinality>
     <RelationshipCardinality Id="ManyToOne">
-      </RelationshipCardinality>
-    <RelationshipCardinality Id="OneToMany">
-      </RelationshipCardinality>
-    <RelationshipCardinality Id="OneToOne">
       </RelationshipCardinality>
   </RelationshipCardinalityList>
 </MetaAnalytics>

@@ -520,8 +520,30 @@ public sealed class AnalyticsToTabularConverterTests
         else throw new ArgumentOutOfRangeException(nameof(aggregateFunctionType));
     }
 
-    private static MetaAnalyticsModel CloneSample() =>
-        new MetaAnalyticsWorkspaceBinding().Read(ToState(LoadSampleCommerce()));
+    private static MetaAnalyticsModel CloneSample()
+    {
+        var source = LoadSampleCommerce();
+        source.ArithmeticOperations.Add(new() { Id = "Subtract" });
+        source.Subtractions.Add(new() { Id = "Subtract", ArithmeticOperation = source.ArithmeticOperations["Subtract"] });
+        source.CalendarResults.Add(new() { Id = "LastPresent" });
+        source.LastPresentCalendarObservations.Add(new() { Id = "LastPresent", CalendarResult = source.CalendarResults["LastPresent"] });
+        source.CalendarResults.Add(new() { Id = "Total" });
+        source.CalendarTotals.Add(new() { Id = "Total", CalendarResult = source.CalendarResults["Total"] });
+        source.ComparisonOperators.Add(new() { Id = "LessThan" });
+        source.NumericLessThans.Add(new() { Id = "LessThan", ComparisonOperator = source.ComparisonOperators["LessThan"] });
+        source.ConditionCombinations.Add(new() { Id = "Any" });
+        source.AnyClauses.Add(new() { Id = "Any", ConditionCombination = source.ConditionCombinations["Any"] });
+        source.ExplicitFilterPaths.Add(new() { Id = "explicit" });
+        source.HierarchyKinds.Add(new() { Id = "Natural" });
+        source.NaturalHierarchys.Add(new() { Id = "Natural", HierarchyKind = source.HierarchyKinds["Natural"] });
+        source.MetadataPermissions.Add(new() { Id = "Read" });
+        source.ReadMetadatas.Add(new() { Id = "Read", MetadataPermission = source.MetadataPermissions["Read"] });
+        source.MissingOperandPolicys.Add(new() { Id = "TreatAsZero" });
+        source.TreatMissingOperandsAsZeros.Add(new() { Id = "TreatAsZero", MissingOperandPolicy = source.MissingOperandPolicys["TreatAsZero"] });
+        source.PresenceExpectations.Add(new() { Id = "Present" });
+        source.PresentValues.Add(new() { Id = "Present", PresenceExpectation = source.PresenceExpectations["Present"] });
+        return source;
+    }
 
     private static InMemoryWorkspace ToState(MetaAnalyticsModel model) =>
         new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
@@ -533,9 +555,9 @@ public sealed class AnalyticsToTabularConverterTests
     {
         var workspacePath = Path.Combine(
             CliTestRunner.FindRepositoryRoot(),
-            "MetaAnalytics",
-            "Workspaces",
-            "SampleAnalyticsCommerce");
+            "Demos",
+            "MetaAnalyticsCliIntegration",
+            "Commerce");
         return TypedWorkspaceModelMapper.Load(workspacePath, new MetaAnalyticsWorkspaceBinding());
     }
 

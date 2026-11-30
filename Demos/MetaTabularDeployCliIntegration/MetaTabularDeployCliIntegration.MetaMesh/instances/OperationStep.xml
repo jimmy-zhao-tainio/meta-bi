@@ -53,7 +53,7 @@
       <Name>add-measure</Name>
       <WorkingDirectory></WorkingDirectory>
     </OperationStep>
-    <OperationStep Id="operation-step:deploy-tabular-model:add-model" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace">
+    <OperationStep Id="operation-step:deploy-tabular-model:add-model" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:RelationalSource:Relational">
       <Arguments>add-model --workspace "{mesh.root}\AnalyticsWorkspace" --id Commerce --name Commerce --default-culture en-US</Arguments>
       <Executable>meta-analytics.exe</Executable>
       <Name>add-model</Name>
@@ -118,6 +118,76 @@
       <Executable>meta-analytics.exe</Executable>
       <Name>new-analytics-workspace</Name>
       <WorkingDirectory></WorkingDirectory>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:DataCategory:Time" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace">
+      <Arguments>insert DataCategory "Time" --workspace "{mesh.root}\AnalyticsWorkspace" --strict --set "Name=Time"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataCategory-Time</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:DataProvider:SqlServer" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:DataCategory:Time">
+      <Arguments>insert DataProvider "SqlServer" --workspace "{mesh.root}\AnalyticsWorkspace" --strict --set "Name=SqlServer"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataProvider-SqlServer</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:DataSourceKind:Relational" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:DataProvider:SqlServer">
+      <Arguments>insert DataSourceKind "Relational" --workspace "{mesh.root}\AnalyticsWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DataSourceKind-Relational</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:ModelPermission:Read" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:DataSourceKind:Relational">
+      <Arguments>insert ModelPermission "Read" --workspace "{mesh.root}\AnalyticsWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ModelPermission-Read</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:RelationshipCardinality:ManyToOne" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:ModelPermission:Read">
+      <Arguments>insert RelationshipCardinality "ManyToOne" --workspace "{mesh.root}\AnalyticsWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RelationshipCardinality-ManyToOne</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:RelationshipKind:Regular" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:RelationshipCardinality:ManyToOne">
+      <Arguments>insert RelationshipKind "Regular" --workspace "{mesh.root}\AnalyticsWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RelationshipKind-Regular</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:TableKind:Dimension" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:RelationshipKind:Regular">
+      <Arguments>insert TableKind "Dimension" --workspace "{mesh.root}\AnalyticsWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-TableKind-Dimension</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:TableKind:Fact" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:TableKind:Dimension">
+      <Arguments>insert TableKind "Fact" --workspace "{mesh.root}\AnalyticsWorkspace" --strict</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-TableKind-Fact</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:DimensionTable:Dimension" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:TableKind:Fact">
+      <Arguments>insert DimensionTable "Dimension" --workspace "{mesh.root}\AnalyticsWorkspace" --strict --set "TableKindId=Dimension"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-DimensionTable-Dimension</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:FactTable:Fact" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:DimensionTable:Dimension">
+      <Arguments>insert FactTable "Fact" --workspace "{mesh.root}\AnalyticsWorkspace" --strict --set "TableKindId=Fact"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-FactTable-Fact</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:ManyToOneCardinality:ManyToOne" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:FactTable:Fact">
+      <Arguments>insert ManyToOneCardinality "ManyToOne" --workspace "{mesh.root}\AnalyticsWorkspace" --strict --set "RelationshipCardinalityId=ManyToOne"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ManyToOneCardinality-ManyToOne</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:ReadModel:Read" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:ManyToOneCardinality:ManyToOne">
+      <Arguments>insert ReadModel "Read" --workspace "{mesh.root}\AnalyticsWorkspace" --strict --set "ModelPermissionId=Read"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-ReadModel-Read</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:RegularRelationship:Regular" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:ReadModel:Read">
+      <Arguments>insert RegularRelationship "Regular" --workspace "{mesh.root}\AnalyticsWorkspace" --strict --set "RelationshipKindId=Regular"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RegularRelationship-Regular</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-tabular-model:new-analytics-workspace:choice:RelationalSource:Relational" OperationId="operation:deploy-tabular-model" PreviousStepId="operation-step:deploy-tabular-model:new-analytics-workspace:choice:RegularRelationship:Regular">
+      <Arguments>insert RelationalSource "Relational" --workspace "{mesh.root}\AnalyticsWorkspace" --strict --set "DataSourceKindId=Relational"</Arguments>
+      <Executable>meta.exe</Executable>
+      <Name>add-RelationalSource-Relational</Name>
     </OperationStep>
   </OperationStepList>
 </MetaMesh>

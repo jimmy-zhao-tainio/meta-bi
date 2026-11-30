@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<MetaAnalytics>
-  <ConditionCombinationList>
-    <ConditionCombination Id="All" />
-    <ConditionCombination Id="Any" />
-  </ConditionCombinationList>
-</MetaAnalytics>

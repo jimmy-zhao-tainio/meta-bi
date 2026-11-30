@@ -1,14 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <MetaAnalytics>
   <CrossFilterDirectionList>
-    <CrossFilterDirection Id="Automatic">
-      </CrossFilterDirection>
-    <CrossFilterDirection Id="Both">
-      </CrossFilterDirection>
-    <CrossFilterDirection Id="BothDirections">
-      </CrossFilterDirection>
     <CrossFilterDirection Id="Single">
       </CrossFilterDirection>
-    <CrossFilterDirection Id="OneDirection" />
   </CrossFilterDirectionList>
 </MetaAnalytics>

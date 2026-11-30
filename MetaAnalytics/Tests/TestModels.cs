@@ -9,9 +9,9 @@ internal static class TestModels
     {
         var workspacePath = Path.Combine(
             CliTestRunner.FindRepositoryRoot(),
-            "MetaAnalytics",
-            "Workspaces",
-            "SampleAnalyticsCommerce");
+            "Demos",
+            "MetaAnalyticsCliIntegration",
+            "Commerce");
         return TypedWorkspaceXmlSerializer.Load<MetaAnalyticsModel>(workspacePath, new global::MetaAnalytics.MetaAnalyticsWorkspaceBinding(), searchUpward: false);
     }
 }

@@ -325,9 +325,11 @@ The Weaves require exactly one variant for every behavior record. Authors
 can choose record IDs independently of the variant.
 
 `DataProvider` and `DataCategory` carry names from external vocabularies.
-The Weaves pass those names to the target models. `meta-analytics create`
-provides the standard entries and concrete variants. Several records can
-reference the same choice.
+The Weaves pass those names to the target models. The canonical workspace
+defines the model, and `meta-analytics create` creates an empty workspace.
+Authors supply the typed choices their analytical model uses. Several
+records can reference the same choice within that workspace.
+[Commerce demo](../../Demos/MetaAnalyticsCliIntegration/README.md)
 
 ## Relationship behavior
 
@@ -339,7 +341,7 @@ target key. These choices are independent. Tabular maps them to native
 relationship settings. Multidimensional generates default cube usages and
 binds each usage to the relationship's fact-side source column.
 
-In new workspaces, `meta-analytics add-relationship` accepts
-`--explicit-filter-path explicit` and
-`--referential-integrity-guarantee guaranteed` using the stock marker records.
+Use `meta-analytics add-relationship` with `--explicit-filter-path` and
+`--referential-integrity-guarantee` to reference marker records authored
+in the selected workspace.
 The Tabular Weave uses the relationship ID as the native relationship name.
