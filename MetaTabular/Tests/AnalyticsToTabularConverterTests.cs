@@ -327,6 +327,11 @@ public sealed class AnalyticsToTabularConverterTests
     public async Task SanctionedWeave_MatchesEstablishedConverter()
     {
         var source = LoadSampleCommerce();
+        // Use IDs that spell different choices to catch ID-based dispatch.
+        source.RelationshipCardinalitys["ManyToOne"].Id = "OneToMany";
+        source.CrossFilterDirections["Single"].Id = "Both";
+        source.ModelPermissions["Read"].Id = "None";
+        source.MetadataPermissions["None"].Id = "Read";
         var expected = ToState(AnalyticsToTabularCSharpReference.Convert(source));
         var progress = new List<MetaWeaveScriptExecutionProgress>();
         var converted = ToState(

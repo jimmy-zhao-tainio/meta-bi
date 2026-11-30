@@ -42,6 +42,10 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
     public async Task SanctionedWeave_MatchesEstablishedConverter_AndExercisesEveryPopulation()
     {
         var source = CreateConvertibleAnalyticsModel();
+        // Use IDs that spell different choices to catch ID-based dispatch.
+        source.RelationshipKinds["Regular"].Id = "Referenced";
+        source.AttributeRelationshipTypes["Rigid"].Id = "Flexible";
+        source.ModelPermissions["Read"].Id = "None";
         var expected = TypedWorkspaceModelMapper.ToInMemoryWorkspace(
             AnalyticsToMultiDimensionalCSharpReference.Convert(source), global::MetaMultiDimensional.Core.MultiDimensionalModels.LoadContract(), new global::MetaMultiDimensional.MetaMultiDimensionalWorkspaceBinding());
         var progress = new List<MetaWeaveScriptExecutionProgress>();

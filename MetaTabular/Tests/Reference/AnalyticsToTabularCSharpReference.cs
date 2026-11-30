@@ -6,7 +6,6 @@ using MetaTabular;
 namespace MetaConvert.AnalyticsToTabular;
 
 // Frozen imperative oracle retained only to verify sanctioned-weave equivalence.
-// Baseline for the stock fixtures, whose choice IDs match the prior scalar codes.
 internal static class AnalyticsToTabularCSharpReference
 {
     public static MetaTabularModel Convert(MetaAnalyticsModel source)
@@ -15,6 +14,35 @@ internal static class AnalyticsToTabularCSharpReference
 
         var target = MetaTabularModel.CreateEmpty();
         var aggregateFunctions = new AggregateFunctionIndex(source);
+        var summaries = VariantCodes(
+            ("Average", source.AverageAttributeValuesList.Select(variant => variant.AttributeSummarization)),
+            ("Count", source.CountAttributeValuesList.Select(variant => variant.AttributeSummarization)),
+            ("Default", source.DefaultAttributeSummaryList.Select(variant => variant.AttributeSummarization)),
+            ("DistinctCount", source.CountDistinctAttributeValuesList.Select(variant => variant.AttributeSummarization)),
+            ("Max", source.MaximumAttributeValueList.Select(variant => variant.AttributeSummarization)),
+            ("Min", source.MinimumAttributeValueList.Select(variant => variant.AttributeSummarization)),
+            ("None", source.DoNotSummarizeAttributeList.Select(variant => variant.AttributeSummarization)),
+            ("Sum", source.SumAttributeValuesList.Select(variant => variant.AttributeSummarization)));
+        var cardinalities = VariantCodes(
+            ("ManyToMany", source.ManyToManyCardinalityList.Select(variant => variant.RelationshipCardinality)),
+            ("ManyToOne", source.ManyToOneCardinalityList.Select(variant => variant.RelationshipCardinality)),
+            ("OneToMany", source.OneToManyCardinalityList.Select(variant => variant.RelationshipCardinality)),
+            ("OneToOne", source.OneToOneCardinalityList.Select(variant => variant.RelationshipCardinality)));
+        var filterDirections = VariantCodes(
+            ("Automatic", source.AutomaticCrossFilteringList.Select(variant => variant.CrossFilterDirection)),
+            ("Both", source.BidirectionalCrossFilteringList.Select(variant => variant.CrossFilterDirection)),
+            ("Single", source.UnidirectionalCrossFilteringList.Select(variant => variant.CrossFilterDirection)));
+        var modelPermissions = VariantCodes(
+            ("Admin", source.AdministerModelList.Select(variant => variant.ModelPermission)),
+            ("Allowed", source.AllowCubeReadList.Select(variant => variant.ModelPermission)),
+            ("None", source.DenyModelAccessList.Select(variant => variant.ModelPermission)),
+            ("Read", source.ReadModelList.Select(variant => variant.ModelPermission)),
+            ("ReadRefresh", source.ReadAndRefreshModelList.Select(variant => variant.ModelPermission)),
+            ("Refresh", source.RefreshModelList.Select(variant => variant.ModelPermission)));
+        var metadataPermissions = VariantCodes(
+            ("Default", source.InheritMetadataAccessList.Select(variant => variant.MetadataPermission)),
+            ("None", source.DenyMetadataAccessList.Select(variant => variant.MetadataPermission)),
+            ("Read", source.ReadMetadataList.Select(variant => variant.MetadataPermission)));
         var models = new Dictionary<AnalyticsModel, TabularModel>();
         var dataSources = new Dictionary<DataSource, TabularDataSource>();
         var tables = new Dictionary<AnalyticsTable, TabularTable>();
@@ -80,7 +108,7 @@ internal static class AnalyticsToTabularCSharpReference
                 IsNullable = row.IsNullable,
                 IsHidden = row.IsHidden,
                 FormatString = row.FormatString,
-                SummarizeBy = row.AttributeSummarization?.Id,
+                SummarizeBy = OptionalVariantCode(row.AttributeSummarization, summaries),
                 DataCategory = row.DataCategory?.Name,
                 Description = row.Description,
             });
@@ -133,8 +161,8 @@ internal static class AnalyticsToTabularCSharpReference
                 ToTable = tables[row.ToTable],
                 ToColumn = columns[row.ToAttribute],
                 Name = row.Id,
-                Cardinality = row.RelationshipCardinality.Id,
-                CrossFilterDirection = row.CrossFilterDirection?.Id,
+                Cardinality = cardinalities[row.RelationshipCardinality],
+                CrossFilterDirection = OptionalVariantCode(row.CrossFilterDirection, filterDirections),
                 IsActive = row.ExplicitFilterPath is null ? "true" : "false",
                 IsRequired = row.ReferentialIntegrityGuarantee is null ? "false" : "true",
             });
@@ -181,15 +209,15 @@ internal static class AnalyticsToTabularCSharpReference
                 Id = row.Id,
                 TabularModel = models[row.AnalyticsModel],
                 Name = row.Name,
-                Permission = row.ModelPermission.Id,
+                Permission = modelPermissions[row.ModelPermission],
                 Description = row.Description,
             });
             roles[row] = converted;
         }
 
         foreach (var row in source.RoleMemberList) Add(target.TabularRoleMemberList, new TabularRoleMember { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], MemberName = row.MemberName });
-        foreach (var row in source.TablePermissionList) Add(target.TabularTablePermissionList, new TabularTablePermission { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], TabularTable = tables[row.Table], MetadataPermission = row.MetadataPermission.Id });
-        foreach (var row in source.AttributePermissionList) Add(target.TabularColumnPermissionList, new TabularColumnPermission { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], TabularColumn = columns[row.Attribute], MetadataPermission = row.MetadataPermission.Id });
+        foreach (var row in source.TablePermissionList) Add(target.TabularTablePermissionList, new TabularTablePermission { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], TabularTable = tables[row.Table], MetadataPermission = metadataPermissions[row.MetadataPermission] });
+        foreach (var row in source.AttributePermissionList) Add(target.TabularColumnPermissionList, new TabularColumnPermission { Id = row.Id, TabularSecurityRole = roles[row.SecurityRole], TabularColumn = columns[row.Attribute], MetadataPermission = metadataPermissions[row.MetadataPermission] });
 
         foreach (var row in source.CultureList)
         {
@@ -211,6 +239,14 @@ internal static class AnalyticsToTabularCSharpReference
         _ = dataSources;
         return target;
     }
+
+    private static Dictionary<T, string> VariantCodes<T>(
+        params (string Code, IEnumerable<T> Choices)[] variants) where T : class =>
+        variants.SelectMany(variant => variant.Choices.Select(choice => (choice, variant.Code)))
+            .ToDictionary(entry => entry.choice, entry => entry.Code);
+
+    private static string? OptionalVariantCode<T>(T? choice, Dictionary<T, string> codes) where T : class =>
+        choice is null ? null : codes[choice];
 
     private static string BuildDaxMeasureExpression(
         Measure measure,

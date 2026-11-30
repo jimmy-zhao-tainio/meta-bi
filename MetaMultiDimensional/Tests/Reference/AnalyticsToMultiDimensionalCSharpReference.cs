@@ -20,7 +20,6 @@ using MetaMultiDimensional;
 namespace MetaConvert.AnalyticsToMultiDimensional;
 
 // Frozen imperative oracle retained only to verify sanctioned-weave equivalence.
-// Baseline for the stock fixtures, whose choice IDs match the prior scalar codes.
 internal static class AnalyticsToMultiDimensionalCSharpReference
 {
     public static MetaMultiDimensionalModel Convert(MetaAnalytics.MetaAnalyticsModel source)
@@ -30,6 +29,32 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
 
         var target = MetaMultiDimensionalModel.CreateEmpty();
         var aggregateFunctions = new AggregateFunctionIndex(source);
+        var sourceKinds = VariantCodes(
+            ("Relational", source.RelationalSourceList.Select(variant => variant.DataSourceKind)));
+        var attributeKinds = VariantCodes(
+            ("Key", source.KeyAttributeList.Select(variant => variant.AttributeKind)),
+            ("Parent", source.ParentAttributeList.Select(variant => variant.AttributeKind)),
+            ("Regular", source.RegularAttributeList.Select(variant => variant.AttributeKind)));
+        var attributeRelationshipTypes = VariantCodes(
+            ("Flexible", source.FlexibleAttributeRelationshipList.Select(variant => variant.AttributeRelationshipType)),
+            ("Rigid", source.RigidAttributeRelationshipList.Select(variant => variant.AttributeRelationshipType)));
+        var hierarchyKinds = VariantCodes(
+            ("Natural", source.NaturalHierarchyList.Select(variant => variant.HierarchyKind)),
+            ("Unnatural", source.UnnaturalHierarchyList.Select(variant => variant.HierarchyKind)),
+            ("Unknown", source.UnspecifiedHierarchyStructureList.Select(variant => variant.HierarchyKind)));
+        var relationshipKinds = VariantCodes(
+            ("DataMining", source.DataMiningRelationshipList.Select(variant => variant.RelationshipKind)),
+            ("Fact", source.FactRelationshipList.Select(variant => variant.RelationshipKind)),
+            ("ManyToMany", source.ManyToManyRelationshipList.Select(variant => variant.RelationshipKind)),
+            ("Referenced", source.ReferencedRelationshipList.Select(variant => variant.RelationshipKind)),
+            ("Regular", source.RegularRelationshipList.Select(variant => variant.RelationshipKind)));
+        var modelPermissions = VariantCodes(
+            ("Admin", source.AdministerModelList.Select(variant => variant.ModelPermission)),
+            ("Allowed", source.AllowCubeReadList.Select(variant => variant.ModelPermission)),
+            ("None", source.DenyModelAccessList.Select(variant => variant.ModelPermission)),
+            ("Allowed", source.ReadModelList.Select(variant => variant.ModelPermission)),
+            ("ReadRefresh", source.ReadAndRefreshModelList.Select(variant => variant.ModelPermission)),
+            ("Refresh", source.RefreshModelList.Select(variant => variant.ModelPermission)));
         var databases = new Dictionary<AnalyticsModel, MultiDimensionalDatabase>();
         var cubes = new Dictionary<AnalyticsModel, Cube>();
         var dataSources = new Dictionary<AnalyticsDataSource, MultiDimensionalDataSource>();
@@ -77,7 +102,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Name = row.Name,
                 Provider = row.DataProvider?.Name,
                 ConnectionReference = row.ConnectionReference,
-                SourceKind = row.DataSourceKind?.Id,
+                SourceKind = OptionalVariantCode(row.DataSourceKind, sourceKinds),
                 Description = row.Description,
             });
             dataSources[row] = converted;
@@ -116,7 +141,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 DataTypeId = row.DataTypeId,
                 Ordinal = row.Ordinal,
                 SourceName = row.SourceName ?? row.Name,
-                Usage = row.IsKey == "true" ? "Key" : row.AttributeKind?.Id,
+                Usage = row.IsKey == "true" ? "Key" : OptionalVariantCode(row.AttributeKind, attributeKinds),
                 AttributeHierarchyEnabled = "true",
                 AttributeHierarchyVisible = row.IsHidden == "true" ? "false" : "true",
                 IsKey = row.IsKey,
@@ -138,7 +163,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Id = row.Id,
                 ChildAttribute = dimensionAttributes[row.ChildAttribute],
                 ParentAttribute = dimensionAttributes[row.ParentAttribute],
-                RelationshipType = row.AttributeRelationshipType?.Id,
+                RelationshipType = OptionalVariantCode(row.AttributeRelationshipType, attributeRelationshipTypes),
                 Description = row.Description,
             });
         }
@@ -150,7 +175,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Id = row.Id,
                 Dimension = dimensions[row.Table],
                 Name = row.Name,
-                HierarchyType = row.HierarchyKind?.Id,
+                HierarchyType = OptionalVariantCode(row.HierarchyKind, hierarchyKinds),
                 Description = row.Description,
             });
             hierarchies[row] = converted;
@@ -213,7 +238,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 MeasureGroup = group,
                 CubeDimension = cubeDimension,
                 GranularityAttribute = dimensionAttributes.GetValueOrDefault(row.ToAttribute),
-                UsageKind = row.RelationshipKind.Id,
+                UsageKind = relationshipKinds[row.RelationshipKind],
                 IsRequired = row.ReferentialIntegrityGuarantee is null ? "false" : "true",
                 FactKeySourceName = row.FromAttribute.SourceName ?? row.FromAttribute.Name,
             });
@@ -252,7 +277,7 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
                 Id = row.Id,
                 MultiDimensionalDatabase = databases[row.AnalyticsModel],
                 Name = row.Name,
-                Permission = row.ModelPermission.Id == "Read" ? "Allowed" : row.ModelPermission.Id,
+                Permission = modelPermissions[row.ModelPermission],
                 Description = row.Description,
             });
             roles[row] = converted;
@@ -294,6 +319,14 @@ internal static class AnalyticsToMultiDimensionalCSharpReference
         _ = dataSources;
         return target;
     }
+
+    private static Dictionary<T, string> VariantCodes<T>(
+        params (string Code, IEnumerable<T> Choices)[] variants) where T : class =>
+        variants.SelectMany(variant => variant.Choices.Select(choice => (choice, variant.Code)))
+            .ToDictionary(entry => entry.choice, entry => entry.Code);
+
+    private static string? OptionalVariantCode<T>(T? choice, Dictionary<T, string> codes) where T : class =>
+        choice is null ? null : codes[choice];
 
     private static void RejectUnsupportedSecurity(MetaAnalytics.MetaAnalyticsModel source)
     {
