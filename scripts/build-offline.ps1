@@ -87,21 +87,29 @@ try {
         $sources += (Resolve-Path -LiteralPath $folder).ProviderPath
     }
     if (-not $sources) { $sources = @($work.FullName) }
-    $sourceArgs = foreach ($source in $sources) { '--source'; $source }
+    # Keep UNC paths out of the solution restore command line, where MSBuild can lose the leading backslash.
+    $config = [xml]'<configuration><packageSources><clear /></packageSources></configuration>'
+    for ($i = 0; $i -lt $sources.Count; $i++) {
+        $entry = $config.CreateElement('add')
+        $entry.SetAttribute('key', "offline-$i")
+        $entry.SetAttribute('value', $sources[$i])
+        [void]$config.configuration.packageSources.AppendChild($entry)
+    }
+    $configPath = Join-Path $work.FullName 'NuGet.Config'
+    $config.Save($configPath)
     Write-Host "Restoring from the NuGet cache and local folders: $($sources -join ', ')"
     Invoke-Dotnet new sln --name Products --output $work.FullName --no-update-check
     $solution = (Get-ChildItem -LiteralPath $work.FullName -File -Filter 'Products.sln*').FullName
     $paths = ($meta + $bi).FullName
     Invoke-Dotnet sln $solution add @paths
-    Invoke-Dotnet restore $solution --force --no-http-cache @sourceArgs @options
+    Invoke-Dotnet restore $solution --force --no-http-cache --configfile $configPath @options
     Invoke-Dotnet build $solution -c Release --no-restore @options -p:UpdateMetaPublishDir=false -p:UpdateMetaDocsPublishDir=false -p:UpdateMetaWeavePublishDir=false
     Write-Host "Built $($meta.Count) Meta projects and $($bi.Count) Meta-BI projects."
 }
 finally {
     $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = $previousWorkloadCheck
     $env:NUGET_CERT_REVOCATION_MODE = $previousRevocationMode
-    # This directory contains only our mapping and the SDK-generated solution.
-    foreach ($name in @('source.targets','Products.sln','Products.slnx')) {
+    foreach ($name in @('source.targets','NuGet.Config','Products.sln','Products.slnx')) {
         $file = Join-Path $work.FullName $name
         if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
     }
