@@ -25,7 +25,6 @@ if (-not $MetaRoot) { $MetaRoot = Join-Path (Split-Path -Parent $biRoot) 'meta' 
 # Package ID, normalized version, byte count and NuGet.org catalog SHA-512.
 $manifest = @'
 Package	Version	Bytes	SHA512
-Markdig	1.3.2	1258064	766268522e640dffd03c377344b229ccc03755c432b3d3962d5f7b4a09205f701680b47cb055e0facdc2eda107c050abfc775761be02ca10d624a6587c1f29a9
 Microsoft.AnalysisServices.NetCore.retail.amd64	19.84.1	6463911	c16f4bd11ac84930393f4a5629f077a0b352d1705fc6deb7d817a8f70d51a4df987e58af3146acad3f2299389371d2f716e212e1b397b58fa6ef0765c1545d3b
 Microsoft.Bcl.Cryptography	8.0.0	115576	d556d00d3f09ef244569a0d5034b6b2065749b97898ecb62f6d71535bb1b3330581df5c0faaba85f00a84ebff3842a1a50246bcf7c3d63ff87417d47881c4650
 Microsoft.Data.SqlClient.Extensions.Abstractions	7.1.2	52799	9d00dc3df739c425ba27a49e494a4d1e191ea02bee144e636948bafccc8c043d6fe3159ca6cdd39f9546987fa0e513847c0f6bdd32f81e8d58236e4269aa31dc
