@@ -69,7 +69,8 @@ System.Threading.Tasks.Extensions	4.5.4	89582	68052086e77d3c7198737a3da163d67740
 '@ | ConvertFrom-Csv -Delimiter "`t"
 
 'Meta and Meta-BI offline source-build inventory (Windows x64)'
-'Product build baseline: meta b357d69 / meta-bi 6bf796e'
+'Exact archive inventory for the package-based build: meta b357d69 / meta-bi 6bf796e'
+'For a source build using the installed SDK compiler, run scripts\build-offline.ps1.'
 if (Get-Command git -ErrorAction SilentlyContinue) {
     foreach ($checkout in @($MetaRoot, $biRoot)) {
         $revision = 'checkout not found'
@@ -124,5 +125,5 @@ $missing = @(foreach ($package in $manifest) {
     if (-not $found) { $package }
 })
 $bytes = ($missing | Measure-Object -Property Bytes -Sum).Sum
-'External package archives: {0} verified locally, {1} missing ({2:N1} MiB).' -f ($manifest.Count - $missing.Count), $missing.Count, ($bytes / 1MB)
+'Exact baseline archives: {0} verified locally, {1} unmatched ({2:N1} MiB).' -f ($manifest.Count - $missing.Count), $missing.Count, ($bytes / 1MB)
 foreach ($package in $missing) { "Missing: $($package.Package) $($package.Version)" }

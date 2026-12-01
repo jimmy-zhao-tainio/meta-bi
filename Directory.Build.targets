@@ -1,4 +1,5 @@
 <Project>
+  <Import Project="$(MetaSourceReferencesFile)" Condition="'$(MetaSourceReferencesFile)' != ''" />
   <ItemGroup Condition="'$(OutputType)' == 'Exe' and $([System.String]::Copy('$(AssemblyName)').StartsWith('meta'))">
     <Compile Include="$(MSBuildThisFileDirectory)Build\CliVersion.cs" Link="CliVersion.cs" />
   </ItemGroup>
