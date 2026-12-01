@@ -11,7 +11,7 @@
     <PackageReference Include="Meta.Operations" Version="$(MetaFoundationPackageVersion)" />
     <PackageReference Include="Meta.Surfaces" Version="$(MetaFoundationPackageVersion)" />
     <PackageReference Include="Meta.Core" Version="$(MetaFoundationPackageVersion)" />
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="$(MetaSqlClientVersion)" />
   </ItemGroup>
 
   <ItemGroup>
