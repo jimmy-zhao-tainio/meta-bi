@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <MetaSqlClientVersion>7.1.2</MetaSqlClientVersion>
+    <MetaIdentityClientVersion>4.92.0</MetaIdentityClientVersion>
     <MetaFoundationPackageVersion Condition="'$(MetaFoundationPackageVersion)' == ''">0.1.0-internal.23</MetaFoundationPackageVersion>
     <MetaSuiteVersion Condition="'$(MetaSuiteVersion)' == ''">2026.06.01.1</MetaSuiteVersion>
     <InformationalVersion Condition="'$(InformationalVersion)' == ''">$(MetaSuiteVersion)</InformationalVersion>
