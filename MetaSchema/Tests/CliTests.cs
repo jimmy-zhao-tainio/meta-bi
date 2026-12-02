@@ -431,6 +431,68 @@ public sealed class CliTests
         }
     }
 
+    [Fact]
+    public void ExtractSqlServer_PreservesUnicodeNamesAndRelationshipsAcrossWorkspaceSurfaces()
+    {
+        var suffix = Guid.NewGuid().ToString("N");
+        var database = "MetaSchemaUnicode_" + suffix;
+        var sourceEnv = "META_SCHEMA_SOURCE_" + suffix;
+        var root = Path.Combine(Path.GetTempPath(), "metaschema-tests", suffix);
+        const string master = "Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true";
+        var source = new SqlConnectionStringBuilder(master) { InitialCatalog = database }.ConnectionString;
+        const string decomposed = "Ma\u030anad";
+        try
+        {
+            CreateDatabase(master, database);
+            ExecuteSql(master, $"ALTER DATABASE [{database}] COLLATE Latin1_General_100_BIN2");
+            ExecuteSql(source, $"""
+                CREATE TABLE dbo.Calendar ([Månad] int CONSTRAINT [PK_Månad] PRIMARY KEY, Manad int, [MÅNAD] int, [{decomposed}] int);
+                CREATE TABLE dbo.[Köp] ([Period] int CONSTRAINT [FK_Köp] REFERENCES dbo.Calendar([Månad]), [Pris] decimal(18,2));
+                """);
+            var longSchema = new string('s', 128);
+            var longTable = new string('t', 128);
+            var longColumn = new string('c', 128);
+            ExecuteSql(source, $"CREATE SCHEMA [{longSchema}]");
+            ExecuteSql(source, $"CREATE TABLE [{longSchema}].[{longTable}] ([{longColumn}] int)");
+            Environment.SetEnvironmentVariable(sourceEnv, source);
+
+            string? firstId = null;
+            foreach (var surface in new[] { "xml", "csharp" })
+            {
+                var path = Path.Combine(root, surface);
+                var result = RunCli($"extract sqlserver --output-{surface} \"{path}\" --connection-env {sourceEnv} --system Test --all-schemas --all-tables");
+                Assert.True(result.ExitCode == 0, result.Output);
+                var model = Meta.Integration.TypedWorkspaceModelMapper.Load(path, new MetaSchemaWorkspaceBinding());
+                var month = Assert.Single(model.FieldList, f => f.Name == "Månad");
+                var ascii = Assert.Single(model.FieldList, f => f.Name == "Manad");
+                Assert.Equal($"sqlserver:{database}:schema:dbo:table:Calendar:field:Manad", ascii.Id);
+                Assert.NotEqual(ascii.Id, month.Id);
+                Assert.Single(model.FieldList, f => f.Name == "MÅNAD");
+                Assert.Single(model.FieldList, f => f.Name == decomposed);
+                Assert.Single(model.FieldList, f => f.Name == longColumn && f.SchemaObject.Name == longTable);
+                firstId ??= month.Id;
+                Assert.Equal(firstId, month.Id);
+                var key = Assert.Single(model.KeyFieldList);
+                Assert.Same(month, key.Field);
+                Assert.Equal("PK_Månad", key.Key.Name);
+                var link = Assert.Single(model.TableRelationshipFieldList);
+                Assert.Same(month, link.TargetField);
+                Assert.Equal("FK_Köp", link.TableRelationship.Name);
+                Assert.Equal("Köp", link.SourceField.SchemaObject.Name);
+                var price = Assert.Single(model.FieldList, f => f.Name == "Pris");
+                var scale = Assert.Single(model.FieldDataTypeDetailList, d => d.Name == "Scale");
+                Assert.Same(price, scale.Field);
+                Assert.Equal("2", scale.Value);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(sourceEnv, null);
+            DropDatabase(master, database);
+            DeleteDirectoryIfExists(root);
+        }
+    }
+
     private static (int ExitCode, string Output) RunCli(string arguments) =>
         CliTestRunner.RunStandardCli("meta-schema", arguments);
 

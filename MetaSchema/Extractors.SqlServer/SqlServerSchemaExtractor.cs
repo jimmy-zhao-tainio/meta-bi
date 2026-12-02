@@ -1,5 +1,7 @@
 using System.Data;
 using System.Globalization;
+using System.Security.Cryptography;
+using Meta.Operations.Domain;
 using Microsoft.Data.SqlClient;
 using MS = global::MetaSchema;
 using MetaDataType.Core;
@@ -115,30 +117,25 @@ public sealed class SqlServerSchemaExtractor
         }
 
         var columnsByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadColumns(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadColumns(connection, row.SchemaName, row.TableName));
         var tableKeysByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadTableKeys(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadTableKeys(connection, row.SchemaName, row.TableName));
         var tableKeyFieldsByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadTableKeyFields(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadTableKeyFields(connection, row.SchemaName, row.TableName));
         var foreignKeysByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadForeignKeys(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadForeignKeys(connection, row.SchemaName, row.TableName));
         var foreignKeyColumnsByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadForeignKeyColumns(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadForeignKeyColumns(connection, row.SchemaName, row.TableName));
 
         var model = MS.MetaSchemaModel.CreateEmpty();
         var system = new MS.System
         {
-            Id = BuildSystemId(systemName),
+            Id = BuildId("sqlserver", "system", systemName),
             Name = systemName,
             Description = string.IsNullOrWhiteSpace(dataSource) ? null : databaseName + " @ " + dataSource
         };
@@ -153,7 +150,7 @@ public sealed class SqlServerSchemaExtractor
         {
             var schema = new MS.Schema
             {
-                Id = BuildSchemaId(databaseName, schemaName),
+                Id = BuildId("sqlserver", databaseName, "schema", schemaName),
                 Name = schemaName,
                 System = system
             };
@@ -161,17 +158,17 @@ public sealed class SqlServerSchemaExtractor
             schemasByName.Add(schemaName, schema);
         }
 
-        var schemaObjectsByKey = new Dictionary<string, MS.SchemaObject>(StringComparer.OrdinalIgnoreCase);
-        var tablesByKey = new Dictionary<string, MS.Table>(StringComparer.OrdinalIgnoreCase);
+        var schemaObjectsByKey = new Dictionary<(string SchemaName, string TableName), MS.SchemaObject>();
+        var tablesByKey = new Dictionary<(string SchemaName, string TableName), MS.Table>();
         foreach (var tableRow in tableRows)
         {
-            var tableKey = BuildScopedObjectKey(tableRow.SchemaName, tableRow.TableName);
+            var tableKey = (tableRow.SchemaName, tableRow.TableName);
             // Keep the established :table: identity for both specializations. Existing
             // extracted field and key identities remain stable while the model makes the
             // object form explicit.
             var schemaObject = new MS.SchemaObject
             {
-                Id = BuildSchemaObjectId(databaseName, tableRow.SchemaName, tableRow.TableName),
+                Id = BuildId(schemasByName[tableRow.SchemaName].Id, "table", tableRow.TableName),
                 Name = tableRow.TableName,
                 Schema = schemasByName[tableRow.SchemaName]
             };
@@ -197,12 +194,12 @@ public sealed class SqlServerSchemaExtractor
             tablesByKey.Add(tableKey, table);
         }
 
-        var fieldsByColumnNameByTableKey = new Dictionary<string, Dictionary<string, MS.Field>>(StringComparer.OrdinalIgnoreCase);
+        var fieldsByColumnNameByTableKey = new Dictionary<(string SchemaName, string TableName), Dictionary<string, MS.Field>>();
         foreach (var tableRow in tableRows)
         {
-            var tableKey = BuildScopedObjectKey(tableRow.SchemaName, tableRow.TableName);
+            var tableKey = (tableRow.SchemaName, tableRow.TableName);
             var schemaObject = schemaObjectsByKey[tableKey];
-            var fieldsByColumnName = new Dictionary<string, MS.Field>(StringComparer.OrdinalIgnoreCase);
+            var fieldsByColumnName = new Dictionary<string, MS.Field>(StringComparer.Ordinal);
             fieldsByColumnNameByTableKey.Add(tableKey, fieldsByColumnName);
 
             foreach (var columnRow in columnsByTableKey[tableKey]
@@ -212,7 +209,7 @@ public sealed class SqlServerSchemaExtractor
             {
                 var field = new MS.Field
                 {
-                    Id = BuildFieldId(databaseName, columnRow.SchemaName, columnRow.TableName, columnRow.ColumnName),
+                    Id = BuildId(schemaObject.Id, "field", columnRow.ColumnName),
                     Name = columnRow.ColumnName,
                     MetaDataTypeId = ResolveDataTypeId(types, columnRow),
                     Ordinal = columnRow.OrdinalPosition.ToString(CultureInfo.InvariantCulture),
@@ -231,7 +228,7 @@ public sealed class SqlServerSchemaExtractor
 
         foreach (var tableRow in tableRows.Where(static row => !row.IsView))
         {
-            var tableKey = BuildScopedObjectKey(tableRow.SchemaName, tableRow.TableName);
+            var tableKey = (tableRow.SchemaName, tableRow.TableName);
             var table = tablesByKey[tableKey];
             var fieldsByColumnName = fieldsByColumnNameByTableKey[tableKey];
             var keyFieldsByName = tableKeyFieldsByTableKey[tableKey]
@@ -247,7 +244,7 @@ public sealed class SqlServerSchemaExtractor
             {
                 var key = new MS.Key
                 {
-                    Id = BuildTableKeyId(databaseName, tableRow.SchemaName, tableRow.TableName, keyRow.Name),
+                    Id = BuildId(table.Id, "key", keyRow.Name),
                     Name = keyRow.Name,
                     Table = table
                 };
@@ -284,12 +281,7 @@ public sealed class SqlServerSchemaExtractor
 
                     model.KeyFieldList.Add(new MS.KeyField
                     {
-                        Id = BuildTableKeyFieldId(
-                            databaseName,
-                            tableRow.SchemaName,
-                            tableRow.TableName,
-                            keyRow.Name,
-                            keyField.Ordinal),
+                        Id = BuildId(key.Id, "field", keyField.Ordinal.ToString(CultureInfo.InvariantCulture)),
                         Ordinal = keyField.Ordinal.ToString(CultureInfo.InvariantCulture),
                         Key = key,
                         Field = field
@@ -300,7 +292,7 @@ public sealed class SqlServerSchemaExtractor
 
         foreach (var tableRow in tableRows.Where(static row => !row.IsView))
         {
-            var tableKey = BuildScopedObjectKey(tableRow.SchemaName, tableRow.TableName);
+            var tableKey = (tableRow.SchemaName, tableRow.TableName);
             var sourceTable = tablesByKey[tableKey];
             var sourceFieldsByColumnName = fieldsByColumnNameByTableKey[tableKey];
             var foreignKeyColumnsByName = foreignKeyColumnsByTableKey[tableKey]
@@ -313,7 +305,7 @@ public sealed class SqlServerSchemaExtractor
             foreach (var foreignKey in foreignKeysByTableKey[tableKey]
                          .OrderBy(static row => row.Name, StringComparer.Ordinal))
             {
-                var targetTableKey = BuildScopedObjectKey(foreignKey.TargetSchemaName, foreignKey.TargetTableName);
+                var targetTableKey = (foreignKey.TargetSchemaName, foreignKey.TargetTableName);
                 if (!tablesByKey.TryGetValue(targetTableKey, out var targetTable))
                 {
                     continue;
@@ -321,7 +313,7 @@ public sealed class SqlServerSchemaExtractor
 
                 var relationship = new MS.TableRelationship
                 {
-                    Id = BuildRelationshipId(databaseName, tableRow.SchemaName, tableRow.TableName, foreignKey.Name),
+                    Id = BuildId(sourceTable.Id, "relationship", foreignKey.Name),
                     Name = foreignKey.Name,
                     SourceTable = sourceTable,
                     TargetTable = targetTable
@@ -350,12 +342,7 @@ public sealed class SqlServerSchemaExtractor
 
                     model.TableRelationshipFieldList.Add(new MS.TableRelationshipField
                     {
-                        Id = BuildRelationshipFieldId(
-                            databaseName,
-                            tableRow.SchemaName,
-                            tableRow.TableName,
-                            foreignKey.Name,
-                            fkColumn.Ordinal),
+                        Id = BuildId(relationship.Id, "field", fkColumn.Ordinal.ToString(CultureInfo.InvariantCulture)),
                         Ordinal = fkColumn.Ordinal.ToString(CultureInfo.InvariantCulture),
                         TableRelationship = relationship,
                         SourceField = sourceField,
@@ -638,14 +625,24 @@ public sealed class SqlServerSchemaExtractor
     private static string? ReadNullableString(SqlDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
-    private static string BuildSystemId(string databaseName) =>
-        "sqlserver:system:" + databaseName;
+    private static string BuildId(params string[] parts)
+    {
+        var id = string.Join(':', parts);
+        if (MetaIdentity.IsValid(id))
+        {
+            return id;
+        }
 
-    private static string BuildSchemaId(string databaseName, string schemaName) =>
-        "sqlserver:" + databaseName + ":schema:" + schemaName;
-
-    private static string BuildSchemaObjectId(string databaseName, string schemaName, string tableName) =>
-        "sqlserver:" + databaseName + ":schema:" + schemaName + ":table:" + tableName;
+        // BinaryWriter length-prefixes each UTF-8 string so punctuation in a SQL
+        // name cannot impersonate a component boundary in the hash input.
+        using var buffer = new MemoryStream();
+        using var writer = new BinaryWriter(buffer);
+        foreach (var part in parts)
+        {
+            writer.Write(part);
+        }
+        return "sqlserver-sha256:" + Convert.ToHexString(SHA256.HashData(buffer.ToArray()));
+    }
 
     private static string ResolveDataTypeId(MS.SqlServerSchemaTypeValidator types, ColumnRow column)
     {
@@ -656,20 +653,6 @@ public sealed class SqlServerSchemaExtractor
                 $"SQL Server column '{column.SchemaName}.{column.TableName}.{column.ColumnName}': {exception.Message}");
         }
     }
-
-    private static string BuildScopedObjectKey(string schemaName, string objectName) =>
-        schemaName + "." + objectName;
-
-    private static string BuildTableKeyId(string databaseName, string schemaName, string tableName, string keyName) =>
-        "sqlserver:" + databaseName + ":schema:" + schemaName + ":table:" + tableName + ":key:" + keyName;
-
-    private static string BuildTableKeyFieldId(string databaseName, string schemaName, string tableName, string keyName, int ordinal) =>
-        BuildTableKeyId(databaseName, schemaName, tableName, keyName) +
-        ":field:" +
-        ordinal.ToString(CultureInfo.InvariantCulture);
-
-    private static string BuildFieldId(string databaseName, string schemaName, string tableName, string columnName) =>
-        "sqlserver:" + databaseName + ":schema:" + schemaName + ":table:" + tableName + ":field:" + columnName;
 
     private static void AddFieldDataTypeDetails(MS.MetaSchemaModel model, MS.Field field, ColumnRow columnRow)
     {
@@ -707,20 +690,12 @@ public sealed class SqlServerSchemaExtractor
 
         model.FieldDataTypeDetailList.Add(new MS.FieldDataTypeDetail
         {
-            Id = field.Id + ":detail:" + detailName,
+            Id = BuildId(field.Id, "detail", detailName),
             Name = detailName,
             Value = detailValue.Value.ToString(CultureInfo.InvariantCulture),
             Field = field
         });
     }
-
-    private static string BuildRelationshipId(string databaseName, string schemaName, string tableName, string relationshipName) =>
-        "sqlserver:" + databaseName + ":schema:" + schemaName + ":table:" + tableName + ":relationship:" + relationshipName;
-
-    private static string BuildRelationshipFieldId(string databaseName, string schemaName, string tableName, string relationshipName, int ordinal) =>
-        BuildRelationshipId(databaseName, schemaName, tableName, relationshipName) +
-        ":field:" +
-        ordinal.ToString(CultureInfo.InvariantCulture);
 
     private readonly record struct TableRow(
         string SchemaName,
