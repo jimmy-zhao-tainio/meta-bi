@@ -10,8 +10,8 @@ if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
 
-$databases = Get-ProbeDatabases
 $settings = Get-ProbeSettings -RootFull $rootFull
+$databases = @(Get-ProbeDatabases)
 $context = New-ProbeRunContext -RootFull $rootFull -RunName $RunName
 $startTime = [DateTime]::Now
 $logIndex = 1
@@ -22,13 +22,15 @@ Write-ProbeLine "Step 5/6: generating DataQuality workspace and SQL."
 Write-ProbeLine "Root: $rootFull"
 
 try {
+    if (@(Get-ProbeDqDatabases).Count -eq 0) { Write-ProbeLine "No systems configured for DataQuality."; exit 0 }
     $requiredCorpusFailures = @(Get-LatestRequiredCorpusFailures -RootFull $rootFull)
     Initialize-ProbeToolPath -Settings $settings
 
     Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityWS"
     Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews.sql"
-    Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews-Staging.sql"
-    Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews-DataWarehouse.sql"
+    foreach ($database in (Get-ProbeDqDatabases)) {
+        Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews-$database.sql"
+    }
 
     Invoke-StepRunDataQuality `
         -RunDqEffective $true `

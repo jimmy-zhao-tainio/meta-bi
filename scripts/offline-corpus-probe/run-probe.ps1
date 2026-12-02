@@ -8,21 +8,6 @@ param(
     [switch]$RunDQDeploy,
     [switch]$AllowDqWithImportFailures,
     [string]$MetaBinPath,
-    [string]$ExtractSystem,
-    [string]$ExtractPersistentSystem,
-    [string]$MgmtSystem,
-    [string]$StagingSystem,
-    [string]$DataWarehouseSystem,
-    [string]$ExtractDefaultSchema,
-    [string]$ExtractPersistentDefaultSchema,
-    [string]$StagingDefaultSchema,
-    [string]$DataWarehouseDefaultSchema,
-    [string]$ExtractSql,
-    [string]$ExtractPersistentSql,
-    [string]$MgmtSql,
-    [string]$StagingSql,
-    [string]$DataWarehouseSql,
-    [string[]]$PlatformTargetColumnsToIgnoreIfPresent,
     [int]$DqDeployTimeoutSeconds = -1,
     [string]$Root = $PSScriptRoot,
     [string]$RunName
@@ -53,75 +38,20 @@ if ($null -ne $envDqDeploy) { $runDqDeployEffective = $envDqDeploy }
 $envAllowDq = Get-EnvFlag -Name "ALLOW_DQ_WITH_IMPORT_FAILURES"
 if ($null -ne $envAllowDq) { $allowDqWithImportFailuresEffective = $envAllowDq }
 
-if ([string]::IsNullOrWhiteSpace($MetaBinPath)) { $MetaBinPath = [Environment]::GetEnvironmentVariable("META_BIN_PATH") }
-if ([string]::IsNullOrWhiteSpace($ExtractSystem)) { $ExtractSystem = [Environment]::GetEnvironmentVariable("EXTRACT_SYSTEM") }
-if ([string]::IsNullOrWhiteSpace($ExtractPersistentSystem)) { $ExtractPersistentSystem = [Environment]::GetEnvironmentVariable("EXTRACT_PERSISTENT_SYSTEM") }
-if ([string]::IsNullOrWhiteSpace($MgmtSystem)) { $MgmtSystem = [Environment]::GetEnvironmentVariable("MGMT_SYSTEM") }
-if ([string]::IsNullOrWhiteSpace($MgmtSystem)) { $MgmtSystem = "MgmtDb" }
-if ([string]::IsNullOrWhiteSpace($StagingSystem)) { $StagingSystem = [Environment]::GetEnvironmentVariable("STAGING_SYSTEM") }
-if ([string]::IsNullOrWhiteSpace($DataWarehouseSystem)) { $DataWarehouseSystem = [Environment]::GetEnvironmentVariable("DATA_WAREHOUSE_SYSTEM") }
-if ([string]::IsNullOrWhiteSpace($ExtractDefaultSchema)) { $ExtractDefaultSchema = [Environment]::GetEnvironmentVariable("EXTRACT_DEFAULT_SCHEMA") }
-if ([string]::IsNullOrWhiteSpace($ExtractPersistentDefaultSchema)) { $ExtractPersistentDefaultSchema = [Environment]::GetEnvironmentVariable("EXTRACT_PERSISTENT_DEFAULT_SCHEMA") }
-if ([string]::IsNullOrWhiteSpace($StagingDefaultSchema)) { $StagingDefaultSchema = [Environment]::GetEnvironmentVariable("STAGING_DEFAULT_SCHEMA") }
-if ([string]::IsNullOrWhiteSpace($DataWarehouseDefaultSchema)) { $DataWarehouseDefaultSchema = [Environment]::GetEnvironmentVariable("DATA_WAREHOUSE_DEFAULT_SCHEMA") }
-if ([string]::IsNullOrWhiteSpace($ExtractSql)) { $ExtractSql = [Environment]::GetEnvironmentVariable("EXTRACT_SQL") }
-if ([string]::IsNullOrWhiteSpace($ExtractPersistentSql)) { $ExtractPersistentSql = [Environment]::GetEnvironmentVariable("EXTRACT_PERSISTENT_SQL") }
-if ([string]::IsNullOrWhiteSpace($MgmtSql)) { $MgmtSql = [Environment]::GetEnvironmentVariable("MGMT_SQL") }
-if ([string]::IsNullOrWhiteSpace($StagingSql)) { $StagingSql = [Environment]::GetEnvironmentVariable("STAGING_SQL") }
-if ([string]::IsNullOrWhiteSpace($DataWarehouseSql)) { $DataWarehouseSql = [Environment]::GetEnvironmentVariable("DATA_WAREHOUSE_SQL") }
-if ($null -eq $PlatformTargetColumnsToIgnoreIfPresent -or $PlatformTargetColumnsToIgnoreIfPresent.Count -eq 0) {
-    $platformColumnsText = [Environment]::GetEnvironmentVariable("PLATFORM_TARGET_COLUMNS_TO_IGNORE_IF_PRESENT")
-    if ([string]::IsNullOrWhiteSpace($platformColumnsText)) {
-        $PlatformTargetColumnsToIgnoreIfPresent = @("UpdateAudit_ID")
-    } else {
-        $PlatformTargetColumnsToIgnoreIfPresent = @($platformColumnsText -split ',' | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    }
-}
-if ($DqDeployTimeoutSeconds -lt 0) {
-    $dqDeployTimeoutText = [Environment]::GetEnvironmentVariable("DQ_DEPLOY_TIMEOUT_SECONDS")
-    if ([string]::IsNullOrWhiteSpace($dqDeployTimeoutText)) {
-        $DqDeployTimeoutSeconds = 120
-    } elseif (-not [int]::TryParse($dqDeployTimeoutText, [ref]$DqDeployTimeoutSeconds) -or $DqDeployTimeoutSeconds -lt 0) {
-        throw ("DQ_DEPLOY_TIMEOUT_SECONDS must be a non-negative integer. Value: {0}" -f $dqDeployTimeoutText)
-    }
-}
-
 $rootFull = [System.IO.Path]::GetFullPath($Root)
 if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
+$settings = Get-ProbeSettings -RootFull $rootFull
+if ($MetaBinPath) { $settings.MetaBinPath = $MetaBinPath }
+Initialize-ProbeToolPath -Settings $settings
+if ($DqDeployTimeoutSeconds -lt 0) { $DqDeployTimeoutSeconds = $settings.DqDeployTimeoutSeconds }
 
-if (-not [string]::IsNullOrWhiteSpace($MetaBinPath)) {
-    $metaBinFull = [System.IO.Path]::GetFullPath($MetaBinPath)
-    if (-not (Test-Path -LiteralPath $metaBinFull -PathType Container)) {
-        throw "MetaBinPath folder not found: $metaBinFull"
-    }
-
-    $env:PATH = $metaBinFull + [System.IO.Path]::PathSeparator + $env:PATH
-}
-
-$databases = Get-ProbeDatabases
+$databases = @(Get-ProbeDatabases)
 $rawInputs = Get-ProbeRawInputs
-$systemNames = @{
-    Extract = $ExtractSystem
-    ExtractPersistent = $ExtractPersistentSystem
-    Mgmt = $MgmtSystem
-    Staging = $StagingSystem
-    DataWarehouse = $DataWarehouseSystem
-}
-$defaultSchemaNames = @{
-    Extract = $ExtractDefaultSchema
-    ExtractPersistent = $ExtractPersistentDefaultSchema
-    Staging = $StagingDefaultSchema
-    DataWarehouse = $DataWarehouseDefaultSchema
-}
-$sqlConnections = @{
-    Extract = $ExtractSql
-    ExtractPersistent = $ExtractPersistentSql
-    Mgmt = $MgmtSql
-    Staging = $StagingSql
-    DataWarehouse = $DataWarehouseSql
-}
+$systemNames = $settings.SystemNames
+$defaultSchemaNames = $settings.DefaultSchemaNames
+$sqlConnections = $settings.SqlConnections
 
 try {
     if ($noCleanEffective) { throw "NoClean is no longer supported for output workspace creation. Use the numbered steps to reuse completed workspaces." }
@@ -176,9 +106,6 @@ Write-ProbeLine "Offline corpus probe starting."
 Write-ProbeLine "Root: $rootFull"
 Write-ProbeLine "Run folder: $runPath"
 Write-ProbeLine ("Options: SkipSplit={0}; NoClean={1}; RunSchemaExtract={2}; RunBinding={3}; RunDQ={4}; RunDQDeploy={5}; AllowDqWithImportFailures={6}; DqDeployTimeoutSeconds={7}" -f $skipSplitEffective, $noCleanEffective, $runSchemaExtractEffective, $runBindingEffective, $runDqEffective, $runDqDeployEffective, $allowDqWithImportFailuresEffective, $DqDeployTimeoutSeconds)
-Write-ProbeLine ("Systems/target prefixes: Extract={0}; ExtractPersistent={1}; Mgmt={2}; Staging={3}; DataWarehouse={4}" -f (Get-ProbeSystemNameForTarget -SystemNames $systemNames -Database "Extract"), (Get-ProbeSystemNameForTarget -SystemNames $systemNames -Database "ExtractPersistent"), (Get-ProbeSystemNameForTarget -SystemNames $systemNames -Database "Mgmt"), (Get-ProbeSystemNameForTarget -SystemNames $systemNames -Database "Staging"), (Get-ProbeSystemNameForTarget -SystemNames $systemNames -Database "DataWarehouse"))
-Write-ProbeLine ("Default schemas for one-part source identifiers: Extract={0}; ExtractPersistent={1}; Staging={2}; DataWarehouse={3}" -f (Format-ProbeOptionalValue $defaultSchemaNames["Extract"]), (Format-ProbeOptionalValue $defaultSchemaNames["ExtractPersistent"]), (Format-ProbeOptionalValue $defaultSchemaNames["Staging"]), (Format-ProbeOptionalValue $defaultSchemaNames["DataWarehouse"]))
-Write-ProbeLine ("Sparse platform target-column ignores: {0}" -f ($PlatformTargetColumnsToIgnoreIfPresent -join ", "))
 
 try {
     if ($SyncSqlObjects) {
@@ -201,8 +128,9 @@ try {
         if ($runDqEffective) {
             Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityWS"
             Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews.sql"
-            Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews-Staging.sql"
-            Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews-DataWarehouse.sql"
+            foreach ($database in (Get-ProbeDqDatabases)) {
+                Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews-$database.sql"
+            }
         }
     } else {
         Write-ProbeLine "Clean skipped."
@@ -244,7 +172,6 @@ try {
         -SystemNames $systemNames `
         -DefaultSchemaNames $defaultSchemaNames `
         -RunPath $runPath `
-        -PlatformTargetColumnsToIgnoreIfPresent $PlatformTargetColumnsToIgnoreIfPresent `
         -LogsPath $logsPath `
         -ExecutableReports $executableReports `
         -PhaseFailureRecords $phaseFailureRecords `

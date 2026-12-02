@@ -11,11 +11,12 @@ $rootFull = [System.IO.Path]::GetFullPath($Root)
 if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
+$settings = Get-ProbeSettings -RootFull $rootFull
 if ($null -eq $SqlConnections) {
-    $SqlConnections = (Get-ProbeSettings -RootFull $rootFull).SqlConnections
+    $SqlConnections = $settings.SqlConnections
 }
 $rawInputs = Get-ProbeRawInputs
-$databases = Get-ProbeTransformDatabases
+$databases = @(Get-ProbeTransformDatabases)
 
 # Windows PowerShell ships System.Data.SqlClient; no SMO, SQLPS or internet
 # dependency is needed. This is a catalog-only read, never a deployment.

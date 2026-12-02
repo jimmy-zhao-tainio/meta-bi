@@ -10,8 +10,8 @@ if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
 
-$databases = Get-ProbeDatabases
 $settings = Get-ProbeSettings -RootFull $rootFull
+$databases = @(Get-ProbeDatabases)
 $context = New-ProbeRunContext -RootFull $rootFull -RunName $RunName
 $startTime = [DateTime]::Now
 $logIndex = 1

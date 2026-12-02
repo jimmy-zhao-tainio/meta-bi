@@ -361,14 +361,16 @@ function Get-ProbeImportTargetSqlIdentifier {
     param(
         [Parameter(Mandatory = $true)][string]$ObjectKind,
         [Parameter(Mandatory = $true)][string]$BaseName,
-        [string]$TargetPrefix
+        [string]$TargetPrefix,
+        [Parameter(Mandatory = $true)][string]$Database
     )
 
     if ($ObjectKind -ne "View") {
         return $null
     }
 
-    $targetViewSuffix = "_TargetView"
+    $targetViewSuffix = (Get-ProbeSystemConfig -Database $Database).TargetViewSuffix
+    if ([string]::IsNullOrWhiteSpace($targetViewSuffix)) { return $null }
     if (-not $BaseName.EndsWith($targetViewSuffix, [System.StringComparison]::OrdinalIgnoreCase)) {
         return $null
     }
@@ -447,7 +449,7 @@ function Invoke-ImportFiles {
             if ($null -ne $TargetPrefixes -and $TargetPrefixes.ContainsKey($recordDatabase)) {
                 $effectivePrefix = $TargetPrefixes[$recordDatabase]
             }
-            $target = Get-ProbeImportTargetSqlIdentifier -ObjectKind $fileSet.Kind -BaseName $file.BaseName -TargetPrefix $effectivePrefix
+            $target = Get-ProbeImportTargetSqlIdentifier -ObjectKind $fileSet.Kind -BaseName $file.BaseName -TargetPrefix $effectivePrefix -Database $recordDatabase
             $manifestTarget = if ($null -eq $target) { "" } else { $target }
 
             Add-TsvRow -Path $manifestPath -Values @($file.FullName, $manifestTarget, $recordDatabase, $fileSet.Kind)
@@ -663,35 +665,46 @@ function Invoke-PhaseCommand {
     return $result
 }
 
+# Each key identifies a local workspace and export, not a predefined database role.
+function Get-ProbeSystemConfig {
+    param([Parameter(Mandatory = $true)][string]$Database)
+    return $script:ProbeSystems[$Database]
+}
+
 function Get-ProbeTransformDatabases {
-    return @("Extract", "ExtractPersistent", "Staging", "DataWarehouse")
+    foreach ($name in $script:ProbeSystems.Keys) {
+        if ($script:ProbeSystems[$name].ImportTransforms) { $name }
+    }
 }
 
 function Get-ProbeSchemaDatabases {
-    return @("Extract", "ExtractPersistent", "Mgmt", "Staging", "DataWarehouse")
+    foreach ($name in $script:ProbeSystems.Keys) { $name }
 }
 
 function Get-ProbeDqDatabases {
-    return @("Staging", "DataWarehouse")
+    foreach ($name in $script:ProbeSystems.Keys) {
+        if ($script:ProbeSystems[$name].GenerateDataQuality) { $name }
+    }
 }
 
 function Get-ProbeDatabases {
-    return Get-ProbeTransformDatabases
+    Get-ProbeTransformDatabases
 }
 
 function Test-ProbeOptionalTransformDatabase {
     param([Parameter(Mandatory = $true)][string]$Database)
-
-    return $Database -eq "ExtractPersistent"
+    return (Get-ProbeSystemConfig -Database $Database).AllowEmptyTransforms
 }
 
 function Get-ProbeRawInputs {
-    return @{
-        Extract = "Extract-Views.txt"
-        ExtractPersistent = "ExtractPersistent-Views.txt"
-        DataWarehouse = "DataWarehouse-Views.txt"
-        Staging = "Staging-Views.txt"
-    }
+    $raw = @{}
+    foreach ($name in (Get-ProbeTransformDatabases)) { $raw[$name] = "$name-Views.txt" }
+    return $raw
+}
+
+function Get-ProbeConnectionEnvName {
+    param([Parameter(Mandatory = $true)][string]$Database)
+    return "META_PROBE_SQL_$Database"
 }
 
 function Get-ProbeSystemNameForTarget {
@@ -722,7 +735,7 @@ function Assert-ProbeSystemNames {
     }
 
     if ($missing.Count -gt 0) {
-        throw ("{0} requires explicit database/system names. Set ExtractSystem, ExtractPersistentSystem, MgmtSystem, StagingSystem, and DataWarehouseSystem in probe-settings.ps1, or set EXTRACT_SYSTEM, EXTRACT_PERSISTENT_SYSTEM, MGMT_SYSTEM, STAGING_SYSTEM, and DATA_WAREHOUSE_SYSTEM. Missing: {1}." -f $Reason, ($missing -join ", "))
+        throw ("{0} requires explicit database/system names. Set SystemName for each entry in Systems in probe-settings.ps1. Missing: {1}." -f $Reason, ($missing -join ", "))
     }
 }
 
@@ -737,7 +750,7 @@ function Assert-ProbeSqlConnections {
     }
 
     if ($missing.Count -gt 0) {
-        throw ("Schema extraction requires explicit SQL connection strings. Set ExtractSql, ExtractPersistentSql, MgmtSql, StagingSql, and DataWarehouseSql in probe-settings.ps1, or set EXTRACT_SQL, EXTRACT_PERSISTENT_SQL, MGMT_SQL, STAGING_SQL, and DATA_WAREHOUSE_SQL. Missing: {0}." -f ($missing -join ", "))
+        throw ("Schema extraction requires explicit SQL connection strings. Set ConnectionString or ConnectionEnv for each system in probe-settings.ps1. Missing: {0}." -f ($missing -join ", "))
     }
 }
 
@@ -752,18 +765,16 @@ function Assert-ProbeDqDeploySqlConnections {
     }
 
     if ($missing.Count -gt 0) {
-        throw ("DataQuality deployment requires SQL connection strings for the DQ source databases. Set StagingSql and DataWarehouseSql in probe-settings.ps1, or set STAGING_SQL and DATA_WAREHOUSE_SQL. Missing: {0}." -f ($missing -join ", "))
+        throw ("DataQuality deployment requires SQL connection strings for the DQ source databases. Set ConnectionString or ConnectionEnv for each system with GenerateDataQuality enabled. Missing: {0}." -f ($missing -join ", "))
     }
 }
 
 function Set-ProbeSqlConnectionEnvironment {
     param([Parameter(Mandatory = $true)]$SqlConnections)
 
-    $env:EXTRACT_SQL = $SqlConnections["Extract"]
-    $env:EXTRACT_PERSISTENT_SQL = $SqlConnections["ExtractPersistent"]
-    $env:MGMT_SQL = $SqlConnections["Mgmt"]
-    $env:STAGING_SQL = $SqlConnections["Staging"]
-    $env:DATA_WAREHOUSE_SQL = $SqlConnections["DataWarehouse"]
+    foreach ($database in (Get-ProbeSchemaDatabases)) {
+        [Environment]::SetEnvironmentVariable((Get-ProbeConnectionEnvName -Database $database), $SqlConnections[$database], "Process")
+    }
 }
 
 function Write-ProbeSummary {
@@ -856,107 +867,109 @@ function Get-ProbeSettings {
     param([Parameter(Mandatory = $true)][string]$RootFull)
 
     $settingsPath = Join-Path $RootFull "probe-settings.ps1"
-    $loaded = @{}
-    if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
-        $loaded = & $settingsPath
-        if ($null -eq $loaded) {
-            $loaded = @{}
+    if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
+        throw "Missing $settingsPath. Copy probe-settings.example.ps1 and configure Systems."
+    }
+    $loaded = & $settingsPath
+    if ($loaded -isnot [System.Collections.IDictionary] -or -not $loaded.Contains("Systems") -or $loaded.Systems -isnot [System.Collections.IDictionary] -or $loaded.Systems.Count -eq 0) {
+        throw "probe-settings.ps1 must return a hashtable with a nonempty Systems dictionary. See probe-settings.example.ps1."
+    }
+    foreach ($property in $loaded.Keys) {
+        if ($property -notin @("Systems", "MetaBinPath", "DqDeployTimeoutSeconds")) { throw "Unknown probe setting '$property'." }
+    }
+
+    $systems = [ordered]@{}
+    $systemNames = @{}
+    $defaultSchemas = @{}
+    $sqlConnections = @{}
+    $reserved = @("Corpus", "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS", "TestRuns", "Tests")
+    $allowed = @("SystemName", "ConnectionString", "ConnectionEnv", "DefaultSchema", "ImportTransforms", "AllowEmptyTransforms", "SourceSystems", "TargetViewSuffix", "IgnoreTargetColumnsIfPresent", "GenerateDataQuality")
+    foreach ($key in $loaded.Systems.Keys) {
+        $name = [string]$key
+        if ($name -notmatch '\A[A-Za-z][A-Za-z0-9_-]*\z' -or $name -in $reserved -or $name -match '\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z' -or $systems.Contains($name)) {
+            throw "Invalid, duplicate or reserved system key: $name"
         }
-        if (-not ($loaded -is [System.Collections.IDictionary])) {
-            throw "probe-settings.ps1 must return a hashtable. See probe-settings.example.ps1."
+        $entry = $loaded.Systems[$key]
+        if ($entry -isnot [System.Collections.IDictionary]) {
+            throw "System $name must be a hashtable."
+        }
+        foreach ($property in $entry.Keys) {
+            if ($property -notin $allowed) { throw "Unknown setting '$property' for system $name." }
+        }
+        foreach ($flag in @("ImportTransforms", "AllowEmptyTransforms", "GenerateDataQuality")) {
+            if ($entry.Contains($flag) -and $entry[$flag] -isnot [bool]) {
+                throw "$name.$flag must be a Boolean."
+            }
+        }
+        $import = if ($entry.Contains("ImportTransforms")) { $entry.ImportTransforms } else { $true }
+        $optional = if ($entry.Contains("AllowEmptyTransforms")) { $entry.AllowEmptyTransforms } else { $false }
+        $dq = if ($entry.Contains("GenerateDataQuality")) { $entry.GenerateDataQuality } else { $false }
+        if ($dq -and -not $import) { throw "System $name cannot generate DataQuality without importing transforms." }
+        $systemName = if ($entry.Contains("SystemName")) { [string]$entry.SystemName } else { $name }
+        if ([string]::IsNullOrWhiteSpace($systemName) -or $systemName -in @($systemNames.Values)) {
+            throw "Missing or duplicate SystemName for $name."
+        }
+        $defaultSchema = if ($entry.Contains("DefaultSchema")) { [string]$entry.DefaultSchema } else { "dbo" }
+        $connectionString = [string]$entry["ConnectionString"]
+        $connectionEnv = [string]$entry["ConnectionEnv"]
+        if ($connectionString -and $connectionEnv) { throw "Configure either ConnectionString or ConnectionEnv for $name, not both." }
+        if ($connectionEnv) {
+            if ($connectionEnv -like "META_PROBE_SQL_*") { throw "The META_PROBE_SQL_ prefix is reserved for internal CLI connections." }
+            $connectionString = [Environment]::GetEnvironmentVariable($connectionEnv)
+        }
+        $sources = @($name)
+        if ($entry.Contains("SourceSystems")) {
+            foreach ($source in @($entry.SourceSystems)) {
+                if ([string]::IsNullOrWhiteSpace([string]$source)) { throw "Empty SourceSystems entry for $name." }
+                if ($source -notin $sources) { $sources += [string]$source }
+            }
+        }
+        $ignores = @()
+        if ($entry.Contains("IgnoreTargetColumnsIfPresent")) {
+            $ignores = @($entry.IgnoreTargetColumnsIfPresent | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        }
+        $systems[$name] = @{
+            SystemName = $systemName
+            DefaultSchema = $defaultSchema
+            ImportTransforms = $import
+            AllowEmptyTransforms = $optional
+            SourceSystems = $sources
+            TargetViewSuffix = [string]$entry["TargetViewSuffix"]
+            IgnoreTargetColumnsIfPresent = $ignores
+            GenerateDataQuality = $dq
+        }
+        $systemNames[$name] = $systemName
+        $defaultSchemas[$name] = $defaultSchema
+        $sqlConnections[$name] = $connectionString
+    }
+
+    foreach ($name in $systems.Keys) {
+        foreach ($source in $systems[$name].SourceSystems) {
+            if (-not $systems.Contains($source)) { throw "Unknown source system '$source' referenced by '$name'." }
+        }
+    }
+    if (@($systems.Keys | Where-Object { $systems[$_].ImportTransforms }).Count -eq 0) {
+        throw "At least one system must import transforms."
+    }
+
+    $metaBin = [string]$loaded["MetaBinPath"]
+    if (-not $metaBin) { $metaBin = [Environment]::GetEnvironmentVariable("META_BIN_PATH") }
+    $timeout = 120
+    if ($loaded.Contains("DqDeployTimeoutSeconds")) {
+        if (-not [int]::TryParse([string]$loaded.DqDeployTimeoutSeconds, [ref]$timeout) -or $timeout -lt 0) {
+            throw "DqDeployTimeoutSeconds must be a non-negative integer."
         }
     }
 
-    function Get-ProbeSettingValue {
-        param([string]$Key, [string]$EnvName)
-        if ($loaded.Contains($Key) -and -not [string]::IsNullOrWhiteSpace($loaded[$Key])) {
-            return [string]$loaded[$Key]
-        }
-
-        return [Environment]::GetEnvironmentVariable($EnvName)
-    }
-
-    function Get-ProbeSettingList {
-        param(
-            [string]$Key,
-            [string]$EnvName,
-            [string[]]$Default = @()
-        )
-
-        $raw = $null
-        if ($loaded.Contains($Key) -and $null -ne $loaded[$Key]) {
-            $raw = $loaded[$Key]
-        } else {
-            $raw = [Environment]::GetEnvironmentVariable($EnvName)
-        }
-
-        if ($null -eq $raw) {
-            return @($Default)
-        }
-
-        if ($raw -is [System.Array]) {
-            return @($raw | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.Trim() })
-        }
-
-        $text = [string]$raw
-        if ([string]::IsNullOrWhiteSpace($text)) {
-            return @($Default)
-        }
-
-        return @($text -split ',' | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    }
-
-    function Get-ProbeSettingInt {
-        param(
-            [string]$Key,
-            [string]$EnvName,
-            [int]$Default
-        )
-
-        $raw = $null
-        if ($loaded.Contains($Key) -and $null -ne $loaded[$Key]) {
-            $raw = $loaded[$Key]
-        } else {
-            $raw = [Environment]::GetEnvironmentVariable($EnvName)
-        }
-
-        if ($null -eq $raw -or [string]::IsNullOrWhiteSpace([string]$raw)) {
-            return $Default
-        }
-
-        $parsed = 0
-        if (-not [int]::TryParse([string]$raw, [ref]$parsed) -or $parsed -lt 0) {
-            throw ("{0} must be a non-negative integer. Value: {1}" -f $Key, $raw)
-        }
-
-        return $parsed
-    }
-
+    $script:ProbeSystems = $systems
     return [PSCustomObject]@{
         SettingsPath = $settingsPath
-        MetaBinPath = Get-ProbeSettingValue -Key "MetaBinPath" -EnvName "META_BIN_PATH"
-        SystemNames = @{
-            Extract = Get-ProbeSettingValue -Key "ExtractSystem" -EnvName "EXTRACT_SYSTEM"
-            ExtractPersistent = Get-ProbeSettingValue -Key "ExtractPersistentSystem" -EnvName "EXTRACT_PERSISTENT_SYSTEM"
-            Mgmt = Get-ProbeSettingValue -Key "MgmtSystem" -EnvName "MGMT_SYSTEM"
-            Staging = Get-ProbeSettingValue -Key "StagingSystem" -EnvName "STAGING_SYSTEM"
-            DataWarehouse = Get-ProbeSettingValue -Key "DataWarehouseSystem" -EnvName "DATA_WAREHOUSE_SYSTEM"
-        }
-        DefaultSchemaNames = @{
-            Extract = Get-ProbeSettingValue -Key "ExtractDefaultSchema" -EnvName "EXTRACT_DEFAULT_SCHEMA"
-            ExtractPersistent = Get-ProbeSettingValue -Key "ExtractPersistentDefaultSchema" -EnvName "EXTRACT_PERSISTENT_DEFAULT_SCHEMA"
-            Staging = Get-ProbeSettingValue -Key "StagingDefaultSchema" -EnvName "STAGING_DEFAULT_SCHEMA"
-            DataWarehouse = Get-ProbeSettingValue -Key "DataWarehouseDefaultSchema" -EnvName "DATA_WAREHOUSE_DEFAULT_SCHEMA"
-        }
-        SqlConnections = @{
-            Extract = Get-ProbeSettingValue -Key "ExtractSql" -EnvName "EXTRACT_SQL"
-            ExtractPersistent = Get-ProbeSettingValue -Key "ExtractPersistentSql" -EnvName "EXTRACT_PERSISTENT_SQL"
-            Mgmt = Get-ProbeSettingValue -Key "MgmtSql" -EnvName "MGMT_SQL"
-            Staging = Get-ProbeSettingValue -Key "StagingSql" -EnvName "STAGING_SQL"
-            DataWarehouse = Get-ProbeSettingValue -Key "DataWarehouseSql" -EnvName "DATA_WAREHOUSE_SQL"
-        }
-        PlatformTargetColumnsToIgnoreIfPresent = Get-ProbeSettingList -Key "PlatformTargetColumnsToIgnoreIfPresent" -EnvName "PLATFORM_TARGET_COLUMNS_TO_IGNORE_IF_PRESENT" -Default @("UpdateAudit_ID")
-        DqDeployTimeoutSeconds = Get-ProbeSettingInt -Key "DqDeployTimeoutSeconds" -EnvName "DQ_DEPLOY_TIMEOUT_SECONDS" -Default 120
+        Systems = $systems
+        MetaBinPath = $metaBin
+        SystemNames = $systemNames
+        DefaultSchemaNames = $defaultSchemas
+        SqlConnections = $sqlConnections
+        DqDeployTimeoutSeconds = $timeout
     }
 }
 
@@ -1257,11 +1270,12 @@ function Invoke-StepExtractSchemas {
     $null = $ExecutableReports.Add([PSCustomObject]@{ Name = "meta-schema"; Path = $metaSchema; Version = Get-ExecutableVersionText -Executable $metaSchema })
 
     $schemaCommands = @(
-        @{ Name = "Extract"; Args = @("extract", "sqlserver", "--output-xml", "SchemaWS\Extract", "--connection-env", "EXTRACT_SQL", "--system", $SystemNames["Extract"], "--all-schemas", "--all-tables") },
-        @{ Name = "ExtractPersistent"; Args = @("extract", "sqlserver", "--output-xml", "SchemaWS\ExtractPersistent", "--connection-env", "EXTRACT_PERSISTENT_SQL", "--system", $SystemNames["ExtractPersistent"], "--all-schemas", "--all-tables") },
-        @{ Name = "Mgmt"; Args = @("extract", "sqlserver", "--output-xml", "SchemaWS\Mgmt", "--connection-env", "MGMT_SQL", "--system", $SystemNames["Mgmt"], "--all-schemas", "--all-tables") },
-        @{ Name = "Staging"; Args = @("extract", "sqlserver", "--output-xml", "SchemaWS\Staging", "--connection-env", "STAGING_SQL", "--system", $SystemNames["Staging"], "--all-schemas", "--all-tables") },
-        @{ Name = "DataWarehouse"; Args = @("extract", "sqlserver", "--output-xml", "SchemaWS\DataWarehouse", "--connection-env", "DATA_WAREHOUSE_SQL", "--system", $SystemNames["DataWarehouse"], "--all-schemas", "--all-tables") }
+        foreach ($database in (Get-ProbeSchemaDatabases)) {
+            @{
+                Name = $database
+                Args = @("extract", "sqlserver", "--output-xml", "SchemaWS\$database", "--connection-env", (Get-ProbeConnectionEnvName -Database $database), "--system", $SystemNames[$database], "--all-schemas", "--all-tables")
+            }
+        }
     )
 
     foreach ($command in $schemaCommands) {
@@ -1275,7 +1289,6 @@ function Invoke-StepBindTransforms {
         [Parameter(Mandatory = $true)]$SystemNames,
         [Parameter(Mandatory = $true)]$DefaultSchemaNames,
         [Parameter(Mandatory = $true)][string]$RunPath,
-        [Parameter(Mandatory = $true)][string[]]$PlatformTargetColumnsToIgnoreIfPresent,
         [Parameter(Mandatory = $true)][string]$LogsPath,
         [Parameter(Mandatory = $true)]$ExecutableReports,
         [Parameter(Mandatory = $true)]$PhaseFailureRecords,
@@ -1313,8 +1326,9 @@ function Invoke-StepBindTransforms {
         )
 
         $modeArgs = @($Args)
-        if ($PlatformTargetColumnsToIgnoreIfPresent.Count -gt 0) {
-            $modeArgs += @("--ignore-target-columns-if-present", ($PlatformTargetColumnsToIgnoreIfPresent -join ","))
+        $ignoreColumns = @((Get-ProbeSystemConfig -Database $Name).IgnoreTargetColumnsIfPresent)
+        if ($ignoreColumns.Count -gt 0) {
+            $modeArgs += @("--ignore-target-columns-if-present", ($ignoreColumns -join ","))
         }
 
         return @($modeArgs + @(
@@ -1324,67 +1338,19 @@ function Invoke-StepBindTransforms {
     }
 
     $bindingCommands = @(
-        @{
-            Name = "Extract"
-            TransformWorkspace = "TransformWS\Extract"
-            Required = $true
-            Args = Add-DefaultSchemaArg -Database "Extract" -Args (Add-ProbeBindingModeArgs -Name "Extract" -Args @(
-                "bind",
-                "--transform-workspace", "TransformWS\Extract",
-                "--source-schema", "SchemaWS\Extract",
-                "--source-schema", "SchemaWS\ExtractPersistent",
-                "--source-schema", "SchemaWS\Mgmt",
-                "--target-schema", "SchemaWS\Extract",
-                "--execute-system", $SystemNames["Extract"],
-                "--output-xml", "BindingWS\Extract"
-            ))
-        },
-        @{
-            Name = "ExtractPersistent"
-            TransformWorkspace = "TransformWS\ExtractPersistent"
-            Required = $false
-            Args = Add-DefaultSchemaArg -Database "ExtractPersistent" -Args (Add-ProbeBindingModeArgs -Name "ExtractPersistent" -Args @(
-                "bind",
-                "--transform-workspace", "TransformWS\ExtractPersistent",
-                "--source-schema", "SchemaWS\ExtractPersistent",
-                "--source-schema", "SchemaWS\Mgmt",
-                "--target-schema", "SchemaWS\ExtractPersistent",
-                "--execute-system", $SystemNames["ExtractPersistent"],
-                "--output-xml", "BindingWS\ExtractPersistent"
-            ))
-        },
-        @{
-            Name = "Staging"
-            TransformWorkspace = "TransformWS\Staging"
-            Required = $true
-            Args = Add-DefaultSchemaArg -Database "Staging" -Args (Add-ProbeBindingModeArgs -Name "Staging" -Args @(
-                "bind",
-                "--transform-workspace", "TransformWS\Staging",
-                "--source-schema", "SchemaWS\Extract",
-                "--source-schema", "SchemaWS\ExtractPersistent",
-                "--source-schema", "SchemaWS\Mgmt",
-                "--source-schema", "SchemaWS\Staging",
-                "--target-schema", "SchemaWS\Staging",
-                "--execute-system", $SystemNames["Staging"],
-                "--output-xml", "BindingWS\Staging"
-            ))
-        },
-        @{
-            Name = "DataWarehouse"
-            TransformWorkspace = "TransformWS\DataWarehouse"
-            Required = $true
-            Args = Add-DefaultSchemaArg -Database "DataWarehouse" -Args (Add-ProbeBindingModeArgs -Name "DataWarehouse" -Args @(
-                "bind",
-                "--transform-workspace", "TransformWS\DataWarehouse",
-                "--source-schema", "SchemaWS\Extract",
-                "--source-schema", "SchemaWS\ExtractPersistent",
-                "--source-schema", "SchemaWS\Mgmt",
-                "--source-schema", "SchemaWS\Staging",
-                "--source-schema", "SchemaWS\DataWarehouse",
-                "--target-schema", "SchemaWS\DataWarehouse",
-                "--execute-system", $SystemNames["DataWarehouse"],
-                "--output-xml", "BindingWS\DataWarehouse"
-            ))
+        foreach ($database in (Get-ProbeTransformDatabases)) {
+            $system = Get-ProbeSystemConfig -Database $database
+            $arguments = @("bind", "--transform-workspace", "TransformWS\$database")
+            foreach ($source in $system.SourceSystems) {
+                $arguments += @("--source-schema", "SchemaWS\$source")
+            }
+            $arguments += @("--target-schema", "SchemaWS\$database", "--execute-system", $SystemNames[$database], "--output-xml", "BindingWS\$database")
+            @{
+                Name = $database
+                TransformWorkspace = "TransformWS\$database"
+                Required = -not $system.AllowEmptyTransforms
+                Args = Add-DefaultSchemaArg -Database $database -Args (Add-ProbeBindingModeArgs -Name $database -Args $arguments)
+            }
         }
     )
 
@@ -1440,6 +1406,7 @@ function Invoke-StepRunDataQuality {
         $FinalStatus.Value = "DQ ALLOWED WITH WARNING: failures were present but override was enabled"
     }
 
+    if (@(Get-ProbeDqDatabases).Count -eq 0) { Write-ProbeLine "No systems configured for DataQuality."; return }
     Write-ProbeLine "DataQuality generation enabled."
     $metaDataQuality = Resolve-Executable -Name "meta-data-quality"
     $metaConvert = Resolve-Executable -Name "meta-convert"
@@ -1447,8 +1414,16 @@ function Invoke-StepRunDataQuality {
     $null = $ExecutableReports.Add([PSCustomObject]@{ Name = "meta-convert"; Path = $metaConvert; Version = Get-ExecutableVersionText -Executable $metaConvert })
 
     $dqRuns = @(
-        @{ Name = "Staging"; TransformWorkspace = "TransformWS\Staging"; BindingWorkspace = "BindingWS\Staging"; QualityWorkspace = "DataQualityWS\Staging"; SqlOutput = "DataQualityViews-Staging.sql"; Required = $true },
-        @{ Name = "DataWarehouse"; TransformWorkspace = "TransformWS\DataWarehouse"; BindingWorkspace = "BindingWS\DataWarehouse"; QualityWorkspace = "DataQualityWS\DataWarehouse"; SqlOutput = "DataQualityViews-DataWarehouse.sql"; Required = $true }
+        foreach ($database in (Get-ProbeDqDatabases)) {
+            @{
+                Name = $database
+                TransformWorkspace = "TransformWS\$database"
+                BindingWorkspace = "BindingWS\$database"
+                QualityWorkspace = "DataQualityWS\$database"
+                SqlOutput = "DataQualityViews-$database.sql"
+                Required = -not (Test-ProbeOptionalTransformDatabase -Database $database)
+            }
+        }
     )
 
     foreach ($run in $dqRuns) {
@@ -1497,6 +1472,7 @@ function Invoke-StepDeployDataQuality {
         throw "DqDeployTimeoutSeconds must be a non-negative integer."
     }
 
+    if (@(Get-ProbeDqDatabases).Count -eq 0) { Write-ProbeLine "No systems configured for DataQuality."; return }
     Write-ProbeLine "DataQuality deployment enabled."
     Write-ProbeLine "Deploying each DataQualityViews-*.sql file to its matching source database; the generated SQL also creates or updates [MetaDQ]."
     Assert-ProbeDqDeploySqlConnections -SqlConnections $SqlConnections
@@ -1506,8 +1482,14 @@ function Invoke-StepDeployDataQuality {
     $null = $ExecutableReports.Add([PSCustomObject]@{ Name = "meta-sql"; Path = $metaSql; Version = Get-ExecutableVersionText -Executable $metaSql })
 
     $dqDeployRuns = @(
-        @{ Name = "Staging"; ConnectionEnv = "STAGING_SQL"; SqlOutput = "DataQualityViews-Staging.sql"; Required = $true },
-        @{ Name = "DataWarehouse"; ConnectionEnv = "DATA_WAREHOUSE_SQL"; SqlOutput = "DataQualityViews-DataWarehouse.sql"; Required = $true }
+        foreach ($database in (Get-ProbeDqDatabases)) {
+            @{
+                Name = $database
+                ConnectionEnv = Get-ProbeConnectionEnvName -Database $database
+                SqlOutput = "DataQualityViews-$database.sql"
+                Required = -not (Test-ProbeOptionalTransformDatabase -Database $database)
+            }
+        }
     )
 
     foreach ($run in $dqDeployRuns) {

@@ -10,8 +10,8 @@ if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
 
-$databases = Get-ProbeDatabases
 $settings = Get-ProbeSettings -RootFull $rootFull
+$databases = @(Get-ProbeDatabases)
 $context = New-ProbeRunContext -RootFull $rootFull -RunName $RunName
 $startTime = [DateTime]::Now
 $logIndex = 1
@@ -20,8 +20,6 @@ $exitCode = 0
 
 Write-ProbeLine "Step 4/6: binding TransformScript workspaces."
 Write-ProbeLine "Root: $rootFull"
-Write-ProbeLine ("Default schemas for one-part source identifiers: Extract={0}; ExtractPersistent={1}; Staging={2}; DataWarehouse={3}" -f (Format-ProbeOptionalValue $settings.DefaultSchemaNames["Extract"]), (Format-ProbeOptionalValue $settings.DefaultSchemaNames["ExtractPersistent"]), (Format-ProbeOptionalValue $settings.DefaultSchemaNames["Staging"]), (Format-ProbeOptionalValue $settings.DefaultSchemaNames["DataWarehouse"]))
-Write-ProbeLine ("Sparse platform target-column ignores: {0}" -f ($settings.PlatformTargetColumnsToIgnoreIfPresent -join ", "))
 
 try {
     Assert-ProbeSystemNames -SystemNames $settings.SystemNames -Reason "Step 4 binding"
@@ -35,7 +33,6 @@ try {
         -SystemNames $settings.SystemNames `
         -DefaultSchemaNames $settings.DefaultSchemaNames `
         -RunPath $context.RunPath `
-        -PlatformTargetColumnsToIgnoreIfPresent $settings.PlatformTargetColumnsToIgnoreIfPresent `
         -LogsPath $context.LogsPath `
         -ExecutableReports $context.ExecutableReports `
         -PhaseFailureRecords $context.PhaseFailureRecords `
