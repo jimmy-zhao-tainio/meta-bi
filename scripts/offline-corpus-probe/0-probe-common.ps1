@@ -621,8 +621,8 @@ function Get-SplitCountsText {
             continue
         }
 
-        $rows = Import-Csv -LiteralPath $manifestPath -Delimiter "`t"
-        $groups = $rows | Group-Object ObjectKind | Sort-Object Name
+        $rows = @(Import-Csv -LiteralPath $manifestPath -Delimiter "`t")
+        $groups = @($rows | Group-Object ObjectKind | Sort-Object Name)
         if ($groups.Count -eq 0) {
             $null = $lines.Add("${database}: no split objects")
             continue
