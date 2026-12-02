@@ -115,25 +115,20 @@ public sealed class SqlServerSchemaExtractor
         }
 
         var columnsByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadColumns(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadColumns(connection, row.SchemaName, row.TableName));
         var tableKeysByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadTableKeys(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadTableKeys(connection, row.SchemaName, row.TableName));
         var tableKeyFieldsByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadTableKeyFields(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadTableKeyFields(connection, row.SchemaName, row.TableName));
         var foreignKeysByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadForeignKeys(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadForeignKeys(connection, row.SchemaName, row.TableName));
         var foreignKeyColumnsByTableKey = tableRows.ToDictionary(
-            row => BuildScopedObjectKey(row.SchemaName, row.TableName),
-            row => LoadForeignKeyColumns(connection, row.SchemaName, row.TableName),
-            StringComparer.OrdinalIgnoreCase);
+            row => (row.SchemaName, row.TableName),
+            row => LoadForeignKeyColumns(connection, row.SchemaName, row.TableName));
 
         var model = MS.MetaSchemaModel.CreateEmpty();
         var system = new MS.System
@@ -161,11 +156,11 @@ public sealed class SqlServerSchemaExtractor
             schemasByName.Add(schemaName, schema);
         }
 
-        var schemaObjectsByKey = new Dictionary<string, MS.SchemaObject>(StringComparer.OrdinalIgnoreCase);
-        var tablesByKey = new Dictionary<string, MS.Table>(StringComparer.OrdinalIgnoreCase);
+        var schemaObjectsByKey = new Dictionary<(string SchemaName, string TableName), MS.SchemaObject>();
+        var tablesByKey = new Dictionary<(string SchemaName, string TableName), MS.Table>();
         foreach (var tableRow in tableRows)
         {
-            var tableKey = BuildScopedObjectKey(tableRow.SchemaName, tableRow.TableName);
+            var tableKey = (tableRow.SchemaName, tableRow.TableName);
             // Keep the established :table: identity for both specializations. Existing
             // extracted field and key identities remain stable while the model makes the
             // object form explicit.
@@ -197,12 +192,12 @@ public sealed class SqlServerSchemaExtractor
             tablesByKey.Add(tableKey, table);
         }
 
-        var fieldsByColumnNameByTableKey = new Dictionary<string, Dictionary<string, MS.Field>>(StringComparer.OrdinalIgnoreCase);
+        var fieldsByColumnNameByTableKey = new Dictionary<(string SchemaName, string TableName), Dictionary<string, MS.Field>>();
         foreach (var tableRow in tableRows)
         {
-            var tableKey = BuildScopedObjectKey(tableRow.SchemaName, tableRow.TableName);
+            var tableKey = (tableRow.SchemaName, tableRow.TableName);
             var schemaObject = schemaObjectsByKey[tableKey];
-            var fieldsByColumnName = new Dictionary<string, MS.Field>(StringComparer.OrdinalIgnoreCase);
+            var fieldsByColumnName = new Dictionary<string, MS.Field>(StringComparer.Ordinal);
             fieldsByColumnNameByTableKey.Add(tableKey, fieldsByColumnName);
 
             foreach (var columnRow in columnsByTableKey[tableKey]
@@ -231,7 +226,7 @@ public sealed class SqlServerSchemaExtractor
 
         foreach (var tableRow in tableRows.Where(static row => !row.IsView))
         {
-            var tableKey = BuildScopedObjectKey(tableRow.SchemaName, tableRow.TableName);
+            var tableKey = (tableRow.SchemaName, tableRow.TableName);
             var table = tablesByKey[tableKey];
             var fieldsByColumnName = fieldsByColumnNameByTableKey[tableKey];
             var keyFieldsByName = tableKeyFieldsByTableKey[tableKey]
@@ -300,7 +295,7 @@ public sealed class SqlServerSchemaExtractor
 
         foreach (var tableRow in tableRows.Where(static row => !row.IsView))
         {
-            var tableKey = BuildScopedObjectKey(tableRow.SchemaName, tableRow.TableName);
+            var tableKey = (tableRow.SchemaName, tableRow.TableName);
             var sourceTable = tablesByKey[tableKey];
             var sourceFieldsByColumnName = fieldsByColumnNameByTableKey[tableKey];
             var foreignKeyColumnsByName = foreignKeyColumnsByTableKey[tableKey]
@@ -313,7 +308,7 @@ public sealed class SqlServerSchemaExtractor
             foreach (var foreignKey in foreignKeysByTableKey[tableKey]
                          .OrderBy(static row => row.Name, StringComparer.Ordinal))
             {
-                var targetTableKey = BuildScopedObjectKey(foreignKey.TargetSchemaName, foreignKey.TargetTableName);
+                var targetTableKey = (foreignKey.TargetSchemaName, foreignKey.TargetTableName);
                 if (!tablesByKey.TryGetValue(targetTableKey, out var targetTable))
                 {
                     continue;
@@ -656,9 +651,6 @@ public sealed class SqlServerSchemaExtractor
                 $"SQL Server column '{column.SchemaName}.{column.TableName}.{column.ColumnName}': {exception.Message}");
         }
     }
-
-    private static string BuildScopedObjectKey(string schemaName, string objectName) =>
-        schemaName + "." + objectName;
 
     private static string BuildTableKeyId(string databaseName, string schemaName, string tableName, string keyName) =>
         "sqlserver:" + databaseName + ":schema:" + schemaName + ":table:" + tableName + ":key:" + keyName;

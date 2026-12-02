@@ -431,6 +431,65 @@ public sealed class CliTests
         }
     }
 
+    [Fact]
+    public void ExtractSqlServer_ReopensExactCatalogNamesAndForeignKeysFromCaseSensitiveDatabase()
+    {
+        var databaseName = $"MetaSchemaCase_{Guid.NewGuid():N}";
+        var environmentVariable = "META_SCHEMA_TEST_" + databaseName;
+        var workspacePath = Path.Combine(Path.GetTempPath(), "metaschema-tests", databaseName);
+        const string master = "Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Encrypt=false";
+        var source = new SqlConnectionStringBuilder(master) { InitialCatalog = databaseName }.ConnectionString;
+
+        try
+        {
+            ExecuteSql(master, $"CREATE DATABASE [{databaseName}] COLLATE Latin1_General_100_BIN2");
+            ExecuteSql(source, "CREATE SCHEMA [sales.eu]");
+            ExecuteSql(source, "CREATE SCHEMA [sales]");
+            ExecuteSql(source, """
+                CREATE TABLE [sales.eu].[Orders] (Id int NOT NULL);
+                CREATE TABLE [sales].[eu.Orders] (Id int NOT NULL);
+                CREATE TABLE dbo.[Events] (
+                    [Månad] int NOT NULL CONSTRAINT [PK_Månad] PRIMARY KEY,
+                    [MÅNAD] int NOT NULL CONSTRAINT [UQ_MÅNAD] UNIQUE
+                );
+                CREATE TABLE dbo.[events] (
+                    [Månad] int CONSTRAINT [FK_Månad] REFERENCES dbo.[Events] ([Månad]),
+                    [MÅNAD] int CONSTRAINT [FK_MÅNAD] REFERENCES dbo.[Events] ([MÅNAD])
+                );
+                """);
+            Environment.SetEnvironmentVariable(environmentVariable, source);
+            var result = RunCli($"extract sqlserver --output-xml \"{workspacePath}\" --connection-env {environmentVariable} --system TestSystem --all-schemas --all-tables");
+            Assert.True(result.ExitCode == 0, result.Output);
+            var model = Meta.Integration.TypedWorkspaceModelMapper.Load(workspacePath, new MetaSchemaWorkspaceBinding());
+
+            var prefix = $"sqlserver:{databaseName}:schema:";
+            var parent = model.TableList.Single(table => table.Id == prefix + "dbo:table:Events");
+            var child = model.TableList.Single(table => table.Id == prefix + "dbo:table:events");
+            Assert.Contains(model.TableList, table => table.Id == prefix + "sales.eu:table:Orders");
+            Assert.Contains(model.TableList, table => table.Id == prefix + "sales:table:eu.Orders");
+            Assert.Equal(2, model.TableRelationshipFieldList.Count);
+            foreach (var column in new[] { "Månad", "MÅNAD" })
+            {
+                var foreignKey = "FK_" + column;
+                var link = model.TableRelationshipFieldList.Single(field => field.TableRelationship.Name == foreignKey);
+                Assert.Same(child, link.TableRelationship.SourceTable);
+                Assert.Same(parent, link.TableRelationship.TargetTable);
+                Assert.Equal(child.Id + ":relationship:" + foreignKey, link.TableRelationship.Id);
+                Assert.Equal(child.Id + ":field:" + column, link.SourceField.Id);
+                Assert.Equal(parent.Id + ":field:" + column, link.TargetField.Id);
+                var keyField = model.KeyFieldList.Single(field => field.Field == link.TargetField);
+                Assert.Same(parent, keyField.Key.Table);
+                Assert.Equal(column == "Månad" ? "PK_Månad" : "UQ_MÅNAD", keyField.Key.Name);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(environmentVariable, null);
+            DropDatabase(master, databaseName);
+            DeleteDirectoryIfExists(workspacePath);
+        }
+    }
+
     private static (int ExitCode, string Output) RunCli(string arguments) =>
         CliTestRunner.RunStandardCli("meta-schema", arguments);
 
