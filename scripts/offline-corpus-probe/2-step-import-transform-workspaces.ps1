@@ -1,0 +1,64 @@
+param(
+    [string]$Root = $PSScriptRoot,
+    [string]$RunName = "2-import"
+)
+
+. (Join-Path $PSScriptRoot "0-probe-common.ps1")
+
+$rootFull = [System.IO.Path]::GetFullPath($Root)
+if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
+    throw "Root folder not found: $rootFull"
+}
+
+$databases = Get-ProbeDatabases
+$settings = Get-ProbeSettings -RootFull $rootFull
+$context = New-ProbeRunContext -RootFull $rootFull -RunName $RunName
+$startTime = [DateTime]::Now
+$logIndex = 1
+$finalStatus = "STEP 2 PASSED: import completed cleanly"
+$exitCode = 0
+
+Write-ProbeLine "Step 2/6: importing TransformScript workspaces."
+Write-ProbeLine "Root: $rootFull"
+
+try {
+    Assert-ProbeSystemNames -SystemNames $settings.SystemNames -Reason "Step 2 import"
+    Initialize-ProbeToolPath -Settings $settings
+
+    Remove-GeneratedPath -RootFull $rootFull -RelativePath "TransformWS"
+
+    $importResult = Invoke-StepImportTransformWorkspaces `
+        -RootFull $rootFull `
+        -Databases $databases `
+        -SystemNames $settings.SystemNames `
+        -LogsPath $context.LogsPath `
+        -SuccessPath $context.SuccessPath `
+        -FailurePath $context.FailurePath `
+        -AttemptRecords $context.AttemptRecords `
+        -SuccessRecords $context.SuccessRecords `
+        -FailureRecords $context.FailureRecords `
+        -SkippedRecords $context.SkippedRecords `
+        -SkippedPath $context.SkippedPath `
+        -ExecutableReports $context.ExecutableReports `
+        -LogIndex ([ref]$logIndex)
+
+    foreach ($result in $importResult.WorkspaceResults) {
+        $null = $context.WorkspaceResults.Add($result)
+    }
+
+    if ($context.WorkspaceResults.Count -gt 0 -and (@($context.WorkspaceResults | Where-Object { $_.Created }).Count -eq 0)) {
+        $finalStatus = "STEP 2 FAILED: no workspace could be created"
+        $exitCode = 10
+    } elseif ($context.FailureRecords.Count -gt 0) {
+        $finalStatus = "STEP 2 FAILED: import had failures"
+        $exitCode = 4
+    }
+} catch {
+    $finalStatus = "STEP 2 FAILED: $($_.Exception.Message)"
+    $exitCode = 1
+    Write-Host $finalStatus
+} finally {
+    Complete-ProbeStepRun -Context $context -StartTime $startTime -RootFull $rootFull -Databases $databases -FinalStatus $finalStatus
+}
+
+exit $exitCode
