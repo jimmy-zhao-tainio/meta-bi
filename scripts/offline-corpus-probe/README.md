@@ -1,0 +1,72 @@
+# Offline Corpus Probe
+
+Generic, offline corpus tooling around the Meta-BI CLIs. Configure any number of SQL Server systems; no particular warehouse topology, database names, target naming convention or audit columns are assumed.
+
+## Configure
+
+Copy the example to a local settings file:
+
+```powershell
+Copy-Item .\probe-settings.example.ps1 .\probe-settings.ps1
+```
+
+Edit the Systems dictionary. Each key identifies a local workspace and export. Use a unique key beginning with a letter, followed by letters, digits, underscores or hyphens; generated-workspace names and Windows device names are reserved.
+
+| System setting | Meaning | Default |
+| --- | --- | --- |
+| SystemName | Logical SQL system/database identity used by binding and corpus target qualification | Key |
+| ConnectionString | Local SQL Server connection string; specify Database/Initial Catalog | None |
+| ConnectionEnv | Name of an environment variable containing the connection string; alternative to ConnectionString | None |
+| ImportTransforms | Synchronize and import views and T-SQL functions; false means schema-only | true |
+| AllowEmptyTransforms | Allow no transform modules or an omitted manual export | false |
+| SourceSystems | Other configured system keys visible when binding this system; the executing system is always included | Empty |
+| DefaultSchema | Schema for one-part SQL identifiers | dbo |
+| TargetViewSuffix | Optional view-name suffix stripped to derive its target table; otherwise views are targetless | None |
+| IgnoreTargetColumnsIfPresent | Optional target column names ignored during binding for this system only | Empty |
+| GenerateDataQuality | Discover and generate checks for this system; requires ImportTransforms | false |
+
+All configured systems participate in schema extraction. SourceSystems are explicit references, not an ordered pipeline or inferred transitive dependency. A schema-only system can be referenced by any transform system. At least one system must import transforms. All SystemName values must be unique. For a single-database probe, configure a single system and omit SourceSystems.
+
+The example uses environment variables so connection strings need not be written to disk. Set them in the shell before running:
+
+```powershell
+$env:PROBE_REFERENCE_SQL = "Server=.;Database=ReferenceDb;Integrated Security=true;Encrypt=true"
+$env:PROBE_SALES_SQL = "Server=.;Database=SalesDb;Integrated Security=true;Encrypt=true"
+```
+
+Use your SQL Server's actual connection settings and certificate configuration. Database-level VIEW DEFINITION is required for synchronization. Connection strings are needed only for database operations. Do not commit the local settings or SQL exports.
+
+Optional top-level settings: MetaBinPath (or META_BIN_PATH) if the tools are not on PATH; DqDeployTimeoutSeconds (default 120, zero means no timeout).
+
+The original fixed database-role settings and command-line role parameters have been replaced by Systems. Migrate each old database to one entry and explicitly configure source relationships, target suffix, ignored columns and DQ selection.
+
+## Run
+
+Make meta-transform-script, meta-schema, meta-transform-binding, meta-data-quality, meta-convert and meta-sql available on PATH. From this directory in Windows PowerShell:
+
+```powershell
+.\0-step-sync-sql-objects.ps1
+.\1-step-split-sql-objects.ps1
+.\2-step-import-transform-workspaces.ps1
+.\3-step-extract-schemas.ps1
+.\4-step-bind-transforms.ps1
+.\5-step-run-data-quality.ps1
+```
+
+Run the numbered scripts in order, stopping at the first nonzero exit code. Review the generated SQL before explicitly running .\6-step-deploy-data-quality.ps1. Deployment changes databases and may create the shared MetaDQ operational database.
+
+Alternatively run .\run-probe.ps1 -SyncSqlObjects -RunSchemaExtract -RunBinding -RunDQ. Deployment remains opt-in via -RunDQDeploy. The wrapper and numbered scripts use the same local configuration. Without -SyncSqlObjects, provide manual exports named <key>-Views.txt for the configured transform systems.
+
+## Phases and outputs
+
+0. Query sys.objects, sys.schemas and sys.sql_modules for user-defined views, scalar functions and table-valued functions. Preserve ANSI settings and Unicode definitions, normalize module headers to current catalog names, and stage all configured transform exports before per-file replacement. No database writes occur. Generated dq-schema views are excluded by default; -IncludeDataQualityViews overrides that exclusion. Encrypted or inaccessible definitions, unsupported headers and standalone GO inside a module fail explicitly. CLR functions are not included. Empty optional exports replace old files; the set of local file replacements is not transactional.
+1. Split exports on standalone GO lines into <key>/Views, Tvf, Functions and _Unmatched; preserve immediately preceding ANSI settings and write a split manifest.
+2. Import views and inline TVFs into TransformWS/<key> and TransformWS/Corpus. Scalar and multistatement functions are reported as skipped. Apply the configured TargetViewSuffix per system. Use current CLI output arguments (--output-xml). On mixed bulk import failure, retry the reported successful subset and retain all original failure records.
+3. Extract SchemaWS/<key> for every configured system.
+4. Bind each transform system using its own schema as target and the configured source schemas, default schema and column ignores. Allow partial binding with a per-system report; skip an absent optional transform workspace.
+5. For each system with GenerateDataQuality enabled, create DataQualityWS/<key>, inspect, promote and generate DataQualityViews-<key>.sql. The numbered step requires a clean step 2 report. Only validated binding rows contribute to DQ. Review findings and generated SQL before deployment.
+6. Explicitly deploy the generated SQL to each configured DQ system using its own connection. No DQ system is implicitly enabled.
+
+Steps 1–6 create local TestRuns/<timestamp>_<step> reports with CLI logs, import TSVs and summaries; inspect the binding partial reports before relying on DQ coverage. The splitter self-test is available as .\test-splitter.ps1; the configuration self-test is .\test-probe-settings.ps1. Neither requires SQL Server.
+
+Keep the local settings, raw exports, generated directories, SQL output and test-run logs private. The folder's .gitignore allows only public tooling and synthetic fixtures.
