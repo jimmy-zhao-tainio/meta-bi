@@ -4,7 +4,7 @@ namespace MetaTransformScript.Sql;
 
 internal sealed partial class MetaTransformScriptSqlEmitter
 {
-    private string RenderBooleanExpression(BooleanExpression booleanExpression)
+    internal string RenderBooleanExpression(BooleanExpression booleanExpression)
     {
         var booleanBinary = FindByBaseId(model.BooleanBinaryExpressionList, static row => row.BooleanExpression?.Id, nameof(BooleanBinaryExpression.BooleanExpression), booleanExpression.Id);
         if (booleanBinary is not null)

@@ -7,5 +7,11 @@
     <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:4" CoalesceExpressionId="CoalesceExpression:2" ScalarExpressionId="ScalarExpression:5398">
       <Ordinal>1</Ordinal>
     </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:5" CoalesceExpressionId="CoalesceExpression:3" ScalarExpressionId="ScalarExpression:7868">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:6" CoalesceExpressionId="CoalesceExpression:3" ScalarExpressionId="ScalarExpression:7869">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
   </CoalesceExpressionExpressionsItemList>
 </MetaWeave>

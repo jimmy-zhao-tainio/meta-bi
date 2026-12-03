@@ -43,7 +43,7 @@ Each product owns a concrete part of the resulting stack:
 | Establish business meaning | 14 Business hubs, 19 links, 14 satellites, stable business names, and the Online/Store derivation | `meta-datavault-business` authors `MetaBusinessDataVault` concepts separately from the source-shaped Raw layer. |
 | Fix analytical grain | 3 facts, 8 conformed dimensions, 10 warehouse measures, 40 dimension attributes, and 19 fact-to-dimension relationships | `meta-data-warehouse` authors `MetaDataWarehouse`; `meta-convert` projects it through an implementation model into an 11-table physical warehouse. |
 | Make transformations provable | 53 source-to-Raw, 47 Raw-to-Business, and 20 Business-to-warehouse transformations, all validated against the current contracts | `meta-transform-script` models the T-SQL program; Binding validates its resulting contracts through `MetaSchema` and the selected `MetaDataType` catalog. Casts are authored before Binding. |
-| Turn evidence into quality checks | 3 direct join checks and 235 findings retained for inspection | `meta-data-quality` records the join evidence and `meta-convert` emits checks for the supported populations. |
+| Turn evidence into quality checks | 170 executable checks across 68 joins | `meta-data-quality` binds each check to its join inputs. `meta-convert` generates SQL for missing and repeated matches. |
 | Operate the load | 3 pipelines containing 120 transformation tasks, plus one inferred orchestration plan over the same 120 tasks | `meta-pipeline` executes and records work; `meta-orchestration` derives and governs runtime dependencies. |
 | Publish portable analytics | 11 analytical tables, 72 attributes, 11 base measures, 3 hierarchies, and 19 relationships | `meta-analytics` carries engine-neutral `MetaAnalytics`; `meta-convert` and `meta-tabular` produce and operate the Analysis Services model. |
 | Model the conversion itself | One requirement and 24 executable Analytics-to-Tabular transformations | `meta-weave` executes a `MetaWeave` correspondence whose WeaveScript projection is readable and editable modeled transformation. |
@@ -131,8 +131,8 @@ The verification operation checks Raw and Business Vault counts, warehouse fact
 grains, source-to-warehouse measures, native Raw product types and exact values,
 deployed Data Quality results, and the latest task-level pipeline evidence.
 The live alignment loaded 31,465 orders, 121,317 lines and 163 quota rows through
-120 successful tasks. The regenerated Data Quality pack checks the direct join in
-`Dim_Salesperson` and records findings that require further rowset or output-key evidence.
+120 successful tasks. The Data Quality pack checks all 68 joins in the 20 warehouse transforms.
+Another 68 candidates need an output key before DQ can test for duplicate output rows.
 `verify-stack` executes the deployed review once and reports the total checks,
 checks with findings and per-family finding groups. Findings do not automatically
 fail verification. Missing checks, SQL execution errors and failures in the
@@ -140,10 +140,12 @@ other reconciliations still fail the operation.
 
 ## Data Quality findings
 
-The current pack tests orphaned links, per-row fanout and unmatched preserved
-rows for the salesperson hub and link. All three returned zero rows on the loaded demo.
+On the loaded demo, 25 of the 68 orphan checks and 14 of the 34 left-join checks
+returned rows. All 68 fanout checks found zero input rows with multiple matches.
+Each check evaluates the inputs at the particular join. For example, a person
+profile can legitimately have no corresponding salesperson.
 From the demo directory, run `meta-data-quality inspect --workspace Runs/dq/DataQuality`
-to see why other findings cannot generate SQL. The table below describes the earlier
+to see the executable checks and the reasons for the remaining candidates. The table below describes the earlier
 167-check pack for comparison.
 
 | Check family | Checks with findings | Observed situation |

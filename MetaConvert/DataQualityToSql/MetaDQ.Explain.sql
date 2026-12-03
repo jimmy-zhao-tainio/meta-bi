@@ -15,14 +15,14 @@ BEGIN
     DECLARE @Kind nvarchar(128), @Mode nvarchar(64), @Outcome nvarchar(64),
             @Title nvarchar(256), @Relationship nvarchar(512), @Transforms nvarchar(max),
             @DetailView sysname, @Error nvarchar(max), @Probe nvarchar(max), @EvidenceQuery nvarchar(max),
-            @CandidateId nvarchar(256), @Groups bigint, @Rows bigint,
+            @CandidateId nvarchar(256), @Groups bigint, @Rows bigint, @PerInputRow bit,
             @ScopedTransform nvarchar(512), @ReviewedBy sysname, @ReviewReason nvarchar(1000);
 
     SELECT @Kind = r.[CandidateKind], @Mode = r.[OutputMode], @Outcome = r.[Outcome],
            @Title = COALESCE(r.[FindingTitle], c.[CheckName], r.[CandidateId]),
            @Relationship = r.[CheckedRelationship], @Transforms = COALESCE(r.[TransformName], r.[Transforms]),
            @DetailView = c.[DetailView], @Probe = c.[MatchProbe], @EvidenceQuery = c.[EvidenceQuery], @CandidateId = r.[CandidateId],
-           @Groups = r.[FindingGroups], @Rows = r.[SuspectRows],
+           @Groups = r.[FindingGroups], @Rows = r.[SuspectRows], @PerInputRow = c.[PerInputRow],
            @ScopedTransform = r.[TransformName], @ReviewedBy = r.[ReviewedBy], @ReviewReason = r.[ReviewReason],
            @Error = CASE WHEN r.[Outcome] = N'Check failed' THEN r.[Explanation] END
     FROM [MetaDQ].[dbo].[CheckReview] AS r
@@ -48,7 +48,12 @@ BEGIN
 
     IF @Outcome = N'Review affected rows'
     BEGIN
-        IF @Kind IN (N'JoinMultiplicityExplosion', N'OutputDuplicateRisk', N'ImpliedJoinFanoutRisk', N'ImpliedOutputDuplicateRisk')
+        IF @Kind = N'JoinMultiplicityExplosion' AND @PerInputRow = 1
+        BEGIN
+            SET @Observed = CONCAT(@Groups, N' input rows each matched more than once, producing ', @Rows, N' joined rows.');
+            SET @Decision = N'Review the number of matches per input row against the intended cardinality of this join.';
+        END
+        ELSE IF @Kind IN (N'JoinMultiplicityExplosion', N'OutputDuplicateRisk', N'ImpliedJoinFanoutRisk', N'ImpliedOutputDuplicateRisk')
         BEGIN
             SET @Observed = CONCAT(@Groups, N' join-key groups returned by the saved check (', @Rows, N' joined rows in those groups).');
             SET @Decision = N'Joined rows sharing a key can come from separate input rows. The saved check leaves the effect on individual rows and the output key unresolved.';

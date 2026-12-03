@@ -184,16 +184,23 @@ DECLARE @DataQualityChecks bigint =
     FROM #DataQualityReview
 );
 
--- Dim_Salesperson joins the salesperson hub directly to the salesperson/person link.
--- Its other joins, and the other warehouse transforms, consume shaped rowsets.
-IF @DataQualityChecks <> 3 OR EXISTS
+-- The 68 warehouse join occurrences include 34 left joins.
+IF @DataQualityChecks <> 170 OR EXISTS
 (
-    SELECT kind, N'Dim_Salesperson'
-    FROM (VALUES (N'JoinOrphan'), (N'JoinMultiplicityExplosion'), (N'OuterJoinNullExpansion')) AS expected(kind)
+    SELECT kind, checks
+    FROM (VALUES (N'JoinOrphan', 68), (N'JoinMultiplicityExplosion', 68), (N'OuterJoinNullExpansion', 34)) AS expected(kind, checks)
     EXCEPT
-    SELECT CandidateKind, TransformViews FROM #DataQualityReview
+    SELECT CandidateKind, COUNT(*) FROM #DataQualityReview GROUP BY CandidateKind
 )
-    THROW 51000, N'The DQ review must include the orphan, per-row fanout and outer-null checks for Dim_Salesperson.', 1;
+    THROW 51000, N'The warehouse DQ review is missing expected join checks.', 1;
+
+-- Check both joins of Dim_Salesperson, including the link to the latest person profile.
+IF (SELECT COUNT(*) FROM #DataQualityReview WHERE TransformViews = N'Dim_Salesperson') <> 6 OR EXISTS
+(
+    SELECT CandidateKind FROM #DataQualityReview WHERE TransformViews = N'Dim_Salesperson'
+    GROUP BY CandidateKind HAVING COUNT(*) <> 2
+)
+    THROW 51000, N'Both Dim_Salesperson joins must provide orphan, fanout and outer-null checks.', 1;
 
 DECLARE @DataQualityChecksWithFindings bigint =
 (

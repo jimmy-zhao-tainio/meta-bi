@@ -129,10 +129,12 @@ internal sealed partial class MetaTransformScriptSqlEmitter
         }
         else if (FindByBaseId(model.NextValueForExpressionList, static row => row.PrimaryExpression?.Id, nameof(NextValueForExpression.PrimaryExpression), primaryExpression.Id) is { } nextValueForExpression)
         {
+            ContextRequirement = "NEXT VALUE FOR depends on a sequence.";
             rendered = RenderNextValueForExpression(nextValueForExpression);
         }
         else if (FindByBaseId(model.ParameterlessCallList, static row => row.PrimaryExpression?.Id, nameof(ParameterlessCall.PrimaryExpression), primaryExpression.Id) is { } parameterlessCall)
         {
+            ContextRequirement = $"'{parameterlessCall.ParameterlessCallType}' depends on execution context.";
             rendered = RenderParameterlessCall(parameterlessCall);
         }
         else if (FindByBaseId(model.FunctionCallList, static row => row.PrimaryExpression?.Id, nameof(FunctionCall.PrimaryExpression), primaryExpression.Id) is { } functionCall)
@@ -169,6 +171,9 @@ internal sealed partial class MetaTransformScriptSqlEmitter
 
     private string RenderColumnReferenceExpression(ColumnReferenceExpression columnReference)
     {
+        ColumnReferences?.Add(columnReference.Id);
+        if (ProjectedColumnSql is not null)
+            return ProjectedColumnSql(columnReference);
         var multiPartIdentifierLink = FindOwnerLink(model.ColumnReferenceExpressionMultiPartIdentifierLinkList, static row => row.ColumnReferenceExpression?.Id, nameof(ColumnReferenceExpressionMultiPartIdentifierLink.ColumnReferenceExpression), columnReference.Id);
         if (multiPartIdentifierLink is not null)
         {
@@ -194,6 +199,7 @@ internal sealed partial class MetaTransformScriptSqlEmitter
         var globalVariableExpression = FindByBaseId(model.GlobalVariableExpressionList, static row => row.ValueExpression?.Id, nameof(GlobalVariableExpression.ValueExpression), valueExpression.Id);
         if (globalVariableExpression is not null)
         {
+            ContextRequirement = "A variable depends on the enclosing session.";
             return globalVariableExpression.Name
                 ?? throw new InvalidOperationException($"GlobalVariableExpression '{globalVariableExpression.Id}' is missing its required name.");
         }

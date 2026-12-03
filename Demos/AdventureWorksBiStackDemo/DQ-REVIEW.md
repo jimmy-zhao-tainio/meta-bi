@@ -2,14 +2,32 @@
 
 ## Current warehouse transforms
 
-Discovery over the saved 20 transforms and their validated binding finds 68 join patterns.
-The first left join in `Dim_Salesperson` compares the salesperson hub's `HashKey` to
-the salesperson/person link's `SalesPersonHashKey`. Three checks can evaluate those
-inputs directly. They find unmatched links, hub rows with multiple matching links, and hub
-rows preserved without a matching link. All three returned zero rows on the loaded demo.
-The other 67 patterns need rowset semantics
-beyond a direct physical comparison. In total 235 findings remain available for
-inspection with a reason, including output-duplicate risks whose output key is unknown.
+Discovery over the 20 saved warehouse transforms and their validated binding finds 68 joins.
+One compares two physical tables directly. The other 67 use the populations and conditions
+at their individual occurrences, including earlier joins and CTEs that rank versions.
+
+`JoinPatternOccurrence` identifies the two table references and the `ON` expression
+in the saved TransformScript. Binding resolves each column to its source occurrence.
+For composed inputs, `RowsetJoinComparison` stores the resulting SQL for counting matches
+in each direction and the CTE declarations those inputs use. The checks run at the join,
+before any later filters or grouping. Corpus inference uses physical comparison evidence
+so two different uses of the same table can keep different populations.
+
+| Check | Executed | Returned findings | Detail rows |
+| --- | ---: | ---: | ---: |
+| Right input rows lacking a left match | 68 | 25 | 29,160 |
+| Left input rows matching more than once | 68 | 0 | 0 |
+| Left rows preserved without a match | 34 | 14 | 303,377 |
+
+Both left joins in `Dim_Salesperson` have all three checks. The salesperson hub to link
+comparison returned zero rows for each. At the second join, 19,955 person-profile rows
+had no matching salesperson under its full condition. All salesperson input rows had a
+match and none matched twice. These are different questions about the same join.
+
+The detail sample identifies the bound columns and values used for each input row.
+SQL Server formats binary values as Base64 and escapes XML-sensitive text characters in
+these display labels. Matching uses the native column types. The other 68 candidates
+concern output duplicates and require a declared output population and key.
 
 ## Earlier deployment
 

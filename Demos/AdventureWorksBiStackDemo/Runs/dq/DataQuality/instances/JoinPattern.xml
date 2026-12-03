@@ -6,56 +6,48 @@
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.1">
       <CanonicalSignature>occurrence:18:TransformScript:1516:QualifiedJoin:13</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.10">
       <CanonicalSignature>occurrence:18:TransformScript:1415:QualifiedJoin:9</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.11">
       <CanonicalSignature>occurrence:18:TransformScript:1315:QualifiedJoin:1</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.12">
       <CanonicalSignature>occurrence:18:TransformScript:1315:QualifiedJoin:2</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.13">
       <CanonicalSignature>occurrence:18:TransformScript:1315:QualifiedJoin:3</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.14">
       <CanonicalSignature>occurrence:18:TransformScript:1315:QualifiedJoin:4</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.15">
       <CanonicalSignature>occurrence:18:TransformScript:1315:QualifiedJoin:5</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.16">
       <CanonicalSignature>physical:9:LeftOuter46:AdventureWorksBusinessVault.dbo.BH_SalesPerson52:AdventureWorksBusinessVault.dbo.BL_SalesPersonPerson52:27:AdventureWorksBusinessVault3:dbo14:BH_SalesPerson58:27:AdventureWorksBusinessVault3:dbo20:BL_SalesPersonPerson7:HashKey18:SalesPersonHashKey</CanonicalSignature>
@@ -68,413 +60,354 @@
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.18">
       <CanonicalSignature>occurrence:18:TransformScript:1716:QualifiedJoin:19</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.19">
       <CanonicalSignature>occurrence:18:TransformScript:1716:QualifiedJoin:20</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.2">
       <CanonicalSignature>occurrence:18:TransformScript:1516:QualifiedJoin:14</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.20">
       <CanonicalSignature>occurrence:18:TransformScript:1716:QualifiedJoin:21</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.21">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:43</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.22">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:44</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.23">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:45</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.24">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:46</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.25">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:47</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.26">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:48</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.27">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:49</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.28">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:50</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.29">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:51</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.3">
       <CanonicalSignature>occurrence:18:TransformScript:1516:QualifiedJoin:15</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.30">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:52</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.31">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:53</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.32">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:54</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.33">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:55</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.34">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:56</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.35">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:57</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.36">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:58</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.37">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:59</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.38">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:60</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.39">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:61</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.4">
       <CanonicalSignature>occurrence:18:TransformScript:1516:QualifiedJoin:16</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.40">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:62</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.41">
       <CanonicalSignature>occurrence:18:TransformScript:1916:QualifiedJoin:63</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.42">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:22</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.43">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:23</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.44">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:24</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.45">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:25</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.46">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:26</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.47">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:27</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.48">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:28</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.49">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:29</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.5">
       <CanonicalSignature>occurrence:18:TransformScript:1416:QualifiedJoin:10</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.50">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:30</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.51">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:31</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.52">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:32</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.53">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:33</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.54">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:34</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.55">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:35</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.56">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:36</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.57">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:37</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.58">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:38</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.59">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:39</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.6">
       <CanonicalSignature>occurrence:18:TransformScript:1416:QualifiedJoin:11</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.60">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:40</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.61">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:41</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.62">
       <CanonicalSignature>occurrence:18:TransformScript:1816:QualifiedJoin:42</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.63">
       <CanonicalSignature>occurrence:18:TransformScript:2016:QualifiedJoin:64</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.64">
       <CanonicalSignature>occurrence:18:TransformScript:2016:QualifiedJoin:65</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.65">
       <CanonicalSignature>occurrence:18:TransformScript:2016:QualifiedJoin:66</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.66">
       <CanonicalSignature>occurrence:18:TransformScript:2016:QualifiedJoin:67</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.67">
       <CanonicalSignature>occurrence:18:TransformScript:2016:QualifiedJoin:68</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>Inner</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.7">
       <CanonicalSignature>occurrence:18:TransformScript:1415:QualifiedJoin:6</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.8">
       <CanonicalSignature>occurrence:18:TransformScript:1415:QualifiedJoin:7</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>1</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
     <JoinPattern Id="JoinPattern.9">
       <CanonicalSignature>occurrence:18:TransformScript:1415:QualifiedJoin:8</CanonicalSignature>
       <ContainsEqualityPredicate>true</ContainsEqualityPredicate>
       <EqualityPredicateCount>2</EqualityPredicateCount>
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
-      <UnsupportedReason>The first join input is unsupported. The input is not a direct named SQL object.</UnsupportedReason>
     </JoinPattern>
   </JoinPatternList>
 </MetaDataQuality>

@@ -11,6 +11,8 @@ internal sealed partial class MetaTransformScriptSqlEmitter
         if (selectStarExpression is not null)
         {
             var qualifierLink = FindOwnerLink(model.SelectStarExpressionQualifierLinkList, static row => row.SelectStarExpression?.Id, nameof(SelectStarExpressionQualifierLink.SelectStarExpression), selectStarExpression.Id);
+            if (qualifierLink is not null)
+                ContextRequirement = "A qualified wildcard needs column-level scope evidence.";
             return qualifierLink is null
                 ? "*"
                 : RenderMultiPartIdentifier(qualifierLink.MultiPartIdentifier) + ".*";

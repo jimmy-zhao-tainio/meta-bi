@@ -69,45 +69,20 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 new global::MetaDataQuality.MetaDataQualityWorkspaceBinding(), searchUpward: false);
             var occurrence = Assert.Single(model.JoinPatternOccurrenceList, row => string.IsNullOrEmpty(row.CteId));
             Assert.False(string.IsNullOrEmpty(occurrence.QualifiedJoinId));
-            Assert.False(string.IsNullOrWhiteSpace(occurrence.JoinPattern.UnsupportedReason));
-            Assert.DoesNotContain(model.PhysicalJoinComparisonList,
-                comparison => comparison.JoinPattern == occurrence.JoinPattern);
-
+            Assert.Null(occurrence.JoinPattern.UnsupportedReason);
+            Assert.Same(occurrence, Assert.Single(model.RowsetJoinComparisonList).JoinPatternOccurrence);
+            Assert.DoesNotContain(model.PhysicalJoinComparisonList, comparison => comparison.JoinPattern == occurrence.JoinPattern);
+            Assert.DoesNotContain(model.CorpusRelationshipPatternOccurrenceLinkList, link => link.JoinPatternOccurrence == occurrence);
+            Assert.DoesNotContain(model.CorpusColumnEquivalenceOccurrenceLinkList, link => link.JoinPatternOccurrence == occurrence);
             var candidates = model.DataQualityCandidateJoinPatternLinkList
-                .Where(link => link.JoinPattern == occurrence.JoinPattern)
-                .Select(link => link.DataQualityCandidate)
-                .ToArray();
-            var orphan = Assert.Single(model.JoinOrphanList, row => candidates.Contains(row.DataQualityCandidate));
-            var multiplication = Assert.Single(model.JoinMultiplicityExplosionList, row => candidates.Contains(row.DataQualityCandidate));
-            Assert.Contains(model.OutputDuplicateRiskList, row => candidates.Contains(row.DataQualityCandidate));
-            if (leftOuter)
-                Assert.Single(model.OuterJoinNullExpansionList, row => candidates.Contains(row.DataQualityCandidate));
-            Assert.Equal(occurrence.JoinPattern.UnsupportedReason, orphan.DataQualityCandidate.NonExecutableReason);
-            Assert.Equal(occurrence.JoinPattern.UnsupportedReason, multiplication.DataQualityCandidate.NonExecutableReason);
-            Assert.All(candidates, candidate =>
-            {
-                Assert.Equal(CandidateStatuses.NonExecutable, candidate.Status);
-                Assert.False(string.IsNullOrWhiteSpace(candidate.NonExecutableReason));
-                Assert.True(string.IsNullOrEmpty(candidate.SqlTemplate));
-            });
-            Assert.DoesNotContain(model.CorpusRelationshipPatternOccurrenceLinkList,
-                link => link.JoinPatternOccurrence.Id == occurrence.Id);
-            Assert.DoesNotContain(model.CorpusColumnEquivalenceOccurrenceLinkList,
-                link => link.JoinPatternOccurrence.Id == occurrence.Id);
-
-            var promotion = new MetaDataQualityPromotionService();
-            var error = Assert.Throws<InvalidOperationException>(() =>
-                promotion.Promote(model, [orphan.DataQualityCandidate.Id], false, []));
-            Assert.Contains(occurrence.JoinPattern.UnsupportedReason!, error.Message, StringComparison.Ordinal);
-            var promoted = promotion.Promote(model, [], false, [CandidateKinds.JoinOrphan]);
-            Assert.Equal(1, promoted.NonExecutableCount);
-            var nestedOccurrence = Assert.Single(model.JoinPatternOccurrenceList, row => !string.IsNullOrEmpty(row.CteId));
-            Assert.Contains(model.PhysicalJoinComparisonList, comparison => comparison.JoinPattern == nestedOccurrence.JoinPattern);
-            var deployment = Materialize(model, root);
-            Assert.Equal(1, promoted.TotalPromotedCount);
-            Assert.All(candidates, candidate => Assert.Equal(CandidateStatuses.NonExecutable, candidate.Status));
-            var deployedView = await DeploySingleCheckAsync(deployment, connection);
-            Assert.Empty(await ReadIntsAsync(connection, $"SELECT 1 FROM {deployedView};"));
+                .Where(link => link.JoinPattern == occurrence.JoinPattern).Select(link => link.DataQualityCandidate).ToHashSet();
+            var orphan = Assert.Single(model.JoinOrphanList, row => candidates.Contains(row.DataQualityCandidate)).DataQualityCandidate;
+            Assert.Equal(CandidateStatuses.NonExecutable, Assert.Single(model.OutputDuplicateRiskList,
+                row => candidates.Contains(row.DataQualityCandidate)).DataQualityCandidate.Status);
+            var promotion = new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
+            Assert.Equal(1, promotion.TotalPromotedCount);
+            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            Assert.Equal(new[] { ($"i.{outputColumn}=9", 1L) }, await ReadDetailsAsync(connection, view));
         });
     }
 
@@ -172,11 +147,82 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Empty(model.PhysicalJoinComparisonList);
             Assert.Empty(model.CorpusRelationshipList);
             var candidate = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
-            Assert.Equal(CandidateStatuses.NonExecutable, candidate.Status);
-            Assert.False(string.IsNullOrEmpty(candidate.NonExecutableReason));
-            Assert.Equal(0, new MetaDataQualityPromotionService().Promote(model, [], true, []).TotalPromotedCount);
-            Assert.Equal(0, Materialize(model, root).CandidateViewCount);
+            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            Assert.Equal(new[] { ("i.RowId=11", 1L), ("i.RowId=12", 1L) }, await ReadDetailsAsync(connection, view));
         });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task JoinedInputRetainsItsNullExtendedRowsAndCountsActualMatches(bool fanout)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, "INSERT dbo.SourceRows VALUES (14, '01', 1), (15, '9', 1);");
+            var model = await DiscoverAsync(root, """
+                WITH Versions AS (SELECT CAST(s.Code AS int) AS Code, s.Population AS P FROM dbo.SourceRows s)
+                SELECT i.RowId FROM dbo.IncomingCodes i
+                LEFT JOIN dbo.AllowedCodes a ON a.Code = i.Code
+                LEFT JOIN Versions v ON v.Code = a.Code AND v.P = 1;
+                """);
+            var pattern = Assert.Single(model.RowsetJoinComparisonList).JoinPatternOccurrence.JoinPattern;
+            var links = model.DataQualityCandidateJoinPatternLinkList.Where(link => link.JoinPattern == pattern)
+                .Select(link => link.DataQualityCandidate).ToHashSet();
+            var candidate = fanout
+                ? Assert.Single(model.JoinMultiplicityExplosionList, row => links.Contains(row.DataQualityCandidate)).DataQualityCandidate
+                : Assert.Single(model.OuterJoinNullExpansionList, row => links.Contains(row.DataQualityCandidate)).DataQualityCandidate;
+            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            Assert.Equal(fanout ? new[] { ("a.Code=1", 2L) } : new[] { ("a.Code=2", 1L), ("a.Code=<NULL>", 1L) },
+                await ReadDetailsAsync(connection, view));
+        });
+    }
+
+    [Fact]
+    public async Task RangeJoinReplaysDependentCtesAndTheirColumnLists()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            var model = await DiscoverAsync(root, """
+                WITH Codes(LimitValue) AS (SELECT a.Code FROM dbo.AllowedCodes a),
+                Limits AS (SELECT c.LimitValue AS BoundValue FROM Codes c)
+                SELECT i.RowId FROM Limits l
+                JOIN dbo.IncomingCodes i ON l.BoundValue > i.Code;
+                """);
+            Assert.Empty(model.PhysicalJoinComparisonList);
+            var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
+            new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
+            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            Assert.Equal(new[] { ("i.Code=2", 1L), ("i.Code=9", 1L) }, await ReadDetailsAsync(connection, view));
+        });
+    }
+
+    [Fact]
+    public async Task ASessionDependentPredicateHasAnExplicitNonExecutableFinding()
+    {
+        await WithSqlServerAsync(async (_, root) =>
+        {
+            var model = await DiscoverAsync(root, """
+                SELECT i.RowId FROM dbo.AllowedCodes a
+                JOIN dbo.IncomingCodes i ON a.Code = i.Code AND CURRENT_TIMESTAMP IS NOT NULL;
+                """);
+            Assert.Empty(model.PhysicalJoinComparisonList);
+            Assert.Empty(model.RowsetJoinComparisonList);
+            var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
+            Assert.Equal(CandidateStatuses.NonExecutable, orphan.Status);
+            Assert.Contains("execution context", orphan.NonExecutableReason);
+        });
+    }
+
+    private static async Task<(string, long)[]> ReadDetailsAsync(SqlConnection connection, string view)
+    {
+        await using var command = new SqlCommand($"SELECT KeyValues, SuspectCount FROM {view};", connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var rows = new List<(string, long)>();
+        while (await reader.ReadAsync()) rows.Add((reader.GetString(0), reader.GetInt64(1)));
+        return rows.OrderBy(row => row.Item1, StringComparer.Ordinal).ToArray();
     }
 
     private static async Task<global::MetaDataQuality.MetaDataQualityModel> DiscoverAsync(

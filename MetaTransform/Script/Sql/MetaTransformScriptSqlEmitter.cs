@@ -6,11 +6,12 @@ namespace MetaTransformScript.Sql;
 internal sealed partial class MetaTransformScriptSqlEmitter
 {
     private readonly MetaTransformScriptModel model;
-    private readonly MetaTransformScriptSqlModelIndex index = new();
+    private readonly MetaTransformScriptSqlModelIndex index;
 
-    public MetaTransformScriptSqlEmitter(MetaTransformScriptModel model)
+    public MetaTransformScriptSqlEmitter(MetaTransformScriptModel model, MetaTransformScriptSqlModelIndex? index = null)
     {
         this.model = model;
+        this.index = index ?? new();
     }
 
     public string Render(TSqlStatement root)

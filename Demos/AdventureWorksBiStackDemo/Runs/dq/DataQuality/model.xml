@@ -289,6 +289,18 @@
         <Relationship entity="JoinPattern" />
       </RelationshipList>
     </Entity>
+    <Entity name="RowsetJoinComparison">
+      <PropertyList>
+        <Property name="FirstInputName" />
+        <Property name="FirstMatchQuerySql" />
+        <Property name="SecondInputName" />
+        <Property name="SecondMatchQuerySql" />
+        <Property name="WithClauseSql" isRequired="false" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="JoinPatternOccurrence" />
+      </RelationshipList>
+    </Entity>
     <Entity name="SuspiciousExtraJoinPredicate">
       <RelationshipList>
         <Relationship entity="DataQualityCandidate" />

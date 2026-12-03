@@ -4,51 +4,44 @@
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.1.50">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.1</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.10.34">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.10</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.11.2">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.11</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.12.6">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.12</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.13.10">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.13</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.14.14">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.14</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.15.18">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.15</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.16.236">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
@@ -59,471 +52,404 @@
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.17.66">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.17</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.18.70">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.18</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.19.74">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.19</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.2.54">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.2</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.20.78">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.20</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.21.152">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.21</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.22.155">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.22</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.23.158">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.23</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.24.161">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.24</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.25.164">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.25</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.26.167">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.26</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.27.170">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.27</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.28.173">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.28</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.29.176">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.29</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.3.58">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.3</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.30.179">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.30</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.31.182">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.31</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.32.186">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.32</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.33.190">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.33</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.34.194">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.34</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.35.198">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.35</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.36.202">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.36</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.37.206">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.37</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.38.209">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.38</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.39.212">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.39</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.4.62">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.4</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.40.215">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.40</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.41.218">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.41</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.42.82">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.42</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.43.85">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.43</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.44.88">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.44</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.45.91">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.45</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.46">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.46.94">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.46</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.47.98">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.47</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.48.102">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.48</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.49.106">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.49</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.5.38">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.5</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.50.110">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.50</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.51.114">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.51</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.52.118">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.52</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.53.121">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.53</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.54.124">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.54</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.55.127">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.55</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.56.130">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.56</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.57.133">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.57</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.58.136">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.58</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.59.139">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.59</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.6.42">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.6</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.60.142">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.60</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.61.146">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.61</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.62.149">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.62</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.63.221">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.63</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.64.224">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.64</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.65.227">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.65</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.66.230">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.66</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.67.233">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.67</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.7.22">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.7</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.8.26">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.8</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.9.30">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.9</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.1.49">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.1</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.10.33">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.10</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.11.1">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.11</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.12.5">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.12</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.13.9">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.13</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.14.13">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.14</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.15.17">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.15</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.16.235">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
@@ -534,471 +460,404 @@
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.17.65">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.17</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.18.69">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.18</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.19.73">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.19</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.2.53">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.2</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.20.77">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.20</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.21.151">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.21</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.22.154">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.22</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.23.157">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.23</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.24.160">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.24</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.25.163">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.25</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.26.166">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.26</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.27.169">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.27</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.28.172">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.28</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.29.175">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.29</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.3.57">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.3</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.30.178">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.30</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.31.181">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.31</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.32.185">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.32</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.33.189">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.33</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.34.193">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.34</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.35.197">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.35</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.36.201">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.36</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.37.205">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.37</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.38.208">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.38</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.39.211">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.39</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.4.61">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.4</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.40.214">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.40</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.41.217">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.41</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.42.81">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.42</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.43.84">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.43</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.44.87">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.44</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.45">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.45.90">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.45</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.46.93">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.46</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.47.97">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.47</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.48.101">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.48</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.49.105">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.49</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.5.37">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.5</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.50.109">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.50</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.51.113">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.51</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.52.117">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.52</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.53.120">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.53</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.54.123">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.54</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.55.126">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.55</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.56.129">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.56</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.57.132">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.57</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.58.135">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.58</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.59.138">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.59</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.6.41">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.6</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.60.141">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.60</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.61.145">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.61</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.62.148">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.62</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.63.220">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.63</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.64.223">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.64</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.65.226">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.65</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.66.229">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.66</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.67.232">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.67</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.7.21">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.7</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.8.25">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.8</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.9.29">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.9</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.1.51">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.1</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.10.35">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.10</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.11.3">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.11</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.12.7">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.12</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.13.11">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.13</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.14.15">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.14</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.15.19">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.15</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.16.237">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
@@ -1009,184 +868,158 @@
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.17.67">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.17</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.18.71">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.18</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.19.75">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.19</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.2.55">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.2</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.20.79">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.20</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.3.59">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.3</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.31.183">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.31</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.32.187">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.32</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.33.191">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.33</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.34.195">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.34</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.35.199">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.35</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.36.203">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.36</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.4.63">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.4</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.46.95">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.46</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.47">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.47.99">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.47</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.48.103">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.48</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.49.107">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.49</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.5.39">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.5</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.50.111">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.50</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.51.115">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.51</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.6.43">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.6</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.60.143">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.60</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.7.23">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.7</Name>
-      <NonExecutableReason>The second join input is unsupported. Binding does not identify this occurrence as a direct source rowset.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.8.27">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.8</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.9.31">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.9</Name>
-      <NonExecutableReason>The first join input is unsupported. The input is not a direct named SQL object.</NonExecutableReason>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>NonExecutable</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OutputDuplicateRisk.JoinPattern.1.52">
       <Assumptions>Candidate key selection requires user confirmation.</Assumptions>

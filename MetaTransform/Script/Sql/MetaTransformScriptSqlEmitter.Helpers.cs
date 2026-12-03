@@ -44,7 +44,7 @@ internal sealed partial class MetaTransformScriptSqlEmitter
         string ownerId) where TItem : class =>
         index.GetOrderedByRelatedId(items, selectOwnerId, relationshipName, selectOrdinal, ownerId);
 
-    private sealed class MetaTransformScriptSqlModelIndex
+    internal sealed class MetaTransformScriptSqlModelIndex
     {
         private readonly Dictionary<object, object> rowsById = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<object, Dictionary<string, object>> rowsByRelatedId = new(ReferenceEqualityComparer.Instance);

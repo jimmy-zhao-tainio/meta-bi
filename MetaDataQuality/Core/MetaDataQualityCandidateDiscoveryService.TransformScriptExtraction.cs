@@ -137,6 +137,14 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         public TransformScriptEvidenceExtractor(MetaTransformScriptModel model)
         {
+            fragments = new(model);
+            rowsetTables = model.TableReferenceList.ToDictionary(row => row.Id, StringComparer.Ordinal);
+            rowsetConditions = model.BooleanExpressionList.ToDictionary(row => row.Id, StringComparer.Ordinal);
+            rowsetCtes = model.CommonTableExpressionList.ToDictionary(row => row.Id, StringComparer.Ordinal);
+            wildcardColumns = model.ColumnReferenceExpressionList.Where(row => row.ColumnType == "Wildcard")
+                .Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
+            xmlNamespaces = model.WithCtesAndXmlNamespacesXmlNamespacesLinkList
+                .Select(row => row.WithCtesAndXmlNamespaces.Id).ToHashSet(StringComparer.Ordinal);
             sampledNamedTableIds = model.NamedTableReferenceTableSampleClauseLinkList
                 .Select(link => link.NamedTableReference.Id).ToHashSet(StringComparer.Ordinal);
             hintedTableAliasIds = model.TableReferenceWithAliasTableHintsItemList
@@ -1334,6 +1342,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         querySpecificationId,
                         secondTableReferenceId,
                         equalityPredicates);
+                    RowsetJoinComparison? rowset = null;
+                    if (unsupportedReason is not null && result.BindingEvidence is not null)
+                        rowset = CompileRowsetJoin(firstTableReferenceId, secondTableReferenceId,
+                            searchConditionBooleanExpressionId, cteDefinitionsByName, result, ref unsupportedReason);
                     var filters = unsupportedReason is null
                         ? CollectQueryFilterPredicates(querySpecificationId, tableReferenceId, firstTableReferenceId, secondTableReferenceId, result)
                         : new QueryFilterEvidence([], false);
@@ -1348,8 +1360,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         SearchConditionBooleanExpressionId = searchConditionBooleanExpressionId,
                         EqualityPredicateCount = equalityPredicates.Count,
                         EqualityPredicates = physicalPredicates ?? equalityPredicates,
-                        UnsupportedReason = unsupportedReason,
-                        HasPotentialRelationship = physicalPredicates is not null || equalityPredicates.Any(predicate =>
+                        Rowset = rowset,
+                        UnsupportedReason = rowset is null ? unsupportedReason : null,
+                        HasPotentialRelationship = rowset is not null || physicalPredicates is not null || equalityPredicates.Any(predicate =>
                             !IsSimpleLiteral(predicate.FirstExpressionId) || !IsSimpleLiteral(predicate.SecondExpressionId)),
                         FirstTableReferenceId = firstTableReferenceId,
                         SecondTableReferenceId = secondTableReferenceId,
@@ -2502,6 +2515,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
     private sealed class JoinLocationEvidence
     {
+        public RowsetJoinComparison? Rowset { get; init; }
+        public bool IsPhysicalComparison => Rowset is null && UnsupportedReason is null;
         public string QueryExpressionId { get; init; } = string.Empty;
 
         public string QuerySpecificationId { get; init; } = string.Empty;

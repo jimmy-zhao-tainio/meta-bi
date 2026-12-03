@@ -38,6 +38,16 @@ public sealed class DataQualityToSqlConverter
         var sourceState = TypedWorkspaceModelMapper.LoadStateAsync(workspacePath).GetAwaiter().GetResult();
         if (sourceState.Model.FindEntity("PhysicalJoinComparison") is null)
             throw new InvalidOperationException("This DQ workspace predates physical join evidence. Recreate it from its transform and binding workspaces before generating checks.");
+        if (sourceState.Model.FindEntity("RowsetJoinComparison") is null)
+        {
+            var current = MetaDataQualityModels.LoadContract();
+            var physicalOnly = current.Clone();
+            physicalOnly.Entities.RemoveAll(entity => entity.Name == "RowsetJoinComparison");
+            if (sourceState.Model.ComputeContractSignature() != physicalOnly.ComputeContractSignature())
+                throw new InvalidOperationException("The saved DQ contract is incompatible. Recreate it from its transform and binding workspaces.");
+            // The one added entity has no incoming required relationship. Existing evidence stays physical-only.
+            sourceState = new InMemoryWorkspace(current, sourceState.Instance);
+        }
         var source = new MetaDataQualityWorkspaceBinding().Read(sourceState);
         var metaSql = Materialize(sourceState, progress);
         var candidateViews = metaSql.ViewList
@@ -152,14 +162,14 @@ public sealed class DataQualityToSqlConverter
             builder.AppendLine("SELECT CAST(NULL AS nvarchar(256)) AS CandidateId, CAST(NULL AS sysname) AS SummaryView,");
             builder.AppendLine("       CAST(NULL AS sysname) AS DetailView, CAST(NULL AS nvarchar(256)) AS CheckName,");
             builder.AppendLine("       CAST(NULL AS nvarchar(max)) AS MatchProbe, CAST(NULL AS nvarchar(max)) AS EvidenceQuery,");
-            builder.AppendLine("       CAST(NULL AS nvarchar(max)) AS CheckHint WHERE 1 = 0;");
+            builder.AppendLine("       CAST(NULL AS nvarchar(max)) AS CheckHint, CAST(NULL AS bit) AS PerInputRow WHERE 1 = 0;");
         }
         else
         {
             builder.AppendLine("SELECT CAST(v.CandidateId AS nvarchar(256)) AS CandidateId,");
             builder.AppendLine("       CAST(v.SummaryView AS sysname) AS SummaryView, CAST(v.DetailView AS sysname) AS DetailView,");
             builder.AppendLine("       CAST(v.CheckName AS nvarchar(256)) AS CheckName, CAST(v.MatchProbe AS nvarchar(max)) AS MatchProbe,");
-            builder.AppendLine("       CAST(v.EvidenceQuery AS nvarchar(max)) AS EvidenceQuery, CAST(v.CheckHint AS nvarchar(max)) AS CheckHint");
+            builder.AppendLine("       CAST(v.EvidenceQuery AS nvarchar(max)) AS EvidenceQuery, CAST(v.CheckHint AS nvarchar(max)) AS CheckHint, CAST(v.PerInputRow AS bit) AS PerInputRow");
             builder.AppendLine("FROM (VALUES");
             for (var index = 0; index < candidateViews.Count; index++)
             {
@@ -168,10 +178,10 @@ public sealed class DataQualityToSqlConverter
                 if (!candidates.TryGetValue(id, out var candidate))
                     throw new InvalidOperationException($"The Data Quality weave produced a view for unknown candidate '{id}'.");
                 joinReviewQueries.TryGetValue(id, out var queries);
-                builder.Append($"    ({SqlString(id)}, {SqlString(summaries[id].Name)}, {SqlString(view.Name)}, {SqlString(candidate.Name)}, {SqlStringOrNull(queries?.MatchProbe)}, {SqlStringOrNull(queries?.EvidenceQuery)}, {SqlStringOrNull(queries?.CheckHint ?? candidate.Rationale)})");
+                builder.Append($"    ({SqlString(id)}, {SqlString(summaries[id].Name)}, {SqlString(view.Name)}, {SqlString(candidate.Name)}, {SqlStringOrNull(queries?.MatchProbe)}, {SqlStringOrNull(queries?.EvidenceQuery)}, {SqlStringOrNull(queries?.CheckHint ?? candidate.Rationale)}, {(queries?.PerInputRow == true ? 1 : 0)})");
                 builder.AppendLine(index + 1 == candidateViews.Count ? "" : ",");
             }
-            builder.AppendLine(") v(CandidateId, SummaryView, DetailView, CheckName, MatchProbe, EvidenceQuery, CheckHint);");
+            builder.AppendLine(") v(CandidateId, SummaryView, DetailView, CheckName, MatchProbe, EvidenceQuery, CheckHint, PerInputRow);");
         }
 
         builder.AppendLine("GO");
@@ -192,7 +202,7 @@ public sealed class DataQualityToSqlConverter
                 GROUP BY TransformScriptId COLLATE Latin1_General_100_BIN2
             ), ReviewScope AS
             (
-                SELECT c.CandidateId, c.CheckName, c.CheckHint, s.Transform, s.TransformScriptId,
+                SELECT c.CandidateId, c.CheckName, c.CheckHint, c.PerInputRow, s.Transform, s.TransformScriptId,
                        CASE WHEN f.RunId IS NULL OR t.RunId > f.RunId THEN t.RunId ELSE f.RunId END AS RunId
                 FROM [dq].[v_ReviewChecks] AS c
                 LEFT JOIN [dq].[v_ReviewCheckTransforms] AS s ON s.CandidateId = c.CandidateId
@@ -356,6 +366,8 @@ public sealed class DataQualityToSqlConverter
                     CASE
                         WHEN r.CandidateKind IN (N'JoinOrphan', N'OuterJoinNullExpansion', N'ImpliedForeignKeyMissingReference') AND r.SuspectRows IS NOT NULL THEN
                             CONCAT(r.SuspectRows, CASE WHEN r.SuspectRows = 1 THEN N' row had no match.' ELSE N' rows had no match.' END)
+                        WHEN r.CandidateKind = N'JoinMultiplicityExplosion' AND c.PerInputRow = 1 THEN
+                            CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N' input row matched' ELSE N' input rows matched' END, N' more than once.')
                         WHEN r.CandidateKind IN (N'JoinMultiplicityExplosion', N'OutputDuplicateRisk') AND r.SuspectRows IS NOT NULL THEN
                             CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N' shared join key produced ' ELSE N' shared join keys produced ' END,
                                    r.SuspectRows, N' joined rows.')
@@ -484,6 +496,7 @@ public sealed class DataQualityToSqlConverter
             .Concat(source.ImpliedUniqueKeyViolationList.SelectMany(row => corpusPatterns[row.DominantPattern.Id]
                 .Select(pattern => (row.DataQualityCandidate.Id, Pattern: pattern))));
         var proven = source.PhysicalJoinComparisonList.Select(row => row.JoinPattern.Id).ToHashSet(StringComparer.Ordinal);
+        var rowsets = source.RowsetJoinComparisonList.ToLookup(row => row.JoinPatternOccurrence.JoinPattern.Id);
         var keysByPattern = source.JoinPatternKeyPartList.ToLookup(key => key.JoinPattern.Id);
         var identifierParts = source.JoinPatternKeyPartInputObjectIdentifierPartList
             .ToLookup(part => (part.JoinPatternKeyPart.Id, part.InputSide));
@@ -494,6 +507,17 @@ public sealed class DataQualityToSqlConverter
             var kind = kinds[group.Key];
             var patterns = group.Select(link => link.Pattern).Distinct().Order(StringComparer.Ordinal).ToArray();
             var fanout = kind == CandidateKinds.JoinMultiplicityExplosion;
+            if (patterns.Length == 1 && rowsets[patterns[0]].ToArray() is [var comparison]
+                && kind is CandidateKinds.JoinOrphan or CandidateKinds.OuterJoinNullExpansion or CandidateKinds.JoinMultiplicityExplosion)
+            {
+                var input = kind == CandidateKinds.JoinOrphan ? comparison.SecondInputName : comparison.FirstInputName;
+                var lookup = kind == CandidateKinds.JoinOrphan ? comparison.FirstInputName : comparison.SecondInputName;
+                var hint = fanout ? $"Should one {input} row match several {lookup} rows?" : $"Should each {input} row have a match in {lookup}?";
+                var sample = $"SELECT TOP (20) [KeyValues] AS [Join inputs], [SuspectCount] AS {QuoteIdentifier(fanout ? "Matches per input row" : "Unmatched rows")} "
+                    + $"FROM [dq].{QuoteIdentifier("v_" + group.Key)} ORDER BY [SuspectCount] DESC, [KeyValues];";
+                queries[group.Key] = new JoinReviewQueries(null, sample, hint, PerInputRow: true);
+                continue;
+            }
             if (patterns.Any(pattern => !proven.Contains(pattern))) continue;
             // The weave chooses the dominant orientation for implied checks. With multiple
             // patterns, use its deployed detail view instead of choosing a second orientation.
@@ -610,7 +634,7 @@ public sealed class DataQualityToSqlConverter
 
     private sealed record ReviewObject(string SqlName, string Table);
     private sealed record ReviewJoin(ReviewObject Left, ReviewObject Right, string[] LeftColumns, string[] RightColumns, string Condition);
-    private sealed record JoinReviewQueries(string? MatchProbe, string EvidenceQuery, string CheckHint);
+    private sealed record JoinReviewQueries(string? MatchProbe, string EvidenceQuery, string CheckHint, bool PerInputRow = false);
 
     private static bool IsSqlIdentifier(string? value) => value is { Length: > 0 and <= 128 };
 

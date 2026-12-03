@@ -115,7 +115,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     UnsupportedReason = joinEvidence.UnsupportedReason,
                 };
                 model.JoinPatternList.Add(joinPattern);
-                if (joinEvidence.UnsupportedReason is null)
+                if (joinEvidence.IsPhysicalComparison)
                 {
                     model.PhysicalJoinComparisonList.Add(new PhysicalJoinComparison
                     {
@@ -130,6 +130,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     model,
                     joinPattern,
                     joinEvidence.EqualityPredicates,
+                    joinEvidence.IsPhysicalComparison,
                     seenKeyPartIds,
                     ref keyPartCounter);
             }
@@ -156,6 +157,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 CteName = joinEvidence.CteName,
             };
             model.JoinPatternOccurrenceList.Add(occurrence);
+            if (joinEvidence.Rowset is { } rowset)
+            {
+                rowset.Id = occurrence.Id;
+                rowset.JoinPatternOccurrence = occurrence;
+                model.RowsetJoinComparisonList.Add(rowset);
+            }
             if (joinEvidence.HasCompleteFilterEvidence)
             {
                 model.CompleteOccurrenceFilterScopeList.Add(new CompleteOccurrenceFilterScope
@@ -458,6 +465,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         MetaDataQualityModel model,
         JoinPattern joinPattern,
         IReadOnlyList<EqualityPredicateEvidence> equalityPredicates,
+        bool isPhysicalComparison,
         ISet<string> seenKeyPartIds,
         ref int keyPartCounter)
     {
@@ -485,10 +493,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 SecondExpressionId = predicate.SecondExpressionId,
                 FirstExpressionDisplay = predicate.FirstExpressionDisplay,
                 SecondExpressionDisplay = predicate.SecondExpressionDisplay,
-                FirstJoinInputColumnName = joinPattern.UnsupportedReason is null ? predicate.FirstJoinInputColumnName : null,
-                SecondJoinInputColumnName = joinPattern.UnsupportedReason is null ? predicate.SecondJoinInputColumnName : null,
-                FirstJoinInputObjectName = joinPattern.UnsupportedReason is null ? predicate.FirstJoinInputObjectName : null,
-                SecondJoinInputObjectName = joinPattern.UnsupportedReason is null ? predicate.SecondJoinInputObjectName : null,
+                FirstJoinInputColumnName = isPhysicalComparison ? predicate.FirstJoinInputColumnName : null,
+                SecondJoinInputColumnName = isPhysicalComparison ? predicate.SecondJoinInputColumnName : null,
+                FirstJoinInputObjectName = isPhysicalComparison ? predicate.FirstJoinInputObjectName : null,
+                SecondJoinInputObjectName = isPhysicalComparison ? predicate.SecondJoinInputObjectName : null,
             };
             model.JoinPatternKeyPartList.Add(keyPart);
             AddJoinInputObjectIdentifierParts(
@@ -670,7 +678,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     {
         var unsuppressedJoinMultiplicity =
             evidence.HasPotentialRelationship
-            && (evidence.UnsupportedReason is not null || !evidence.ProjectsRightDetailColumn);
+            && (!evidence.IsPhysicalComparison || !evidence.ProjectsRightDetailColumn);
         var unsuppressedOutputDuplicate =
             unsuppressedJoinMultiplicity
             && !evidence.HasGroupBy
@@ -735,7 +743,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
     private static string BuildJoinPatternSignature(string scriptId, JoinLocationEvidence evidence)
     {
-        if (evidence.UnsupportedReason is not null)
+        if (!evidence.IsPhysicalComparison)
         {
             return $"occurrence:{SignaturePart(scriptId)}{SignaturePart(evidence.QualifiedJoinId)}";
         }

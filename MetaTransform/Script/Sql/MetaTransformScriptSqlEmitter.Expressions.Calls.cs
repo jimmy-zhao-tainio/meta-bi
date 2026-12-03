@@ -278,6 +278,9 @@ internal sealed partial class MetaTransformScriptSqlEmitter
                 };
 
         var callTargetLink = FindOwnerLink(model.FunctionCallCallTargetLinkList, static row => row.FunctionCall?.Id, nameof(FunctionCallCallTargetLink.FunctionCall), functionCall.Id);
+        Functions?.Add(functionName);
+        if (callTargetLink is not null)
+            ContextRequirement = "A qualified function call requires its original execution context.";
         var overClauseLink = FindOwnerLink(model.FunctionCallOverClauseLinkList, static row => row.FunctionCall?.Id, nameof(FunctionCallOverClauseLink.FunctionCall), functionCall.Id);
         var withinGroupOrderByClauseLink = FindOwnerLink(model.FunctionCallWithinGroupOrderByClauseLinkList, static row => row.FunctionCall?.Id, nameof(FunctionCallWithinGroupOrderByClauseLink.FunctionCall), functionCall.Id);
         var withinGroupSuffix = withinGroupOrderByClauseLink is null

@@ -21,7 +21,6 @@
     <StatementWithCtes Id="StatementWithCtes:49" TSqlStatementId="TSqlStatement:49" />
     <StatementWithCtes Id="StatementWithCtes:52" TSqlStatementId="TSqlStatement:52" />
     <StatementWithCtes Id="StatementWithCtes:58" TSqlStatementId="TSqlStatement:58" />
-    <StatementWithCtes Id="StatementWithCtes:59" TSqlStatementId="TSqlStatement:59" />
     <StatementWithCtes Id="StatementWithCtes:60" TSqlStatementId="TSqlStatement:60" />
     <StatementWithCtes Id="StatementWithCtes:61" TSqlStatementId="TSqlStatement:61" />
     <StatementWithCtes Id="StatementWithCtes:62" TSqlStatementId="TSqlStatement:62" />
@@ -32,11 +31,14 @@
     <StatementWithCtes Id="StatementWithCtes:67" TSqlStatementId="TSqlStatement:67" />
     <StatementWithCtes Id="StatementWithCtes:68" TSqlStatementId="TSqlStatement:68" />
     <StatementWithCtes Id="StatementWithCtes:69" TSqlStatementId="TSqlStatement:69" />
-    <StatementWithCtes Id="StatementWithCtes:70" TSqlStatementId="TSqlStatement:70" />
-    <StatementWithCtes Id="StatementWithCtes:72" TSqlStatementId="TSqlStatement:72" />
-    <StatementWithCtes Id="StatementWithCtes:73" TSqlStatementId="TSqlStatement:73" />
     <StatementWithCtes Id="StatementWithCtes:74" TSqlStatementId="TSqlStatement:74" />
     <StatementWithCtes Id="StatementWithCtes:76" TSqlStatementId="TSqlStatement:76" />
     <StatementWithCtes Id="StatementWithCtes:77" TSqlStatementId="TSqlStatement:77" />
+    <StatementWithCtes Id="StatementWithCtes:79" TSqlStatementId="TSqlStatement:79" />
+    <StatementWithCtes Id="StatementWithCtes:80" TSqlStatementId="TSqlStatement:80" />
+    <StatementWithCtes Id="StatementWithCtes:81" TSqlStatementId="TSqlStatement:81" />
+    <StatementWithCtes Id="StatementWithCtes:82" TSqlStatementId="TSqlStatement:82" />
+    <StatementWithCtes Id="StatementWithCtes:83" TSqlStatementId="TSqlStatement:83" />
+    <StatementWithCtes Id="StatementWithCtes:84" TSqlStatementId="TSqlStatement:84" />
   </StatementWithCtesList>
 </MetaWeave>

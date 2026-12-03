@@ -26,7 +26,7 @@ internal sealed partial class MetaTransformScriptSqlEmitter
         return "WITH " + string.Join(", ", parts);
     }
 
-    private string RenderCommonTableExpression(CommonTableExpression cte)
+    internal string RenderCommonTableExpression(CommonTableExpression cte)
     {
         var name = RenderIdentifier(GetOwnerLink(model.CommonTableExpressionExpressionNameLinkList, static row => row.CommonTableExpression?.Id, nameof(CommonTableExpressionExpressionNameLink.CommonTableExpression), cte.Id, "CommonTableExpression.ExpressionName").Identifier);
         var queryExpression = GetOwnerLink(model.CommonTableExpressionQueryExpressionLinkList, static row => row.CommonTableExpression?.Id, nameof(CommonTableExpressionQueryExpressionLink.CommonTableExpression), cte.Id, "CommonTableExpression.QueryExpression").QueryExpression;

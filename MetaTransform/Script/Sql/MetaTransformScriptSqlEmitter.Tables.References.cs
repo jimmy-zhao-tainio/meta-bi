@@ -12,15 +12,16 @@ internal sealed partial class MetaTransformScriptSqlEmitter
         return string.Join(", ", tableReferences);
     }
 
-    private string RenderTableReference(TableReference tableReference)
+    internal string RenderTableReference(TableReference tableReference)
     {
+        TableReferences?.Add(tableReference.Id);
         var aliasBase = FindByBaseId(model.TableReferenceWithAliasList, static row => row.TableReference?.Id, nameof(TableReferenceWithAlias.TableReference), tableReference.Id);
         var aliasAndColumnsBase = aliasBase is null ? null : FindByBaseId(model.TableReferenceWithAliasAndColumnsList, static row => row.TableReferenceWithAlias?.Id, nameof(TableReferenceWithAliasAndColumns.TableReferenceWithAlias), aliasBase.Id);
         var namedTableReference = FindByBaseId(model.NamedTableReferenceList, static row => row.TableReferenceWithAlias?.Id, nameof(NamedTableReference.TableReferenceWithAlias), aliasBase?.Id ?? tableReference.Id);
         if (namedTableReference is not null)
         {
             var schemaObject = GetOwnerLink(model.NamedTableReferenceSchemaObjectLinkList, static row => row.NamedTableReference?.Id, nameof(NamedTableReferenceSchemaObjectLink.NamedTableReference), namedTableReference.Id, "NamedTableReference.SchemaObject").SchemaObjectName;
-            var rendered = RenderSchemaObjectName(schemaObject);
+            var rendered = NamedSourceSql?.Invoke(namedTableReference) ?? RenderSchemaObjectName(schemaObject);
 
             var aliasLink = aliasBase is null ? null : FindOwnerLink(model.TableReferenceWithAliasAliasLinkList, static row => row.TableReferenceWithAlias?.Id, nameof(TableReferenceWithAliasAliasLink.TableReferenceWithAlias), aliasBase.Id);
             if (aliasLink is not null)

@@ -297,6 +297,17 @@ public sealed partial class PhysicalJoinComparison
     public JoinPattern JoinPattern { get; set; } = null!;
 }
 
+public sealed partial class RowsetJoinComparison
+{
+    public string Id { get; set; } = null!;
+    public string FirstInputName { get; set; } = null!;
+    public string FirstMatchQuerySql { get; set; } = null!;
+    public string SecondInputName { get; set; } = null!;
+    public string SecondMatchQuerySql { get; set; } = null!;
+    public string? WithClauseSql { get; set; }
+    public JoinPatternOccurrence JoinPatternOccurrence { get; set; } = null!;
+}
+
 public sealed partial class SuspiciousExtraJoinPredicate
 {
     public string Id { get; set; } = null!;
@@ -401,6 +412,9 @@ public sealed partial class MetaDataQualityModel
 
     public List<PhysicalJoinComparison> PhysicalJoinComparisonList { get; set; } = new();
     public RecordCollection<PhysicalJoinComparison> PhysicalJoinComparisons => new(this, static model => model.PhysicalJoinComparisonList, static record => record.Id);
+
+    public List<RowsetJoinComparison> RowsetJoinComparisonList { get; set; } = new();
+    public RecordCollection<RowsetJoinComparison> RowsetJoinComparisons => new(this, static model => model.RowsetJoinComparisonList, static record => record.Id);
 
     public List<SuspiciousExtraJoinPredicate> SuspiciousExtraJoinPredicateList { get; set; } = new();
     public RecordCollection<SuspiciousExtraJoinPredicate> SuspiciousExtraJoinPredicates => new(this, static model => model.SuspiciousExtraJoinPredicateList, static record => record.Id);

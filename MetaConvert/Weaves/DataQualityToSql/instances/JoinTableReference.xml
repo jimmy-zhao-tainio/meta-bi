@@ -25,7 +25,14 @@
     <JoinTableReference Id="JoinTableReference:144" TableReferenceId="TableReference:465" />
     <JoinTableReference Id="JoinTableReference:145" TableReferenceId="TableReference:467" />
     <JoinTableReference Id="JoinTableReference:146" TableReferenceId="TableReference:469" />
-    <JoinTableReference Id="JoinTableReference:67" TableReferenceId="TableReference:233" />
+    <JoinTableReference Id="JoinTableReference:162" TableReferenceId="TableReference:520" />
+    <JoinTableReference Id="JoinTableReference:163" TableReferenceId="TableReference:543" />
+    <JoinTableReference Id="JoinTableReference:164" TableReferenceId="TableReference:545" />
+    <JoinTableReference Id="JoinTableReference:165" TableReferenceId="TableReference:547" />
+    <JoinTableReference Id="JoinTableReference:166" TableReferenceId="TableReference:549" />
+    <JoinTableReference Id="JoinTableReference:167" TableReferenceId="TableReference:551" />
+    <JoinTableReference Id="JoinTableReference:168" TableReferenceId="TableReference:559" />
+    <JoinTableReference Id="JoinTableReference:169" TableReferenceId="TableReference:562" />
     <JoinTableReference Id="JoinTableReference:68" TableReferenceId="TableReference:236" />
     <JoinTableReference Id="JoinTableReference:69" TableReferenceId="TableReference:239" />
     <JoinTableReference Id="JoinTableReference:70" TableReferenceId="TableReference:242" />
@@ -48,6 +55,5 @@
     <JoinTableReference Id="JoinTableReference:87" TableReferenceId="TableReference:287" />
     <JoinTableReference Id="JoinTableReference:88" TableReferenceId="TableReference:319" />
     <JoinTableReference Id="JoinTableReference:89" TableReferenceId="TableReference:321" />
-    <JoinTableReference Id="JoinTableReference:90" TableReferenceId="TableReference:326" />
   </JoinTableReferenceList>
 </MetaWeave>

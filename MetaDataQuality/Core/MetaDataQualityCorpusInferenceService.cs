@@ -39,8 +39,9 @@ public sealed class MetaDataQualityCorpusInferenceService
         model.ImpliedJoinFanoutRiskList.Clear();
         model.ImpliedOutputDuplicateRiskList.Clear();
 
-        var joinPatternById = model.PhysicalJoinComparisonList
-            .Select(item => item.JoinPattern).Distinct().ToDictionary(item => item.Id, StringComparer.Ordinal);
+        var rowsetPatterns = model.RowsetJoinComparisonList.Select(row => row.JoinPatternOccurrence.JoinPattern);
+        var joinPatternById = model.PhysicalJoinComparisonList.Select(item => item.JoinPattern)
+            .Except(rowsetPatterns).ToDictionary(item => item.Id, StringComparer.Ordinal);
         var keyPartsByPatternId = model.JoinPatternKeyPartList
             .GroupBy(item => item.JoinPattern.Id, StringComparer.Ordinal)
             .ToDictionary(
