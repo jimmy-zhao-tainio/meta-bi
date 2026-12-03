@@ -12,6 +12,7 @@ public sealed partial class RowReduction
     public string MetaTransformScriptQuerySpecificationId { get; set; } = null!;
     public string InputName { get; set; } = null!;
     public string PopulationQuerySql { get; set; } = null!;
+    public string? WithClauseSql { get; set; }
 }
 
 public sealed partial class ForcedUniqueness

@@ -273,6 +273,63 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     }
 
     [Theory]
+    [InlineData("rank", "p.SortValue DESC", 2, 4)]
+    [InlineData("joined", "p.SortValue DESC", 2, 4)]
+    [InlineData("rank", "(SELECT NULL)", 3, 7)]
+    [InlineData("apply", "p.SortValue DESC", 2, 4)]
+    [InlineData("scalar", "p.SortValue DESC", 2, 4)]
+    [InlineData("apply", "", 3, 7)]
+    [InlineData("rank", "NEWID(), p.RowId", 3, 7)]
+    [InlineData("apply", "p.SortValue DESC, NEWID(), p.RowId", 2, 4)]
+    [InlineData("rank", "p.SortValue DESC, p.RowId", 1, 2)]
+    public async Task MeasuresArbitraryWinnersInThePreparedCtePopulation(string form, string ordering, int groups, int contenders)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, """
+                INSERT dbo.AllowedCodes VALUES (4),(4);
+                INSERT dbo.SourceRows VALUES (101,'01',6),(102,'1',6),(103,'1',9),
+                    (104,'2',5),(105,'2',4),(106,'2',4),(107,'9',8),(108,'9',8),(109,'4',3);
+                """);
+            const string inputs = """
+                WITH eligible AS (
+                    SELECT s.RowId, CAST(s.Code AS int) AS PickKey, s.Population AS SortValue
+                    FROM dbo.SourceRows s WHERE s.RowId >= 100 AND s.RowId <> 103
+                ), prepared AS (
+                    SELECT e.RowId, e.PickKey, e.SortValue FROM eligible e JOIN dbo.AllowedCodes a ON e.PickKey = a.Code
+                )
+                """;
+            var lookup = "SELECT TOP (1) p.RowId FROM prepared p WHERE p.PickKey = d.PickKey" +
+                (ordering.Length == 0 ? "" : $" ORDER BY {ordering}");
+            var rankInput = form == "joined" ? "eligible p JOIN dbo.AllowedCodes a ON p.PickKey=a.Code WHERE a.Code<>9 AND p.RowId>=100" : "prepared p";
+            var selection = form is "rank" or "joined"
+                ? $", ranked AS (SELECT p.RowId, ROW_NUMBER() OVER (PARTITION BY p.PickKey ORDER BY {ordering}) AS rn FROM {rankInput}) SELECT r.RowId FROM ranked r WHERE r.rn=1"
+                : ", driving AS (SELECT DISTINCT q.PickKey FROM prepared q) " + (form == "apply"
+                    ? $"SELECT v.RowId FROM driving d CROSS APPLY ({lookup}) v"
+                    : $"SELECT ({lookup}) AS RowId FROM driving d");
+            var model = await DiscoverAsync(root, inputs + selection, nullableTarget: form == "scalar");
+            var candidate = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
+            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var rows = await ReadDetailsAsync(connection, view);
+            (string, long)[] expectedRows = groups switch
+            {
+                3 => [("PickKey=1", 2), ("PickKey=2", 3), ("PickKey=4", 2)],
+                2 => [("PickKey=1", 2), ("PickKey=4", 2)],
+                1 => [("PickKey=4", 2)],
+                _ => throw new ArgumentOutOfRangeException(nameof(groups))
+            };
+            Assert.Equal(expectedRows, rows);
+            var summary = view.Replace("[v_", "[r_", StringComparison.Ordinal);
+            await using var command = new SqlCommand($"SELECT FindingGroupCount, TotalSuspectCount FROM {summary};", connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal((long)groups, reader.GetInt64(0));
+            Assert.Equal((long)contenders, reader.GetInt64(1));
+        });
+    }
+
+    [Theory]
     [InlineData("", "(all rows)", 5)]
     [InlineData("PARTITION BY s.Population", "Population=3", 3)]
     public async Task ReachableRankedCteCanSelectFromOneGroupOrSeveral(string partition, string expectedKey, long count)
@@ -372,6 +429,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     [InlineData("SELECT (SELECT TOP (1) WITH TIES s.RowId FROM dbo.SourceRows s WHERE s.Population=a.Code ORDER BY s.RowId) AS RowId FROM dbo.AllowedCodes a;")]
     [InlineData("SELECT SUM(s.RowId) AS RowId FROM dbo.SourceRows s GROUP BY s.Code;")]
     [InlineData("WITH unused AS (SELECT MIN(s.RowId) AS RowId FROM dbo.SourceRows s GROUP BY s.Population), used AS (SELECT s.RowId FROM dbo.SourceRows s) SELECT u.RowId FROM used u;")]
+    [InlineData("WITH prepared AS (SELECT s.RowId, s.Code FROM dbo.SourceRows s WHERE SESSION_CONTEXT(N'BatchId') IS NOT NULL), ranked AS (SELECT p.RowId, ROW_NUMBER() OVER (PARTITION BY p.Code ORDER BY p.RowId) AS rn FROM prepared p) SELECT r.RowId FROM ranked r WHERE r.rn=1;")]
     public async Task SimilarSyntaxDoesNotEstablishSingleRowSelection(string sql)
     {
         await WithSqlServerAsync(async (_, root) =>

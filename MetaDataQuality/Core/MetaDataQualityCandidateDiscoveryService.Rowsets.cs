@@ -18,44 +18,19 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan, ref string? reason)
         {
             var binding = scan.BindingEvidence!;
-            var neededCtes = new HashSet<string>(StringComparer.Ordinal);
             try
             {
-                var statement = scriptStatementByScriptId[scan.ScriptId].TSqlStatement;
-                var owner = statementWithCtesBySqlStatementId[statement.Id];
-                if (withCtesLinkByStatementWithCtesId.TryGetValue(owner.Id, out var withClause)
-                    && xmlNamespaces.Contains(withClause.WithCtesAndXmlNamespaces.Id))
-                    throw new UnsupportedRowset("The comparison requires the enclosing XML namespace scope.");
-                if (!rowsetTables.TryGetValue(leftId, out var leftTable) || !rowsetTables.TryGetValue(rightId, out var rightTable)
-                    || !rowsetConditions.TryGetValue(conditionId, out var predicate))
-                    throw new UnsupportedRowset("A join input or its condition is missing.");
-
-                var left = fragments.Write(leftTable, ResolveNamedSource);
-                var right = fragments.Write(rightTable, ResolveNamedSource);
-                VerifyScope(left);
-                VerifyScope(right);
+                if (!rowsetConditions.TryGetValue(conditionId, out var predicate))
+                    throw new UnsupportedRowset("The join condition is missing.");
+                var inputs = CompileRowsets([leftId, rightId], definitions, scan);
+                var left = inputs.Tables[0];
+                var right = inputs.Tables[1];
                 var leftColumns = new Dictionary<ProjectedColumn, string>();
                 var rightColumns = new Dictionary<ProjectedColumn, string>();
                 var condition = fragments.Write(predicate, ProjectColumn);
                 VerifyReplayable(condition);
                 if (condition.TableReferences.Count != 0 || leftColumns.Count == 0 || rightColumns.Count == 0)
                     throw new UnsupportedRowset("The condition must bind columns from both inputs without an additional query or session input.");
-
-                // Walk dependencies from last to first, then emit the reachable CTEs in declaration order.
-                var ctes = new List<string>();
-                if (withClause is not null && cteItemsByWithCtesId.TryGetValue(withClause.WithCtesAndXmlNamespaces.Id, out var declared))
-                {
-                    foreach (var item in declared.OrderByDescending(row => ParseOrdinalOrMax(row.Ordinal)))
-                    {
-                        if (!neededCtes.Remove(item.CommonTableExpression.Id)) continue;
-                        var cte = fragments.Write(rowsetCtes[item.CommonTableExpression.Id], ResolveNamedSource);
-                        VerifyScope(cte);
-                        ctes.Add(cte.Sql);
-                    }
-                }
-                if (neededCtes.Count != 0)
-                    throw new UnsupportedRowset("A recursive or out-of-scope CTE requires its enclosing execution context.");
-                ctes.Reverse();
 
                 var first = new ProjectedInput("dq_left", left.Sql, leftColumns);
                 var second = new ProjectedInput("dq_right", right.Sql, rightColumns);
@@ -65,7 +40,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     SecondInputName = RoleName(rightId, rightColumns),
                     FirstMatchQuerySql = MatchCounts(first, second, condition.Sql),
                     SecondMatchQuerySql = MatchCounts(second, first, condition.Sql),
-                    WithClauseSql = ctes.Count == 0 ? null : "WITH " + string.Join(",\n", ctes),
+                    WithClauseSql = inputs.WithClauseSql,
                 };
 
                 string ProjectColumn(ColumnReferenceExpression expression)
@@ -100,6 +75,49 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 reason = ex.Message;
                 return null;
             }
+
+            string RoleName(string id, Dictionary<ProjectedColumn, string> columns) =>
+                binding.FindTableSource(scan.ScriptId, id)?.ExposedName
+                ?? "join input (" + string.Join(", ", columns.Keys.Select(k => k.Alias).Distinct(StringComparer.Ordinal)) + ")";
+        }
+
+        private sealed record CompiledRowsets(TransformScriptSqlFragment[] Tables, string? WithClauseSql);
+
+        private CompiledRowsets CompileRowsets(IReadOnlyList<string> tableIds,
+            IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
+        {
+            var binding = scan.BindingEvidence!;
+            var neededCtes = new HashSet<string>(StringComparer.Ordinal);
+            var statement = scriptStatementByScriptId[scan.ScriptId].TSqlStatement;
+            var owner = statementWithCtesBySqlStatementId[statement.Id];
+            if (withCtesLinkByStatementWithCtesId.TryGetValue(owner.Id, out var withClause)
+                && xmlNamespaces.Contains(withClause.WithCtesAndXmlNamespaces.Id))
+                throw new UnsupportedRowset("The input requires the enclosing XML namespace scope.");
+
+            var tables = tableIds.Select(id =>
+            {
+                var fragment = fragments.Write(rowsetTables[id], ResolveNamedSource);
+                VerifyScope(fragment);
+                return fragment;
+            }).ToArray();
+
+            // Walk dependencies from last to first, then emit the reachable CTEs in declaration order.
+            var ctes = new List<string>();
+            if (withClause is not null && cteItemsByWithCtesId.TryGetValue(withClause.WithCtesAndXmlNamespaces.Id, out var declared))
+            {
+                foreach (var item in declared.OrderByDescending(row => ParseOrdinalOrMax(row.Ordinal)))
+                {
+                    if (!neededCtes.Remove(item.CommonTableExpression.Id)) continue;
+                    var cte = fragments.Write(rowsetCtes[item.CommonTableExpression.Id], ResolveNamedSource);
+                    VerifyScope(cte);
+                    ctes.Add(cte.Sql);
+                }
+            }
+            if (neededCtes.Count != 0)
+                throw new UnsupportedRowset("A recursive or out-of-scope CTE requires its enclosing execution context.");
+            ctes.Reverse();
+
+            return new(tables, ctes.Count == 0 ? null : "WITH " + string.Join(",\n", ctes));
 
             string? ResolveNamedSource(NamedTableReference named)
             {
@@ -144,9 +162,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 }
             }
 
-            string RoleName(string id, Dictionary<ProjectedColumn, string> columns) =>
-                binding.FindTableSource(scan.ScriptId, id)?.ExposedName
-                ?? "join input (" + string.Join(", ", columns.Keys.Select(k => k.Alias).Distinct(StringComparer.Ordinal)) + ")";
         }
 
         private static void VerifyReplayable(TransformScriptSqlFragment fragment)

@@ -12,16 +12,21 @@ public static class MetaDataQualityModels
     public static InMemoryWorkspace IncludeAssessmentSource(InMemoryWorkspace state)
     {
         if (state.Model.FindEntity("BindingAssessmentSource") is not null &&
-            state.Model.FindEntity("RowsetJoinComparison") is not null && state.Model.FindEntity("RowReduction") is not null) return state;
+            state.Model.FindEntity("RowsetJoinComparison") is not null && HasReductionScope(state.Model)) return state;
         var current = LoadContract();
         var earlier = current.Clone();
         earlier.Entities.RemoveAll(entity => (entity.Name is "BindingAssessmentSource" or "RowsetJoinComparison" or "RowReduction" or "ForcedUniqueness"
             or "NonDeterministicRowSelection" or "ConflictingDiscardedValues" or "RankedRowReduction" or "CorrelatedTopRowReduction" or "GroupedExtremaReduction")
             && state.Model.FindEntity(entity.Name) is null);
+        if (!HasReductionScope(state.Model))
+            earlier.FindEntity("RowReduction")?.Properties.RemoveAll(p => p.Name == nameof(RowReduction.WithClauseSql));
         if (state.Model.ComputeContractSignature() != earlier.ComputeContractSignature())
             throw new InvalidOperationException("The saved DQ contract is incompatible. Recreate it from its source workspaces.");
         return new InMemoryWorkspace(current, state.Instance);
     }
+
+    internal static bool HasReductionScope(GenericModel contract) =>
+        contract.FindEntity("RowReduction")?.Properties.Any(p => p.Name == nameof(RowReduction.WithClauseSql)) == true;
 }
 
 public sealed class DataQualityWorkspaceReader : Meta.TypedModels.ITypedWorkspaceBinding<MetaDataQualityModel>
@@ -34,6 +39,8 @@ public sealed class DataQualityWorkspaceReader : Meta.TypedModels.ITypedWorkspac
         var state = MetaDataQualityModels.IncludeAssessmentSource(new InMemoryWorkspace(contract, new GenericInstance()));
         var desired = binding.Write(model, state.Model);
         if (ReferenceEquals(state.Model, contract)) return desired;
+        if (!MetaDataQualityModels.HasReductionScope(contract) && model.RowReductionList.Any(r => r.WithClauseSql is not null))
+            throw new InvalidOperationException("The saved DQ contract cannot represent the CTE scope of this reduction.");
         foreach (var name in desired.Instance.RecordsByEntity.Keys.Where(n => contract.FindEntity(n) is null).ToArray())
         {
             if (desired.Instance.RecordsByEntity[name].Count > 0)

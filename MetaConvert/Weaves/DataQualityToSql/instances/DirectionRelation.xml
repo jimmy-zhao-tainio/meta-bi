@@ -11,10 +11,10 @@
     <DirectionRelation Id="forward/join_check_contexts" DirectionId="forward" SelectStatementId="SelectStatement:79" />
     <DirectionRelation Id="forward/numeric_evidence" DirectionId="forward" SelectStatementId="SelectStatement:28" />
     <DirectionRelation Id="forward/pattern_occurrences" DirectionId="forward" SelectStatementId="SelectStatement:4" />
-    <DirectionRelation Id="forward/reduction_checks" DirectionId="forward" SelectStatementId="SelectStatement:85" />
+    <DirectionRelation Id="forward/reduction_checks" DirectionId="forward" SelectStatementId="SelectStatement:92" />
     <DirectionRelation Id="forward/rendered_object_identifiers" DirectionId="forward" SelectStatementId="SelectStatement:1" />
     <DirectionRelation Id="forward/rowset_runtime_candidates" DirectionId="forward" SelectStatementId="SelectStatement:83" />
-    <DirectionRelation Id="forward/runtime_branches" DirectionId="forward" SelectStatementId="SelectStatement:86" />
+    <DirectionRelation Id="forward/runtime_branches" DirectionId="forward" SelectStatementId="SelectStatement:93" />
     <DirectionRelation Id="forward/runtime_candidates" DirectionId="forward" SelectStatementId="SelectStatement:77" />
     <DirectionRelation Id="forward/runtime_dashboard_branches" DirectionId="forward" SelectStatementId="SelectStatement:91" />
     <DirectionRelation Id="forward/runtime_dashboard_candidates" DirectionId="forward" SelectStatementId="SelectStatement:87" />

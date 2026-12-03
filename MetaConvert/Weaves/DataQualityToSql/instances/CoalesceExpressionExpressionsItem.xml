@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <CoalesceExpressionExpressionsItemList>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:10" CoalesceExpressionId="CoalesceExpression:5" ScalarExpressionId="ScalarExpression:10702">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
     <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:3" CoalesceExpressionId="CoalesceExpression:2" ScalarExpressionId="ScalarExpression:5397">
       <Ordinal>0</Ordinal>
     </CoalesceExpressionExpressionsItem>
     <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:4" CoalesceExpressionId="CoalesceExpression:2" ScalarExpressionId="ScalarExpression:5398">
       <Ordinal>1</Ordinal>
     </CoalesceExpressionExpressionsItem>
-    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:7" CoalesceExpressionId="CoalesceExpression:4" ScalarExpressionId="ScalarExpression:8599">
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:9" CoalesceExpressionId="CoalesceExpression:5" ScalarExpressionId="ScalarExpression:10701">
       <Ordinal>0</Ordinal>
-    </CoalesceExpressionExpressionsItem>
-    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:8" CoalesceExpressionId="CoalesceExpression:4" ScalarExpressionId="ScalarExpression:8600">
-      <Ordinal>1</Ordinal>
     </CoalesceExpressionExpressionsItem>
   </CoalesceExpressionExpressionsItemList>
 </MetaWeave>

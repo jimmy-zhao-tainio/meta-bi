@@ -340,7 +340,7 @@ public sealed class MetaDataQualityInspectionService
         return candidateType switch
         {
             CandidateKinds.ForcedUniqueness => "Multiple rows per retained key",
-            CandidateKinds.NonDeterministicRowSelection => "Ties for the retained row",
+            CandidateKinds.NonDeterministicRowSelection => "Ambiguous retained row",
             CandidateKinds.ConflictingDiscardedValues => "Conflicting values in reduced groups",
             CandidateKinds.JoinOrphan => "Missing referenced rows",
             CandidateKinds.OuterJoinNullExpansion => "Unexpected NULLs from outer joins",

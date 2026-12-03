@@ -35,11 +35,11 @@
     <TSqlStatement Id="TSqlStatement:79" />
     <TSqlStatement Id="TSqlStatement:83" />
     <TSqlStatement Id="TSqlStatement:84" />
-    <TSqlStatement Id="TSqlStatement:85" />
-    <TSqlStatement Id="TSqlStatement:86" />
     <TSqlStatement Id="TSqlStatement:87" />
     <TSqlStatement Id="TSqlStatement:89" />
     <TSqlStatement Id="TSqlStatement:90" />
     <TSqlStatement Id="TSqlStatement:91" />
+    <TSqlStatement Id="TSqlStatement:92" />
+    <TSqlStatement Id="TSqlStatement:93" />
   </TSqlStatementList>
 </MetaWeave>
