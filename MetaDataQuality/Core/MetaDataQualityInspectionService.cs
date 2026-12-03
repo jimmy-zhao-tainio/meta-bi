@@ -36,6 +36,7 @@ public sealed class MetaDataQualityInspectionService
             .ThenBy(static item => item.JoinDescription, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         var viewFamilies = model.DataQualityCandidateList
+            .Where(item => !CandidateStatuses.IsNonExecutable(item))
             .Select(item => candidateTypes.TryGetValue(item.Id, out var kind) ? kind : "(untyped)")
             .Select(ToHumanCheckLabel)
             .GroupBy(static label => label, StringComparer.OrdinalIgnoreCase)
@@ -74,10 +75,8 @@ public sealed class MetaDataQualityInspectionService
 
         return new MetaDataQualityInspectionResult(
             model.DataQualityCandidateList.Count,
-            model.DataQualityCandidateList.Count(item =>
-                string.Equals(item.Status, CandidateStatuses.Promoted, StringComparison.OrdinalIgnoreCase)),
-            model.DataQualityCandidateList.Count(item =>
-                string.Equals(item.Status, CandidateStatuses.Discovered, StringComparison.OrdinalIgnoreCase)),
+            model.DataQualityCandidateList.Count(CandidateStatuses.IsPromoted),
+            model.DataQualityCandidateList.Count(CandidateStatuses.IsPending),
             viewFamilies,
             situations.Count,
             new MetaDataQualityCorpusInferenceSummary(
@@ -93,7 +92,21 @@ public sealed class MetaDataQualityInspectionService
                 leftAgainstMandatorySummary,
                 impliedJoinFanoutSummary,
                 impliedOutputDuplicateSummary),
-            pendingSituations);
+            pendingSituations,
+            model.DataQualityCandidateList.Where(CandidateStatuses.IsNonExecutable)
+                .GroupBy(candidate => string.IsNullOrWhiteSpace(candidate.NonExecutableReason)
+                    ? "No runtime comparison is available."
+                    : candidate.NonExecutableReason, StringComparer.Ordinal)
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => new NonExecutableFindingGroup(group.Key, group.OrderBy(row => row.Id, StringComparer.Ordinal)
+                    .Select(row => row.Id).ToArray())).ToArray())
+        {
+            UnsupportedJoinPatterns = model.JoinPatternList
+                .Where(pattern => !string.IsNullOrWhiteSpace(pattern.UnsupportedReason))
+                .OrderBy(pattern => pattern.Id, StringComparer.Ordinal)
+                .Select(pattern => new UnsupportedJoinPatternFinding(pattern.Id, pattern.UnsupportedReason!))
+                .ToArray(),
+        };
     }
 
     private static string FormatQualifiedJoinType(string? value)
@@ -207,6 +220,7 @@ public sealed class MetaDataQualityInspectionService
                 ? links.Where(candidateById.ContainsKey).Distinct(StringComparer.Ordinal).OrderBy(static id => id, StringComparer.Ordinal).ToArray()
                 : [];
             var viewLabels = candidateIds
+                .Where(id => !CandidateStatuses.IsNonExecutable(candidateById[id]))
                 .Select(id => candidateTypes.TryGetValue(id, out var type) ? type : "(untyped)")
                 .Select(ToHumanCheckLabel)
                 .Where(static label => !string.IsNullOrWhiteSpace(label))
@@ -215,8 +229,7 @@ public sealed class MetaDataQualityInspectionService
                 .ThenBy(static label => label, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             var pendingCandidateIds = candidateIds
-                .Where(id => candidateById.TryGetValue(id, out var candidate)
-                             && string.Equals(candidate.Status, CandidateStatuses.Discovered, StringComparison.OrdinalIgnoreCase))
+                .Where(id => CandidateStatuses.IsPending(candidateById[id]))
                 .ToArray();
             var waitingCount = pendingCandidateIds.Length;
 
@@ -279,6 +292,7 @@ public sealed class MetaDataQualityInspectionService
     {
         var total = 0;
         var promoted = 0;
+        var nonExecutable = 0;
         foreach (var candidateId in candidateIds
                      .Where(static id => !string.IsNullOrWhiteSpace(id))
                      .Distinct(StringComparer.Ordinal))
@@ -289,13 +303,17 @@ public sealed class MetaDataQualityInspectionService
             }
 
             total++;
-            if (string.Equals(candidate.Status, CandidateStatuses.Promoted, StringComparison.OrdinalIgnoreCase))
+            if (CandidateStatuses.IsNonExecutable(candidate))
+            {
+                nonExecutable++;
+            }
+            else if (CandidateStatuses.IsPromoted(candidate))
             {
                 promoted++;
             }
         }
 
-        return new MetaDataQualityCandidateStatusSummary(total, promoted);
+        return new MetaDataQualityCandidateStatusSummary(total, promoted) { NonExecutable = nonExecutable };
     }
 
     private static string ToHumanCheckLabel(string candidateType)
@@ -352,7 +370,15 @@ public sealed record MetaDataQualityInspectionResult(
     IReadOnlyList<MetaDataQualityCheckFamily> CheckFamilies,
     int RelationshipSituationCount,
     MetaDataQualityCorpusInferenceSummary CorpusInference,
-    IReadOnlyList<MetaDataQualityJoinSituation> PendingSituations);
+    IReadOnlyList<MetaDataQualityJoinSituation> PendingSituations,
+    IReadOnlyList<NonExecutableFindingGroup> NonExecutableFindings)
+{
+    public IReadOnlyList<UnsupportedJoinPatternFinding> UnsupportedJoinPatterns { get; init; } = [];
+}
+
+public sealed record NonExecutableFindingGroup(string Reason, IReadOnlyList<string> CandidateIds);
+
+public sealed record UnsupportedJoinPatternFinding(string JoinPatternId, string Reason);
 
 public sealed record MetaDataQualityCheckFamily(
     string Label,
@@ -384,5 +410,7 @@ public sealed record MetaDataQualityCandidateStatusSummary(
     int Total,
     int Promoted)
 {
-    public int Waiting => Math.Max(Total - Promoted, 0);
+    public int NonExecutable { get; init; }
+
+    public int Waiting => Math.Max(Total - Promoted - NonExecutable, 0);
 }

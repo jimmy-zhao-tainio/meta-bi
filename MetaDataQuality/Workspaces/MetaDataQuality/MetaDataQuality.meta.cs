@@ -4,6 +4,12 @@ using System.Collections.Generic;
 
 namespace MetaDataQuality;
 
+public sealed partial class CompleteOccurrenceFilterScope
+{
+    public string Id { get; set; } = null!;
+    public JoinPatternOccurrence JoinPatternOccurrence { get; set; } = null!;
+}
+
 public sealed partial class CorpusColumnEquivalence
 {
     public string Id { get; set; } = null!;
@@ -56,6 +62,7 @@ public sealed partial class DataQualityCandidate
     public string Id { get; set; } = null!;
     public string? Assumptions { get; set; }
     public string Name { get; set; } = null!;
+    public string? NonExecutableReason { get; set; }
     public string? Rationale { get; set; }
     public string? SqlTemplate { get; set; }
     public string Status { get; set; } = null!;
@@ -164,6 +171,7 @@ public sealed partial class JoinPattern
     public string ContainsEqualityPredicate { get; set; } = null!;
     public string EqualityPredicateCount { get; set; } = null!;
     public string? QualifiedJoinType { get; set; }
+    public string? UnsupportedReason { get; set; }
 }
 
 public sealed partial class JoinPatternKeyPart
@@ -283,6 +291,12 @@ public sealed partial class OutputDuplicateRisk
     public DataQualityCandidate DataQualityCandidate { get; set; } = null!;
 }
 
+public sealed partial class PhysicalJoinComparison
+{
+    public string Id { get; set; } = null!;
+    public JoinPattern JoinPattern { get; set; } = null!;
+}
+
 public sealed partial class SuspiciousExtraJoinPredicate
 {
     public string Id { get; set; } = null!;
@@ -294,6 +308,9 @@ public sealed partial class SuspiciousExtraJoinPredicate
 public sealed partial class MetaDataQualityModel
 {
     public static MetaDataQualityModel CreateEmpty() => new();
+
+    public List<CompleteOccurrenceFilterScope> CompleteOccurrenceFilterScopeList { get; set; } = new();
+    public RecordCollection<CompleteOccurrenceFilterScope> CompleteOccurrenceFilterScopes => new(this, static model => model.CompleteOccurrenceFilterScopeList, static record => record.Id);
 
     public List<CorpusColumnEquivalence> CorpusColumnEquivalenceList { get; set; } = new();
     public RecordCollection<CorpusColumnEquivalence> CorpusColumnEquivalences => new(this, static model => model.CorpusColumnEquivalenceList, static record => record.Id);
@@ -381,6 +398,9 @@ public sealed partial class MetaDataQualityModel
 
     public List<OutputDuplicateRisk> OutputDuplicateRiskList { get; set; } = new();
     public RecordCollection<OutputDuplicateRisk> OutputDuplicateRisks => new(this, static model => model.OutputDuplicateRiskList, static record => record.Id);
+
+    public List<PhysicalJoinComparison> PhysicalJoinComparisonList { get; set; } = new();
+    public RecordCollection<PhysicalJoinComparison> PhysicalJoinComparisons => new(this, static model => model.PhysicalJoinComparisonList, static record => record.Id);
 
     public List<SuspiciousExtraJoinPredicate> SuspiciousExtraJoinPredicateList { get; set; } = new();
     public RecordCollection<SuspiciousExtraJoinPredicate> SuspiciousExtraJoinPredicates => new(this, static model => model.SuspiciousExtraJoinPredicateList, static record => record.Id);

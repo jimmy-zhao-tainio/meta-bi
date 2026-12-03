@@ -17,16 +17,9 @@
     <SelectStatement Id="SelectStatement:4" StatementWithCtesId="StatementWithCtes:4" />
     <SelectStatement Id="SelectStatement:40" StatementWithCtesId="StatementWithCtes:40" />
     <SelectStatement Id="SelectStatement:41" StatementWithCtesId="StatementWithCtes:41" />
-    <SelectStatement Id="SelectStatement:46" StatementWithCtesId="StatementWithCtes:46" />
-    <SelectStatement Id="SelectStatement:47" StatementWithCtesId="StatementWithCtes:47" />
     <SelectStatement Id="SelectStatement:48" StatementWithCtesId="StatementWithCtes:48" />
     <SelectStatement Id="SelectStatement:49" StatementWithCtesId="StatementWithCtes:49" />
-    <SelectStatement Id="SelectStatement:50" StatementWithCtesId="StatementWithCtes:50" />
-    <SelectStatement Id="SelectStatement:51" StatementWithCtesId="StatementWithCtes:51" />
     <SelectStatement Id="SelectStatement:52" StatementWithCtesId="StatementWithCtes:52" />
-    <SelectStatement Id="SelectStatement:53" StatementWithCtesId="StatementWithCtes:53" />
-    <SelectStatement Id="SelectStatement:55" StatementWithCtesId="StatementWithCtes:55" />
-    <SelectStatement Id="SelectStatement:56" StatementWithCtesId="StatementWithCtes:56" />
     <SelectStatement Id="SelectStatement:58" StatementWithCtesId="StatementWithCtes:58" />
     <SelectStatement Id="SelectStatement:59" StatementWithCtesId="StatementWithCtes:59" />
     <SelectStatement Id="SelectStatement:60" StatementWithCtesId="StatementWithCtes:60" />
@@ -38,5 +31,12 @@
     <SelectStatement Id="SelectStatement:66" StatementWithCtesId="StatementWithCtes:66" />
     <SelectStatement Id="SelectStatement:67" StatementWithCtesId="StatementWithCtes:67" />
     <SelectStatement Id="SelectStatement:68" StatementWithCtesId="StatementWithCtes:68" />
+    <SelectStatement Id="SelectStatement:69" StatementWithCtesId="StatementWithCtes:69" />
+    <SelectStatement Id="SelectStatement:70" StatementWithCtesId="StatementWithCtes:70" />
+    <SelectStatement Id="SelectStatement:72" StatementWithCtesId="StatementWithCtes:72" />
+    <SelectStatement Id="SelectStatement:73" StatementWithCtesId="StatementWithCtes:73" />
+    <SelectStatement Id="SelectStatement:74" StatementWithCtesId="StatementWithCtes:74" />
+    <SelectStatement Id="SelectStatement:76" StatementWithCtesId="StatementWithCtes:76" />
+    <SelectStatement Id="SelectStatement:77" StatementWithCtesId="StatementWithCtes:77" />
   </SelectStatementList>
 </MetaWeave>

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Model name="MetaDataQuality">
   <EntityList>
+    <Entity name="CompleteOccurrenceFilterScope">
+      <RelationshipList>
+        <Relationship entity="JoinPatternOccurrence" />
+      </RelationshipList>
+    </Entity>
     <Entity name="CorpusColumnEquivalence">
       <PropertyList>
         <Property name="CanonicalSideAColumnName" />
@@ -49,6 +54,7 @@
       <PropertyList>
         <Property name="Assumptions" isRequired="false" />
         <Property name="Name" />
+        <Property name="NonExecutableReason" isRequired="false" />
         <Property name="Rationale" isRequired="false" />
         <Property name="SqlTemplate" isRequired="false" />
         <Property name="Status" />
@@ -153,6 +159,7 @@
         <Property name="ContainsEqualityPredicate" />
         <Property name="EqualityPredicateCount" />
         <Property name="QualifiedJoinType" isRequired="false" />
+        <Property name="UnsupportedReason" isRequired="false" />
       </PropertyList>
     </Entity>
     <Entity name="JoinPatternKeyPart">
@@ -275,6 +282,11 @@
       </PropertyList>
       <RelationshipList>
         <Relationship entity="DataQualityCandidate" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="PhysicalJoinComparison">
+      <RelationshipList>
+        <Relationship entity="JoinPattern" />
       </RelationshipList>
     </Entity>
     <Entity name="SuspiciousExtraJoinPredicate">

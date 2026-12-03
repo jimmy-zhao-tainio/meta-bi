@@ -16,8 +16,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         string? bindingWorkspacePath)
     {
         var model = Meta.Integration.TypedWorkspaceModelMapper.Load(transformWorkspacePath, new global::MetaTransformScript.MetaTransformScriptWorkspaceBinding(), searchUpward: false);
-        var includedTransformScriptIds = LoadValidatedTransformScriptIds(bindingWorkspacePath);
-        var dataQualityModel = Discover(model, includedTransformScriptIds);
+        var bindingModel = string.IsNullOrWhiteSpace(bindingWorkspacePath)
+            ? null
+            : Meta.Integration.TypedWorkspaceModelMapper.Load(bindingWorkspacePath, new global::MetaTransformBinding.MetaTransformBindingWorkspaceBinding(), searchUpward: false);
+        var includedTransformScriptIds = bindingModel is null ? null : GetValidatedTransformScriptIds(bindingModel);
+        var dataQualityModel = Discover(model, includedTransformScriptIds, bindingModel);
         var analyzedTransformScriptCount = includedTransformScriptIds is null
             ? model.TransformScriptList.Count
             : model.TransformScriptList.Count(item => includedTransformScriptIds.Contains(item.Id));
@@ -39,9 +42,15 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     public MetaDataQualityModel Discover(
         MetaTransformScriptModel transformModel,
         IReadOnlySet<string>? includedTransformScriptIds)
+        => Discover(transformModel, includedTransformScriptIds, bindingModel: null);
+
+    private static MetaDataQualityModel Discover(
+        MetaTransformScriptModel transformModel,
+        IReadOnlySet<string>? includedTransformScriptIds,
+        MetaTransformBindingModel? bindingModel)
     {
         // Phase 1: Extract minimal, reusable DQ evidence from TransformScript instances.
-        var extracted = ExtractWorkspaceEvidence(transformModel, includedTransformScriptIds);
+        var extracted = ExtractWorkspaceEvidence(transformModel, includedTransformScriptIds, bindingModel);
 
         // Phase 2: Iterate extracted evidence and project sanctioned MetaDataQuality entities.
         var model = MaterializeDataQualityModel(extracted);
@@ -51,14 +60,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         return model;
     }
 
-    private static IReadOnlySet<string>? LoadValidatedTransformScriptIds(string? bindingWorkspacePath)
+    private static IReadOnlySet<string> GetValidatedTransformScriptIds(MetaTransformBindingModel bindingModel)
     {
-        if (string.IsNullOrWhiteSpace(bindingWorkspacePath))
-        {
-            return null;
-        }
-
-        var bindingModel = Meta.Integration.TypedWorkspaceModelMapper.Load(bindingWorkspacePath, new global::MetaTransformBinding.MetaTransformBindingWorkspaceBinding(), searchUpward: false);
         var validatedBindingIds = bindingModel.ValidationList
             .Select(static item => item.TransformBinding.Id)
             .Where(static item => !string.IsNullOrWhiteSpace(item))

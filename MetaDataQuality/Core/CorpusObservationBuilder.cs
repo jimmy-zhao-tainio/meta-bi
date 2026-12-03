@@ -7,8 +7,7 @@ internal static class CorpusObservationBuilder
     public static Dictionary<string, RelationshipAggregate> BuildRelationshipAggregates(
         IReadOnlyList<JoinPatternOccurrence> occurrences,
         IReadOnlyDictionary<string, JoinPattern> joinPatternById,
-        IReadOnlyDictionary<string, JoinPatternKeyPart[]> keyPartsByPatternId,
-        IReadOnlyDictionary<string, JoinPatternOccurrenceBaseTable[]> baseTablesByOccurrenceId)
+        IReadOnlyDictionary<string, JoinPatternKeyPart[]> keyPartsByPatternId)
     {
         var relationshipBySignature = new Dictionary<string, RelationshipAggregate>(StringComparer.Ordinal);
         foreach (var occurrence in occurrences
@@ -24,7 +23,6 @@ internal static class CorpusObservationBuilder
                     occurrence,
                     joinPattern,
                     keyPartsByPatternId,
-                    baseTablesByOccurrenceId,
                     out var observation))
             {
                 continue;
@@ -49,7 +47,6 @@ internal static class CorpusObservationBuilder
         JoinPatternOccurrence occurrence,
         JoinPattern joinPattern,
         IReadOnlyDictionary<string, JoinPatternKeyPart[]> keyPartsByPatternId,
-        IReadOnlyDictionary<string, JoinPatternOccurrenceBaseTable[]> baseTablesByOccurrenceId,
         out OccurrenceObservation observation)
     {
         observation = default!;
@@ -58,86 +55,34 @@ internal static class CorpusObservationBuilder
             return false;
         }
 
-        if (!TryResolveSingleSideTableName(baseTablesByOccurrenceId, occurrence.Id, occurrence.FirstTableReferenceId, out var leftObjectName)
-            || !TryResolveSingleSideTableName(baseTablesByOccurrenceId, occurrence.Id, occurrence.SecondTableReferenceId, out var rightObjectName))
+        var leftObjectName = keyParts[0].FirstJoinInputObjectName;
+        var rightObjectName = keyParts[0].SecondJoinInputObjectName;
+        if (string.IsNullOrEmpty(leftObjectName) || string.IsNullOrEmpty(rightObjectName)
+            || !int.TryParse(joinPattern.EqualityPredicateCount, out var expectedParts)
+            || keyParts.Length != expectedParts
+            || keyParts.Any(part => part.FirstJoinInputObjectName != leftObjectName
+                || part.SecondJoinInputObjectName != rightObjectName
+                || string.IsNullOrEmpty(part.FirstJoinInputColumnName)
+                || string.IsNullOrEmpty(part.SecondJoinInputColumnName)))
         {
             return false;
         }
 
-        var leftToRightPairs = new List<(string LeftColumn, string RightColumn)>();
-        foreach (var keyPart in keyParts.OrderBy(item => CorpusInferenceNormalization.ParseOrdinalOrMax(item.Ordinal)))
-        {
-            if (!string.IsNullOrWhiteSpace(keyPart.FirstJoinInputColumnName)
-                && !string.IsNullOrWhiteSpace(keyPart.SecondJoinInputColumnName))
-            {
-                leftToRightPairs.Add((keyPart.FirstJoinInputColumnName.Trim(), keyPart.SecondJoinInputColumnName.Trim()));
-                continue;
-            }
-
-            var leftExpression = string.IsNullOrWhiteSpace(keyPart.FirstExpressionDisplay)
-                ? keyPart.FirstExpressionId
-                : keyPart.FirstExpressionDisplay;
-            var rightExpression = string.IsNullOrWhiteSpace(keyPart.SecondExpressionDisplay)
-                ? keyPart.SecondExpressionId
-                : keyPart.SecondExpressionDisplay;
-            if (!CorpusInferenceNormalization.TryParseColumnExpression(leftExpression, out var leftColumn)
-                || !CorpusInferenceNormalization.TryParseColumnExpression(rightExpression, out var rightColumn))
-            {
-                continue;
-            }
-
-            leftToRightPairs.Add((leftColumn, rightColumn));
-        }
-
-        if (leftToRightPairs.Count == 0)
-        {
-            return false;
-        }
-
-        var sideA = leftObjectName;
-        var sideB = rightObjectName;
-        if (CorpusInferenceNormalization.CompareCanonical(sideA, sideB) > 0)
-        {
-            (sideA, sideB) = (sideB, sideA);
-        }
-
-        var canonicalPairs = leftToRightPairs
-            .Select(pair =>
-            {
-                var leftNormalized = CorpusInferenceNormalization.NormalizeSignaturePart(pair.LeftColumn);
-                var rightNormalized = CorpusInferenceNormalization.NormalizeSignaturePart(pair.RightColumn);
-                if (sideA.Equals(sideB, StringComparison.OrdinalIgnoreCase))
-                {
-                    return StringComparer.Ordinal.Compare(leftNormalized, rightNormalized) <= 0
-                        ? $"{leftNormalized}={rightNormalized}"
-                        : $"{rightNormalized}={leftNormalized}";
-                }
-
-                if (leftObjectName.Equals(sideA, StringComparison.OrdinalIgnoreCase)
-                    && rightObjectName.Equals(sideB, StringComparison.OrdinalIgnoreCase))
-                {
-                    return $"{leftNormalized}={rightNormalized}";
-                }
-
-                return $"{rightNormalized}={leftNormalized}";
-            })
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(static item => item, StringComparer.Ordinal)
-            .ToArray();
-        if (canonicalPairs.Length == 0)
-        {
-            return false;
-        }
-
-        var directionalPairs = leftToRightPairs
-            .Select(pair => $"{CorpusInferenceNormalization.NormalizeSignaturePart(pair.LeftColumn)}={CorpusInferenceNormalization.NormalizeSignaturePart(pair.RightColumn)}")
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(static item => item, StringComparer.Ordinal)
-            .ToArray();
-
-        var relationshipSignature = $"{CorpusInferenceNormalization.NormalizeSignaturePart(sideA)}|{CorpusInferenceNormalization.NormalizeSignaturePart(sideB)}";
+        // Only complete physical comparisons reach this builder. Expression displays and
+        // physical leaves of derived inputs are provenance, never relationship endpoints.
+        var pairs = keyParts.Select(part => (
+            Left: CorpusInferenceNormalization.FormatIdentifierPart(part.FirstJoinInputColumnName!),
+            Right: CorpusInferenceNormalization.FormatIdentifierPart(part.SecondJoinInputColumnName!))).ToArray();
+        var forward = OrderedPairs(pairs.Select(pair => $"{pair.Left}={pair.Right}"));
+        var reverse = OrderedPairs(pairs.Select(pair => $"{pair.Right}={pair.Left}"));
+        var order = string.CompareOrdinal(leftObjectName, rightObjectName);
+        var swap = order > 0 || (order == 0 &&
+            string.CompareOrdinal(string.Join("&", reverse), string.Join("&", forward)) < 0);
+        var (sideA, sideB) = swap ? (rightObjectName, leftObjectName) : (leftObjectName, rightObjectName);
+        var canonicalPairs = swap ? reverse : forward;
+        var relationshipSignature = $"{sideA}|{sideB}";
         var patternSignature = string.Join("&", canonicalPairs);
-        var directionalSignature = $"{leftObjectName}->{rightObjectName}|{string.Join("&", directionalPairs)}";
+        var directionalSignature = $"{leftObjectName}->{rightObjectName}|{string.Join("&", forward)}";
 
         observation = new OccurrenceObservation(
             occurrence.Id,
@@ -153,37 +98,10 @@ internal static class CorpusObservationBuilder
             patternSignature,
             directionalSignature,
             canonicalPairs.ToHashSet(StringComparer.Ordinal),
-            directionalPairs.ToArray());
+            pairs);
         return true;
     }
 
-    private static bool TryResolveSingleSideTableName(
-        IReadOnlyDictionary<string, JoinPatternOccurrenceBaseTable[]> baseTablesByOccurrenceId,
-        string occurrenceId,
-        string? joinInputTableReferenceId,
-        out string baseObjectName)
-    {
-        baseObjectName = string.Empty;
-        if (string.IsNullOrWhiteSpace(occurrenceId)
-            || string.IsNullOrWhiteSpace(joinInputTableReferenceId)
-            || !baseTablesByOccurrenceId.TryGetValue(occurrenceId, out var rows))
-        {
-            return false;
-        }
-
-        var values = rows
-            .Where(row => string.Equals(row.JoinInputTableReferenceId, joinInputTableReferenceId, StringComparison.Ordinal))
-            .Select(static row => row.BaseObjectName)
-            .Where(static value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static value => value, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        if (values.Length != 1)
-        {
-            return false;
-        }
-
-        baseObjectName = values[0];
-        return true;
-    }
+    private static string[] OrderedPairs(IEnumerable<string> pairs) =>
+        pairs.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
 }

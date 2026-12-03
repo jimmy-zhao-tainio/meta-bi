@@ -25,27 +25,18 @@ internal static class CorpusColumnEquivalenceBuilder
                     var seenSignatures = new HashSet<string>(StringComparer.Ordinal);
                     foreach (var pair in observation.DirectionalPairs)
                     {
-                        if (!TryParseDirectionalPair(pair, out var leftColumn, out var rightColumn))
-                        {
-                            continue;
-                        }
-
-                        var leftNode = BuildColumnNode(observation.LeftObjectName, leftColumn);
-                        var rightNode = BuildColumnNode(observation.RightObjectName, rightColumn);
-                        if (string.IsNullOrWhiteSpace(leftNode) || string.IsNullOrWhiteSpace(rightNode))
-                        {
-                            continue;
-                        }
+                        var leftNode = $"{observation.LeftObjectName}.{pair.Left}";
+                        var rightNode = $"{observation.RightObjectName}.{pair.Right}";
 
                         var sideA = leftNode;
                         var sideB = rightNode;
-                        if (CorpusInferenceNormalization.CompareCanonical(sideA, sideB) > 0)
+                        if (string.CompareOrdinal(sideA, sideB) > 0)
                         {
                             (sideA, sideB) = (sideB, sideA);
                         }
 
                         var signature =
-                            $"{CorpusInferenceNormalization.NormalizeSignaturePart(sideA)}|{CorpusInferenceNormalization.NormalizeSignaturePart(sideB)}";
+                            $"{sideA}|{sideB}";
                         if (!seenSignatures.Add(signature))
                         {
                             continue;
@@ -68,34 +59,5 @@ internal static class CorpusColumnEquivalenceBuilder
         }
 
         return equivalenceBySignature;
-    }
-
-    private static string BuildColumnNode(string objectName, string columnName)
-    {
-        var objectPart = CorpusInferenceNormalization.NormalizeSignaturePart(objectName);
-        var columnPart = CorpusInferenceNormalization.NormalizeSignaturePart(columnName);
-        return string.IsNullOrWhiteSpace(objectPart) || string.IsNullOrWhiteSpace(columnPart)
-            ? string.Empty
-            : $"{objectPart}.{columnPart}";
-    }
-
-    private static bool TryParseDirectionalPair(string pair, out string leftColumn, out string rightColumn)
-    {
-        leftColumn = string.Empty;
-        rightColumn = string.Empty;
-        if (string.IsNullOrWhiteSpace(pair))
-        {
-            return false;
-        }
-
-        var separatorIndex = pair.IndexOf('=', StringComparison.Ordinal);
-        if (separatorIndex <= 0 || separatorIndex >= pair.Length - 1)
-        {
-            return false;
-        }
-
-        leftColumn = pair[..separatorIndex].Trim();
-        rightColumn = pair[(separatorIndex + 1)..].Trim();
-        return !string.IsNullOrWhiteSpace(leftColumn) && !string.IsNullOrWhiteSpace(rightColumn);
     }
 }

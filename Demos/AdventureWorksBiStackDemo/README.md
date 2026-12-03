@@ -43,7 +43,7 @@ Each product owns a concrete part of the resulting stack:
 | Establish business meaning | 14 Business hubs, 19 links, 14 satellites, stable business names, and the Online/Store derivation | `meta-datavault-business` authors `MetaBusinessDataVault` concepts separately from the source-shaped Raw layer. |
 | Fix analytical grain | 3 facts, 8 conformed dimensions, 10 warehouse measures, 40 dimension attributes, and 19 fact-to-dimension relationships | `meta-data-warehouse` authors `MetaDataWarehouse`; `meta-convert` projects it through an implementation model into an 11-table physical warehouse. |
 | Make transformations provable | 53 source-to-Raw, 47 Raw-to-Business, and 20 Business-to-warehouse transformations, all validated against the current contracts | `meta-transform-script` models the T-SQL program; Binding validates its resulting contracts through `MetaSchema` and the selected `MetaDataType` catalog. Casts are authored before Binding. |
-| Turn evidence into quality checks | 167 promoted checks, with 45 returning wanted review findings in the recorded sample run | `meta-data-quality` derives reviewable `MetaDataQuality` candidates and `meta-convert` emits executable quality SQL. |
+| Turn evidence into quality checks | 3 direct join checks and 235 findings retained for inspection | `meta-data-quality` records the join evidence and `meta-convert` emits checks for the supported populations. |
 | Operate the load | 3 pipelines containing 120 transformation tasks, plus one inferred orchestration plan over the same 120 tasks | `meta-pipeline` executes and records work; `meta-orchestration` derives and governs runtime dependencies. |
 | Publish portable analytics | 11 analytical tables, 72 attributes, 11 base measures, 3 hierarchies, and 19 relationships | `meta-analytics` carries engine-neutral `MetaAnalytics`; `meta-convert` and `meta-tabular` produce and operate the Analysis Services model. |
 | Model the conversion itself | One requirement and 24 executable Analytics-to-Tabular transformations | `meta-weave` executes a `MetaWeave` correspondence whose WeaveScript projection is readable and editable modeled transformation. |
@@ -131,8 +131,8 @@ The verification operation checks Raw and Business Vault counts, warehouse fact
 grains, source-to-warehouse measures, native Raw product types and exact values,
 deployed Data Quality results, and the latest task-level pipeline evidence.
 The live alignment loaded 31,465 orders, 121,317 lines and 163 quota rows through
-120 successful tasks. The recorded Data Quality result is **167 promoted checks,
-45 with findings**. Those findings are wanted review evidence, as explained below.
+120 successful tasks. The regenerated Data Quality pack checks the direct join in
+`Dim_Salesperson` and records findings that require further rowset or output-key evidence.
 `verify-stack` executes the deployed review once and reports the total checks,
 checks with findings and per-family finding groups. Findings do not automatically
 fail verification. Missing checks, SQL execution errors and failures in the
@@ -140,9 +140,11 @@ other reconciliations still fail the operation.
 
 ## Data Quality findings
 
-The demo retains the full promoted review pack and its findings. Returned rows
-identify situations to inspect; they do not automatically establish a faulty
-transformation. The reviewed sample result is:
+The current pack tests orphaned links, per-row fanout and unmatched preserved
+rows for the salesperson hub and link. All three returned zero rows on the loaded demo.
+From the demo directory, run `meta-data-quality inspect --workspace Runs/dq/DataQuality`
+to see why other findings cannot generate SQL. The table below describes the earlier
+167-check pack for comparison.
 
 | Check family | Checks with findings | Observed situation |
 | --- | ---: | --- |
@@ -154,9 +156,8 @@ transformation. The reviewed sample result is:
 These are **45 nonempty checks**, not 45 bad records or 45 confirmed transform
 defects. Independent source comparisons explain the returned groups; forward
 reference probes found no missing lookups or duplicate applicable lookup keys,
-and the fact grains were verified separately. The checks and findings remain
-visible. The counts describe this recorded sample run, not general acceptance
-thresholds or permission to ignore future differences.
+and the fact grains were verified separately. The historical investigation below
+records the counts and comparisons for that run.
 
 Inspect the findings on the local SQL Server instance:
 

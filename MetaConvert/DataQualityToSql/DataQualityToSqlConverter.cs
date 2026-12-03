@@ -36,6 +36,8 @@ public sealed class DataQualityToSqlConverter
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
         var sourceState = TypedWorkspaceModelMapper.LoadStateAsync(workspacePath).GetAwaiter().GetResult();
+        if (sourceState.Model.FindEntity("PhysicalJoinComparison") is null)
+            throw new InvalidOperationException("This DQ workspace predates physical join evidence. Recreate it from its transform and binding workspaces before generating checks.");
         var source = new MetaDataQualityWorkspaceBinding().Read(sourceState);
         var metaSql = Materialize(sourceState, progress);
         var candidateViews = metaSql.ViewList
@@ -309,14 +311,14 @@ public sealed class DataQualityToSqlConverter
             END;
             GO
             """);
-        builder.AppendLine(ExplainSql.Value);
+        builder.AppendLine(ExplainSql.Value.TrimEnd('\r', '\n'));
         return builder.ToString();
     }
 
     private static string RenderReviewRows(string from, string runId, string transform, bool showHints = false, string? scriptId = null)
     {
         var status = showHints ? RunHintSql : ReviewOutcomeSql;
-        var runCommand = scriptId is null ? "" : $"""
+        var runCommand = scriptId is null ? "" : Environment.NewLine + "       " + $"""
             WHEN {scriptId} IS NOT NULL THEN
                 CONCAT(N'EXEC ', QUOTENAME(DB_NAME()), N'.dq.Run @Transform = N''',
                        REPLACE({scriptId}, N'''', N''''''), N''';')
@@ -329,8 +331,7 @@ public sealed class DataQualityToSqlConverter
                    {status},
                    CASE WHEN r.CheckNo IS NOT NULL THEN
                        CONCAT(N'EXEC ', QUOTENAME(DB_NAME()), N'.dq.Explain @CheckNo = ', r.CheckNo,
-                              N', @RunId = ', r.RunId, N';')
-                   {runCommand}
+                              N', @RunId = ', r.RunId, N';'){runCommand}
                    END AS {actionColumn}{listDetails}
             FROM {from}
             LEFT JOIN [MetaDQ].[dbo].[CheckReview] AS r
@@ -470,7 +471,6 @@ public sealed class DataQualityToSqlConverter
     private static Dictionary<string, JoinReviewQueries> BuildJoinReviewQueries(MetaDataQualityModel source)
     {
         var kinds = source.JoinMultiplicityExplosionList.Select(row => (row.DataQualityCandidate.Id, CandidateKinds.JoinMultiplicityExplosion))
-            .Concat(source.OutputDuplicateRiskList.Select(row => (row.DataQualityCandidate.Id, CandidateKinds.OutputDuplicateRisk)))
             .Concat(source.JoinOrphanList.Select(row => (row.DataQualityCandidate.Id, CandidateKinds.JoinOrphan)))
             .Concat(source.OuterJoinNullExpansionList.Select(row => (row.DataQualityCandidate.Id, CandidateKinds.OuterJoinNullExpansion)))
             .Concat(source.ImpliedForeignKeyMissingReferenceList.Select(row => (row.DataQualityCandidate.Id, CandidateKinds.ImpliedForeignKeyMissingReference)))
@@ -483,6 +483,7 @@ public sealed class DataQualityToSqlConverter
                 .Select(pattern => (row.DataQualityCandidate.Id, Pattern: pattern))))
             .Concat(source.ImpliedUniqueKeyViolationList.SelectMany(row => corpusPatterns[row.DominantPattern.Id]
                 .Select(pattern => (row.DataQualityCandidate.Id, Pattern: pattern))));
+        var proven = source.PhysicalJoinComparisonList.Select(row => row.JoinPattern.Id).ToHashSet(StringComparer.Ordinal);
         var keysByPattern = source.JoinPatternKeyPartList.ToLookup(key => key.JoinPattern.Id);
         var identifierParts = source.JoinPatternKeyPartInputObjectIdentifierPartList
             .ToLookup(part => (part.JoinPatternKeyPart.Id, part.InputSide));
@@ -492,7 +493,8 @@ public sealed class DataQualityToSqlConverter
         {
             var kind = kinds[group.Key];
             var patterns = group.Select(link => link.Pattern).Distinct().Order(StringComparer.Ordinal).ToArray();
-            var fanout = kind is CandidateKinds.JoinMultiplicityExplosion or CandidateKinds.OutputDuplicateRisk;
+            var fanout = kind == CandidateKinds.JoinMultiplicityExplosion;
+            if (patterns.Any(pattern => !proven.Contains(pattern))) continue;
             // The weave chooses the dominant orientation for implied checks. With multiple
             // patterns, use its deployed detail view instead of choosing a second orientation.
             if (patterns.Length != 1 && (fanout || kind is CandidateKinds.ImpliedForeignKeyMissingReference or CandidateKinds.ImpliedUniqueKeyViolation))
@@ -513,13 +515,9 @@ public sealed class DataQualityToSqlConverter
     private static ReviewJoin? DescribeJoin(IEnumerable<JoinPatternKeyPart> patternKeys,
         ILookup<(string, string), JoinPatternKeyPartInputObjectIdentifierPart> identifierParts)
     {
-        // Like the generated runtime checks, use the modeled base-column equalities.
-        // Comparison parts without two resolved columns (for example, a rank filter)
-        // do not contribute to the base-table check.
-        var keys = patternKeys.Where(key => !string.IsNullOrWhiteSpace(key.FirstJoinInputColumnName) &&
-                                            !string.IsNullOrWhiteSpace(key.SecondJoinInputColumnName))
-            .OrderBy(key => ParseDeployOrdinal(key.Ordinal)).ToArray();
-        if (keys.Length == 0 || keys.Any(key =>
+        var keys = patternKeys.OrderBy(key => ParseDeployOrdinal(key.Ordinal)).ToArray();
+        if (keys.Length == 0 || !int.TryParse(keys[0].JoinPattern.EqualityPredicateCount, out var expected)
+            || keys.Length != expected || keys.Any(key =>
                 !IsSqlIdentifier(key.FirstJoinInputColumnName) || !IsSqlIdentifier(key.SecondJoinInputColumnName)))
             return null;
 
@@ -552,7 +550,6 @@ public sealed class DataQualityToSqlConverter
             ? "Which of the rows kept by the outer join require a match?"
             : $"Should each {join.Left.Table} row have a match in {join.Right.Table}?",
         CandidateKinds.JoinMultiplicityExplosion => $"Can one {join!.Left.Table} row match several rows in {join.Right.Table}?",
-        CandidateKinds.OutputDuplicateRisk => $"Could joining {join!.Left.Table} to {join.Right.Table} repeat an output key?",
         CandidateKinds.ImpliedUniqueKeyViolation => $"Should this join key identify one row in {join!.Left.Table}?",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported runtime check kind."),
     };
@@ -573,7 +570,7 @@ public sealed class DataQualityToSqlConverter
                 """;
 
         var rightProjection = RenderKeyProjection("b", join.Right, join.RightColumns, sameTableName ? "right" : null);
-        if (kind is CandidateKinds.JoinMultiplicityExplosion or CandidateKinds.OutputDuplicateRisk)
+        if (kind == CandidateKinds.JoinMultiplicityExplosion)
             return $"""
                 SELECT DISTINCT TOP (20) {leftProjection}, {rightProjection}, m.Matches AS MatchesPerInputRow
                 FROM {join.Left.SqlName} AS a

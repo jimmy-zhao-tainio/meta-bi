@@ -98,7 +98,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 continue;
             }
 
-            var canonicalSignature = BuildJoinPatternSignature(joinEvidence);
+            var canonicalSignature = BuildJoinPatternSignature(script.Id, joinEvidence);
             if (!joinPatternBySignature.TryGetValue(canonicalSignature, out var aggregate))
             {
                 var joinPatternId = BuildUniqueId(
@@ -112,8 +112,17 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     QualifiedJoinType = joinEvidence.QualifiedJoinType,
                     ContainsEqualityPredicate = joinEvidence.ContainsEqualityPredicate ? "true" : "false",
                     EqualityPredicateCount = joinEvidence.EqualityPredicateCount.ToString(),
+                    UnsupportedReason = joinEvidence.UnsupportedReason,
                 };
                 model.JoinPatternList.Add(joinPattern);
+                if (joinEvidence.UnsupportedReason is null)
+                {
+                    model.PhysicalJoinComparisonList.Add(new PhysicalJoinComparison
+                    {
+                        Id = $"{joinPattern.Id}.PhysicalJoinComparison",
+                        JoinPattern = joinPattern,
+                    });
+                }
                 aggregate = new JoinPatternAggregate(joinPattern);
                 joinPatternBySignature.Add(canonicalSignature, aggregate);
 
@@ -147,6 +156,14 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 CteName = joinEvidence.CteName,
             };
             model.JoinPatternOccurrenceList.Add(occurrence);
+            if (joinEvidence.HasCompleteFilterEvidence)
+            {
+                model.CompleteOccurrenceFilterScopeList.Add(new CompleteOccurrenceFilterScope
+                {
+                    Id = occurrence.Id,
+                    JoinPatternOccurrence = occurrence,
+                });
+            }
 
             AddJoinPatternOccurrenceBaseTables(
                 model,
@@ -159,8 +176,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 model,
                 occurrence,
                 joinEvidence,
-                scan.HasGroupBy,
-                scan.HasDistinct,
                 seenOccurrenceSignalIds,
                 ref occurrenceSignalCounter);
             AddFilterPredicateObservations(
@@ -170,10 +185,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 seenFilterPredicateObservationIds,
                 ref filterPredicateObservationCounter);
 
-            aggregate.RegisterOccurrence(
-                joinEvidence,
-                scan.HasGroupBy,
-                scan.HasDistinct);
+            aggregate.RegisterOccurrence(joinEvidence);
         }
     }
 
@@ -187,7 +199,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         ref int candidateCounter)
     {
         var joinPatternIds = new[] { aggregate.Pattern.Id };
-        if (aggregate.HasExecutableRelationshipKey)
+        if (aggregate.HasPotentialRelationship)
         {
             AddJoinOrphanCandidate(
                 model,
@@ -210,7 +222,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 ref candidateCounter);
         }
 
-        if (aggregate.HasExecutableRelationshipKey && aggregate.OuterJoinOccurrenceCount > 0)
+        if (aggregate.HasPotentialRelationship && aggregate.OuterJoinOccurrenceCount > 0)
         {
             AddOuterJoinNullExpansionCandidate(
                 model,
@@ -223,7 +235,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 ref candidateCounter);
         }
 
-        if (aggregate.HasExecutableRelationshipKey && aggregate.HasOccurrenceWithoutDistinctOrGroupBy)
+        if (aggregate.HasPotentialRelationship && aggregate.HasOccurrenceWithoutDistinctOrGroupBy)
         {
             AddOutputDuplicateRiskCandidate(
                 model,
@@ -251,8 +263,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             model,
             aggregate,
             CandidateKinds.JoinOrphan,
-            "This join can have rows with no match. For example, an order may refer to a customer who is missing. Check which side is expected to have a match.",
-            "Relationship direction is inferred from syntax and may require user correction.",
+            "Find rows in the right input that have no matching left input at this join.",
+            "A required reference in this direction needs confirmation. Later query filters can change the output population.",
             joinPatternIds,
             seenCandidateIds,
             seenCandidateJoinPatternLinkIds,
@@ -286,8 +298,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             model,
             aggregate,
             CandidateKinds.OuterJoinNullExpansion,
-            "An outer join keeps rows even when the other table has no match. A missing salesperson may be fine, while a missing customer may need attention.",
-            "Optional-side semantics depend on business intent and may require user adjustment.",
+            "Find preserved rows for which this outer join supplies NULLs on the other side.",
+            "Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.",
             joinPatternIds,
             seenCandidateIds,
             seenCandidateJoinPatternLinkIds,
@@ -326,8 +338,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             model,
             aggregate,
             CandidateKinds.JoinMultiplicityExplosion,
-            "One row can match several rows on the other side of this join. An order with three lines is fine in a line report, but can triple its total in an order report.",
-            "Expected multiplicity (1:1, 1:N, N:1) is not inferable from syntax alone.",
+            "Find left input rows with more than one matching right input row at this join.",
+            "Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.",
             joinPatternIds,
             seenCandidateIds,
             seenCandidateJoinPatternLinkIds,
@@ -414,14 +426,21 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             seenCandidateIds,
             $"{kind}.{aggregate.Pattern.Id}.{candidateCounter}",
             ref candidateCounter);
+        var nonExecutableReason = kind switch
+        {
+            CandidateKinds.OutputDuplicateRisk => "Output uniqueness requires a modeled output population and key.",
+            CandidateKinds.OuterJoinNullExpansion when aggregate.Pattern.QualifiedJoinType != "LeftOuter" =>
+                "The outer join's preserved-side orientation is unsupported by this check.",
+            _ => aggregate.Pattern.UnsupportedReason,
+        };
         var candidate = new DataQualityCandidate
         {
             Id = candidateId,
             Name = $"{kind}:{aggregate.Pattern.Id}",
-            Status = CandidateStatuses.Discovered,
+            Status = nonExecutableReason is null ? CandidateStatuses.Discovered : CandidateStatuses.NonExecutable,
+            NonExecutableReason = nonExecutableReason,
             Rationale = rationale,
             Assumptions = assumptions,
-            SqlTemplate = BuildSqlTemplate(kind, aggregate.Pattern),
         };
         model.DataQualityCandidateList.Add(candidate);
         candidateByFingerprint[fingerprint] = candidate.Id;
@@ -442,26 +461,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         ISet<string> seenKeyPartIds,
         ref int keyPartCounter)
     {
-        var dedupe = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < equalityPredicates.Count; i++)
         {
             var predicate = equalityPredicates[i];
             if (string.IsNullOrWhiteSpace(predicate.BooleanComparisonExpressionId)
                 || string.IsNullOrWhiteSpace(predicate.FirstExpressionId)
                 || string.IsNullOrWhiteSpace(predicate.SecondExpressionId))
-            {
-                continue;
-            }
-
-            var dedupeKey = string.Join(
-                "|",
-                predicate.BooleanComparisonExpressionId,
-                NormalizeFingerprintPart(predicate.FirstExpressionDisplay),
-                NormalizeFingerprintPart(predicate.SecondExpressionDisplay),
-                NormalizeFingerprintPart(predicate.FirstExpressionId),
-                NormalizeFingerprintPart(predicate.SecondExpressionId),
-                (i + 1).ToString());
-            if (!dedupe.Add(dedupeKey))
             {
                 continue;
             }
@@ -480,10 +485,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 SecondExpressionId = predicate.SecondExpressionId,
                 FirstExpressionDisplay = predicate.FirstExpressionDisplay,
                 SecondExpressionDisplay = predicate.SecondExpressionDisplay,
-                FirstJoinInputColumnName = predicate.FirstJoinInputColumnName,
-                SecondJoinInputColumnName = predicate.SecondJoinInputColumnName,
-                FirstJoinInputObjectName = predicate.FirstJoinInputObjectName,
-                SecondJoinInputObjectName = predicate.SecondJoinInputObjectName,
+                FirstJoinInputColumnName = joinPattern.UnsupportedReason is null ? predicate.FirstJoinInputColumnName : null,
+                SecondJoinInputColumnName = joinPattern.UnsupportedReason is null ? predicate.SecondJoinInputColumnName : null,
+                FirstJoinInputObjectName = joinPattern.UnsupportedReason is null ? predicate.FirstJoinInputObjectName : null,
+                SecondJoinInputObjectName = joinPattern.UnsupportedReason is null ? predicate.SecondJoinInputObjectName : null,
             };
             model.JoinPatternKeyPartList.Add(keyPart);
             AddJoinInputObjectIdentifierParts(
@@ -567,12 +572,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         MetaDataQualityModel model,
         JoinPatternOccurrence occurrence,
         JoinLocationEvidence joinEvidence,
-        bool hasGroupBy,
-        bool hasDistinct,
         ISet<string> seenOccurrenceSignalIds,
         ref int occurrenceSignalCounter)
     {
-        var riskSignals = ResolveUnsuppressedRiskSignals(joinEvidence, hasGroupBy, hasDistinct);
+        var riskSignals = ResolveUnsuppressedRiskSignals(joinEvidence);
         if (!riskSignals.HasAny)
         {
             return;
@@ -635,7 +638,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             return;
         }
 
-        var dedupe = new HashSet<string>(StringComparer.Ordinal);
+        var dedupe = new HashSet<(string BaseObjectName, string PredicateSignature)>();
         foreach (var predicate in filterPredicates
                      .Where(static row => !string.IsNullOrWhiteSpace(row.BaseObjectName)
                                           && !string.IsNullOrWhiteSpace(row.PredicateSignature)
@@ -643,15 +646,14 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                      .OrderBy(static row => row.BaseObjectName, StringComparer.OrdinalIgnoreCase)
                      .ThenBy(static row => row.PredicateSignature, StringComparer.Ordinal))
         {
-            var dedupeKey = $"{predicate.BaseObjectName}|{predicate.PredicateSignature}";
-            if (!dedupe.Add(dedupeKey))
+            if (!dedupe.Add((predicate.BaseObjectName, predicate.PredicateSignature)))
             {
                 continue;
             }
 
             var rowId = BuildUniqueId(
                 seenFilterPredicateObservationIds,
-                $"{occurrence.Id}.Filter.{CorpusInferenceNormalization.NormalizeSignaturePart(predicate.BaseObjectName)}.{CorpusInferenceNormalization.NormalizeSignaturePart(predicate.PredicateSignature)}",
+                $"{occurrence.Id}.Filter",
                 ref filterPredicateObservationCounter);
             model.FilterPredicateObservationList.Add(new FilterPredicateObservation
             {
@@ -664,18 +666,15 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         }
     }
 
-    private static OccurrenceRiskSignals ResolveUnsuppressedRiskSignals(
-        JoinLocationEvidence evidence,
-        bool hasGroupBy,
-        bool hasDistinct)
+    private static OccurrenceRiskSignals ResolveUnsuppressedRiskSignals(JoinLocationEvidence evidence)
     {
         var unsuppressedJoinMultiplicity =
-            evidence.ContainsEqualityPredicate
-            && !evidence.ProjectsRightDetailColumn;
+            evidence.HasPotentialRelationship
+            && (evidence.UnsupportedReason is not null || !evidence.ProjectsRightDetailColumn);
         var unsuppressedOutputDuplicate =
             unsuppressedJoinMultiplicity
-            && !hasGroupBy
-            && !hasDistinct;
+            && !evidence.HasGroupBy
+            && !evidence.HasDistinct;
 
         return new OccurrenceRiskSignals(
             unsuppressedJoinMultiplicity,
@@ -734,87 +733,27 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         return $"{kind}|{anchors}";
     }
 
-    private static string BuildSqlTemplate(string kind, JoinPattern pattern)
+    private static string BuildJoinPatternSignature(string scriptId, JoinLocationEvidence evidence)
     {
-        return $$"""
-/*
-CandidateType: {{kind}}
-JoinPatternId: {{pattern.Id}}
-JoinPatternSignature: {{pattern.CanonicalSignature}}
-*/
-SELECT
-    CAST(NULL AS bigint) AS SuspectRowCount
-WHERE 1 = 0;
-""";
-    }
-
-    private static string BuildJoinPatternSignature(JoinLocationEvidence evidence)
-    {
-        var joinType = NormalizeFingerprintPart(evidence.QualifiedJoinType);
-        var leftTables = BuildJoinSideTableSignature(evidence.BaseTables, evidence.FirstTableReferenceId);
-        var rightTables = BuildJoinSideTableSignature(evidence.BaseTables, evidence.SecondTableReferenceId);
-        var keyPartSignature = BuildKeyPartSignature(evidence.EqualityPredicates);
-        var equalityPart = evidence.EqualityPredicateCount.ToString();
-        var hasEqualityPart = evidence.ContainsEqualityPredicate ? "1" : "0";
-        return $"type={joinType};left={leftTables};right={rightTables};eq={equalityPart};hasEq={hasEqualityPart};keys={keyPartSignature}";
-    }
-
-    private static string BuildJoinSideTableSignature(
-        IReadOnlyList<BaseTableEvidence> baseTables,
-        string joinInputTableReferenceId)
-    {
-        var tables = baseTables
-            .Where(row => string.Equals(row.JoinInputTableReferenceId, joinInputTableReferenceId, StringComparison.Ordinal))
-            .Select(row => NormalizeFingerprintPart(row.BaseObjectName))
-            .Where(static value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(static value => value, StringComparer.Ordinal)
-            .ToArray();
-        return tables.Length == 0
-            ? "(none)"
-            : string.Join(",", tables);
-    }
-
-    private static string BuildKeyPartSignature(IReadOnlyList<EqualityPredicateEvidence> predicates)
-    {
-        var parts = predicates
-            .Select(static row =>
-            {
-                var left = string.IsNullOrWhiteSpace(row.FirstExpressionDisplay)
-                    ? row.FirstExpressionId
-                    : row.FirstExpressionDisplay;
-                var right = string.IsNullOrWhiteSpace(row.SecondExpressionDisplay)
-                    ? row.SecondExpressionId
-                    : row.SecondExpressionDisplay;
-                return BuildCanonicalEqualityPart(left, right);
-            })
-            .Where(static value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(static value => value, StringComparer.Ordinal)
-            .ToArray();
-        return parts.Length == 0
-            ? "(none)"
-            : string.Join("&", parts);
-    }
-
-    private static string BuildCanonicalEqualityPart(string first, string second)
-    {
-        var left = NormalizeFingerprintPart(first);
-        var right = NormalizeFingerprintPart(second);
-        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+        if (evidence.UnsupportedReason is not null)
         {
-            return string.Empty;
+            return $"occurrence:{SignaturePart(scriptId)}{SignaturePart(evidence.QualifiedJoinId)}";
         }
 
-        return string.Compare(left, right, StringComparison.Ordinal) <= 0
-            ? $"{left}={right}"
-            : $"{right}={left}";
+        var firstKey = evidence.EqualityPredicates[0];
+        var keyParts = evidence.EqualityPredicates
+            .Select(predicate => SignaturePart(predicate.FirstJoinInputColumnName) + SignaturePart(predicate.SecondJoinInputColumnName))
+            .Order(StringComparer.Ordinal);
+        return "physical:" + SignaturePart(evidence.QualifiedJoinType)
+            + SignaturePart(firstKey.FirstJoinInputObjectName)
+            + SignaturePart(firstKey.SecondJoinInputObjectName)
+            + SignaturePart(string.Concat(firstKey.FirstJoinInputObjectIdentifierParts.Select(SignaturePart)))
+            + SignaturePart(string.Concat(firstKey.SecondJoinInputObjectIdentifierParts.Select(SignaturePart)))
+            + string.Concat(keyParts);
     }
 
-    private static string NormalizeFingerprintPart(string value) =>
-        string.IsNullOrWhiteSpace(value)
-            ? string.Empty
-            : value.Trim().ToLowerInvariant();
+    private static string SignaturePart(string value) =>
+        value.Length.ToString(CultureInfo.InvariantCulture) + ":" + value;
 
     private static string BuildUniqueId(
         ISet<string> seenIds,
@@ -876,12 +815,9 @@ WHERE 1 = 0;
 
         public bool HasOccurrenceWithoutRightDetailProjection { get; private set; }
 
-        public bool HasExecutableRelationshipKey { get; private set; }
+        public bool HasPotentialRelationship { get; private set; }
 
-        public void RegisterOccurrence(
-            JoinLocationEvidence evidence,
-            bool hasGroupBy,
-            bool hasDistinct)
+        public void RegisterOccurrence(JoinLocationEvidence evidence)
         {
             QualifiedJoinOccurrenceCount++;
             if (IsOuterJoin(evidence.QualifiedJoinType))
@@ -894,26 +830,19 @@ WHERE 1 = 0;
                 MaxEqualityPredicateCount = evidence.EqualityPredicateCount;
             }
 
-            if (evidence.EqualityPredicates.Any(static predicate =>
-                    !string.IsNullOrWhiteSpace(predicate.FirstJoinInputObjectName)
-                    && !string.IsNullOrWhiteSpace(predicate.FirstJoinInputColumnName)
-                    && !string.IsNullOrWhiteSpace(predicate.SecondJoinInputObjectName)
-                    && !string.IsNullOrWhiteSpace(predicate.SecondJoinInputColumnName)))
-            {
-                HasExecutableRelationshipKey = true;
-            }
+            HasPotentialRelationship |= evidence.HasPotentialRelationship;
 
-            if (hasGroupBy)
+            if (evidence.HasGroupBy)
             {
                 AnyOccurrenceHasGroupBy = true;
             }
 
-            if (hasDistinct)
+            if (evidence.HasDistinct)
             {
                 AnyOccurrenceHasDistinct = true;
             }
 
-            var riskSignals = ResolveUnsuppressedRiskSignals(evidence, hasGroupBy, hasDistinct);
+            var riskSignals = ResolveUnsuppressedRiskSignals(evidence);
             if (riskSignals.JoinMultiplicityExplosion)
             {
                 HasOccurrenceWithoutRightDetailProjection = true;

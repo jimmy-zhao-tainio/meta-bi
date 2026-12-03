@@ -14,45 +14,34 @@ public sealed class MetaDataQualityPromotionService
         ArgumentNullException.ThrowIfNull(candidateIds);
         ArgumentNullException.ThrowIfNull(candidateKinds);
 
+        var byId = model.DataQualityCandidateList.ToDictionary(candidate => candidate.Id, StringComparer.Ordinal);
+        var selected = promoteAll
+            ? model.DataQualityCandidateList.ToArray()
+            : candidateIds.Concat(ResolveCandidateIdsByKind(model, candidateKinds))
+                .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal)
+                .Select(id => byId.TryGetValue(id, out var candidate)
+                    ? candidate : throw new MetaDataQualityCandidateNotFoundException(id)).ToArray();
+        foreach (var candidate in selected.Where(candidate => candidateIds.Contains(candidate.Id, StringComparer.Ordinal)))
+        {
+            if (CandidateStatuses.IsNonExecutable(candidate))
+                throw new InvalidOperationException($"Candidate '{candidate.Id}' is non-executable. {candidate.NonExecutableReason}");
+        }
+
         var promotedCount = 0;
-        if (promoteAll)
+        var nonExecutableCount = 0;
+        foreach (var candidate in selected)
         {
-            foreach (var candidate in model.DataQualityCandidateList)
+            if (CandidateStatuses.IsNonExecutable(candidate))
+                nonExecutableCount++;
+            else if (CandidateStatuses.IsPending(candidate))
             {
-                if (!string.Equals(candidate.Status, CandidateStatuses.Promoted, StringComparison.OrdinalIgnoreCase))
-                {
-                    candidate.Status = CandidateStatuses.Promoted;
-                    promotedCount++;
-                }
-            }
-        }
-        else
-        {
-            var selectedCandidateIds = candidateIds
-                .Concat(ResolveCandidateIdsByKind(model, candidateKinds))
-                .Where(static item => !string.IsNullOrWhiteSpace(item))
-                .Distinct(StringComparer.Ordinal)
-                .ToArray();
-            var byId = model.DataQualityCandidateList
-                .ToDictionary(item => item.Id, StringComparer.Ordinal);
-            foreach (var candidateId in selectedCandidateIds)
-            {
-                if (!byId.TryGetValue(candidateId, out var candidate) || candidate is null)
-                {
-                    throw new MetaDataQualityCandidateNotFoundException(candidateId);
-                }
-
-                if (!string.Equals(candidate.Status, CandidateStatuses.Promoted, StringComparison.OrdinalIgnoreCase))
-                {
-                    candidate.Status = CandidateStatuses.Promoted;
-                    promotedCount++;
-                }
+                candidate.Status = CandidateStatuses.Promoted;
+                promotedCount++;
             }
         }
 
-        var totalPromoted = model.DataQualityCandidateList.Count(item =>
-            string.Equals(item.Status, CandidateStatuses.Promoted, StringComparison.OrdinalIgnoreCase));
-        return new MetaDataQualityPromotionResult(promotedCount, totalPromoted);
+        var totalPromoted = model.DataQualityCandidateList.Count(CandidateStatuses.IsPromoted);
+        return new MetaDataQualityPromotionResult(promotedCount, totalPromoted, nonExecutableCount);
     }
 
     private static IEnumerable<string> ResolveCandidateIdsByKind(
@@ -85,7 +74,8 @@ public sealed class MetaDataQualityPromotionService
 
 public sealed record MetaDataQualityPromotionResult(
     int PromotedThisRunCount,
-    int TotalPromotedCount);
+    int TotalPromotedCount,
+    int NonExecutableCount);
 
 public sealed class MetaDataQualityCandidateNotFoundException : InvalidOperationException
 {

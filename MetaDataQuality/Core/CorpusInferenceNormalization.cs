@@ -25,26 +25,10 @@ internal static class CorpusInferenceNormalization
         return true;
     }
 
-    public static bool TryParseColumnExpression(string expression, out string columnName)
-    {
-        columnName = string.Empty;
-        if (!TransformScriptSqlIdentifier.TryParseParts(expression, out var parts)
-            || parts.Count == 0)
-        {
-            return false;
-        }
-
-        columnName = parts[^1];
-        return !string.IsNullOrWhiteSpace(columnName);
-    }
-
-    public static int CompareCanonical(string first, string second)
-    {
-        return StringComparer.OrdinalIgnoreCase.Compare(first, second);
-    }
-
-    public static string NormalizeSignaturePart(string value) =>
-        value.Trim().ToLowerInvariant();
+    public static string FormatIdentifierPart(string value) =>
+        value.Trim().Length == value.Length
+            ? TransformScriptSqlIdentifier.FormatParts([value])
+            : "[" + value.Replace("]", "]]", StringComparison.Ordinal) + "]";
 
     public static string FormatRatio(double value) =>
         value.ToString("0.####", CultureInfo.InvariantCulture);

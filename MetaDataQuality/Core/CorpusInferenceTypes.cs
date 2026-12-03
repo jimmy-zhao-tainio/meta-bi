@@ -85,7 +85,7 @@ internal sealed record OccurrenceObservation(
     string CanonicalPatternSignature,
     string DirectionalSignature,
     IReadOnlySet<string> CanonicalKeyParts,
-    IReadOnlyList<string> DirectionalPairs);
+    IReadOnlyList<(string Left, string Right)> DirectionalPairs);
 
 internal sealed record MaterializedRelationship(
     CorpusRelationship Row,

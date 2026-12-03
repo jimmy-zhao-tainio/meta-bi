@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using MetaConvert.DataQualityToSql;
 using MetaDataQuality;
 using MetaDataQuality.Core;
@@ -7,6 +8,46 @@ namespace MetaDataQuality.Tests;
 
 public sealed class CorpusInferenceTests
 {
+    [Fact]
+    public void DelimitedColumnWithLeadingSpaceIsADistinctPhysicalEndpoint()
+    {
+        var model = MetaDataQualityModel.CreateEmpty();
+        foreach (var column in new[] { "Code", " Code" })
+        {
+            var id = column == "Code" ? "Simple" : "Delimited";
+            AddJoinPattern(model, id, [("p." + column, "c.ParentCode")]);
+            AddOccurrence(model, "Occurrence." + id, id, "Transform." + id, "dbo.Parent", "dbo.Child");
+        }
+
+        new MetaDataQualityCorpusInferenceService().Apply(model);
+        Assert.Equal(2, model.CorpusRelationshipPatternList.Count);
+        Assert.Equal(2, model.CorpusColumnEquivalenceList.Count);
+    }
+
+    [Fact]
+    public void ReapplyingCorpusInferenceRetiresFindingsWhosePhysicalEvidenceWasWithdrawn()
+    {
+        var model = MetaDataQualityModel.CreateEmpty();
+        AddJoinPattern(model, "ParentChild", [("p.Id", "c.ParentId")]);
+        for (var index = 0; index < 8; index++)
+            AddOccurrence(model, $"Occurrence.{index}", "ParentChild", $"Transform.{index}", "dbo.Parent", "dbo.Child");
+
+        var service = new MetaDataQualityCorpusInferenceService();
+        service.Apply(model);
+        var previousIds = model.DataQualityCandidateList.Select(row => row.Id).ToArray();
+        Assert.NotEmpty(previousIds);
+        service.Apply(model);
+        Assert.Equal(previousIds, model.DataQualityCandidateList.Select(row => row.Id));
+        new MetaDataQualityPromotionService().Promote(model, [], true, []);
+
+        model.PhysicalJoinComparisonList.Clear();
+        service.Apply(model);
+        Assert.Empty(model.CorpusRelationshipList);
+        Assert.Empty(model.DataQualityCandidateEvidenceList);
+        Assert.Empty(model.DataQualityCandidateList);
+        Assert.Single(model.JoinPatternList);
+    }
+
     [Fact]
     public void CorpusInference_CanonicalUndirectedSides_AreDeterministic_AndDirectionalEvidenceIsPreserved()
     {
@@ -96,6 +137,97 @@ public sealed class CorpusInferenceTests
 
         Assert.Single(model.CorpusRelationshipList);
         Assert.Single(model.CorpusRelationshipPatternList);
+    }
+
+    [Theory]
+    [InlineData("dbo.Employee", true, "The two inputs name the same physical object. Corpus evidence does not establish their lookup and referencing roles.")]
+    [InlineData("dbo.employee", true, "The two physical object names compare equal when case and surrounding whitespace are ignored. SQL materialization cannot distinguish their corpus roles.")]
+    [InlineData("OtherDatabase.dbo.Employee", false, "The corpus does not support one lookup orientation over the other.")]
+    public void CorpusInference_RetainsJoinRolesThatCannotBeResolvedAsNonExecutable(string secondObject, bool retainsUniqueFinding, string reason)
+    {
+        const string firstObject = "dbo.Employee";
+        var model = MetaDataQualityModel.CreateEmpty();
+        AddJoinPattern(model, "Forward", [("child.ManagerId", "manager.Id")]);
+        AddJoinPattern(model, "Reverse", [("manager.Id", "child.ManagerId")]);
+        for (var index = 0; index < 8; index++)
+        {
+            var forward = index % 2 == 0;
+            AddOccurrence(model, $"Occurrence.{index}", forward ? "Forward" : "Reverse", $"Transform.{index}",
+                forward ? firstObject : secondObject, forward ? secondObject : firstObject);
+        }
+
+        new MetaDataQualityCorpusInferenceService().Apply(model);
+
+        Assert.Single(model.CorpusRelationshipPatternList);
+        Assert.Equal(2, model.PhysicalJoinComparisonList.Count);
+        var foreignKey = Assert.Single(model.ImpliedForeignKeyMissingReferenceList).DataQualityCandidate;
+        Assert.Equal(retainsUniqueFinding ? 1 : 0, model.ImpliedUniqueKeyViolationList.Count);
+        foreach (var candidate in model.ImpliedUniqueKeyViolationList.Select(row => row.DataQualityCandidate).Append(foreignKey))
+        {
+            Assert.Equal(CandidateStatuses.NonExecutable, candidate.Status);
+            Assert.Equal(reason, candidate.NonExecutableReason);
+            Assert.Null(candidate.SqlTemplate);
+        }
+
+        if (retainsUniqueFinding)
+        {
+            var unique = Assert.Single(model.ImpliedUniqueKeyViolationList).DataQualityCandidate;
+            var uniqueEvidence = Assert.Single(model.DataQualityCandidateEvidenceList, row => row.DataQualityCandidate == unique);
+            Assert.Equal(reason, uniqueEvidence.Explanation);
+        }
+
+        var result = new MetaDataQualityPromotionService().Promote(model, [], true, []);
+        Assert.Equal(retainsUniqueFinding ? 2 : 1, result.NonExecutableCount);
+        Assert.Equal(0, result.TotalPromotedCount);
+    }
+
+    [Fact]
+    public void CorpusInference_DistinguishesSameTableNamesAcrossDatabasesAndCaseDistinctRelationships()
+    {
+        var model = MetaDataQualityModel.CreateEmpty();
+        foreach (var (id, lookupDatabase) in new[] { ("One", "Lookup"), ("Two", "lookup") })
+        {
+            AddJoinPattern(model, id, [("lookup.Id", "dependent.LookupId")]);
+            for (var index = 0; index < 8; index++)
+                AddOccurrence(model, $"Occurrence.{id}.{index}", id, $"Transform.{id}.{index}",
+                    lookupDatabase + ".dbo.Employee", "Dependent.dbo.Employee");
+        }
+
+        new MetaDataQualityCorpusInferenceService().Apply(model);
+
+        Assert.Equal(2, model.CorpusRelationshipList.Count);
+        Assert.Equal(2, model.ImpliedForeignKeyMissingReferenceList.Count);
+        Assert.Equal(2, model.ImpliedUniqueKeyViolationList.Count);
+        var result = new MetaDataQualityPromotionService().Promote(model, [], true, []);
+        Assert.Equal(0, result.NonExecutableCount);
+        Assert.Equal(4, result.TotalPromotedCount);
+
+        var root = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var workspace = Path.Combine(root, "quality");
+            var output = Path.Combine(root, "quality.sql");
+            Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(model, workspace, MetaDataQualityModels.LoadContract(),
+                new MetaDataQualityWorkspaceBinding());
+            Assert.Equal(4, new DataQualityToSqlConverter().Convert(workspace, output).CandidateViewCount);
+            var batches = Regex.Split(File.ReadAllText(output), @"(?m)^GO\s*$");
+            foreach (var (candidate, relationship) in model.ImpliedForeignKeyMissingReferenceList
+                .Select(row => (row.DataQualityCandidate, row.DominantPattern.CorpusRelationship))
+                .Concat(model.ImpliedUniqueKeyViolationList.Select(row => (row.DataQualityCandidate, row.DominantPattern.CorpusRelationship))))
+            {
+                var detailView = Assert.Single(batches, batch => batch.Contains(
+                    $"CREATE OR ALTER VIEW [dq].[v_{candidate.Id}]", StringComparison.Ordinal));
+                var lookup = relationship.CanonicalSideAObjectName == "Dependent.dbo.Employee"
+                    ? relationship.CanonicalSideBObjectName : relationship.CanonicalSideAObjectName;
+                var alternate = lookup == "Lookup.dbo.Employee" ? "lookup" : "Lookup";
+                Assert.Contains($"[{lookup.Split('.')[0]}].[dbo].[Employee]", detailView, StringComparison.Ordinal);
+                Assert.DoesNotContain($"[{alternate}].[dbo].[Employee]", detailView, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]
@@ -1426,6 +1558,7 @@ public sealed class CorpusInferenceTests
             EqualityPredicateCount = keyPairs.Length.ToString(CultureInfo.InvariantCulture),
         };
         model.JoinPatternList.Add(pattern);
+        model.PhysicalJoinComparisonList.Add(new PhysicalJoinComparison { Id = pattern.Id, JoinPattern = pattern });
 
         for (var i = 0; i < keyPairs.Length; i++)
         {
@@ -1473,6 +1606,7 @@ public sealed class CorpusInferenceTests
             CteName = string.Empty,
         };
         model.JoinPatternOccurrenceList.Add(occurrence);
+        model.CompleteOccurrenceFilterScopeList.Add(new CompleteOccurrenceFilterScope { Id = occurrence.Id, JoinPatternOccurrence = occurrence });
 
         foreach (var keyPart in model.JoinPatternKeyPartList.Where(
                      row => string.Equals(row.JoinPattern.Id, patternId, StringComparison.Ordinal)))

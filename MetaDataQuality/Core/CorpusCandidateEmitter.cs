@@ -19,6 +19,7 @@ internal static class CorpusCandidateEmitter
         var outputDuplicateSignalOccurrenceIds = BuildSignalOccurrenceIds(
             model,
             CandidateKinds.OutputDuplicateRisk);
+        var completeFilterScopes = model.CompleteOccurrenceFilterScopeList.Select(row => row.JoinPatternOccurrence.Id).ToHashSet(StringComparer.Ordinal);
         var filterPredicatesByOccurrenceId = BuildFilterPredicatesByOccurrenceId(model);
 
         foreach (var relationship in materializedRelationships)
@@ -107,15 +108,19 @@ internal static class CorpusCandidateEmitter
                             countersByPrefix);
                     }
 
-                    AddMissingCommonFilterCandidates(
-                        model,
-                        relationship.Row,
-                        dominant,
-                        outlier,
-                        filterPredicatesByOccurrenceId,
-                        effectiveOptions,
-                        usedIds,
-                        countersByPrefix);
+                    if (dominant.Aggregate.OccurrenceIds.IsSubsetOf(completeFilterScopes)
+                        && outlier.Aggregate.OccurrenceIds.IsSubsetOf(completeFilterScopes))
+                    {
+                        AddMissingCommonFilterCandidates(
+                            model,
+                            relationship.Row,
+                            dominant,
+                            outlier,
+                            filterPredicatesByOccurrenceId,
+                            effectiveOptions,
+                            usedIds,
+                            countersByPrefix);
+                    }
                 }
 
                 var canInferImpliedRelationship =
@@ -125,23 +130,30 @@ internal static class CorpusCandidateEmitter
                     && dominantOccurrenceCount >= effectiveOptions.MinDominantPatternOccurrenceCount;
                 if (canInferImpliedRelationship)
                 {
+                    var endpointIssue = ResolveImpliedDirectionIssue(relationship.Row);
+                    var directionCounts = endpointIssue is null
+                        ? CountDirectionalEvidence(dominant.Aggregate.Observations)
+                        : default;
+                    var directionIssue = endpointIssue ?? (directionCounts.SideAToSideBCount == directionCounts.SideBToSideACount
+                        ? "The corpus does not support one lookup orientation over the other."
+                        : null);
                     AddImpliedForeignKeyCandidate(
                         model,
                         relationship.Row,
                         dominant,
                         dominantRatio,
+                        directionIssue,
                         effectiveOptions,
                         usedIds,
                         countersByPrefix);
 
-                    var directionCounts = CountDirectionalEvidence(dominant.Aggregate.Observations);
                     var lookupConsistencyRatio = directionCounts.TotalCount == 0
                         ? 0d
                         : Math.Max(directionCounts.SideAToSideBCount, directionCounts.SideBToSideACount) / (double)directionCounts.TotalCount;
                     var canInferUniqueKey =
                         dominantOccurrenceCount >= effectiveOptions.MinLookupSideOccurrenceCount
                         && dominant.Aggregate.TransformScriptIds.Count >= effectiveOptions.MinLookupSideTransformCount
-                        && lookupConsistencyRatio >= effectiveOptions.MinLookupSideConsistencyRatio
+                        && (endpointIssue is not null || lookupConsistencyRatio >= effectiveOptions.MinLookupSideConsistencyRatio)
                         && dominantOccurrenceCount >= effectiveOptions.MinKeyPartOccurrenceCount;
                     if (canInferUniqueKey)
                     {
@@ -151,6 +163,7 @@ internal static class CorpusCandidateEmitter
                             dominant,
                             dominantRatio,
                             1d - lookupConsistencyRatio,
+                            directionIssue,
                             effectiveOptions,
                             usedIds,
                             countersByPrefix);
@@ -195,21 +208,33 @@ internal static class CorpusCandidateEmitter
             countersByPrefix);
     }
 
+    private static string? ResolveImpliedDirectionIssue(CorpusRelationship relationship)
+    {
+        var first = relationship.CanonicalSideAObjectName;
+        var second = relationship.CanonicalSideBObjectName;
+        if (string.Equals(first, second, StringComparison.Ordinal))
+            return "The two inputs name the same physical object. Corpus evidence does not establish their lookup and referencing roles.";
+
+        return string.Equals(first.Trim(), second.Trim(), StringComparison.OrdinalIgnoreCase)
+            ? "The two physical object names compare equal when case and surrounding whitespace are ignored. SQL materialization cannot distinguish their corpus roles."
+            : null;
+    }
+
     private static DirectionCounts CountDirectionalEvidence(IReadOnlyList<OccurrenceObservation> observations)
     {
         var sideAToSideBCount = 0;
         var sideBToSideACount = 0;
         foreach (var observation in observations)
         {
-            if (observation.LeftObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.OrdinalIgnoreCase)
-                && observation.RightObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.OrdinalIgnoreCase))
+            if (observation.LeftObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.Ordinal)
+                && observation.RightObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal))
             {
                 sideAToSideBCount++;
                 continue;
             }
 
-            if (observation.LeftObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.OrdinalIgnoreCase)
-                && observation.RightObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.OrdinalIgnoreCase))
+            if (observation.LeftObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal)
+                && observation.RightObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.Ordinal))
             {
                 sideBToSideACount++;
             }
@@ -535,19 +560,19 @@ internal static class CorpusCandidateEmitter
 
         if (string.Equals(qualifiedJoinType, "LeftOuter", StringComparison.OrdinalIgnoreCase))
         {
-            if (observation.CanonicalSideAObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.OrdinalIgnoreCase))
+            if (observation.CanonicalSideAObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal))
             {
                 return JoinOptionality.Other;
             }
 
-            if (observation.LeftObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.OrdinalIgnoreCase)
-                && observation.RightObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.OrdinalIgnoreCase))
+            if (observation.LeftObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.Ordinal)
+                && observation.RightObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal))
             {
                 return JoinOptionality.LeftOuterSideBOptional;
             }
 
-            if (observation.LeftObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.OrdinalIgnoreCase)
-                && observation.RightObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.OrdinalIgnoreCase))
+            if (observation.LeftObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal)
+                && observation.RightObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.Ordinal))
             {
                 return JoinOptionality.LeftOuterSideAOptional;
             }
@@ -1088,7 +1113,7 @@ internal static class CorpusCandidateEmitter
             var candidate = AddCandidate(
                 model,
                 CandidateKinds.MissingCommonFilter,
-                $"MissingCommonFilter:{relationship.Id}:{outlier.Row.Id}:{CorpusInferenceNormalization.NormalizeSignaturePart(bucket.BaseObjectName)}",
+                $"MissingCommonFilter:{relationship.Id}:{outlier.Row.Id}:{bucket.BaseObjectName}",
                 "A dominant relationship pattern consistently uses a filter predicate that an outlier pattern omits.",
                 "Common filters can be intentionally omitted for historical/full extracts and should be validated by domain owners.",
                 usedIds,
@@ -1171,7 +1196,7 @@ internal static class CorpusCandidateEmitter
             }
 
             if (predicates.Any(row =>
-                    string.Equals(row.BaseObjectName, baseObjectName, StringComparison.OrdinalIgnoreCase)
+                    string.Equals(row.BaseObjectName, baseObjectName, StringComparison.Ordinal)
                     && string.Equals(row.PredicateSignature, predicateSignature, StringComparison.Ordinal)))
             {
                 count++;
@@ -1186,6 +1211,7 @@ internal static class CorpusCandidateEmitter
         CorpusRelationship relationship,
         MaterializedPattern dominant,
         double consensusRatio,
+        string? directionIssue,
         CorpusInferenceOptions options,
         ISet<string> usedIds,
         IDictionary<string, int> countersByPrefix)
@@ -1194,10 +1220,13 @@ internal static class CorpusCandidateEmitter
             model,
             CandidateKinds.ImpliedForeignKeyMissingReference,
             $"ImpliedForeignKeyMissingReference:{relationship.Id}:{dominant.Row.Id}",
-            "High-consensus join behavior implies a relationship contract suitable for missing-reference checks.",
-            "Implied FK direction is inferred from dominant directional occurrences and should be validated by domain owners.",
+            directionIssue is null
+                ? "High-consensus joins suggest a missing-reference check."
+                : "High-consensus joins suggest reviewing the relationship's referencing role.",
+            directionIssue is null ? "Implied FK direction is inferred from dominant directional occurrences and should be validated by domain owners." : null,
             usedIds,
-            countersByPrefix);
+            countersByPrefix,
+            directionIssue);
 
         model.ImpliedForeignKeyMissingReferenceList.Add(new ImpliedForeignKeyMissingReference
         {
@@ -1230,6 +1259,7 @@ internal static class CorpusCandidateEmitter
         MaterializedPattern dominant,
         double consensusRatio,
         double outlierRatio,
+        string? directionIssue,
         CorpusInferenceOptions options,
         ISet<string> usedIds,
         IDictionary<string, int> countersByPrefix)
@@ -1238,10 +1268,13 @@ internal static class CorpusCandidateEmitter
             model,
             CandidateKinds.ImpliedUniqueKeyViolation,
             $"ImpliedUniqueKeyViolation:{relationship.Id}:{dominant.Row.Id}",
-            "High-consensus join behavior implies a unique-key expectation on the lookup side.",
-            "Unique-side inference is based on dominant directional usage and should be validated against business constraints.",
+            directionIssue is null
+                ? "High-consensus join behavior suggests a unique-key expectation on the lookup side."
+                : "High-consensus joins suggest reviewing the relationship's lookup role.",
+            directionIssue is null ? "Unique-side inference is based on dominant directional usage and should be validated against business constraints." : null,
             usedIds,
-            countersByPrefix);
+            countersByPrefix,
+            directionIssue);
 
         model.ImpliedUniqueKeyViolationList.Add(new ImpliedUniqueKeyViolation
         {
@@ -1259,8 +1292,10 @@ internal static class CorpusCandidateEmitter
             dominant.Aggregate.OccurrenceIds.Count,
             dominant.Aggregate.TransformScriptIds.Count,
             consensusRatio,
-            outlierRatio,
-            $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' reached consensus ratio {CorpusInferenceNormalization.FormatRatio(consensusRatio)} with directional outlier ratio {CorpusInferenceNormalization.FormatRatio(outlierRatio)}.",
+            directionIssue is null ? outlierRatio : 1d - consensusRatio,
+            directionIssue is null
+                ? $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' reached consensus ratio {CorpusInferenceNormalization.FormatRatio(consensusRatio)} with directional outlier ratio {CorpusInferenceNormalization.FormatRatio(outlierRatio)}."
+                : directionIssue,
             ResolveDistinctSourceObjectCount(relationship),
             1,
             options,
@@ -1273,19 +1308,20 @@ internal static class CorpusCandidateEmitter
         string kind,
         string name,
         string rationale,
-        string assumptions,
+        string? assumptions,
         ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
+        IDictionary<string, int> countersByPrefix,
+        string? nonExecutableReason = null)
     {
         var id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, $"DataQualityCandidate.{kind}");
         var candidate = new DataQualityCandidate
         {
             Id = id,
             Name = name,
-            Status = CandidateStatuses.Discovered,
+            Status = nonExecutableReason is null ? CandidateStatuses.Discovered : CandidateStatuses.NonExecutable,
+            NonExecutableReason = nonExecutableReason,
             Rationale = rationale,
             Assumptions = assumptions,
-            SqlTemplate = string.Empty,
         };
         model.DataQualityCandidateList.Add(candidate);
         return candidate;
@@ -1424,7 +1460,7 @@ internal static class CorpusCandidateEmitter
         if (string.Equals(
                 relationship.CanonicalSideAObjectName,
                 relationship.CanonicalSideBObjectName,
-                StringComparison.OrdinalIgnoreCase))
+                StringComparison.Ordinal))
         {
             return 1;
         }

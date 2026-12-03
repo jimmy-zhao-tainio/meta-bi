@@ -1,9 +1,22 @@
 # DQ alignment investigation
 
-The demo's recorded result is **167 promoted checks, 45 with findings**. Those
-findings are wanted review evidence and remain visible. They describe situations
-to inspect, not 45 established transformation defects. The individual findings
-and independent comparisons below explain this sample result.
+## Current warehouse transforms
+
+Discovery over the saved 20 transforms and their validated binding finds 68 join patterns.
+The first left join in `Dim_Salesperson` compares the salesperson hub's `HashKey` to
+the salesperson/person link's `SalesPersonHashKey`. Three checks can evaluate those
+inputs directly. They find unmatched links, hub rows with multiple matching links, and hub
+rows preserved without a matching link. All three returned zero rows on the loaded demo.
+The other 67 patterns need rowset semantics
+beyond a direct physical comparison. In total 235 findings remain available for
+inspection with a reason, including output-duplicate risks whose output key is unknown.
+
+## Earlier deployment
+
+The following investigation records the previous generator and its deployed SQL.
+Its recorded result was **167 promoted checks, 45 with findings**.
+The individual findings and independent comparisons below explain what that
+deployment returned. Regenerating the pack uses the current evidence rules above.
 
 `Verification/verify-stack.sql` now executes the deployed review once and reports
 its check and finding counts. Findings do not automatically fail verification;

@@ -17,16 +17,9 @@
     <TSqlStatement Id="TSqlStatement:4" />
     <TSqlStatement Id="TSqlStatement:40" />
     <TSqlStatement Id="TSqlStatement:41" />
-    <TSqlStatement Id="TSqlStatement:46" />
-    <TSqlStatement Id="TSqlStatement:47" />
     <TSqlStatement Id="TSqlStatement:48" />
     <TSqlStatement Id="TSqlStatement:49" />
-    <TSqlStatement Id="TSqlStatement:50" />
-    <TSqlStatement Id="TSqlStatement:51" />
     <TSqlStatement Id="TSqlStatement:52" />
-    <TSqlStatement Id="TSqlStatement:53" />
-    <TSqlStatement Id="TSqlStatement:55" />
-    <TSqlStatement Id="TSqlStatement:56" />
     <TSqlStatement Id="TSqlStatement:58" />
     <TSqlStatement Id="TSqlStatement:59" />
     <TSqlStatement Id="TSqlStatement:60" />
@@ -38,5 +31,12 @@
     <TSqlStatement Id="TSqlStatement:66" />
     <TSqlStatement Id="TSqlStatement:67" />
     <TSqlStatement Id="TSqlStatement:68" />
+    <TSqlStatement Id="TSqlStatement:69" />
+    <TSqlStatement Id="TSqlStatement:70" />
+    <TSqlStatement Id="TSqlStatement:72" />
+    <TSqlStatement Id="TSqlStatement:73" />
+    <TSqlStatement Id="TSqlStatement:74" />
+    <TSqlStatement Id="TSqlStatement:76" />
+    <TSqlStatement Id="TSqlStatement:77" />
   </TSqlStatementList>
 </MetaWeave>

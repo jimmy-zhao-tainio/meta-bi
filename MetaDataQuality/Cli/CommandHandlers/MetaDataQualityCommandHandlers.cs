@@ -43,7 +43,10 @@ internal sealed class MetaDataQualityCommandHandlers
             await workspaces.CreateAsync("output", result.Model, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding()).ConfigureAwait(false);
 
             presenter.WriteInfo($"Workspace: {output}");
-            presenter.WriteInfo($"Views ready to create: {result.DataQualityCandidateCount}");
+            var candidates = result.Model.DataQualityCandidateList;
+            var nonExecutable = candidates.Count(CandidateStatuses.IsNonExecutable);
+            presenter.WriteInfo($"Views ready to create: {candidates.Count(CandidateStatuses.IsPending) + candidates.Count(CandidateStatuses.IsPromoted)}");
+            if (nonExecutable > 0) presenter.WriteInfo($"Non-executable findings: {nonExecutable}");
             presenter.WriteInfo($"Relationships captured: {result.JoinPatternOccurrenceCount}");
             if (result.BindingWorkspaceProvided)
             {
@@ -78,7 +81,20 @@ internal sealed class MetaDataQualityCommandHandlers
         try
         {
             var result = inspectionService.Inspect(model);
-            presenter.WriteInfo($"Views ready to create: {result.CandidateCount}");
+            presenter.WriteInfo($"Views ready to create: {result.PendingCount + result.PromotedCount}");
+            foreach (var group in result.NonExecutableFindings)
+            {
+                presenter.WriteInfo($"Non-executable findings ({group.CandidateIds.Count}): {group.Reason}");
+                if (showCandidateIds)
+                    presenter.WriteInfo($"  Candidate ids: {string.Join(", ", group.CandidateIds)}");
+            }
+            foreach (var group in result.UnsupportedJoinPatterns.GroupBy(pattern => pattern.Reason, StringComparer.Ordinal)
+                         .OrderBy(group => group.Key, StringComparer.Ordinal))
+            {
+                presenter.WriteInfo($"Unsupported join patterns ({group.Count()}): {group.Key}");
+                if (showCases)
+                    presenter.WriteInfo($"  Join pattern ids: {string.Join(", ", group.Take(topCases).Select(pattern => pattern.JoinPatternId))}");
+            }
             if (result.PromotedCount > 0)
             {
                 presenter.WriteInfo($"Promoted for SQL: {result.PromotedCount}");
@@ -178,6 +194,8 @@ internal sealed class MetaDataQualityCommandHandlers
         {
             var result = promotionService.Promote(model, candidateIds, promoteAll, candidateKinds);
 
+            if (result.NonExecutableCount > 0)
+                presenter.WriteInfo($"Non-executable findings retained: {result.NonExecutableCount}");
             presenter.WriteInfo($"Candidates promoted this run: {result.PromotedThisRunCount}");
             presenter.WriteInfo($"Candidates promoted for SQL: {result.TotalPromotedCount}");
         }
@@ -245,6 +263,7 @@ internal sealed class MetaDataQualityCommandHandlers
             return "0";
         }
 
-        return $"{summary.Total} (waiting {summary.Waiting}, promoted {summary.Promoted})";
+        var nonExecutable = summary.NonExecutable > 0 ? $", non-executable {summary.NonExecutable}" : string.Empty;
+        return $"{summary.Total} (waiting {summary.Waiting}, promoted {summary.Promoted}{nonExecutable})";
     }
 }

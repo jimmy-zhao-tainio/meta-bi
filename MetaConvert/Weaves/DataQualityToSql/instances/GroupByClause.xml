@@ -3,15 +3,15 @@
   <GroupByClauseList>
     <GroupByClause Id="GroupByClause:1" />
     <GroupByClause Id="GroupByClause:10" />
-    <GroupByClause Id="GroupByClause:13" />
     <GroupByClause Id="GroupByClause:14" />
     <GroupByClause Id="GroupByClause:15" />
-    <GroupByClause Id="GroupByClause:16" />
-    <GroupByClause Id="GroupByClause:17" />
     <GroupByClause Id="GroupByClause:19" />
     <GroupByClause Id="GroupByClause:2" />
     <GroupByClause Id="GroupByClause:20" />
     <GroupByClause Id="GroupByClause:21" />
+    <GroupByClause Id="GroupByClause:22" />
+    <GroupByClause Id="GroupByClause:24" />
+    <GroupByClause Id="GroupByClause:26" />
     <GroupByClause Id="GroupByClause:6" />
     <GroupByClause Id="GroupByClause:7" />
   </GroupByClauseList>

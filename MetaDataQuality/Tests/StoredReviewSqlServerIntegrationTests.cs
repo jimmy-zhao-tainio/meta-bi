@@ -39,25 +39,14 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 INSERT dbo.[Order] VALUES (1, 0xA1B2C3D4), (3, 0x0102FDFE);
                 INSERT dbo.Shipment VALUES (0xA1B2C3D4);
                 INSERT dbo.CustomerRegion VALUES (1), (3);
-                INSERT dbo.Product VALUES (1), (1);
-                INSERT dbo.OrderLine VALUES (1);
+                INSERT dbo.Product VALUES (1), (2), (2);
+                INSERT dbo.OrderLine VALUES (1), (1), (2);
                 """);
 
             var model = DataQualityToSqlWeaveWitnessTests.CreateWitnessModel();
-            var shipmentJoin = model.JoinPatternList.Single(row => row.Id == "JoinPattern.OrderShipment");
-            shipmentJoin.EqualityPredicateCount = "2";
-            model.JoinPatternKeyPartList.Add(new global::MetaDataQuality.JoinPatternKeyPart
-            {
-                Id = "JoinPattern.OrderShipment.RankFilter",
-                JoinPattern = shipmentJoin,
-                Ordinal = "1",
-                BooleanComparisonExpressionId = "comparison.ShipmentRank",
-                FirstExpressionId = "scalar.ShipmentRank",
-                FirstExpressionDisplay = "shipment.VersionRank",
-                SecondExpressionId = "scalar.One",
-            });
             foreach (var candidate in model.DataQualityCandidateList)
-                if (candidate.Id is not (runtimeCheck or analysisCheck or matchCheck or outerCheck))
+                if (candidate.Status == CandidateStatuses.Promoted &&
+                    candidate.Id is not (runtimeCheck or analysisCheck or matchCheck or outerCheck))
                     candidate.Status = CandidateStatuses.Discovered;
             var workspace = Path.Combine(root, "Source");
             TypedWorkspaceModelMapper.Create(model, MetaDataQualityModels.LoadContract(), new MetaDataQualityWorkspaceBinding(), workspace, "xml");
@@ -69,6 +58,14 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 .Replace("N'MetaDQ'", $"N'{logDatabase}'", StringComparison.Ordinal);
             foreach (var batch in Regex.Split(deployment, @"(?m)^GO\s*$"))
                 if (!string.IsNullOrWhiteSpace(batch)) await Execute(source, batch);
+            await using (var fanout = new SqlCommand($"SELECT [KeyValues], [SuspectCount] FROM [dq].[v_{matchCheck}] ORDER BY [KeyValues];", source))
+            await using (var detail = await fanout.ExecuteReaderAsync())
+            {
+                var rows = new List<(string Key, long Count)>();
+                while (await detail.ReadAsync())
+                    rows.Add((detail.GetString(0), detail.GetInt64(1)));
+                Assert.Equal(new[] { ("ProductId=1", 2L) }, rows);
+            }
 
             // Use a connection to a different database to exercise qualified
             // dashboard queries as well as queries from the deployment database.
@@ -176,15 +173,16 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.NotEmpty(conditions.Rows);
             Assert.All(conditions.Rows, row => Assert.NotEqual(row[2], row[3]));
 
+            await Execute(source, "DELETE TOP (1) FROM dbo.OrderLine WHERE ProductId = 1;");
             var reused = await Explain(master, matchFinding);
             Assert.Contains("1 join-key groups", reused.Notes["Saved result"], StringComparison.Ordinal);
-            Assert.Contains("2 input rows matched; each had exactly one match", reused.Notes["What the data shows now"], StringComparison.Ordinal);
+            Assert.Contains("3 input rows matched; each had exactly one match", reused.Notes["What the data shows now"], StringComparison.Ordinal);
             Assert.Empty(reused.Grids);
             Assert.False(reused.Notes.ContainsKey("Evidence query"));
             await Execute(source, "INSERT dbo.OrderLine VALUES (1);");
             var multiplied = await Explain(master, matchFinding);
             Assert.Equal(reused.Notes["Saved result"], multiplied.Notes["Saved result"]);
-            Assert.Contains("2 input rows matched more than one row", multiplied.Notes["What the data shows now"], StringComparison.Ordinal);
+            Assert.Contains("1 input rows matched more than one row", multiplied.Notes["What the data shows now"], StringComparison.Ordinal);
             var repeated = Assert.Single(multiplied.Grids);
             Assert.Equal(new[] { "Product.ProductId", "OrderLine.ProductId", "MatchesPerInputRow" }, repeated.Columns);
             Assert.Equal(new object[] { 1, 1, 2L }, Assert.Single(repeated.Rows));

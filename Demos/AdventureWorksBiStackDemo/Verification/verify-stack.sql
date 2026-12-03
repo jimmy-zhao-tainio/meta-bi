@@ -173,7 +173,7 @@ EXEC MetaDQ.dbo.Run @SourceDatabaseName = N'AdventureWorksAnalytics', @RunId = @
 IF NOT EXISTS (SELECT 1 FROM MetaDQ.dbo.RunLog WHERE RunId = @DataQualityRunId AND Status = N'Completed')
     THROW 51000, N'One or more AdventureWorks Data Quality checks could not complete.', 1;
 
-SELECT CandidateId, CandidateKind, ResultRowCount, RowsReturned
+SELECT CandidateId, CandidateKind, TransformViews, ResultRowCount, RowsReturned
 INTO #DataQualityReview
 FROM MetaDQ.dbo.FindingLog
 WHERE RunId = @DataQualityRunId;
@@ -184,8 +184,16 @@ DECLARE @DataQualityChecks bigint =
     FROM #DataQualityReview
 );
 
-IF @DataQualityChecks <> 167
-    THROW 51000, N'The deployed Data Quality review does not contain the 167 promoted checks.', 1;
+-- Dim_Salesperson joins the salesperson hub directly to the salesperson/person link.
+-- Its other joins, and the other warehouse transforms, consume shaped rowsets.
+IF @DataQualityChecks <> 3 OR EXISTS
+(
+    SELECT kind, N'Dim_Salesperson'
+    FROM (VALUES (N'JoinOrphan'), (N'JoinMultiplicityExplosion'), (N'OuterJoinNullExpansion')) AS expected(kind)
+    EXCEPT
+    SELECT CandidateKind, TransformViews FROM #DataQualityReview
+)
+    THROW 51000, N'The DQ review must include the orphan, per-row fanout and outer-null checks for Dim_Salesperson.', 1;
 
 DECLARE @DataQualityChecksWithFindings bigint =
 (

@@ -11,6 +11,16 @@ public sealed class MetaDataQualityCorpusInferenceService
         ArgumentNullException.ThrowIfNull(model);
         var effectiveOptions = options ?? CorpusInferenceOptions.Conservative;
 
+        // A previous inference pass may have been promoted against different evidence.
+        // Its candidate and links must retire with the evidence that justified them.
+        var previousCandidates = model.DataQualityCandidateEvidenceList.Select(row => row.DataQualityCandidate).ToHashSet();
+        previousCandidates.ExceptWith(model.JoinOrphanList.Select(row => row.DataQualityCandidate));
+        previousCandidates.ExceptWith(model.JoinMultiplicityExplosionList.Select(row => row.DataQualityCandidate));
+        previousCandidates.ExceptWith(model.OuterJoinNullExpansionList.Select(row => row.DataQualityCandidate));
+        previousCandidates.ExceptWith(model.OutputDuplicateRiskList.Select(row => row.DataQualityCandidate));
+        model.DataQualityCandidateJoinPatternLinkList.RemoveAll(link => previousCandidates.Contains(link.DataQualityCandidate));
+        model.DataQualityCandidateList.RemoveAll(previousCandidates.Contains);
+
         model.CorpusRelationshipList.Clear();
         model.CorpusRelationshipPatternList.Clear();
         model.CorpusRelationshipPatternOccurrenceLinkList.Clear();
@@ -29,22 +39,18 @@ public sealed class MetaDataQualityCorpusInferenceService
         model.ImpliedJoinFanoutRiskList.Clear();
         model.ImpliedOutputDuplicateRiskList.Clear();
 
-        var joinPatternById = model.JoinPatternList.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        var joinPatternById = model.PhysicalJoinComparisonList
+            .Select(item => item.JoinPattern).Distinct().ToDictionary(item => item.Id, StringComparer.Ordinal);
         var keyPartsByPatternId = model.JoinPatternKeyPartList
             .GroupBy(item => item.JoinPattern.Id, StringComparer.Ordinal)
             .ToDictionary(
                 group => group.Key,
                 group => group.OrderBy(row => CorpusInferenceNormalization.ParseOrdinalOrMax(row.Ordinal)).ToArray(),
                 StringComparer.Ordinal);
-        var baseTablesByOccurrenceId = model.JoinPatternOccurrenceBaseTableList
-            .GroupBy(item => item.JoinPatternOccurrence.Id, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
-
         var relationshipBySignature = CorpusObservationBuilder.BuildRelationshipAggregates(
             model.JoinPatternOccurrenceList,
             joinPatternById,
-            keyPartsByPatternId,
-            baseTablesByOccurrenceId);
+            keyPartsByPatternId);
         if (relationshipBySignature.Count == 0)
         {
             return;

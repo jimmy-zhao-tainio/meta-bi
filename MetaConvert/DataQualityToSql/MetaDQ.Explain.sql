@@ -97,7 +97,7 @@ BEGIN
         SET @Current = CASE WHEN @Matched = 0
             THEN N'No input row matches on the modeled base-table keys now. This data cannot demonstrate how many matches a populated key would get.'
             WHEN @Repeated = 0
-            THEN CONCAT(@Matched, N' input rows matched; each had exactly one match on these base-table keys. The join-key groups can be explained by reuse of the same lookup key across input rows.')
+            THEN CONCAT(@Matched, N' input rows matched; each had exactly one match on these base-table keys.')
             ELSE CONCAT(@Repeated, N' input rows matched more than one row on these base-table keys. The most matches for one input row was ', @Maximum, N'.')
             END;
         SET @Decision = CASE WHEN @Matched = 0

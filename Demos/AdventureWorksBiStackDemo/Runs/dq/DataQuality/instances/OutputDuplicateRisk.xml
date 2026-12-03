@@ -1,187 +1,342 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaDataQuality>
   <OutputDuplicateRiskList>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.1.137.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.1.137">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.1.52.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.1.52">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.10.115.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.10.115">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.10.36.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.10.36">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.12.151.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.12.151">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.11.4.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.11.4">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.14.145.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.14.145">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.12.8.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.12.8">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.16.159.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.16.159">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.13.12.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.13.12">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.19.165.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.19.165">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.14.16.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.14.16">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.2.133.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.2.133">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.15.20.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.15.20">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.21.57.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.21.57">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.16.238.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.16.238">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.22.54.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.22.54">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.17.68.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.17.68">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.23.51.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.23.51">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.18.72.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.18.72">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.24.39.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.24.39">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.19.76.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.19.76">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.25.36.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.25.36">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.2.56.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.2.56">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.26.33.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.26.33">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.20.80.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.20.80">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.28.28.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.28.28">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.21.153.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.21.153">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.29.25.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.29.25">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.22.156.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.22.156">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.3.129.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.3.129">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.23.159.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.23.159">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.31.87.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.31.87">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.24.162.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.24.162">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.32.83.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.32.83">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.25.165.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.25.165">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.34.77.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.34.77">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.26.168.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.26.168">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.35.73.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.35.73">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.27.171.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.27.171">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.37.14.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.37.14">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.28.174.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.28.174">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.38.11.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.38.11">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.29.177.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.29.177">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.42.48.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.42.48">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.3.60.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.3.60">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.43.45.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.43.45">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.30.180.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.30.180">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.44.42.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.44.42">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.31.184.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.31.184">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.46.107.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.46.107">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.32.188.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.32.188">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.47.103.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.47.103">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.33.192.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.33.192">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.49.97.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.49.97">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.34.196.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.34.196">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.50.93.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.50.93">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.35.200.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.35.200">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.52.21.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.52.21">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.36.204.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.36.204">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.53.18.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.53.18">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.37.207.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.37.207">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.55.7.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.55.7">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.38.210.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.38.210">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.56.4.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.56.4">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.39.213.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.39.213">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.63.67.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.63.67">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.4.64.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.4.64">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.64.64.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.64.64">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.40.216.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.40.216">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.65.61.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.65.61">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.41.219.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.41.219">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>
     </OutputDuplicateRisk>
-    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.8.121.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.8.121">
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.42.83.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.42.83">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.43.86.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.43.86">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.44.89.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.44.89">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.45.92.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.45.92">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.46.96.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.46.96">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.47.100.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.47.100">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.48.104.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.48.104">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.48.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.48">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.49.108.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.49.108">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.5.40.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.5.40">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.50.112.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.50.112">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.51.116.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.51.116">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.52.119.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.52.119">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.53.122.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.53.122">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.54.125.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.54.125">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.55.128.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.55.128">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.56.131.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.56.131">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.57.134.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.57.134">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.58.137.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.58.137">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.59.140.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.59.140">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.6.44.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.6.44">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.60.144.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.60.144">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.61.147.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.61.147">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.62.150.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.62.150">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.63.222.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.63.222">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.64.225.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.64.225">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.65.228.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.65.228">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.66.231.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.66.231">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.67.234.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.67.234">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.7.24.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.7.24">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.8.28.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.8.28">
+      <HasDistinct>false</HasDistinct>
+      <HasGroupBy>false</HasGroupBy>
+      <QualifiedJoinCount>1</QualifiedJoinCount>
+    </OutputDuplicateRisk>
+    <OutputDuplicateRisk Id="OutputDuplicateRisk.JoinPattern.9.32.OutputDuplicateRisk" DataQualityCandidateId="OutputDuplicateRisk.JoinPattern.9.32">
       <HasDistinct>false</HasDistinct>
       <HasGroupBy>false</HasGroupBy>
       <QualifiedJoinCount>1</QualifiedJoinCount>

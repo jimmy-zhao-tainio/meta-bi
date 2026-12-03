@@ -1,5 +1,6 @@
 using MetaDataQuality;
 using MetaTransformScript;
+using Bound = MetaTransformBinding;
 
 namespace MetaDataQuality.Core;
 
@@ -7,22 +8,26 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 {
     private static IReadOnlyList<ExtractedScriptEvidence> ExtractWorkspaceEvidence(
         MetaTransformScriptModel transformModel,
-        IReadOnlySet<string>? includedTransformScriptIds = null)
+        IReadOnlySet<string>? includedTransformScriptIds,
+        Bound.MetaTransformBindingModel? bindingModel)
     {
         var extractor = new TransformScriptEvidenceExtractor(transformModel);
+        var bindingEvidence = bindingModel is null ? null : new BindingEvidence(bindingModel);
         return transformModel.TransformScriptList
             .Where(script => includedTransformScriptIds is null || includedTransformScriptIds.Contains(script.Id))
             .OrderBy(static item => item.Name, StringComparer.OrdinalIgnoreCase)
             .Select(script => new ExtractedScriptEvidence
             {
                 TransformScript = script,
-                Scan = extractor.ScanScript(script),
+                Scan = extractor.ScanScript(script, bindingEvidence),
             })
             .ToArray();
     }
 
-    private sealed class TransformScriptEvidenceExtractor
+    private sealed partial class TransformScriptEvidenceExtractor
     {
+        private readonly HashSet<string> sampledNamedTableIds;
+        private readonly HashSet<string> hintedTableAliasIds;
         private readonly Dictionary<string, TransformScriptStatementLink> scriptStatementByScriptId;
         private readonly Dictionary<string, SelectStatementQueryExpressionLink> selectQueryBySelectStatementId;
         private readonly Dictionary<string, SelectStatement> selectStatementById;
@@ -94,6 +99,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private readonly Dictionary<string, BinaryExpressionSecondExpressionLink> binarySecondByBinaryExpressionId;
         private readonly Dictionary<string, IdentifierOrValueExpression> identifierOrValueByPrimaryExpressionId;
         private readonly Dictionary<string, IdentifierOrValueExpressionIdentifierLink> identifierOrValueIdentifierByOwnerId;
+        private readonly Dictionary<string, Literal> literalByPrimaryExpressionId;
+        private readonly Dictionary<string, StringLiteral> stringLiteralByLiteralId;
         private readonly Dictionary<string, CoalesceExpression> coalesceExpressionByPrimaryExpressionId;
         private readonly Dictionary<string, List<CoalesceExpressionExpressionsItem>> coalesceExpressionItemsByCoalesceId;
         private readonly Dictionary<string, CaseExpression> caseExpressionByPrimaryExpressionId;
@@ -130,6 +137,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         public TransformScriptEvidenceExtractor(MetaTransformScriptModel model)
         {
+            sampledNamedTableIds = model.NamedTableReferenceTableSampleClauseLinkList
+                .Select(link => link.NamedTableReference.Id).ToHashSet(StringComparer.Ordinal);
+            hintedTableAliasIds = model.TableReferenceWithAliasTableHintsItemList
+                .Select(item => item.TableReferenceWithAlias.Id).ToHashSet(StringComparer.Ordinal);
             scriptStatementByScriptId = ToFirstMap(model.TransformScriptStatementLinkList, static item => item.TransformScript.Id);
             selectQueryBySelectStatementId = ToFirstMap(model.SelectStatementQueryExpressionLinkList, static item => item.SelectStatement.Id);
             selectStatementById = ToFirstMap(model.SelectStatementList, static item => item.Id);
@@ -211,6 +222,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             binarySecondByBinaryExpressionId = ToFirstMap(model.BinaryExpressionSecondExpressionLinkList, static item => item.BinaryExpression.Id);
             identifierOrValueByPrimaryExpressionId = ToFirstMap(model.IdentifierOrValueExpressionList, static item => item.Id);
             identifierOrValueIdentifierByOwnerId = ToFirstMap(model.IdentifierOrValueExpressionIdentifierLinkList, static item => item.IdentifierOrValueExpression.Id);
+            literalByPrimaryExpressionId = ToFirstMap(model.LiteralList, static item => item.ValueExpression.PrimaryExpression.Id);
+            stringLiteralByLiteralId = ToFirstMap(model.StringLiteralList, static item => item.Literal.Id);
             coalesceExpressionByPrimaryExpressionId = ToFirstMap(model.CoalesceExpressionList, static item => item.PrimaryExpression.Id);
             coalesceExpressionItemsByCoalesceId = GroupByKey(model.CoalesceExpressionExpressionsItemList, static item => item.CoalesceExpression.Id);
             caseExpressionByPrimaryExpressionId = ToFirstMap(model.CaseExpressionList, static item => item.PrimaryExpression.Id);
@@ -246,9 +259,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             booleanNotLinkByOwnerId = ToFirstMap(model.BooleanNotExpressionExpressionLinkList, static item => item.BooleanNotExpression.Id);
         }
 
-        public ScriptScanResult ScanScript(TransformScript script)
+        public ScriptScanResult ScanScript(TransformScript script, BindingEvidence? bindingEvidence)
         {
-            var result = new ScriptScanResult();
+            var result = new ScriptScanResult(script.Id, bindingEvidence);
             if (!scriptStatementByScriptId.TryGetValue(script.Id, out var scriptStatementLink) ||
                 !statementWithCtesBySqlStatementId.TryGetValue(scriptStatementLink.TSqlStatement.Id, out var statementWithCtes))
             {
@@ -612,16 +625,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             if (!visitedQuerySpecificationIds.Add(querySpecification.Id))
             {
                 return;
-            }
-
-            if (string.Equals(querySpecification.UniqueRowFilter, "Distinct", StringComparison.OrdinalIgnoreCase))
-            {
-                result.HasDistinct = true;
-            }
-
-            if (groupByLinkByQuerySpecificationId.ContainsKey(querySpecification.Id))
-            {
-                result.HasGroupBy = true;
             }
 
             var tableReferenceIds = GetOrderedFromTableReferenceIds(querySpecification.Id);
@@ -1307,8 +1310,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                             new HashSet<string>(StringComparer.Ordinal));
                     }
 
-                    var filterPredicates = CollectQueryFilterPredicates(querySpecificationId);
-
                     var baseTables = new List<BaseTableEvidence>();
                     ResolveJoinInputBaseTables(
                         firstTableReferenceId,
@@ -1321,15 +1322,21 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         cteDefinitionsByName,
                         baseTables);
 
-                    var equalityPredicates = ResolveJoinInputColumnsForEqualityPredicates(
+                    var equalityPredicates = CollectEqualityPredicates(searchConditionBooleanExpressionId);
+                    var unsupportedReason = TryResolvePhysicalComparison(
                         firstTableReferenceId,
                         secondTableReferenceId,
-                        baseTables,
-                        CollectEqualityPredicates(searchConditionBooleanExpressionId));
+                        searchConditionBooleanExpressionId,
+                        result,
+                        equalityPredicates,
+                        out var physicalPredicates);
                     var projectsRightDetailColumn = ProjectsNonKeyColumnFromJoinSide(
                         querySpecificationId,
                         secondTableReferenceId,
                         equalityPredicates);
+                    var filters = unsupportedReason is null
+                        ? CollectQueryFilterPredicates(querySpecificationId, tableReferenceId, firstTableReferenceId, secondTableReferenceId, result)
+                        : new QueryFilterEvidence([], false);
 
                     result.AddJoinLocation(new JoinLocationEvidence
                     {
@@ -1340,16 +1347,23 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         QualifiedJoinType = qualifiedJoin.QualifiedJoinType ?? string.Empty,
                         SearchConditionBooleanExpressionId = searchConditionBooleanExpressionId,
                         EqualityPredicateCount = equalityPredicates.Count,
-                        EqualityPredicates = equalityPredicates,
+                        EqualityPredicates = physicalPredicates ?? equalityPredicates,
+                        UnsupportedReason = unsupportedReason,
+                        HasPotentialRelationship = physicalPredicates is not null || equalityPredicates.Any(predicate =>
+                            !IsSimpleLiteral(predicate.FirstExpressionId) || !IsSimpleLiteral(predicate.SecondExpressionId)),
                         FirstTableReferenceId = firstTableReferenceId,
                         SecondTableReferenceId = secondTableReferenceId,
                         ContainsEqualityPredicate = equalityPredicates.Count > 0,
                         ProjectsRightDetailColumn = projectsRightDetailColumn,
+                        HasGroupBy = groupByLinkByQuerySpecificationId.ContainsKey(querySpecificationId),
+                        HasDistinct = querySpecificationByQueryExpressionId.TryGetValue(queryExpressionId, out var query)
+                            && string.Equals(query.UniqueRowFilter, "Distinct", StringComparison.OrdinalIgnoreCase),
                         ScopePath = scope.Path,
                         CteId = scope.CteId,
                         CteName = scope.CteName,
                         BaseTables = baseTables,
-                        FilterPredicates = filterPredicates,
+                        FilterPredicates = filters.Predicates,
+                        HasCompleteFilterEvidence = filters.IsComplete,
                     });
                 }
 
@@ -1440,190 +1454,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 keyColumns.Add(column);
             }
-        }
-
-        private IReadOnlyList<EqualityPredicateEvidence> ResolveJoinInputColumnsForEqualityPredicates(
-            string firstTableReferenceId,
-            string secondTableReferenceId,
-            IReadOnlyList<BaseTableEvidence> baseTables,
-            IReadOnlyList<EqualityPredicateEvidence> predicates)
-        {
-            if (predicates.Count == 0)
-            {
-                return predicates;
-            }
-
-            var firstAliases = ResolveTableReferenceAliases(firstTableReferenceId);
-            var secondAliases = ResolveTableReferenceAliases(secondTableReferenceId);
-            if (firstAliases.Count == 0 && secondAliases.Count == 0)
-            {
-                return predicates;
-            }
-
-            var resolved = new List<EqualityPredicateEvidence>(predicates.Count);
-            foreach (var predicate in predicates)
-            {
-                var firstExpressionSide = ResolveJoinInputSide(
-                    predicate.FirstExpressionId,
-                    firstAliases,
-                    secondAliases,
-                    out var firstExpressionReference,
-                    out var firstExpressionColumn);
-                var secondExpressionSide = ResolveJoinInputSide(
-                    predicate.SecondExpressionId,
-                    firstAliases,
-                    secondAliases,
-                    out var secondExpressionReference,
-                    out var secondExpressionColumn);
-
-                var firstJoinInputColumnName = string.Empty;
-                var secondJoinInputColumnName = string.Empty;
-                var firstJoinInputObjectName = string.Empty;
-                var secondJoinInputObjectName = string.Empty;
-                IReadOnlyList<string> firstJoinInputObjectIdentifierParts = [];
-                IReadOnlyList<string> secondJoinInputObjectIdentifierParts = [];
-                if (firstExpressionSide == JoinExpressionSide.FirstInput
-                    && secondExpressionSide == JoinExpressionSide.SecondInput)
-                {
-                    firstJoinInputColumnName = firstExpressionColumn;
-                    secondJoinInputColumnName = secondExpressionColumn;
-                    var firstObject = ResolveJoinInputObject(
-                        baseTables,
-                        firstTableReferenceId,
-                        firstExpressionReference);
-                    var secondObject = ResolveJoinInputObject(
-                        baseTables,
-                        secondTableReferenceId,
-                        secondExpressionReference);
-                    firstJoinInputObjectName = firstObject?.BaseObjectName ?? string.Empty;
-                    firstJoinInputObjectIdentifierParts = firstObject?.BaseObjectIdentifierParts ?? [];
-                    secondJoinInputObjectName = secondObject?.BaseObjectName ?? string.Empty;
-                    secondJoinInputObjectIdentifierParts = secondObject?.BaseObjectIdentifierParts ?? [];
-                }
-                else if (firstExpressionSide == JoinExpressionSide.SecondInput
-                         && secondExpressionSide == JoinExpressionSide.FirstInput)
-                {
-                    firstJoinInputColumnName = secondExpressionColumn;
-                    secondJoinInputColumnName = firstExpressionColumn;
-                    var firstObject = ResolveJoinInputObject(
-                        baseTables,
-                        firstTableReferenceId,
-                        secondExpressionReference);
-                    var secondObject = ResolveJoinInputObject(
-                        baseTables,
-                        secondTableReferenceId,
-                        firstExpressionReference);
-                    firstJoinInputObjectName = firstObject?.BaseObjectName ?? string.Empty;
-                    firstJoinInputObjectIdentifierParts = firstObject?.BaseObjectIdentifierParts ?? [];
-                    secondJoinInputObjectName = secondObject?.BaseObjectName ?? string.Empty;
-                    secondJoinInputObjectIdentifierParts = secondObject?.BaseObjectIdentifierParts ?? [];
-                }
-
-                resolved.Add(new EqualityPredicateEvidence
-                {
-                    BooleanComparisonExpressionId = predicate.BooleanComparisonExpressionId,
-                    FirstExpressionId = predicate.FirstExpressionId,
-                    SecondExpressionId = predicate.SecondExpressionId,
-                    FirstExpressionDisplay = predicate.FirstExpressionDisplay,
-                    SecondExpressionDisplay = predicate.SecondExpressionDisplay,
-                    FirstJoinInputColumnName = firstJoinInputColumnName,
-                    SecondJoinInputColumnName = secondJoinInputColumnName,
-                    FirstJoinInputObjectName = firstJoinInputObjectName,
-                    SecondJoinInputObjectName = secondJoinInputObjectName,
-                    FirstJoinInputObjectIdentifierParts = firstJoinInputObjectIdentifierParts,
-                    SecondJoinInputObjectIdentifierParts = secondJoinInputObjectIdentifierParts,
-                });
-            }
-
-            return resolved;
-        }
-
-        private JoinExpressionSide ResolveJoinInputSide(
-            string scalarExpressionId,
-            ISet<string> firstAliases,
-            ISet<string> secondAliases,
-            out string referenceName,
-            out string column)
-        {
-            referenceName = string.Empty;
-            column = string.Empty;
-            if (!TryResolveQualifiedColumnReference(
-                    scalarExpressionId,
-                    out var alias,
-                    out var parsedColumn))
-            {
-                return JoinExpressionSide.Unknown;
-            }
-
-            var matchesFirst = firstAliases.Contains(alias);
-            var matchesSecond = secondAliases.Contains(alias);
-            if (matchesFirst == matchesSecond)
-            {
-                return JoinExpressionSide.Unknown;
-            }
-
-            referenceName = alias;
-            column = parsedColumn;
-            return matchesFirst
-                ? JoinExpressionSide.FirstInput
-                : JoinExpressionSide.SecondInput;
-        }
-
-        private bool TryResolveQualifiedColumnReference(
-            string scalarExpressionId,
-            out string referenceName,
-            out string columnName)
-        {
-            referenceName = string.Empty;
-            columnName = string.Empty;
-            if (!primaryExpressionByScalarExpressionId.TryGetValue(scalarExpressionId, out var primaryExpression)
-                || !columnReferenceByPrimaryExpressionId.TryGetValue(primaryExpression.Id, out var columnReference)
-                || !columnReferenceMultiPartByColumnReferenceId.TryGetValue(columnReference.Id, out var multiPartLink)
-                || !TryGetMultiPartIdentifierValues(multiPartLink.MultiPartIdentifier.Id, out var parts)
-                || parts.Length < 2)
-            {
-                return false;
-            }
-
-            referenceName = parts[^2];
-            columnName = parts[^1];
-            return !string.IsNullOrWhiteSpace(referenceName)
-                && !string.IsNullOrWhiteSpace(columnName);
-        }
-
-        private static BaseTableEvidence? ResolveJoinInputObject(
-            IReadOnlyList<BaseTableEvidence> baseTables,
-            string joinInputTableReferenceId,
-            string referenceName)
-        {
-            var inputTables = baseTables
-                .Where(item => string.Equals(
-                    item.JoinInputTableReferenceId,
-                    joinInputTableReferenceId,
-                    StringComparison.Ordinal))
-                .ToArray();
-            var matches = inputTables
-                .Where(item => string.Equals(
-                    item.ReferenceName,
-                    referenceName,
-                    StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            if (matches.Length == 1)
-            {
-                return matches[0];
-            }
-
-            var inputObjects = inputTables
-                .Select(static item => item.BaseObjectName)
-                .Where(static item => !string.IsNullOrWhiteSpace(item))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            return inputObjects.Length == 1
-                ? inputTables.First(item => string.Equals(
-                    item.BaseObjectName,
-                    inputObjects[0],
-                    StringComparison.OrdinalIgnoreCase))
-                : null;
         }
 
         private static bool TryParseQualifiedColumnDisplay(
@@ -2125,12 +1955,15 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return false;
             }
 
-            fullName = TransformScriptSqlIdentifier.FormatParts(parts);
+            fullName = FormatObjectName(parts);
             baseName = parts[^1];
             partCount = parts.Length;
             identifierParts = parts;
             return true;
         }
+
+        private static string FormatObjectName(IEnumerable<string> parts) =>
+            string.Join(".", parts.Select(CorpusInferenceNormalization.FormatIdentifierPart));
 
         private string ResolveScalarExpressionDisplay(string scalarExpressionId)
         {
@@ -2254,6 +2087,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             out string display)
         {
             display = string.Empty;
+            if (literalByPrimaryExpressionId.TryGetValue(primaryExpressionId, out var literal)
+                && TryFormatFilterLiteral(literal, out display))
+            {
+                return true;
+            }
+
             if (columnReferenceByPrimaryExpressionId.TryGetValue(primaryExpressionId, out var columnReference)
                 && columnReferenceMultiPartByColumnReferenceId.TryGetValue(columnReference.Id, out var multiPartLink))
             {
@@ -2325,16 +2164,29 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             out string[] parts)
         {
             parts = [];
-            if (!multiPartIdentifierItemsByMultiPartId.TryGetValue(multiPartIdentifierId, out var items))
+            if (!multiPartIdentifierById.TryGetValue(multiPartIdentifierId, out var identifier)
+                || !multiPartIdentifierItemsByMultiPartId.TryGetValue(multiPartIdentifierId, out var items)
+                || !int.TryParse(identifier.Count, out var count)
+                || count != items.Count)
             {
                 return false;
             }
 
-            parts = items
-                .OrderBy(static item => ParseOrdinalOrMax(item.Ordinal))
-                .Select(item => identifierById.TryGetValue(item.Identifier.Id, out var identifier) ? identifier.Value ?? string.Empty : string.Empty)
-                .Where(static value => !string.IsNullOrWhiteSpace(value))
-                .ToArray();
+            var values = new string[count];
+            foreach (var item in items)
+            {
+                if (!int.TryParse(item.Ordinal, out var ordinal) || ordinal < 0 || ordinal >= count
+                    || values[ordinal] is not null
+                    || !identifierById.TryGetValue(item.Identifier.Id, out var part)
+                    || part.Value is not { Length: > 0 } value)
+                {
+                    return false;
+                }
+
+                values[ordinal] = value;
+            }
+
+            parts = values;
             return true;
         }
 
@@ -2469,349 +2321,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             return !string.IsNullOrWhiteSpace(queryExpressionId);
         }
 
-        private List<FilterPredicateEvidence> CollectQueryFilterPredicates(string querySpecificationId)
-        {
-            if (!TryResolveWhereBooleanExpressionId(querySpecificationId, out var whereBooleanExpressionId))
-            {
-                return [];
-            }
-
-            var aliasToBaseObjectName = BuildAliasToBaseObjectNameMap(querySpecificationId);
-            if (aliasToBaseObjectName.Count == 0)
-            {
-                return [];
-            }
-
-            var result = new List<FilterPredicateEvidence>();
-            CollectFilterPredicatesRecursive(
-                whereBooleanExpressionId,
-                aliasToBaseObjectName,
-                new HashSet<string>(StringComparer.Ordinal),
-                result);
-
-            return result
-                .Where(static row => !string.IsNullOrWhiteSpace(row.BaseObjectName)
-                                     && !string.IsNullOrWhiteSpace(row.PredicateSignature)
-                                     && !string.IsNullOrWhiteSpace(row.PredicateDisplay))
-                .GroupBy(
-                    static row => $"{row.BaseObjectName}|{row.PredicateSignature}",
-                    StringComparer.Ordinal)
-                .Select(static group => group.First())
-                .OrderBy(static row => row.BaseObjectName, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(static row => row.PredicateSignature, StringComparer.Ordinal)
-                .ToList();
-        }
-
-        private bool TryResolveWhereBooleanExpressionId(string querySpecificationId, out string whereBooleanExpressionId)
-        {
-            whereBooleanExpressionId = string.Empty;
-            if (!whereClauseLinkByQuerySpecificationId.TryGetValue(querySpecificationId, out var whereClauseLink))
-            {
-                return false;
-            }
-
-            if (!whereClauseSearchConditionByWhereClauseId.TryGetValue(whereClauseLink.WhereClause.Id, out var whereSearchCondition))
-            {
-                return false;
-            }
-
-            whereBooleanExpressionId = whereSearchCondition.BooleanExpression.Id;
-            return !string.IsNullOrWhiteSpace(whereBooleanExpressionId);
-        }
-
-        private Dictionary<string, string> BuildAliasToBaseObjectNameMap(string querySpecificationId)
-        {
-            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var ambiguousAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var tableReferenceId in GetOrderedFromTableReferenceIds(querySpecificationId))
-            {
-                CollectAliasToBaseObjectNames(
-                    tableReferenceId,
-                    map,
-                    ambiguousAliases,
-                    new HashSet<string>(StringComparer.Ordinal));
-            }
-
-            return map;
-        }
-
-        private void CollectAliasToBaseObjectNames(
-            string tableReferenceId,
-            IDictionary<string, string> map,
-            ISet<string> ambiguousAliases,
-            ISet<string> visitedTableReferenceIds)
-        {
-            if (string.IsNullOrWhiteSpace(tableReferenceId) || !visitedTableReferenceIds.Add(tableReferenceId))
-            {
-                return;
-            }
-
-            if (TryGetJoinParenthesizedTableReferenceId(tableReferenceId, out var joinParenthesizedTableReferenceId))
-            {
-                CollectAliasToBaseObjectNames(
-                    joinParenthesizedTableReferenceId,
-                    map,
-                    ambiguousAliases,
-                    visitedTableReferenceIds);
-                return;
-            }
-
-            if (joinByTableReferenceId.TryGetValue(tableReferenceId, out var joinBase))
-            {
-                TryGetJoinChildTableReferenceIds(
-                    joinBase.Id,
-                    out var firstTableReferenceId,
-                    out var secondTableReferenceId);
-                CollectAliasToBaseObjectNames(firstTableReferenceId, map, ambiguousAliases, visitedTableReferenceIds);
-                CollectAliasToBaseObjectNames(secondTableReferenceId, map, ambiguousAliases, visitedTableReferenceIds);
-                return;
-            }
-
-            if (TryResolveNamedTableReference(
-                    tableReferenceId,
-                    out _,
-                    out _,
-                    out var objectName,
-                    out var objectBaseName,
-                    out _,
-                    out _)
-                && !string.IsNullOrWhiteSpace(objectName))
-            {
-                if (TryGetTableReferenceAlias(tableReferenceId, out var aliasName))
-                {
-                    AddAliasToBaseObjectMap(map, ambiguousAliases, aliasName, objectName);
-                }
-
-                if (!string.IsNullOrWhiteSpace(objectBaseName))
-                {
-                    AddAliasToBaseObjectMap(map, ambiguousAliases, objectBaseName, objectName);
-                }
-            }
-        }
-
-        private static void AddAliasToBaseObjectMap(
-            IDictionary<string, string> map,
-            ISet<string> ambiguousAliases,
-            string alias,
-            string baseObjectName)
-        {
-            if (string.IsNullOrWhiteSpace(alias)
-                || string.IsNullOrWhiteSpace(baseObjectName)
-                || ambiguousAliases.Contains(alias))
-            {
-                return;
-            }
-
-            if (!map.TryGetValue(alias, out var existing))
-            {
-                map[alias] = baseObjectName;
-                return;
-            }
-
-            if (!string.Equals(existing, baseObjectName, StringComparison.OrdinalIgnoreCase))
-            {
-                map.Remove(alias);
-                ambiguousAliases.Add(alias);
-            }
-        }
-
-        private void CollectFilterPredicatesRecursive(
-            string booleanExpressionId,
-            IReadOnlyDictionary<string, string> aliasToBaseObjectName,
-            ISet<string> visitedBooleanExpressionIds,
-            List<FilterPredicateEvidence> result)
-        {
-            if (string.IsNullOrWhiteSpace(booleanExpressionId) || !visitedBooleanExpressionIds.Add(booleanExpressionId))
-            {
-                return;
-            }
-
-            if (booleanComparisonByBooleanExpressionId.TryGetValue(booleanExpressionId, out var comparison))
-            {
-                if (booleanComparisonFirstByOwnerId.TryGetValue(comparison.Id, out var first)
-                    && booleanComparisonSecondByOwnerId.TryGetValue(comparison.Id, out var second)
-                    && TryCreateFilterPredicateEvidenceFromComparison(
-                        comparison,
-                        first.ScalarExpression.Id,
-                        second.ScalarExpression.Id,
-                        aliasToBaseObjectName,
-                        out var filterPredicate))
-                {
-                    result.Add(filterPredicate);
-                }
-
-                return;
-            }
-
-            if (booleanIsNullByBooleanExpressionId.TryGetValue(booleanExpressionId, out var isNullExpression))
-            {
-                if (booleanIsNullExpressionLinkByOwnerId.TryGetValue(isNullExpression.Id, out var isNullLink)
-                    && TryCreateFilterPredicateEvidenceFromIsNull(
-                        isNullExpression,
-                        isNullLink.ScalarExpression.Id,
-                        aliasToBaseObjectName,
-                        out var filterPredicate))
-                {
-                    result.Add(filterPredicate);
-                }
-
-                return;
-            }
-
-            if (TryGetBooleanBinaryChildren(booleanExpressionId, out var firstBooleanExpressionId, out var secondBooleanExpressionId))
-            {
-                if (!string.IsNullOrWhiteSpace(firstBooleanExpressionId))
-                {
-                    CollectFilterPredicatesRecursive(firstBooleanExpressionId, aliasToBaseObjectName, visitedBooleanExpressionIds, result);
-                }
-
-                if (!string.IsNullOrWhiteSpace(secondBooleanExpressionId))
-                {
-                    CollectFilterPredicatesRecursive(secondBooleanExpressionId, aliasToBaseObjectName, visitedBooleanExpressionIds, result);
-                }
-
-                return;
-            }
-
-            if (TryGetParenthesizedBooleanExpressionId(booleanExpressionId, out var parenthesizedBooleanExpressionId))
-            {
-                CollectFilterPredicatesRecursive(parenthesizedBooleanExpressionId, aliasToBaseObjectName, visitedBooleanExpressionIds, result);
-                return;
-            }
-
-            if (TryGetNotBooleanExpressionId(booleanExpressionId, out var notBooleanExpressionId))
-            {
-                CollectFilterPredicatesRecursive(notBooleanExpressionId, aliasToBaseObjectName, visitedBooleanExpressionIds, result);
-            }
-        }
-
-        private bool TryCreateFilterPredicateEvidenceFromComparison(
-            BooleanComparisonExpression comparison,
-            string firstScalarExpressionId,
-            string secondScalarExpressionId,
-            IReadOnlyDictionary<string, string> aliasToBaseObjectName,
-            out FilterPredicateEvidence filterPredicate)
-        {
-            filterPredicate = default!;
-            var firstDisplay = ResolveScalarExpressionDisplay(firstScalarExpressionId);
-            var secondDisplay = ResolveScalarExpressionDisplay(secondScalarExpressionId);
-            if (string.IsNullOrWhiteSpace(firstDisplay) || string.IsNullOrWhiteSpace(secondDisplay))
-            {
-                return false;
-            }
-
-            var firstIsColumn = TryResolveBaseObjectAndColumn(
-                firstDisplay,
-                aliasToBaseObjectName,
-                out var firstBaseObjectName,
-                out var firstColumnName);
-            var secondIsColumn = TryResolveBaseObjectAndColumn(
-                secondDisplay,
-                aliasToBaseObjectName,
-                out var secondBaseObjectName,
-                out var secondColumnName);
-            if (firstIsColumn == secondIsColumn)
-            {
-                return false;
-            }
-
-            var comparisonType = string.IsNullOrWhiteSpace(comparison.ComparisonType)
-                ? "comparison"
-                : CorpusInferenceNormalization.NormalizeSignaturePart(comparison.ComparisonType);
-            if (firstIsColumn)
-            {
-                var rightPart = NormalizeFilterOperand(secondDisplay);
-                if (string.IsNullOrWhiteSpace(rightPart))
-                {
-                    return false;
-                }
-
-                filterPredicate = new FilterPredicateEvidence
-                {
-                    BaseObjectName = firstBaseObjectName,
-                    PredicateSignature = $"{CorpusInferenceNormalization.NormalizeSignaturePart(firstColumnName)} {comparisonType} {rightPart}",
-                    PredicateDisplay = $"{firstDisplay} {comparison.ComparisonType} {secondDisplay}".Trim(),
-                };
-                return true;
-            }
-
-            var leftPart = NormalizeFilterOperand(firstDisplay);
-            if (string.IsNullOrWhiteSpace(leftPart))
-            {
-                return false;
-            }
-
-            filterPredicate = new FilterPredicateEvidence
-            {
-                BaseObjectName = secondBaseObjectName,
-                PredicateSignature = $"{CorpusInferenceNormalization.NormalizeSignaturePart(secondColumnName)} {comparisonType} {leftPart}",
-                PredicateDisplay = $"{firstDisplay} {comparison.ComparisonType} {secondDisplay}".Trim(),
-            };
-            return true;
-        }
-
-        private bool TryCreateFilterPredicateEvidenceFromIsNull(
-            BooleanIsNullExpression isNullExpression,
-            string scalarExpressionId,
-            IReadOnlyDictionary<string, string> aliasToBaseObjectName,
-            out FilterPredicateEvidence filterPredicate)
-        {
-            filterPredicate = default!;
-            var expressionDisplay = ResolveScalarExpressionDisplay(scalarExpressionId);
-            if (!TryResolveBaseObjectAndColumn(
-                    expressionDisplay,
-                    aliasToBaseObjectName,
-                    out var baseObjectName,
-                    out var columnName))
-            {
-                return false;
-            }
-
-            var isNot = string.Equals(isNullExpression.IsNot, "true", StringComparison.OrdinalIgnoreCase);
-            var nullToken = isNot ? "is not null" : "is null";
-            filterPredicate = new FilterPredicateEvidence
-            {
-                BaseObjectName = baseObjectName,
-                PredicateSignature = $"{CorpusInferenceNormalization.NormalizeSignaturePart(columnName)} {nullToken}",
-                PredicateDisplay = $"{expressionDisplay} {(isNot ? "IS NOT NULL" : "IS NULL")}",
-            };
-            return true;
-        }
-
-        private bool TryResolveBaseObjectAndColumn(
-            string expressionDisplay,
-            IReadOnlyDictionary<string, string> aliasToBaseObjectName,
-            out string baseObjectName,
-            out string columnName)
-        {
-            baseObjectName = string.Empty;
-            columnName = string.Empty;
-            if (!TryParseQualifiedColumnDisplay(expressionDisplay, out var alias, out var column))
-            {
-                return false;
-            }
-
-            if (!aliasToBaseObjectName.TryGetValue(alias, out var resolvedBaseObjectName)
-                || string.IsNullOrWhiteSpace(resolvedBaseObjectName))
-            {
-                return false;
-            }
-
-            baseObjectName = resolvedBaseObjectName;
-            columnName = column;
-            return !string.IsNullOrWhiteSpace(baseObjectName) && !string.IsNullOrWhiteSpace(columnName);
-        }
-
-        private static string NormalizeFilterOperand(string display)
-        {
-            if (string.IsNullOrWhiteSpace(display))
-            {
-                return string.Empty;
-            }
-
-            return CorpusInferenceNormalization.NormalizeSignaturePart(display);
-        }
-
         private List<EqualityPredicateEvidence> CollectEqualityPredicates(string booleanExpressionId)
         {
             var result = new List<EqualityPredicateEvidence>();
@@ -2939,8 +2448,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         }
     }
 
-    private sealed class ScriptScanResult
+    private sealed class ScriptScanResult(string scriptId, BindingEvidence? bindingEvidence)
     {
+        public string ScriptId { get; } = scriptId;
+
+        public BindingEvidence? BindingEvidence { get; } = bindingEvidence;
+
         private readonly Dictionary<string, JoinLocationEvidence> joinEvidenceByQualifiedJoinId =
             new(StringComparer.Ordinal);
 
@@ -2951,10 +2464,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         public int OuterJoinCount { get; private set; }
 
         public bool HasOuterJoin => OuterJoinCount > 0;
-
-        public bool HasGroupBy { get; set; }
-
-        public bool HasDistinct { get; set; }
 
         public IReadOnlyList<JoinLocationEvidence> JoinLocations => joinEvidenceByQualifiedJoinId.Values.ToArray();
 
@@ -3009,6 +2518,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         public IReadOnlyList<EqualityPredicateEvidence> EqualityPredicates { get; init; } = [];
 
+        public string? UnsupportedReason { get; init; }
+
+        public bool HasPotentialRelationship { get; init; }
+
         public string FirstTableReferenceId { get; init; } = string.Empty;
 
         public string SecondTableReferenceId { get; init; } = string.Empty;
@@ -3016,6 +2529,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         public bool ContainsEqualityPredicate { get; init; }
 
         public bool ProjectsRightDetailColumn { get; init; }
+
+        public bool HasGroupBy { get; init; }
+
+        public bool HasDistinct { get; init; }
 
         public string ScopePath { get; init; } = string.Empty;
 
@@ -3026,6 +2543,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         public IReadOnlyList<BaseTableEvidence> BaseTables { get; init; } = [];
 
         public IReadOnlyList<FilterPredicateEvidence> FilterPredicates { get; init; } = [];
+
+        public bool HasCompleteFilterEvidence { get; init; }
     }
 
     private sealed class BaseTableEvidence
@@ -3053,7 +2572,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         public string ResolvedInCteName { get; init; } = string.Empty;
     }
 
-    private sealed class EqualityPredicateEvidence
+    private sealed record EqualityPredicateEvidence
     {
         public string BooleanComparisonExpressionId { get; init; } = string.Empty;
 
@@ -3085,13 +2604,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         public string PredicateSignature { get; init; } = string.Empty;
 
         public string PredicateDisplay { get; init; } = string.Empty;
-    }
-
-    private enum JoinExpressionSide
-    {
-        Unknown,
-        FirstInput,
-        SecondInput,
     }
 
     private sealed class CteDefinition

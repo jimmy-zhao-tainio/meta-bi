@@ -284,6 +284,14 @@ FROM joined_cte;
             Assert.NotEmpty(result.Model.DataQualityCandidateJoinPatternLinkList);
             Assert.NotEmpty(result.Model.JoinPatternOccurrenceBaseTableList);
             Assert.NotEmpty(result.Model.JoinPatternKeyPartList);
+            Assert.Empty(result.Model.PhysicalJoinComparisonList);
+            var orphan = Assert.Single(result.Model.JoinOrphanList);
+            Assert.Equal(CandidateStatuses.NonExecutable, orphan.DataQualityCandidate.Status);
+            Assert.All(result.Model.JoinPatternKeyPartList, part =>
+            {
+                Assert.Null(part.FirstJoinInputObjectName);
+                Assert.Null(part.SecondJoinInputObjectName);
+            });
             Assert.Contains(
                 result.Model.JoinPatternOccurrenceList,
                 occurrence =>
@@ -319,7 +327,7 @@ SELECT c.CustomerId, c.RegionId, o.OrderId
 FROM dbo.Customer c
 INNER JOIN dbo.[Order] o
     ON c.CustomerId = o.CustomerId
-   AND c.RegionId = o.RegionId;
+   AND o.RegionCode = c.RegionId;
 """;
 
             await new MetaTransformScriptSqlService().ImportFromSqlCodeToXmlWorkspaceAsync(
@@ -352,6 +360,8 @@ INNER JOIN dbo.[Order] o
                 row =>
                     (row.FirstExpressionDisplay ?? string.Empty).Contains("RegionId", StringComparison.OrdinalIgnoreCase)
                     || (row.SecondExpressionDisplay ?? string.Empty).Contains("RegionId", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(predicateParts, row =>
+                row.FirstJoinInputColumnName == "RegionId" && row.SecondJoinInputColumnName == "RegionCode");
 
             Assert.All(
                 predicateParts,
@@ -430,18 +440,23 @@ INNER JOIN dbo.[Order] o ON 1 = 1;
         }
     }
 
-    [Fact]
-    public async Task Discovery_DoesNotCreateRuntimeChecksFromIncompleteJoinColumnEvidence()
+    [Theory]
+    [InlineData("dbo.Customer", "c.CustomerId = CustomerId")]
+    [InlineData("dbo.Customer", "c.CustomerId = o.CustomerId OR c.RegionId = o.RegionId")]
+    [InlineData("dbo.Customer", "NOT (c.CustomerId = o.CustomerId)")]
+    [InlineData("dbo.Customer", "c.CustomerId = o.CustomerId AND o.IsCurrent = 1")]
+    [InlineData("Customer", "c.CustomerId = o.CustomerId")]
+    public async Task Discovery_RetainsJoinFindingsWithoutACompletePhysicalComparison(string customerObject, string condition)
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var transformWorkspacePath = Path.Combine(rootPath, "transform");
 
         try
         {
-            const string sql = """
+            var sql = $"""
 SELECT c.CustomerId, o.OrderId
-FROM dbo.Customer c
-LEFT OUTER JOIN dbo.[Order] o ON c.CustomerId = CustomerId;
+FROM {customerObject} c
+LEFT OUTER JOIN dbo.[Order] o ON {condition};
 """;
 
             await new MetaTransformScriptSqlService().ImportFromSqlCodeToXmlWorkspaceAsync(
@@ -453,18 +468,24 @@ LEFT OUTER JOIN dbo.[Order] o ON c.CustomerId = CustomerId;
             var result = new MetaDataQualityCandidateDiscoveryService()
                 .DiscoverFromTransformWorkspace(transformWorkspacePath);
 
-            var keyPart = Assert.Single(result.Model.JoinPatternKeyPartList);
-            Assert.Contains("c.CustomerId", keyPart.FirstExpressionDisplay, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("CustomerId", keyPart.SecondExpressionDisplay, StringComparison.OrdinalIgnoreCase);
-            Assert.True(string.IsNullOrWhiteSpace(keyPart.FirstJoinInputObjectName));
-            Assert.True(string.IsNullOrWhiteSpace(keyPart.FirstJoinInputColumnName));
-            Assert.True(string.IsNullOrWhiteSpace(keyPart.SecondJoinInputObjectName));
-            Assert.True(string.IsNullOrWhiteSpace(keyPart.SecondJoinInputColumnName));
+            Assert.Contains(result.Model.JoinPatternKeyPartList, part =>
+                part.FirstExpressionDisplay == "c.CustomerId"
+                && part.SecondExpressionDisplay is "CustomerId" or "o.CustomerId");
+            Assert.All(result.Model.JoinPatternKeyPartList, part =>
+            {
+                Assert.Null(part.FirstJoinInputObjectName);
+                Assert.Null(part.FirstJoinInputColumnName);
+                Assert.Null(part.SecondJoinInputObjectName);
+                Assert.Null(part.SecondJoinInputColumnName);
+            });
             Assert.Empty(result.Model.JoinPatternKeyPartInputObjectIdentifierPartList);
-            Assert.Empty(result.Model.JoinOrphanList);
-            Assert.Empty(result.Model.JoinMultiplicityExplosionList);
-            Assert.Empty(result.Model.OuterJoinNullExpansionList);
-            Assert.Empty(result.Model.OutputDuplicateRiskList);
+            Assert.Single(result.Model.JoinOrphanList);
+            Assert.Empty(result.Model.PhysicalJoinComparisonList);
+            Assert.All(result.Model.DataQualityCandidateList, candidate =>
+            {
+                Assert.Equal(CandidateStatuses.NonExecutable, candidate.Status);
+                Assert.False(string.IsNullOrWhiteSpace(candidate.NonExecutableReason));
+            });
         }
         finally
         {
@@ -472,21 +493,27 @@ LEFT OUTER JOIN dbo.[Order] o ON c.CustomerId = CustomerId;
         }
     }
 
-    [Fact]
-    public async Task Discovery_CapturesFilterPredicateObservationsFromWhereClause()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Discovery_RecordsMandatoryWhereConjunctsAndWhetherTheFilterScopeIsComplete(bool includeUnsupportedFilter)
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var transformWorkspacePath = Path.Combine(rootPath, "transform");
 
         try
         {
-            const string sql = """
+            var finalFilter = includeUnsupportedFilter
+                ? "(o.IsBackordered = 1 OR NOT (o.OrderId = 2))"
+                : "c.ValidTo IS NULL";
+            var sql = $"""
 SELECT c.CustomerId, o.OrderId
 FROM dbo.Customer c
 INNER JOIN dbo.[Order] o
     ON c.CustomerId = o.CustomerId
 WHERE c.IsDeleted = 0
-  AND c.ValidTo IS NULL;
+  AND c.Status = N'Å '
+  AND {finalFilter};
 """;
 
             await new MetaTransformScriptSqlService().ImportFromSqlCodeToXmlWorkspaceAsync(
@@ -498,13 +525,26 @@ WHERE c.IsDeleted = 0
             var result = new MetaDataQualityCandidateDiscoveryService()
                 .DiscoverFromTransformWorkspace(transformWorkspacePath);
 
-            Assert.NotEmpty(result.Model.FilterPredicateObservationList);
-            Assert.Contains(
-                result.Model.FilterPredicateObservationList,
-                row => row.BaseObjectName.Contains("Customer", StringComparison.OrdinalIgnoreCase));
-            Assert.Contains(
-                result.Model.FilterPredicateObservationList,
-                row => row.PredicateDisplay.Contains("IsDeleted", StringComparison.OrdinalIgnoreCase));
+            var occurrence = Assert.Single(result.Model.JoinPatternOccurrenceList);
+            var observations = result.Model.FilterPredicateObservationList;
+            Assert.All(observations, row =>
+            {
+                Assert.Same(occurrence, row.JoinPatternOccurrence);
+                Assert.Equal("dbo.Customer", row.BaseObjectName);
+            });
+            Assert.Contains(observations, row => row.PredicateDisplay == "c.IsDeleted = 0");
+            Assert.Contains(observations, row => row.PredicateDisplay == "c.Status = N'Å '");
+            if (includeUnsupportedFilter)
+            {
+                Assert.Equal(2, observations.Count);
+                Assert.Empty(result.Model.CompleteOccurrenceFilterScopeList);
+            }
+            else
+            {
+                Assert.Equal(3, observations.Count);
+                Assert.Contains(observations, row => row.PredicateDisplay == "c.ValidTo IS NULL");
+                Assert.Same(occurrence, Assert.Single(result.Model.CompleteOccurrenceFilterScopeList).JoinPatternOccurrence);
+            }
         }
         finally
         {
@@ -871,6 +911,59 @@ LEFT OUTER JOIN dbo.[Order] o
     }
 
     [Fact]
+    public async Task Inspect_ShowsUnsupportedJoinWithoutACandidate()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
+        var transformWorkspace = Path.Combine(rootPath, "transform");
+        var qualityWorkspace = Path.Combine(rootPath, "quality");
+
+        try
+        {
+            await new MetaTransformScriptSqlService().ImportFromSqlCodeToXmlWorkspaceAsync(
+                "SELECT a.Id FROM dbo.A a JOIN dbo.B b ON a.Id > b.Id;",
+                "dbo.Target", transformWorkspace, "dbo.v_inequality");
+            var model = new MetaDataQualityCandidateDiscoveryService().DiscoverFromTransformWorkspace(transformWorkspace).Model;
+            Assert.Empty(model.DataQualityCandidateList);
+            var pattern = Assert.Single(model.JoinPatternList);
+            Assert.False(string.IsNullOrWhiteSpace(pattern.UnsupportedReason));
+            TypedWorkspaceXmlSerializer.Save(model, qualityWorkspace, MetaDataQualityModels.LoadContract(),
+                new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
+
+            var inspect = RunCli($"inspect --workspace \"{qualityWorkspace}\" --show-cases");
+            Assert.True(inspect.ExitCode == 0, inspect.Output);
+            Assert.Contains("Views ready to create: 0", inspect.Output, StringComparison.Ordinal);
+            Assert.Contains($"Unsupported join patterns (1): {pattern.UnsupportedReason}", inspect.Output, StringComparison.Ordinal);
+            Assert.Contains($"Join pattern ids: {pattern.Id}", inspect.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteDirectoryIfExists(rootPath);
+        }
+    }
+
+    [Fact]
+    public void InspectAndPromotion_ExcludePromotedCandidateWithNonExecutableReason()
+    {
+        var model = MetaDataQualityModel.CreateEmpty();
+        AddJoinPatternForCli(model, "Pattern", [("a.Id", "b.Id")]);
+        AddDiscoveredJoinOrphanCandidateForCli(model, "Pattern");
+        var candidate = Assert.Single(model.DataQualityCandidateList);
+        candidate.Status = CandidateStatuses.Promoted;
+        candidate.NonExecutableReason = "The check requires a modeled output population.";
+
+        var inspection = new MetaDataQualityInspectionService().Inspect(model);
+        Assert.Equal(0, inspection.PendingCount);
+        Assert.Equal(0, inspection.PromotedCount);
+        var finding = Assert.Single(inspection.NonExecutableFindings);
+        Assert.Equal(candidate.NonExecutableReason, finding.Reason);
+        Assert.Equal(candidate.Id, Assert.Single(finding.CandidateIds));
+
+        var promotion = new MetaDataQualityPromotionService().Promote(model, [], true, []);
+        Assert.Equal(0, promotion.TotalPromotedCount);
+        Assert.Equal(1, promotion.NonExecutableCount);
+    }
+
+    [Fact]
     public void Inspect_SummarizesDirectionalOptionality()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
@@ -886,7 +979,8 @@ LEFT OUTER JOIN dbo.[Order] o
                 [
                     ("c.CustomerId", "o.CustomerId"),
                 ],
-                joinType: "LeftOuter");
+                joinType: "LeftOuter",
+                physicalKey: ("sales.Customer", "sales.Order", "CustomerId", "CustomerId"));
             AddJoinPatternForCli(
                 model,
                 patternId: "JoinPattern.CustomerOrder.Inner.Cli",
@@ -894,7 +988,8 @@ LEFT OUTER JOIN dbo.[Order] o
                 [
                     ("c.CustomerId", "o.CustomerId"),
                 ],
-                joinType: "Inner");
+                joinType: "Inner",
+                physicalKey: ("sales.Customer", "sales.Order", "CustomerId", "CustomerId"));
 
             for (var i = 1; i <= 8; i++)
             {
@@ -1004,7 +1099,8 @@ LEFT OUTER JOIN dbo.[Order] o
         MetaDataQualityModel model,
         string patternId,
         (string LeftExpression, string RightExpression)[] keyPairs,
-        string joinType = "Inner")
+        string joinType = "Inner",
+        (string LeftObject, string RightObject, string LeftColumn, string RightColumn)? physicalKey = null)
     {
         var pattern = new JoinPattern
         {
@@ -1015,11 +1111,19 @@ LEFT OUTER JOIN dbo.[Order] o
             EqualityPredicateCount = keyPairs.Length.ToString(CultureInfo.InvariantCulture),
         };
         model.JoinPatternList.Add(pattern);
+        if (physicalKey is not null)
+        {
+            model.PhysicalJoinComparisonList.Add(new PhysicalJoinComparison
+            {
+                Id = $"{pattern.Id}.PhysicalJoinComparison",
+                JoinPattern = pattern,
+            });
+        }
 
         for (var i = 0; i < keyPairs.Length; i++)
         {
             var keyPair = keyPairs[i];
-            model.JoinPatternKeyPartList.Add(new JoinPatternKeyPart
+            var part = new JoinPatternKeyPart
             {
                 Id = $"{patternId}.KeyPart.{i + 1}",
                 JoinPattern = pattern,
@@ -1029,7 +1133,30 @@ LEFT OUTER JOIN dbo.[Order] o
                 SecondExpressionId = $"{patternId}.Second.{i + 1}",
                 FirstExpressionDisplay = keyPair.LeftExpression,
                 SecondExpressionDisplay = keyPair.RightExpression,
-            });
+                FirstJoinInputObjectName = physicalKey?.LeftObject,
+                SecondJoinInputObjectName = physicalKey?.RightObject,
+                FirstJoinInputColumnName = physicalKey?.LeftColumn,
+                SecondJoinInputColumnName = physicalKey?.RightColumn,
+            };
+            model.JoinPatternKeyPartList.Add(part);
+            if (physicalKey is { } key)
+            {
+                foreach (var (side, name) in new[] { ("First", key.LeftObject), ("Second", key.RightObject) })
+                {
+                    Assert.True(TransformScriptSqlIdentifier.TryParseParts(name, out var identifiers));
+                    for (var ordinal = 0; ordinal < identifiers.Count; ordinal++)
+                    {
+                        model.JoinPatternKeyPartInputObjectIdentifierPartList.Add(new JoinPatternKeyPartInputObjectIdentifierPart
+                        {
+                            Id = $"{part.Id}.{side}ObjectPart.{ordinal}",
+                            JoinPatternKeyPart = part,
+                            InputSide = side,
+                            Ordinal = ordinal.ToString(CultureInfo.InvariantCulture),
+                            Value = identifiers[ordinal],
+                        });
+                    }
+                }
+            }
         }
     }
 
