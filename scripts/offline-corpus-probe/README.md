@@ -21,11 +21,25 @@ Edit the Systems dictionary. Each key identifies a local workspace and export. U
 | AllowEmptyTransforms | Allow no transform modules or an omitted manual export | false |
 | SourceSystems | Other configured system keys visible when binding this system; the executing system is always included | Empty |
 | DefaultSchema | Schema for one-part SQL identifiers | dbo |
-| TargetViewSuffix | Optional view-name suffix stripped to derive its target table; otherwise views are targetless | None |
+| TargetMappings | Ordered regex Pattern/Replacement rules for deriving view targets | None |
+| TargetViewSuffix | Legacy suffix-only target mapping; cannot be combined with TargetMappings | None |
 | IgnoreTargetColumnsIfPresent | Optional target column names ignored during binding for this system only | Empty |
 | GenerateDataQuality | Discover and generate checks for this system; requires ImportTransforms | false |
 
 All configured systems participate in schema extraction. SourceSystems are explicit references, not an ordered pipeline or inferred transitive dependency. A schema-only system can be referenced by any transform system. At least one system must import transforms. All SystemName values must be unique. For a single-database probe, configure a single system and omit SourceSystems.
+
+TargetMappings are evaluated against the schema-qualified view base name (without the file extension or corpus system prefix), in order. Patterns use case-insensitive, culture-invariant .NET regular expressions; only the first matching rule is applied. Replacement uses .NET capture syntax such as `$1` or `${1}_Live`. Use single-quoted PowerShell strings to preserve the dollar signs. Unmatched views and functions are targetless. The corpus import adds its configured system prefix after mapping. Existing TargetViewSuffix settings continue to strip the suffix when no TargetMappings setting is supplied.
+
+Example:
+
+```powershell
+TargetMappings = @(
+    @{ Pattern = '^(dbo\.Summary.+)_LoadView$'; Replacement = '$1' }
+    @{ Pattern = '^(.+)_LoadView$'; Replacement = '${1}_Live' }
+)
+```
+
+Changing target mappings requires reimporting transforms (step 2) and rebinding (step 4); schema extraction and raw SQL export need not be repeated if those inputs are unchanged.
 
 The example uses environment variables so connection strings need not be written to disk. Set them in the shell before running:
 
@@ -38,7 +52,7 @@ Use your SQL Server's actual connection settings and certificate configuration. 
 
 Optional top-level settings: MetaBinPath (or META_BIN_PATH) if the tools are not on PATH; DqDeployTimeoutSeconds (default 120, zero means no timeout).
 
-The original fixed database-role settings and command-line role parameters have been replaced by Systems. Migrate each old database to one entry and explicitly configure source relationships, target suffix, ignored columns and DQ selection.
+The original fixed database-role settings and command-line role parameters have been replaced by Systems. Migrate each old database to one entry and explicitly configure source relationships, target mappings, ignored columns and DQ selection.
 
 ## Run
 
@@ -61,7 +75,7 @@ Alternatively run .\run-probe.ps1 -SyncSqlObjects -RunSchemaExtract -RunBinding 
 
 0. Query sys.objects, sys.schemas and sys.sql_modules for user-defined views, scalar functions and table-valued functions. Preserve ANSI settings and Unicode definitions, normalize module headers to current catalog names, and stage all configured transform exports before per-file replacement. No database writes occur. Generated dq-schema views are excluded by default; -IncludeDataQualityViews overrides that exclusion. Encrypted or inaccessible definitions, unsupported headers and standalone GO inside a module fail explicitly. CLR functions are not included. Empty optional exports replace old files; the set of local file replacements is not transactional.
 1. Split exports on standalone GO lines into <key>/Views, Tvf, Functions and _Unmatched; preserve immediately preceding ANSI settings and write a split manifest.
-2. Import views and inline TVFs into TransformWS/<key> and TransformWS/Corpus. Scalar and multistatement functions are reported as skipped. Apply the configured TargetViewSuffix per system. Use current CLI output arguments (--output-xml). On mixed bulk import failure, retry the reported successful subset and retain all original failure records.
+2. Import views and inline TVFs into TransformWS/<key> and TransformWS/Corpus. Scalar and multistatement functions are reported as skipped. Apply the configured ordered target mappings (or legacy TargetViewSuffix) per system. Use current CLI output arguments (--output-xml). On mixed bulk import failure, retry the reported successful subset and retain all original failure records.
 3. Extract SchemaWS/<key> for every configured system.
 4. Bind each transform system using its own schema as target and the configured source schemas, default schema and column ignores. Allow partial binding with a per-system report; skip an absent optional transform workspace.
 5. For each system with GenerateDataQuality enabled, create DataQualityWS/<key>, inspect, promote and generate DataQualityViews-<key>.sql. The numbered step requires a clean step 2 report. Only validated binding rows contribute to DQ. Review findings and generated SQL before deployment.

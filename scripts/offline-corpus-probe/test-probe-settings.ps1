@@ -9,7 +9,13 @@ try {
     Systems = [ordered]@{
         Alpha = @{ ConnectionString = "Server=.;Database=Alpha;Integrated Security=true"; ImportTransforms = $false }
         Beta = @{ SourceSystems = @("Alpha"); TargetViewSuffix = "_Load"; GenerateDataQuality = $true }
-        Gamma = @{ AllowEmptyTransforms = $true }
+        Gamma = @{
+            AllowEmptyTransforms = $true
+            TargetMappings = @(
+                @{ Pattern = '^(dbo\.Summary.+)_LoadView$'; Replacement = '$1' }
+                @{ Pattern = '^(.+)_LoadView$'; Replacement = '${1}_Live' }
+            )
+        }
     }
 }
 '@ | Set-Content -LiteralPath (Join-Path $root "probe-settings.ps1") -Encoding UTF8
@@ -23,6 +29,24 @@ try {
     if ((Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "dbo.Sales_Load" -TargetPrefix "Beta." -Database Beta) -ne "Beta.dbo.Sales") { throw "Unexpected target" }
     if ($null -ne (Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "dbo.Sales_Load" -Database Gamma)) { throw "Targetless default violated" }
     if ($settings.Systems.Gamma.IgnoreTargetColumnsIfPresent.Count -ne 0) { throw "Unexpected default column ignores" }
+    if ((Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "dbo.SummarySales_LoadView" -Database Gamma) -ne "dbo.SummarySales") { throw "First mapping must win" }
+    if ((Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "stage.Sales_LoadView" -Database Gamma) -ne "stage.Sales_Live") { throw "Unexpected mapped target" }
+    if ((Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "stage.Sales_loadview" -TargetPrefix "Gamma." -Database Gamma) -ne "Gamma.stage.Sales_Live") { throw "Unexpected case-insensitive corpus mapping" }
+    if ($null -ne (Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "dbo.Other" -Database Gamma)) { throw "Unmatched view must be targetless" }
+    if ($null -ne (Get-ProbeImportTargetSqlIdentifier -ObjectKind InlineTvf -BaseName "dbo.Sales_LoadView" -Database Gamma)) { throw "Function must be targetless" }
+
+    @'
+@{ Systems = @{ Alpha = @{ TargetMappings = @(@{ Pattern = '['; Replacement = 'x' }) } } }
+'@ | Set-Content -LiteralPath (Join-Path $root "probe-settings.ps1") -Encoding UTF8
+    $rejected = $false
+    try { $null = Get-ProbeSettings -RootFull $root } catch { $rejected = $_.Exception.Message -like "*Invalid target mapping regex*" }
+    if (-not $rejected) { throw "Invalid regex was not rejected" }
+    @'
+@{ Systems = @{ Alpha = @{ TargetViewSuffix = '_Old'; TargetMappings = @() } } }
+'@ | Set-Content -LiteralPath (Join-Path $root "probe-settings.ps1") -Encoding UTF8
+    $rejected = $false
+    try { $null = Get-ProbeSettings -RootFull $root } catch { $rejected = $_.Exception.Message -like "*not both*" }
+    if (-not $rejected) { throw "Conflicting target settings were not rejected" }
     @'
 @{ Systems = @{ Alpha = @{ SourceSystems = @("Missing") } } }
 '@ | Set-Content -LiteralPath (Join-Path $root "probe-settings.ps1") -Encoding UTF8

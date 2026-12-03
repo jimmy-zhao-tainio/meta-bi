@@ -18,8 +18,12 @@
             # The executing system is always included as a source.
             SourceSystems = @("Reference")
 
-            # Optional convention. Without a suffix, views are targetless.
-            TargetViewSuffix = "_LoadView"
+            # Optional conventions; first matching regex wins.
+            # Unmatched views and functions remain targetless.
+            TargetMappings = @(
+                @{ Pattern = '^(dbo\.Summary.+)_LoadView$'; Replacement = '$1' }
+                @{ Pattern = '^(.+)_LoadView$'; Replacement = '${1}_Live' }
+            )
             IgnoreTargetColumnsIfPresent = @()
 
             AllowEmptyTransforms = $false
