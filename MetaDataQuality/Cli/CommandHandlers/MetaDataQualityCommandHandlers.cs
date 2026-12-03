@@ -182,7 +182,16 @@ internal sealed class MetaDataQualityCommandHandlers
                     presenter.WriteInfo($"  Showing {visible.Length} of {result.PendingSituations.Count} relationships. Increase with --top-cases.");
                 }
             }
-            else if (showCases && result.PendingSituations.Count == 0)
+            if (showCases && result.RowReductions.Count > 0)
+            {
+                presenter.WriteInfo($"Row reductions ({result.RowReductions.Count}):");
+                foreach (var item in result.RowReductions.Take(topCases))
+                {
+                    presenter.WriteInfo($"  {item.Transform}: {item.Operation} over {item.Input} ({item.CandidateIds.Count} checks)");
+                    if (showCandidateIds) presenter.WriteInfo($"    Candidate ids: {string.Join(", ", item.CandidateIds)}");
+                }
+            }
+            if (showCases && result.PendingCount == 0)
             {
                 presenter.WriteInfo(string.Empty);
                 presenter.WriteInfo("  No generated candidates remain to promote.");

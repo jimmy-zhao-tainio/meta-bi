@@ -27,6 +27,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         foreach (var scriptEvidence in extracted)
         {
+            MaterializeReductions(model, scriptEvidence.TransformScript, scriptEvidence.Scan.Reductions.Values);
             MaterializeJoinPatternsForScript(
                 model,
                 scriptEvidence,

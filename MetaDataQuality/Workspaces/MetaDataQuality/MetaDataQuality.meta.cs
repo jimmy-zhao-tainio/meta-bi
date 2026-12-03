@@ -4,6 +4,58 @@ using System.Collections.Generic;
 
 namespace MetaDataQuality;
 
+public sealed partial class RowReduction
+{
+    public string Id { get; set; } = null!;
+    public string MetaTransformScriptTransformScriptId { get; set; } = null!;
+    public string TransformScriptName { get; set; } = null!;
+    public string MetaTransformScriptQuerySpecificationId { get; set; } = null!;
+    public string InputName { get; set; } = null!;
+    public string PopulationQuerySql { get; set; } = null!;
+}
+
+public sealed partial class ForcedUniqueness
+{
+    public string Id { get; set; } = null!;
+    public DataQualityCandidate DataQualityCandidate { get; set; } = null!;
+    public RowReduction RowReduction { get; set; } = null!;
+}
+
+public sealed partial class NonDeterministicRowSelection
+{
+    public string Id { get; set; } = null!;
+    public DataQualityCandidate DataQualityCandidate { get; set; } = null!;
+    public RowReduction RowReduction { get; set; } = null!;
+}
+
+public sealed partial class ConflictingDiscardedValues
+{
+    public string Id { get; set; } = null!;
+    public DataQualityCandidate DataQualityCandidate { get; set; } = null!;
+    public RowReduction RowReduction { get; set; } = null!;
+}
+
+public sealed partial class RankedRowReduction
+{
+    public string Id { get; set; } = null!;
+    public string MetaTransformScriptFunctionCallId { get; set; } = null!;
+    public RowReduction RowReduction { get; set; } = null!;
+}
+
+public sealed partial class CorrelatedTopRowReduction
+{
+    public string Id { get; set; } = null!;
+    public string MetaTransformScriptTopRowFilterId { get; set; } = null!;
+    public RowReduction RowReduction { get; set; } = null!;
+}
+
+public sealed partial class GroupedExtremaReduction
+{
+    public string Id { get; set; } = null!;
+    public string MetaTransformScriptGroupByClauseId { get; set; } = null!;
+    public RowReduction RowReduction { get; set; } = null!;
+}
+
 public sealed partial class BindingAssessmentSource
 {
     public string Id { get; set; } = null!;
@@ -327,6 +379,20 @@ public sealed partial class MetaDataQualityModel
 {
     public static MetaDataQualityModel CreateEmpty() => new();
 
+    public List<RowReduction> RowReductionList { get; set; } = new();
+    public RecordCollection<RowReduction> RowReductions => new(this, static model => model.RowReductionList, static record => record.Id);
+    public List<ForcedUniqueness> ForcedUniquenessList { get; set; } = new();
+    public RecordCollection<ForcedUniqueness> ForcedUniquenessRecords => new(this, static model => model.ForcedUniquenessList, static record => record.Id);
+    public List<NonDeterministicRowSelection> NonDeterministicRowSelectionList { get; set; } = new();
+    public RecordCollection<NonDeterministicRowSelection> NonDeterministicRowSelectionRecords => new(this, static model => model.NonDeterministicRowSelectionList, static record => record.Id);
+    public List<ConflictingDiscardedValues> ConflictingDiscardedValuesList { get; set; } = new();
+    public RecordCollection<ConflictingDiscardedValues> ConflictingDiscardedValuesRecords => new(this, static model => model.ConflictingDiscardedValuesList, static record => record.Id);
+    public List<RankedRowReduction> RankedRowReductionList { get; set; } = new();
+    public RecordCollection<RankedRowReduction> RankedRowReductions => new(this, static model => model.RankedRowReductionList, static record => record.Id);
+    public List<CorrelatedTopRowReduction> CorrelatedTopRowReductionList { get; set; } = new();
+    public RecordCollection<CorrelatedTopRowReduction> CorrelatedTopRowReductions => new(this, static model => model.CorrelatedTopRowReductionList, static record => record.Id);
+    public List<GroupedExtremaReduction> GroupedExtremaReductionList { get; set; } = new();
+    public RecordCollection<GroupedExtremaReduction> GroupedExtremaReductions => new(this, static model => model.GroupedExtremaReductionList, static record => record.Id);
     public List<BindingAssessmentSource> BindingAssessmentSourceList { get; set; } = new();
     public RecordCollection<BindingAssessmentSource> BindingAssessmentSources => new(this, static model => model.BindingAssessmentSourceList, static record => record.Id);
 

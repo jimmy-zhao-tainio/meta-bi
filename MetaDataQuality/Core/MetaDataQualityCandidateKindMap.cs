@@ -6,6 +6,9 @@ internal static class MetaDataQualityCandidateKindMap
 {
     public static readonly IReadOnlySet<string> KnownKinds = new HashSet<string>(StringComparer.Ordinal)
     {
+        CandidateKinds.ForcedUniqueness,
+        CandidateKinds.NonDeterministicRowSelection,
+        CandidateKinds.ConflictingDiscardedValues,
         CandidateKinds.JoinOrphan,
         CandidateKinds.OuterJoinNullExpansion,
         CandidateKinds.JoinMultiplicityExplosion,
@@ -28,6 +31,9 @@ internal static class MetaDataQualityCandidateKindMap
         ArgumentNullException.ThrowIfNull(model);
 
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        AddType(map, model.ForcedUniquenessList.Select(row => row.DataQualityCandidate.Id), CandidateKinds.ForcedUniqueness);
+        AddType(map, model.NonDeterministicRowSelectionList.Select(row => row.DataQualityCandidate.Id), CandidateKinds.NonDeterministicRowSelection);
+        AddType(map, model.ConflictingDiscardedValuesList.Select(row => row.DataQualityCandidate.Id), CandidateKinds.ConflictingDiscardedValues);
         AddType(map, model.JoinOrphanList.Select(static row => row.DataQualityCandidate.Id), CandidateKinds.JoinOrphan);
         AddType(map, model.OuterJoinNullExpansionList.Select(static row => row.DataQualityCandidate.Id), CandidateKinds.OuterJoinNullExpansion);
         AddType(map, model.JoinMultiplicityExplosionList.Select(static row => row.DataQualityCandidate.Id), CandidateKinds.JoinMultiplicityExplosion);

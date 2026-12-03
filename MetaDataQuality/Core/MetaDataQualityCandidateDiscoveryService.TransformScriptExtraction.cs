@@ -137,6 +137,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         public TransformScriptEvidenceExtractor(MetaTransformScriptModel model)
         {
+            navigation = new TransformScriptNavigator(model);
+            integerLiterals = model.IntegerLiteralList.Select(row => row.Literal.Id).ToHashSet(StringComparer.Ordinal);
+            nullLiterals = model.NullLiteralList.Select(row => row.Literal.Id).ToHashSet(StringComparer.Ordinal);
+            collatedExpressions = model.PrimaryExpressionCollationLinkList.Select(row => row.PrimaryExpression.ScalarExpression.Id).ToHashSet(StringComparer.Ordinal);
+            namedWindows = model.OverClauseWindowNameLinkList.Select(row => row.OverClause.Id).ToHashSet(StringComparer.Ordinal);
             fragments = new(model);
             rowsetTables = model.TableReferenceList.ToDictionary(row => row.Id, StringComparer.Ordinal);
             rowsetConditions = model.BooleanExpressionList.ToDictionary(row => row.Id, StringComparer.Ordinal);
@@ -348,6 +353,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     new HashSet<string>(StringComparer.Ordinal));
             }
 
+            if (bindingEvidence is not null)
+                ScanConsumedReductions(cteDefinitionsByName, result);
             return result;
         }
 
@@ -636,6 +643,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             }
 
             var tableReferenceIds = GetOrderedFromTableReferenceIds(querySpecification.Id);
+            if (result.BindingEvidence is not null)
+                result.ReductionQueries.TryAdd(querySpecification.Id, (scope.CteId, querySpecification));
             foreach (var tableReferenceId in tableReferenceIds)
             {
                 ScanTableReference(
@@ -1275,6 +1284,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 return;
             }
+
+            if (result.BindingEvidence?.FindTableSource(result.ScriptId, tableReferenceId)?.Rowset is { DerivationKind: "CommonTableExpression" } cteRowset &&
+                cteDefinitionsByName.TryGetValue(cteRowset.Name, out var referenced))
+                result.CteUses.Add((scope.CteId, referenced.CteId));
 
             if (TryGetJoinParenthesizedTableReferenceId(tableReferenceId, out var joinParenthesizedTableReferenceId))
             {
@@ -2466,6 +2479,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         public string ScriptId { get; } = scriptId;
 
         public BindingEvidence? BindingEvidence { get; } = bindingEvidence;
+        public Dictionary<string, (string Owner, QuerySpecification Query)> ReductionQueries { get; } = new(StringComparer.Ordinal);
+        public HashSet<(string Owner, string Referenced)> CteUses { get; } = new();
+        public Dictionary<string, ReductionEvidence> Reductions { get; } = new(StringComparer.Ordinal);
 
         private readonly Dictionary<string, JoinLocationEvidence> joinEvidenceByQualifiedJoinId =
             new(StringComparer.Ordinal);

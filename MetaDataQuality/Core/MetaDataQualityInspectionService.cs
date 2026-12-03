@@ -2,6 +2,8 @@ using MetaDataQuality;
 
 namespace MetaDataQuality.Core;
 
+public sealed record RowReductionSituation(string Transform, string Input, string Operation, IReadOnlyList<string> CandidateIds);
+
 public sealed class MetaDataQualityInspectionService
 {
     public MetaDataQualityInspectionResult Inspect(MetaDataQualityModel model)
@@ -12,6 +14,10 @@ public sealed class MetaDataQualityInspectionService
         ArgumentNullException.ThrowIfNull(model);
 
         var candidateTypes = MetaDataQualityCandidateKindMap.Resolve(model);
+        var reductionOperations = model.RankedRowReductionList.Select(r => (r.RowReduction.Id, Label: $"ROW_NUMBER ({r.MetaTransformScriptFunctionCallId})"))
+            .Concat(model.CorrelatedTopRowReductionList.Select(r => (r.RowReduction.Id, $"TOP (1) ({r.MetaTransformScriptTopRowFilterId})")))
+            .Concat(model.GroupedExtremaReductionList.Select(r => (r.RowReduction.Id, $"grouped MIN/MAX ({r.MetaTransformScriptGroupByClauseId})")))
+            .ToDictionary(r => r.Item1, r => r.Item2, StringComparer.Ordinal);
         var candidateById = model.DataQualityCandidateList.ToDictionary(item => item.Id, StringComparer.Ordinal);
         var occurrencesByPatternId = model.JoinPatternOccurrenceList
             .GroupBy(item => item.JoinPattern.Id, StringComparer.Ordinal)
@@ -106,6 +112,14 @@ public sealed class MetaDataQualityInspectionService
         {
             BindingAssessment = model.BindingAssessmentSourceList.SingleOrDefault() is { } source
                 ? BindingAssessmentInspection.Read(source, workspaceDirectory) : null,
+            RowReductions = model.ForcedUniquenessList.Select(x => (x.RowReduction, x.DataQualityCandidate))
+                .Concat(model.NonDeterministicRowSelectionList.Select(x => (x.RowReduction, x.DataQualityCandidate)))
+                .Concat(model.ConflictingDiscardedValuesList.Select(x => (x.RowReduction, x.DataQualityCandidate)))
+                .Where(x => CandidateStatuses.IsPending(x.DataQualityCandidate))
+                .GroupBy(x => x.RowReduction)
+                .OrderBy(g => g.Key.TransformScriptName, StringComparer.Ordinal).ThenBy(g => g.Key.Id, StringComparer.Ordinal)
+                .Select(g => new RowReductionSituation(g.Key.TransformScriptName, g.Key.InputName, reductionOperations.GetValueOrDefault(g.Key.Id, g.Key.MetaTransformScriptQuerySpecificationId),
+                    g.Select(x => x.DataQualityCandidate.Id).Order(StringComparer.Ordinal).ToArray())).ToArray(),
             UnsupportedJoinPatterns = model.JoinPatternList
                 .Where(pattern => !string.IsNullOrWhiteSpace(pattern.UnsupportedReason))
                 .OrderBy(pattern => pattern.Id, StringComparer.Ordinal)
@@ -325,6 +339,9 @@ public sealed class MetaDataQualityInspectionService
     {
         return candidateType switch
         {
+            CandidateKinds.ForcedUniqueness => "Multiple rows per retained key",
+            CandidateKinds.NonDeterministicRowSelection => "Ties for the retained row",
+            CandidateKinds.ConflictingDiscardedValues => "Conflicting values in reduced groups",
             CandidateKinds.JoinOrphan => "Missing referenced rows",
             CandidateKinds.OuterJoinNullExpansion => "Unexpected NULLs from outer joins",
             CandidateKinds.JoinMultiplicityExplosion => "Row multiplication",
@@ -379,6 +396,7 @@ public sealed record MetaDataQualityInspectionResult(
     IReadOnlyList<NonExecutableFindingGroup> NonExecutableFindings)
 {
     public BindingAssessmentInspection? BindingAssessment { get; init; }
+    public IReadOnlyList<RowReductionSituation> RowReductions { get; init; } = [];
     public IReadOnlyList<UnsupportedJoinPatternFinding> UnsupportedJoinPatterns { get; init; } = [];
 }
 

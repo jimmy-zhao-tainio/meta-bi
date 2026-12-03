@@ -163,14 +163,15 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 $"{c.Key.QualifierSql}.{Quote(c.Key.Name)} AS {Quote(c.Value)}")) + "\nFROM " + Source + ") AS " + Quote(Role);
 
             public string KeyValues => string.Join(" + N', ' + ", Columns.Select(c =>
-            {
-                var value = Quote(Role) + "." + Quote(c.Value);
-                var label = (c.Key.Alias + "." + c.Key.Name).Replace("'", "''", StringComparison.Ordinal);
-                // SQL Server formats each native value, including binary keys and Unicode text.
-                // Only the detail label is serialized. All comparisons retain their original types.
-                return $"N'{label}=' + CASE WHEN {value} IS NULL THEN N'<NULL>' ELSE "
-                    + $"(SELECT {value} AS [text()] FOR XML PATH(''), BINARY BASE64) END";
-            }));
+                DisplayKey(c.Key.Alias + "." + c.Key.Name, Quote(Role) + "." + Quote(c.Value))));
+        }
+
+        private static string DisplayKey(string name, string value)
+        {
+            var label = name.Replace("'", "''", StringComparison.Ordinal);
+            // Only the detail label is serialized. All comparisons retain their original SQL types.
+            return $"N'{label}=' + CASE WHEN {value} IS NULL THEN N'<NULL>' ELSE "
+                + $"(SELECT {value} AS [text()] FOR XML PATH(''), BINARY BASE64) END";
         }
 
         private static string MatchCounts(ProjectedInput input, ProjectedInput lookup, string predicate) => $"""

@@ -246,6 +246,141 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         });
     }
 
+    [Theory]
+    [InlineData("ForcedUniqueness", 3)]
+    [InlineData("NonDeterministicRowSelection", 2)]
+    public async Task RankedFirstChecksUseOnlyEligibleRowsAndTiesAtTheWinningPosition(string kind, long expected)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, """
+                INSERT dbo.SourceRows VALUES (21,'2',3),(22,'2',3),(23,'2',2),(24,'1',2),(25,'1',1),(26,'1',1);
+                """);
+            var model = await DiscoverAsync(root, """
+                WITH ranked AS (SELECT s.RowId, ROW_NUMBER() OVER (PARTITION BY s.Code ORDER BY s.Population DESC) AS pick
+                    FROM dbo.SourceRows s WHERE s.RowId >= 13)
+                SELECT r.RowId FROM ranked r WHERE 1 = r.pick;
+                """);
+            Assert.Same(Assert.Single(model.RowReductionList), Assert.Single(model.RankedRowReductionList).RowReduction);
+            var candidate = Assert.Single(model.DataQualityCandidateList, c => c.Name.StartsWith(kind + ":", StringComparison.Ordinal));
+            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var rows = await ReadDetailsAsync(connection, view);
+            Assert.Contains(("Code=2", expected), rows);
+            if (kind == "ForcedUniqueness") Assert.Equal(new[] { ("Code=1", 3L), ("Code=2", 3L) }, rows);
+            else Assert.Single(rows);
+        });
+    }
+
+    [Theory]
+    [InlineData("", "(all rows)", 5)]
+    [InlineData("PARTITION BY s.Population", "Population=3", 3)]
+    public async Task ReachableRankedCteCanSelectFromOneGroupOrSeveral(string partition, string expectedKey, long count)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            var model = await DiscoverAsync(root, $"""
+                WITH ranked AS (SELECT s.RowId, ROW_NUMBER() OVER ({partition} ORDER BY (SELECT NULL)) AS rn FROM dbo.SourceRows s),
+                     picked AS (SELECT r.RowId FROM ranked r WHERE r.rn=1)
+                SELECT p.RowId FROM picked p;
+                """);
+            var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
+            new MetaDataQualityPromotionService().Promote(model, [tie.Id], false, []);
+            var rows = await ReadDetailsAsync(connection, await DeploySingleCheckAsync(Materialize(model, root), connection));
+            Assert.Equal(new[] { (expectedKey, count) }, rows);
+        });
+    }
+
+    [Theory]
+    [InlineData("(SELECT NULL)")]
+    [InlineData("s.Population")]
+    public async Task RankOneOnTheLookupSideOfAJoinCanTieAcrossTheEntirePartition(string ordering)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, "INSERT dbo.AllowedCodes VALUES (3);");
+            var model = await DiscoverAsync(root, $"""
+                SELECT a.Code AS RowId FROM dbo.AllowedCodes a LEFT JOIN
+                (SELECT s.Population, ROW_NUMBER() OVER (PARTITION BY s.Population ORDER BY {ordering}) AS rn
+                 FROM dbo.SourceRows s) d ON d.Population = a.Code AND d.rn = 1;
+                """);
+            var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
+            new MetaDataQualityPromotionService().Promote(model, [tie.Id], false, []);
+            var rows = await ReadDetailsAsync(connection, await DeploySingleCheckAsync(Materialize(model, root), connection));
+            Assert.Equal(new[] { ("Population=3", 3L) }, rows);
+        });
+    }
+
+    [Theory]
+    [InlineData("scalar")]
+    [InlineData("CROSS APPLY")]
+    [InlineData("OUTER APPLY")]
+    public async Task TopOneChecksOnlyTheCorrelatedDrivingKeys(string form)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, "INSERT dbo.AllowedCodes VALUES (1); INSERT dbo.SourceRows VALUES (21,'01',1),(21,'1',1),(31,'9',9),(31,'9',9);");
+            const string subquery = "SELECT TOP (1) s.RowId FROM dbo.SourceRows s WHERE s.Code=a.Code ORDER BY s.RowId DESC";
+            var model = await DiscoverAsync(root, form == "scalar"
+                ? $"SELECT ({subquery}) AS RowId FROM dbo.AllowedCodes a WHERE a.Code=1;"
+                : $"SELECT d.RowId FROM dbo.AllowedCodes a {form} ({subquery}) AS d WHERE a.Code=1;", nullableTarget: true);
+            Assert.Same(Assert.Single(model.RowReductionList), Assert.Single(model.CorrelatedTopRowReductionList).RowReduction);
+            var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
+            new MetaDataQualityPromotionService().Promote(model, [tie.Id], false, []);
+            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var rows = await ReadDetailsAsync(connection, view);
+            Assert.Equal(new[] { ("Code=1", 2L) }, rows);
+            var summary = view.Replace("[v_", "[r_", StringComparison.Ordinal);
+            await using var command = new SqlCommand($"SELECT ResultRowCount, TotalSuspectCount, EvidenceQuality, ConfidenceBand FROM {summary};", connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal(1L, reader.GetInt64(0));
+            Assert.Equal(2L, reader.GetInt64(1));
+            Assert.Equal("Observed", reader.GetString(2));
+            Assert.True(reader.IsDBNull(3));
+            Assert.False(await reader.ReadAsync());
+        });
+    }
+
+    [Theory]
+    [InlineData("MIN")]
+    [InlineData("MAX")]
+    public async Task GroupedExtremaReportDisagreeingValuesIncludingMixedNulls(string aggregate)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, """
+                ALTER TABLE dbo.SourceRows ALTER COLUMN RowId int NULL;
+                INSERT dbo.SourceRows VALUES (1,'x',1),(NULL,'x',2),(NULL,'x',4),(NULL,'x',4);
+                """);
+            var model = await DiscoverAsync(root, $"SELECT {aggregate}(s.RowId) AS RowId FROM dbo.SourceRows s GROUP BY s.Population;",
+                nullableTarget: true, nullableSourceRowId: true);
+            Assert.Same(Assert.Single(model.RowReductionList), Assert.Single(model.GroupedExtremaReductionList).RowReduction);
+            Assert.Empty(model.NonDeterministicRowSelectionList);
+            var conflict = Assert.Single(model.ConflictingDiscardedValuesList).DataQualityCandidate;
+            new MetaDataQualityPromotionService().Promote(model, [conflict.Id], false, []);
+            var rows = await ReadDetailsAsync(connection, await DeploySingleCheckAsync(Materialize(model, root), connection));
+            Assert.Equal(new[] { ("Population=2", 2L), ("Population=3", 3L) }, rows);
+        });
+    }
+
+    [Theory]
+    [InlineData("WITH r AS (SELECT s.RowId, ROW_NUMBER() OVER (PARTITION BY s.Code ORDER BY s.RowId) AS rn FROM dbo.SourceRows s) SELECT r.RowId FROM r WHERE r.rn=1 OR r.RowId>5;")]
+    [InlineData("WITH r AS (SELECT s.RowId, RANK() OVER (PARTITION BY s.Code ORDER BY s.RowId) AS rn FROM dbo.SourceRows s) SELECT r.RowId FROM r WHERE r.rn=1;")]
+    [InlineData("WITH r AS (SELECT s.RowId, ROW_NUMBER() OVER (PARTITION BY s.Code ORDER BY s.RowId) AS rn FROM dbo.SourceRows s) SELECT r.RowId FROM r LEFT JOIN dbo.AllowedCodes a ON r.rn=1 AND a.Code=r.RowId;")]
+    [InlineData("SELECT (SELECT TOP (1) s.RowId FROM dbo.SourceRows s ORDER BY s.RowId) AS RowId FROM dbo.AllowedCodes a;")]
+    [InlineData("SELECT (SELECT TOP (1) WITH TIES s.RowId FROM dbo.SourceRows s WHERE s.Population=a.Code ORDER BY s.RowId) AS RowId FROM dbo.AllowedCodes a;")]
+    [InlineData("SELECT SUM(s.RowId) AS RowId FROM dbo.SourceRows s GROUP BY s.Code;")]
+    [InlineData("WITH unused AS (SELECT MIN(s.RowId) AS RowId FROM dbo.SourceRows s GROUP BY s.Population), used AS (SELECT s.RowId FROM dbo.SourceRows s) SELECT u.RowId FROM used u;")]
+    public async Task SimilarSyntaxDoesNotEstablishSingleRowSelection(string sql)
+    {
+        await WithSqlServerAsync(async (_, root) =>
+        {
+            var model = await DiscoverAsync(root, sql, nullableTarget: true);
+            Assert.Empty(model.RowReductionList);
+        });
+    }
+
     private static async Task<(string, long)[]> ReadDetailsAsync(SqlConnection connection, string view)
     {
         await using var command = new SqlCommand($"SELECT KeyValues, SuspectCount FROM {view};", connection);
@@ -256,7 +391,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     }
 
     private static async Task<global::MetaDataQuality.MetaDataQualityModel> DiscoverAsync(
-        string root, string sql, string sourceSchemaName = "dbo")
+        string root, string sql, string sourceSchemaName = "dbo", bool nullableTarget = false, bool nullableSourceRowId = false)
     {
         var schema = MetaSchemaModel.CreateEmpty();
         var system = new MetaSchema.System { Id = "system", Name = "Fixture" };
@@ -273,6 +408,8 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         AddTable(schema, physicalSchema, "AllowedCodes", ("Code", "int"));
         AddTable(schema, physicalSchema, "IncomingCodes", ("RowId", "int"), ("Code", "int"));
         AddTable(schema, dbo, "TargetRows", ("RowId", "int"));
+        if (nullableTarget) schema.FieldList.Single(f => f.SchemaObject.Name == "TargetRows").IsNullable = "true";
+        if (nullableSourceRowId) schema.FieldList.Single(f => f.SchemaObject.Name == "SourceRows" && f.Name == "RowId").IsNullable = "true";
 
         var schemaPath = Path.Combine(root, "schema");
         var transformPath = Path.Combine(root, "transform");

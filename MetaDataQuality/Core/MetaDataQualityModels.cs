@@ -12,10 +12,11 @@ public static class MetaDataQualityModels
     public static InMemoryWorkspace IncludeAssessmentSource(InMemoryWorkspace state)
     {
         if (state.Model.FindEntity("BindingAssessmentSource") is not null &&
-            state.Model.FindEntity("RowsetJoinComparison") is not null) return state;
+            state.Model.FindEntity("RowsetJoinComparison") is not null && state.Model.FindEntity("RowReduction") is not null) return state;
         var current = LoadContract();
         var earlier = current.Clone();
-        earlier.Entities.RemoveAll(entity => (entity.Name is "BindingAssessmentSource" or "RowsetJoinComparison")
+        earlier.Entities.RemoveAll(entity => (entity.Name is "BindingAssessmentSource" or "RowsetJoinComparison" or "RowReduction" or "ForcedUniqueness"
+            or "NonDeterministicRowSelection" or "ConflictingDiscardedValues" or "RankedRowReduction" or "CorrelatedTopRowReduction" or "GroupedExtremaReduction")
             && state.Model.FindEntity(entity.Name) is null);
         if (state.Model.ComputeContractSignature() != earlier.ComputeContractSignature())
             throw new InvalidOperationException("The saved DQ contract is incompatible. Recreate it from its source workspaces.");

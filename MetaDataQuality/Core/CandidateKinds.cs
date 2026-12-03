@@ -2,6 +2,9 @@ namespace MetaDataQuality.Core;
 
 public static class CandidateKinds
 {
+    public const string ForcedUniqueness = "ForcedUniqueness";
+    public const string NonDeterministicRowSelection = "NonDeterministicRowSelection";
+    public const string ConflictingDiscardedValues = "ConflictingDiscardedValues";
     public const string JoinOrphan = "JoinOrphan";
     public const string OuterJoinNullExpansion = "OuterJoinNullExpansion";
     public const string JoinMultiplicityExplosion = "JoinMultiplicityExplosion";

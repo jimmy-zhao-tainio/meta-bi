@@ -415,6 +415,12 @@ public sealed class DataQualityToSqlConverter
                 : [];
 
         var scope = source.DataQualityCandidateJoinPatternLinkList.SelectMany(row => Match(row.DataQualityCandidate, occurrences[row.JoinPattern.Id]))
+            .Concat(source.ForcedUniquenessList.Where(row => deployedCandidates.Contains(row.DataQualityCandidate.Id))
+                .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
+            .Concat(source.NonDeterministicRowSelectionList.Where(row => deployedCandidates.Contains(row.DataQualityCandidate.Id))
+                .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
+            .Concat(source.ConflictingDiscardedValuesList.Where(row => deployedCandidates.Contains(row.DataQualityCandidate.Id))
+                .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
             .Concat(source.ImpliedForeignKeyMissingReferenceList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern.Id])))
             .Concat(source.ImpliedUniqueKeyViolationList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern.Id])))
             .Concat(source.ImpliedJoinFanoutRiskList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern.Id])))
