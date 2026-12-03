@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaMesh>
+  <OperationList>
+    <Operation Id="operation:setup" MeshId="mesh:default">
+      <Description>Choose a destination, databases and view target naming rules.</Description>
+      <Name>setup</Name>
+    </Operation>
+  </OperationList>
+</MetaMesh>

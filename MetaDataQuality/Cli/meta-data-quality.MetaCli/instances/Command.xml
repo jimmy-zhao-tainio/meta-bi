@@ -16,6 +16,16 @@
       <Name>inspect</Name>
       <Token>inspect</Token>
     </Command>
+    <Command Id="cmd-import-snapshot" ApplicationId="app-meta-data-quality">
+      <Description>Capture a fresh view-probe snapshot from the configured probe directory.</Description>
+      <Name>import-snapshot</Name>
+      <Token>import-snapshot</Token>
+    </Command>
+    <Command Id="cmd-setup-mesh" ApplicationId="app-meta-data-quality">
+      <Description>Interactively configure a MetaMesh workspace for a SQL Server view probe.</Description>
+      <Name>setup-mesh</Name>
+      <Token>setup-mesh</Token>
+    </Command>
     <Command Id="cmd-promote" ApplicationId="app-meta-data-quality">
       <Description>Promote generated DQ candidates for SQL output.</Description>
       <Name>promote</Name>

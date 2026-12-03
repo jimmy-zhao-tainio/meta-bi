@@ -29,6 +29,8 @@ internal static class Program
         var runtime = new MetaCliRuntime<MetaDataQualityModel>(CommandWorkspacePath,
                 new DataQualityWorkspaceReader(), MetaDataQualityModels.LoadContract, ApplicationId)
             .UseDefaultHelp()
+            .Bind("exec-setup-mesh", _ => ProbeMeshSetup.ConfigureAsync())
+            .Bind("exec-import-snapshot", _ => ProbeMeshSetup.ImportAsync())
             .Bind(
                 "exec-from-transform-workspace",
                 [MetaCliWorkspace.Create("output", "output-xml", "output-csharp", "output-sql", "output-connection-env")],

@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <None Include="meta-data-quality.MetaCli\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Workspaces\Probe.MetaMesh\**\*" Link="Probe.MetaMesh\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

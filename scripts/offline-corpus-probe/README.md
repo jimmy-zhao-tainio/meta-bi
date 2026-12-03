@@ -2,6 +2,31 @@
 
 Generic, offline corpus tooling around the Meta-BI CLIs. Configure any number of SQL Server systems; no particular warehouse topology, database names, target naming convention or audit columns are assumed.
 
+## Running a SQL Server view probe with MetaMesh
+
+With the Meta and Meta-BI CLIs on PATH, start setup from the repository root.
+
+~~~powershell
+meta-mesh run --workspace .\MetaDataQuality\Workspaces\Probe.MetaMesh --operation setup --verbose
+~~~
+
+The installed DQ CLI also provides `meta-data-quality setup-mesh`. Choose a new directory, the executing database, the schema containing its views, and any additional source databases used for binding. Configure one probe per executing database. Enter the names of connection environment variables during setup and set their values in the shell that runs Mesh. The default target rules map `dbo.SummaryOrders_LoadView` to `dbo.SummaryOrders` and `dbo.Sales_LoadView` to `dbo.Sales_Live`. Custom rules use TransformScript's named captures, in the order entered. Choosing `none` leaves target identifiers unset.
+
+~~~powershell
+$site = 'C:\DQ\Sales'
+meta-mesh run --workspace $site --operation import --verbose
+
+# Copy the completed Snapshot path printed by import.
+$snapshot = Read-Host 'Snapshot path'
+meta-mesh run --workspace $snapshot --operation inspect --verbose
+meta-mesh run --workspace $snapshot --operation deploy --verbose
+meta-mesh run --workspace $site --operation run --verbose
+~~~
+
+Each import captures the views and schemas in a new directory, binds the transforms, promotes SQL-capable checks, and writes `Deploy.sql`. Read `binding-partial.tsv` for binding gaps. Successful imports print the `Probe.MetaMesh` path. Failed imports retain `Collecting.MetaMesh` and the evidence collected so far. Keep the snapshot at its original path so Binding can reopen its inputs.
+
+Deploy installs the selected snapshot's SQL in the executing database and uses the MetaDQ review store. Run measures the deployed checks against current data. Use the script workflow below for inline table-valued functions, multi-system batch configuration, or per-module import failure reporting. A view conversion error stops the Mesh import.
+
 ## Configure
 
 Copy the example to a local settings file:

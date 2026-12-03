@@ -4,6 +4,8 @@
     <ExecutableCommand Id="exec-from-transform-workspace" CommandId="cmd-from-transform-workspace" />
     <ExecutableCommand Id="exec-help" CommandId="cmd-help" />
     <ExecutableCommand Id="exec-inspect" CommandId="cmd-inspect" />
+    <ExecutableCommand Id="exec-import-snapshot" CommandId="cmd-import-snapshot" />
+    <ExecutableCommand Id="exec-setup-mesh" CommandId="cmd-setup-mesh" />
     <ExecutableCommand Id="exec-promote" CommandId="cmd-promote" />
   </ExecutableCommandList>
 </MetaCli>

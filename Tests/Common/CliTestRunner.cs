@@ -11,14 +11,18 @@ public static class CliTestRunner
         string arguments,
         string? pathPrefix = null,
         TimeSpan? timeout = null,
-        string? workingDirectory = null)
+        string? workingDirectory = null,
+        string? standardInput = null)
     {
         var startInfo = CreateManagedCliStartInfo(
             cliAssemblyName,
             arguments,
             pathPrefix,
             workingDirectory);
-        return RunProcess(startInfo, $"Could not start {cliAssemblyName} CLI process.", timeout ?? DefaultTimeout);
+        startInfo.RedirectStandardInput = standardInput != null;
+        if (standardInput != null)
+            startInfo.StandardInputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        return RunProcess(startInfo, $"Could not start {cliAssemblyName} CLI process.", timeout ?? DefaultTimeout, standardInput);
     }
 
     public static ProcessStartInfo CreateManagedCliStartInfo(
@@ -95,7 +99,8 @@ public static class CliTestRunner
     private static (int ExitCode, string Output) RunProcess(
         ProcessStartInfo startInfo,
         string errorMessage,
-        TimeSpan timeout)
+        TimeSpan timeout,
+        string? standardInput)
     {
         using var process = Process.Start(startInfo)
                             ?? throw new InvalidOperationException(errorMessage);
@@ -104,6 +109,11 @@ public static class CliTestRunner
 
         try
         {
+            if (standardInput != null)
+            {
+                process.StandardInput.Write(standardInput);
+                process.StandardInput.Close();
+            }
             using var timeoutSource = new CancellationTokenSource(timeout);
             try
             {

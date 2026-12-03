@@ -4,6 +4,20 @@ namespace MetaTransformScript.Sql;
 
 public sealed partial class MetaTransformScriptSqlService
 {
+    public static void ValidateTargetIdentifierPatterns(string sourcePattern, string targetPattern) =>
+        CompileTargetIdentifierPatterns(sourcePattern, targetPattern);
+
+    private static TransformScriptTargetIdentifierSourcePattern CompileTargetIdentifierPatterns(string sourcePattern, string targetPattern)
+    {
+        var source = TransformScriptTargetIdentifierSourcePattern.Compile(sourcePattern);
+        TransformScriptTargetIdentifierPattern.ValidatePattern(targetPattern, "target-pattern");
+        var captures = TransformScriptTargetIdentifierPattern.ReadTokens(sourcePattern).ToHashSet(StringComparer.Ordinal);
+        foreach (var token in TransformScriptTargetIdentifierPattern.ReadTokens(targetPattern))
+            if (!captures.Contains(token))
+                throw new InvalidOperationException($"target-pattern references token '{token}', but source-pattern did not capture it.");
+        return source;
+    }
+
     public async Task<UpdateTargetIdentifiersFromPatternResult> UpdateTargetIdentifiersFromPatternAsync(
         string workspacePath,
         string sourcePattern,
@@ -51,8 +65,7 @@ public sealed partial class MetaTransformScriptSqlService
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePattern);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetPattern);
-        var compiledSourcePattern = TransformScriptTargetIdentifierSourcePattern.Compile(sourcePattern);
-        TransformScriptTargetIdentifierPattern.ValidatePattern(targetPattern, "target-pattern");
+        var compiledSourcePattern = CompileTargetIdentifierPatterns(sourcePattern, targetPattern);
 
         var updates = new List<TargetIdentifierPatternUpdate>();
         var matchedCount = 0;
