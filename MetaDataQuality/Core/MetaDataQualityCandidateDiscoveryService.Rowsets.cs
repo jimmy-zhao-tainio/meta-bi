@@ -97,7 +97,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             }
             catch (Exception ex) when (ex is UnsupportedRowset or InvalidOperationException)
             {
-                reason = "The join cannot be evaluated independently. " + ex.Message;
+                reason = ex.Message;
                 return null;
             }
 
@@ -152,18 +152,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private static void VerifyReplayable(TransformScriptSqlFragment fragment)
         {
             if (fragment.ContextRequirement is { } requirement) throw new UnsupportedRowset(requirement);
-            foreach (var function in fragment.Functions)
-                if (!ReplayableFunctions.Contains(function))
-                    throw new UnsupportedRowset($"Independent execution of function '{function}' has not been established.");
         }
-
-        private static readonly HashSet<string> ReplayableFunctions = new(StringComparer.OrdinalIgnoreCase)
-        {
-            "ABS", "AVG", "CEILING", "CONCAT", "CONCAT_WS", "COUNT", "COUNT_BIG", "DENSE_RANK",
-            "FLOOR", "HASHBYTES", "ISNULL", "LAG", "LEAD", "LEFT", "LEN", "LOWER", "LTRIM", "MAX",
-            "MIN", "NULLIF", "RANK", "REPLACE", "RIGHT", "ROUND", "ROW_NUMBER", "RTRIM", "SIGN",
-            "STRING_AGG", "SUBSTRING", "SUM", "TRIM", "UPPER",
-        };
 
         private sealed class UnsupportedRowset(string message) : Exception(message);
         private static string Quote(string value) => "[" + value.Replace("]", "]]", StringComparison.Ordinal) + "]";

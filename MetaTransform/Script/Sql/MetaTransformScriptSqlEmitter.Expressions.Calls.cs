@@ -262,9 +262,14 @@ internal sealed partial class MetaTransformScriptSqlEmitter
             throw new InvalidOperationException("Phase-1 emitter does not support FunctionCall.WithArrayWrapper=true.");
         }
 
-        var functionName = RenderIdentifier(GetOwnerLink(model.FunctionCallFunctionNameLinkList, static row => row.FunctionCall?.Id, nameof(FunctionCallFunctionNameLink.FunctionCall), functionCall.Id, "FunctionCall.FunctionName").Identifier);
+        var identifier = GetOwnerLink(model.FunctionCallFunctionNameLinkList, static row => row.FunctionCall?.Id, nameof(FunctionCallFunctionNameLink.FunctionCall), functionCall.Id, "FunctionCall.FunctionName").Identifier;
+        var functionName = RenderIdentifier(identifier);
+        var callTargetLink = FindOwnerLink(model.FunctionCallCallTargetLinkList, static row => row.FunctionCall?.Id, nameof(FunctionCallCallTargetLink.FunctionCall), functionCall.Id);
+        var captureDatePart = Functions is not null && callTargetLink is null && SqlServerDatePart.IsFunction(identifier.Value);
         var args = GetOrderedItems(model.FunctionCallParametersItemList, static row => row.FunctionCall?.Id, nameof(FunctionCallParametersItem.FunctionCall), static row => row.Ordinal, functionCall.Id)
-            .Select(row => RenderScalarExpression(row.ScalarExpression))
+            .Select((row, i) => captureDatePart && i == 0
+                ? RenderFragmentDatePart(identifier.Value!, row.ScalarExpression)
+                : RenderScalarExpression(row.ScalarExpression))
             .ToArray();
         var uniqueRowFilter =
             string.IsNullOrWhiteSpace(functionCall.UniqueRowFilter) ||
@@ -277,10 +282,13 @@ internal sealed partial class MetaTransformScriptSqlEmitter
                         $"Unsupported MetaTransformScript FunctionCall.UniqueRowFilter '{functionCall.UniqueRowFilter}'.")
                 };
 
-        var callTargetLink = FindOwnerLink(model.FunctionCallCallTargetLinkList, static row => row.FunctionCall?.Id, nameof(FunctionCallCallTargetLink.FunctionCall), functionCall.Id);
-        Functions?.Add(functionName);
-        if (callTargetLink is not null)
-            ContextRequirement = "A qualified function call requires its original execution context.";
+        if (Functions is not null)
+        {
+            Functions.Add(functionName);
+            ContextRequirement ??= callTargetLink is null
+                ? FunctionContextRequirement(identifier.Value!, args.Length)
+                : $"Qualified function {functionName} requires its original execution context.";
+        }
         var overClauseLink = FindOwnerLink(model.FunctionCallOverClauseLinkList, static row => row.FunctionCall?.Id, nameof(FunctionCallOverClauseLink.FunctionCall), functionCall.Id);
         var withinGroupOrderByClauseLink = FindOwnerLink(model.FunctionCallWithinGroupOrderByClauseLinkList, static row => row.FunctionCall?.Id, nameof(FunctionCallWithinGroupOrderByClauseLink.FunctionCall), functionCall.Id);
         var withinGroupSuffix = withinGroupOrderByClauseLink is null

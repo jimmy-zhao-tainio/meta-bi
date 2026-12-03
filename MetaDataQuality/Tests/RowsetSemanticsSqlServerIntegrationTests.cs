@@ -200,19 +200,49 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     }
 
     [Fact]
-    public async Task ASessionDependentPredicateHasAnExplicitNonExecutableFinding()
+    public async Task GeneratedCheckPreservesSqlFunctionsInCteAndJoinPredicate()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, """
+                UPDATE dbo.SourceRows SET Code = 'x ' WHERE RowId = 1;
+                INSERT dbo.IncomingCodes VALUES (14, 4);
+                """);
+            const string sql = """
+                WITH Allowed AS (SELECT DATALENGTH(s.Code) AS NumBytes FROM dbo.SourceRows s WHERE s.Population = 1)
+                SELECT i.RowId FROM Allowed a JOIN dbo.IncomingCodes i ON a.NumBytes = SQRT(i.Code)
+                    AND DATEADD(day, i.Code, CONVERT(date, '20260101', 112)) >= CONVERT(date, '20260101', 112);
+                """;
+            // The trailing space counts. Only the row with Code=4 matches the two-byte value.
+            Assert.Equal(new[] { 14 }, await ReadIntsAsync(connection, sql));
+            var model = await DiscoverAsync(root, sql);
+            var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
+            Assert.True(CandidateStatuses.IsPending(orphan), orphan.NonExecutableReason);
+            new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
+            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            Assert.Equal(new[] { ("i.Code=1", 1L), ("i.Code=2", 1L), ("i.Code=9", 1L) },
+                await ReadDetailsAsync(connection, view));
+        });
+    }
+
+    [Theory]
+    [InlineData("CURRENT_TIMESTAMP", "the clock")]
+    [InlineData("SESSION_CONTEXT(N'BatchId')", "the calling session")]
+    [InlineData("NEWID()", "a newly generated value")]
+    [InlineData("DATEPART(weekday, CONVERT(date, '20260101', 112))", "first day of the week")]
+    public async Task JoinDependingOnExecutionContextExplainsWhySqlWasSkipped(string expression, string reason)
     {
         await WithSqlServerAsync(async (_, root) =>
         {
-            var model = await DiscoverAsync(root, """
+            var model = await DiscoverAsync(root, $"""
                 SELECT i.RowId FROM dbo.AllowedCodes a
-                JOIN dbo.IncomingCodes i ON a.Code = i.Code AND CURRENT_TIMESTAMP IS NOT NULL;
+                JOIN dbo.IncomingCodes i ON a.Code = i.Code AND {expression} IS NOT NULL;
                 """);
             Assert.Empty(model.PhysicalJoinComparisonList);
             Assert.Empty(model.RowsetJoinComparisonList);
             var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
             Assert.Equal(CandidateStatuses.NonExecutable, orphan.Status);
-            Assert.Contains("execution context", orphan.NonExecutableReason);
+            Assert.Contains(reason, orphan.NonExecutableReason);
         });
     }
 

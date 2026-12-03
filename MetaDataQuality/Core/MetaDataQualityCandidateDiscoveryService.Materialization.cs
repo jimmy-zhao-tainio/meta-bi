@@ -435,7 +435,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             ref candidateCounter);
         var nonExecutableReason = kind switch
         {
-            CandidateKinds.OutputDuplicateRisk => "Output uniqueness requires a modeled output population and key.",
+            CandidateKinds.OutputDuplicateRisk => "To check for duplicates, define which output rows to check and which columns should uniquely identify each row.",
             CandidateKinds.OuterJoinNullExpansion when aggregate.Pattern.QualifiedJoinType != "LeftOuter" =>
                 "The outer join's preserved-side orientation is unsupported by this check.",
             _ => aggregate.Pattern.UnsupportedReason,

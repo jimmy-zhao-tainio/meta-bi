@@ -46,7 +46,7 @@ internal sealed class MetaDataQualityCommandHandlers
             var candidates = result.Model.DataQualityCandidateList;
             var nonExecutable = candidates.Count(CandidateStatuses.IsNonExecutable);
             presenter.WriteInfo($"Views ready to create: {candidates.Count(CandidateStatuses.IsPending) + candidates.Count(CandidateStatuses.IsPromoted)}");
-            if (nonExecutable > 0) presenter.WriteInfo($"Non-executable findings: {nonExecutable}");
+            if (nonExecutable > 0) presenter.WriteInfo($"Check candidates skipped: {nonExecutable}. Run inspect for reasons.");
             presenter.WriteInfo($"Relationships captured: {result.JoinPatternOccurrenceCount}");
             if (result.BindingWorkspaceProvided)
             {
@@ -84,14 +84,14 @@ internal sealed class MetaDataQualityCommandHandlers
             presenter.WriteInfo($"Views ready to create: {result.PendingCount + result.PromotedCount}");
             foreach (var group in result.NonExecutableFindings)
             {
-                presenter.WriteInfo($"Non-executable findings ({group.CandidateIds.Count}): {group.Reason}");
+                presenter.WriteInfo($"Check candidates skipped ({group.CandidateIds.Count}): {group.Reason}");
                 if (showCandidateIds)
                     presenter.WriteInfo($"  Candidate ids: {string.Join(", ", group.CandidateIds)}");
             }
             foreach (var group in result.UnsupportedJoinPatterns.GroupBy(pattern => pattern.Reason, StringComparer.Ordinal)
                          .OrderBy(group => group.Key, StringComparer.Ordinal))
             {
-                presenter.WriteInfo($"Unsupported join patterns ({group.Count()}): {group.Key}");
+                presenter.WriteInfo($"Joins without a generated comparison ({group.Count()}): {group.Key}");
                 if (showCases)
                     presenter.WriteInfo($"  Join pattern ids: {string.Join(", ", group.Take(topCases).Select(pattern => pattern.JoinPatternId))}");
             }
@@ -195,7 +195,7 @@ internal sealed class MetaDataQualityCommandHandlers
             var result = promotionService.Promote(model, candidateIds, promoteAll, candidateKinds);
 
             if (result.NonExecutableCount > 0)
-                presenter.WriteInfo($"Non-executable findings retained: {result.NonExecutableCount}");
+                presenter.WriteInfo($"Check candidates skipped: {result.NonExecutableCount}. Run inspect for reasons.");
             presenter.WriteInfo($"Candidates promoted this run: {result.PromotedThisRunCount}");
             presenter.WriteInfo($"Candidates promoted for SQL: {result.TotalPromotedCount}");
         }
@@ -263,7 +263,7 @@ internal sealed class MetaDataQualityCommandHandlers
             return "0";
         }
 
-        var nonExecutable = summary.NonExecutable > 0 ? $", non-executable {summary.NonExecutable}" : string.Empty;
+        var nonExecutable = summary.NonExecutable > 0 ? $", skipped {summary.NonExecutable}" : string.Empty;
         return $"{summary.Total} (waiting {summary.Waiting}, promoted {summary.Promoted}{nonExecutable})";
     }
 }

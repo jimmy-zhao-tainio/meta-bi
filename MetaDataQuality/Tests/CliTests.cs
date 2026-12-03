@@ -78,6 +78,9 @@ public sealed class CliTests
             Assert.DoesNotContain("Run This First:", inspect.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("Review The Results:", inspect.Output, StringComparison.Ordinal);
             Assert.Contains("Corpus Inference:", inspect.Output, StringComparison.Ordinal);
+            foreach (var group in model.DataQualityCandidateList.Where(CandidateStatuses.IsNonExecutable)
+                         .GroupBy(candidate => candidate.NonExecutableReason))
+                Assert.Contains($"Check candidates skipped ({group.Count()}): {group.Key}", inspect.Output, StringComparison.Ordinal);
 
             var inspectFromCurrentDirectory = RunCli("inspect", workingDirectory: qualityWorkspacePath);
             Assert.Equal(0, inspectFromCurrentDirectory.ExitCode);
@@ -932,7 +935,7 @@ LEFT OUTER JOIN dbo.[Order] o
             var inspect = RunCli($"inspect --workspace \"{qualityWorkspace}\" --show-cases");
             Assert.True(inspect.ExitCode == 0, inspect.Output);
             Assert.Contains("Views ready to create: 0", inspect.Output, StringComparison.Ordinal);
-            Assert.Contains($"Unsupported join patterns (1): {pattern.UnsupportedReason}", inspect.Output, StringComparison.Ordinal);
+            Assert.Contains($"Joins without a generated comparison (1): {pattern.UnsupportedReason}", inspect.Output, StringComparison.Ordinal);
             Assert.Contains($"Join pattern ids: {pattern.Id}", inspect.Output, StringComparison.Ordinal);
         }
         finally

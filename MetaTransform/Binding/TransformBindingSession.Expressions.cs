@@ -1,4 +1,5 @@
 using MetaTransformScript;
+using MetaTransformScript.Sql;
 
 namespace MetaTransform.Binding;
 
@@ -767,8 +768,8 @@ internal sealed partial class TransformBindingSession
 
         if (parameterOrdinal == 0 &&
             parts.Count == 1 &&
-            IsDatePartToken(parts[0]) &&
-            IsDatePartFunctionName(normalizedFunctionName))
+            SqlServerDatePart.IsKeyword(parts[0]) &&
+            SqlServerDatePart.IsFunction(normalizedFunctionName))
         {
             return true;
         }
@@ -782,68 +783,6 @@ internal sealed partial class TransformBindingSession
         {
             "COUNT" => true,
             "COUNT_BIG" => true,
-            _ => false
-        };
-    }
-
-    private static bool IsDatePartFunctionName(string functionName)
-    {
-        return functionName switch
-        {
-            "DATEADD" => true,
-            "DATEDIFF" => true,
-            "DATEDIFF_BIG" => true,
-            "DATENAME" => true,
-            "DATEPART" => true,
-            "DATETRUNC" => true,
-            "EXTRACT" => true,
-            _ => false
-        };
-    }
-
-    private static bool IsDatePartToken(string token)
-    {
-        return token.Trim().ToUpperInvariant() switch
-        {
-            "YEAR" => true,
-            "YY" => true,
-            "YYYY" => true,
-            "QUARTER" => true,
-            "QQ" => true,
-            "Q" => true,
-            "MONTH" => true,
-            "MM" => true,
-            "M" => true,
-            "DAYOFYEAR" => true,
-            "DY" => true,
-            "Y" => true,
-            "DAY" => true,
-            "DD" => true,
-            "D" => true,
-            "WEEK" => true,
-            "WK" => true,
-            "WW" => true,
-            "ISOWK" => true,
-            "ISOWW" => true,
-            "WEEKDAY" => true,
-            "DW" => true,
-            "W" => true,
-            "HOUR" => true,
-            "HH" => true,
-            "MINUTE" => true,
-            "MI" => true,
-            "N" => true,
-            "SECOND" => true,
-            "SS" => true,
-            "S" => true,
-            "MILLISECOND" => true,
-            "MS" => true,
-            "MICROSECOND" => true,
-            "MCS" => true,
-            "NANOSECOND" => true,
-            "NS" => true,
-            "TZOFFSET" => true,
-            "ISO_WEEK" => true,
             _ => false
         };
     }

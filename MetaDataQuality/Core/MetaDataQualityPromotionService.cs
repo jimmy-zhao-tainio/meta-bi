@@ -24,7 +24,7 @@ public sealed class MetaDataQualityPromotionService
         foreach (var candidate in selected.Where(candidate => candidateIds.Contains(candidate.Id, StringComparer.Ordinal)))
         {
             if (CandidateStatuses.IsNonExecutable(candidate))
-                throw new InvalidOperationException($"Candidate '{candidate.Id}' is non-executable. {candidate.NonExecutableReason}");
+                throw new InvalidOperationException($"Cannot generate SQL for check '{candidate.Id}'. {candidate.NonExecutableReason}");
         }
 
         var promotedCount = 0;

@@ -134,8 +134,8 @@ internal sealed partial class MetaTransformScriptSqlEmitter
         }
         else if (FindByBaseId(model.ParameterlessCallList, static row => row.PrimaryExpression?.Id, nameof(ParameterlessCall.PrimaryExpression), primaryExpression.Id) is { } parameterlessCall)
         {
-            ContextRequirement = $"'{parameterlessCall.ParameterlessCallType}' depends on execution context.";
             rendered = RenderParameterlessCall(parameterlessCall);
+            ContextRequirement ??= FunctionContextRequirement(rendered, 0);
         }
         else if (FindByBaseId(model.FunctionCallList, static row => row.PrimaryExpression?.Id, nameof(FunctionCall.PrimaryExpression), primaryExpression.Id) is { } functionCall)
         {
