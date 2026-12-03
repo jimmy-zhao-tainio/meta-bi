@@ -194,7 +194,8 @@ internal sealed class MetaTransformBindingCommandHandlers
                      .OrderBy(static group => GetStageOrder(group.Key))
                      .ThenBy(static group => group.Key, StringComparer.OrdinalIgnoreCase))
         {
-            presenter.WriteInfo($"  {FormatStageFailureLabel(group.Key)}: {group.Count()}");
+            var scripts = group.Select(issue => issue.TransformScriptId).Distinct(StringComparer.Ordinal).Count();
+            presenter.WriteInfo($"  {FormatStageFailureLabel(group.Key)}: {scripts} transform(s), {group.Count()} diagnostic(s)");
         }
     }
 

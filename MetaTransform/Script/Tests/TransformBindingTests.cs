@@ -228,6 +228,16 @@ FROM src;
                     targetSchemaModel));
 
             Assert.Equal("TargetColumnTypeConformanceMismatch", ex.Code);
+            var partialPath = Path.Combine(tempRoot, "Partial");
+            new TransformBindingWorkspaceService().BindValidatedToXmlWorkspace(
+                Path.Combine(tempRoot, "TransformWorkspace"), [Path.Combine(tempRoot, "SourceSchemaWorkspace")],
+                Path.Combine(tempRoot, "TargetSchemaWorkspace"), "TestSystem", "dbo", partialPath, allowPartial: true);
+            var rejected = TransformBindingModels.LoadWorkspace(partialPath);
+            var mismatch = Assert.Single(rejected.TargetTypeMismatchList);
+            Assert.Equal("sqlserver:type:datetime", mismatch.ExpectedMetaDataTypeId);
+            Assert.Equal(targetSchemaModel.FieldList.Single().Id, mismatch.TargetContractViolation.AssessmentObservation.MetaSchemaFieldId);
+            Assert.Empty(rejected.ValidationList);
+            Assert.Empty(rejected.WriteList);
         }
         finally
         {

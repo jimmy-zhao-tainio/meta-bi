@@ -8,4 +8,37 @@ public static class MetaDataQualityModels
     public static GenericModel LoadContract() => TypedWorkspaceModelMapper.LoadStateAsync(
         Path.Combine(AppContext.BaseDirectory, "Workspaces", "MetaDataQuality"))
         .GetAwaiter().GetResult().Model;
+
+    public static InMemoryWorkspace IncludeAssessmentSource(InMemoryWorkspace state)
+    {
+        if (state.Model.FindEntity("BindingAssessmentSource") is not null &&
+            state.Model.FindEntity("RowsetJoinComparison") is not null) return state;
+        var current = LoadContract();
+        var earlier = current.Clone();
+        earlier.Entities.RemoveAll(entity => (entity.Name is "BindingAssessmentSource" or "RowsetJoinComparison")
+            && state.Model.FindEntity(entity.Name) is null);
+        if (state.Model.ComputeContractSignature() != earlier.ComputeContractSignature())
+            throw new InvalidOperationException("The saved DQ contract is incompatible. Recreate it from its source workspaces.");
+        return new InMemoryWorkspace(current, state.Instance);
+    }
+}
+
+public sealed class DataQualityWorkspaceReader : Meta.TypedModels.ITypedWorkspaceBinding<MetaDataQualityModel>
+{
+    private readonly MetaDataQualityWorkspaceBinding binding = new();
+    public MetaDataQualityModel Read(InMemoryWorkspace state) => binding.Read(MetaDataQualityModels.IncludeAssessmentSource(state));
+
+    public InMemoryWorkspace Write(MetaDataQualityModel model, GenericModel contract)
+    {
+        var state = MetaDataQualityModels.IncludeAssessmentSource(new InMemoryWorkspace(contract, new GenericInstance()));
+        var desired = binding.Write(model, state.Model);
+        if (ReferenceEquals(state.Model, contract)) return desired;
+        foreach (var name in desired.Instance.RecordsByEntity.Keys.Where(n => contract.FindEntity(n) is null).ToArray())
+        {
+            if (desired.Instance.RecordsByEntity[name].Count > 0)
+                throw new InvalidOperationException($"The original DQ workspace cannot represent {name}.");
+            desired.Instance.RecordsByEntity.Remove(name);
+        }
+        return new InMemoryWorkspace(contract, desired.Instance);
+    }
 }

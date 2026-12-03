@@ -27,7 +27,7 @@ internal static class Program
 
         Environment.ExitCode = 0;
         var runtime = new MetaCliRuntime<MetaDataQualityModel>(CommandWorkspacePath,
-                new global::MetaDataQuality.MetaDataQualityWorkspaceBinding(), global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract, ApplicationId)
+                new DataQualityWorkspaceReader(), MetaDataQualityModels.LoadContract, ApplicationId)
             .UseDefaultHelp()
             .Bind(
                 "exec-from-transform-workspace",

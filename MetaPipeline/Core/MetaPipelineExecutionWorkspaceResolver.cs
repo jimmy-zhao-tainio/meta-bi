@@ -29,7 +29,7 @@ public sealed class MetaPipelineExecutionWorkspaceResolver
         var rowStreamMode = ResolveRowStreamMode(transformModel, transformScript, statementKind);
         var bindingModel = Meta.Integration.TypedWorkspaceModelMapper.Load(
             Path.GetFullPath(bindingWorkspacePath),
-            new MetaTransformBindingWorkspaceBinding());
+            new global::MetaTransform.Binding.AssessmentAwareBindingReader());
 
         var binding = ResolveBindingById(bindingModel, transformBindingId);
         if (!string.Equals(binding.MetaTransformScriptTransformScriptId, transformScript.Id, StringComparison.Ordinal))

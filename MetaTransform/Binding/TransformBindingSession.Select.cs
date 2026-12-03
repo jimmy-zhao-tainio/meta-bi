@@ -161,7 +161,7 @@ internal sealed partial class TransformBindingSession
             $"{selectElement.Id}:output",
             outputName,
             outputColumns.Count,
-            outputDataType));
+            outputDataType) { MetaTransformScriptScalarExpressionId = scalarExpression.Id });
     }
 
     private void BindSelectStarExpression(

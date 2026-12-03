@@ -8,8 +8,10 @@ namespace MetaTransform.Binding;
 internal sealed class TransformBindingValidationService
 {
     private readonly SqlServerSchemaTypeValidator typeValidator;
-    public TransformBindingValidationService(MetaDataTypeModel? dataTypes = null)
+    private readonly TransformAssessmentRecorder? assessment;
+    public TransformBindingValidationService(MetaDataTypeModel? dataTypes = null, TransformAssessmentRecorder? assessment = null)
     {
+        this.assessment = assessment;
         typeValidator = new SqlServerSchemaTypeValidator(dataTypes ?? MetaDataTypeWorkspaceProvider.GetDefaultWorkspace());
     }
 
@@ -232,39 +234,46 @@ internal sealed class TransformBindingValidationService
 
         foreach (var target in model.TransformBindingTargetList.Where(item => string.Equals(item.TransformBinding.Id, binding.Id, StringComparison.Ordinal)))
         {
-            AddTargetValidation(
-                validation,
-                target,
-                targetResolver,
-                options.IgnoredTargetColumnNames,
-                options.IgnoredTargetColumnNamesIfPresent,
-                finalRowset,
-                rowsetColumnsByRowsetId,
-                targetRowsetLinks,
-                targetColumnLinks,
-                targetColumnTypeExactRows,
-                runtimeOutputColumns,
-                mutationEffects,
-                rowsetsById,
-                columnsById,
-                runtimeColumnReferences,
-                targetIgnoredColumnRows,
-                writes,
-                writeValues,
-                writeValueScalarExpressions,
-                insertQueryWrites,
-                insertValuesWrites,
-                updateWrites,
-                mergeInsertWrites,
-                mergeUpdateWrites,
-                deletes,
-                mergeDeletes,
-                truncates,
-                targetColumnReferences);
+            try
+            {
+                AddTargetValidation(
+                    validation,
+                    target,
+                    targetResolver,
+                    options.IgnoredTargetColumnNames,
+                    options.IgnoredTargetColumnNamesIfPresent,
+                    finalRowset,
+                    rowsetColumnsByRowsetId,
+                    targetRowsetLinks,
+                    targetColumnLinks,
+                    targetColumnTypeExactRows,
+                    runtimeOutputColumns,
+                    mutationEffects,
+                    rowsetsById,
+                    columnsById,
+                    runtimeColumnReferences,
+                    targetIgnoredColumnRows,
+                    writes,
+                    writeValues,
+                    writeValueScalarExpressions,
+                    insertQueryWrites,
+                    insertValuesWrites,
+                    updateWrites,
+                    mergeInsertWrites,
+                    mergeUpdateWrites,
+                    deletes,
+                    mergeDeletes,
+                    truncates,
+                    targetColumnReferences);
+            }
+            catch (TransformBindingValidationException failure) when (assessment is not null)
+            {
+                assessment.ValidationBlocked(failure, new(target.Id));
+            }
         }
     }
 
-    private static void AddStoredProcedureOperationValidation(
+    private void AddStoredProcedureOperationValidation(
         MetaTransformBindingModel model,
         TransformBinding binding,
         Validation validation,
@@ -298,10 +307,8 @@ internal sealed class TransformBindingValidationService
                 ThrowResolutionFailure(isSource, rowset.SqlIdentifier, resolution);
             }
 
-            if (isTarget)
-            {
-                EnsureWritableTargetContract(rowset.SqlIdentifier, resolution.Table!);
-            }
+            if (isTarget && !EnsureWritableTargetContract(rowset.SqlIdentifier, resolution.Table!, operationBinding.Id))
+                continue;
 
             operationLinks.Add(new ValidationStoredProcedureOperationLink
             {
@@ -414,7 +421,7 @@ internal sealed class TransformBindingValidationService
             ThrowResolutionFailure(isSource: false, targetSqlIdentifier, resolution);
         }
 
-        EnsureWritableTargetContract(targetSqlIdentifier, resolution.Table!);
+        if (!EnsureWritableTargetContract(targetSqlIdentifier, resolution.Table!, target.Id)) return;
 
         var matchingMutationEffects = mutationEffects
             .Where(item => string.Equals(item.TargetSqlIdentifier, targetSqlIdentifier, StringComparison.OrdinalIgnoreCase))
@@ -450,6 +457,8 @@ internal sealed class TransformBindingValidationService
                             targetColumnTypeExactRows,
                             rowsetsById,
                             targetIgnoredColumnRows);
+                        if (assessment is not null && writeValidation.ColumnLinks.Count != writeEffect.Values.Count)
+                            break; // Partial assessment withheld links for rejected values.
                         AddWriteFacts(
                             writeEffect,
                             writeValidation,
@@ -607,9 +616,8 @@ internal sealed class TransformBindingValidationService
 
         if (actualWriteColumns.Length > writeCandidateColumns.Length)
         {
-            throw new TransformBindingValidationException(
-                "TargetRowsetColumnCountMismatch",
-                $"Final output rowset exposes {actualWriteColumns.Length} write-contracted column(s), but target table '{targetSqlIdentifier}' declares {writeCandidateColumns.Length} non-identity column(s).");
+            ExceedsColumnCount(new(finalRowset.Id, resolution.Table.TableId), actualWriteColumns.Length,
+                writeCandidateColumns.Length, targetSqlIdentifier);
         }
 
         var writeCandidateColumnsByName = writeCandidateColumns
@@ -620,16 +628,14 @@ internal sealed class TransformBindingValidationService
         {
             if (!writeCandidateColumnsByName.TryGetValue(actualWriteColumns[ordinal].Name, out var matchedTargetField))
             {
-                throw new TransformBindingValidationException(
-                    "TargetOutputColumnNotInSchema",
-                    $"Final output rowset for target '{targetSqlIdentifier}' includes column '{actualWriteColumns[ordinal].Name}', but no writable non-identity target field with that name exists.");
+                UnmappedColumn(new(actualWriteColumns[ordinal].Id, resolution.Table.TableId), actualWriteColumns[ordinal].Name, targetSqlIdentifier);
+                continue;
             }
 
             if (!matchedWriteCandidateFieldIds.Add(matchedTargetField.FieldId))
             {
-                throw new TransformBindingValidationException(
-                    "TargetOutputColumnDuplicateMapping",
-                    $"Final output rowset for target '{targetSqlIdentifier}' maps more than once to target field '{matchedTargetField.FieldName}'.");
+                DuplicateMapping(new(actualWriteColumns[ordinal].Id, resolution.Table.TableId, matchedTargetField.FieldId), matchedTargetField.FieldName);
+                continue;
             }
 
             var targetMetaDataTypeId = EnsureMetaDataTypeKnown(
@@ -639,11 +645,14 @@ internal sealed class TransformBindingValidationService
                 $"Target schema field '{resolution.Table.CanonicalSqlIdentifier}.{matchedTargetField.FieldName}'");
 
             var outputColumnName = actualWriteColumns[ordinal].Name;
-            var sourceCandidate = runtimeOutputColumns?.GetValueOrDefault(actualWriteColumns[ordinal].Id)?.DataType;
+            var output = runtimeOutputColumns?.GetValueOrDefault(actualWriteColumns[ordinal].Id);
+            var sourceCandidate = output?.DataType;
+            var site = new AssessmentSite(actualWriteColumns[ordinal].Id, resolution.Table.TableId, matchedTargetField.FieldId,
+                output?.MetaTransformScriptScalarExpressionId);
             if (sourceCandidate is not null)
             {
-                ValidateTargetColumnTypeConformance(
-                    sourceCandidate.MetaDataTypeId,
+                if (!ValidateTargetColumnTypeConformance(
+                    site, sourceCandidate.MetaDataTypeId,
                     sourceCandidate.IsNullable,
                     sourceCandidate.Length,
                     sourceCandidate.Precision,
@@ -653,7 +662,7 @@ internal sealed class TransformBindingValidationService
                     matchedTargetField,
                     outputColumnName,
                     targetSqlIdentifier,
-                    resolution.Table.CanonicalSqlIdentifier);
+                    resolution.Table.CanonicalSqlIdentifier)) continue;
 
                 var targetColumnLink = new ValidationTargetColumnLink
                 {
@@ -671,8 +680,7 @@ internal sealed class TransformBindingValidationService
             }
             else
             {
-                throw new TransformBindingValidationException(
-                    "TargetWriteValueTypeNotResolved",
+                UnresolvedWrite(site, targetMetaDataTypeId,
                     $"Output expression '{outputColumnName}' (column ID '{actualWriteColumns[ordinal].Id}') for target field '{resolution.Table.CanonicalSqlIdentifier}.{matchedTargetField.FieldName}' has no proven SQL Server data type. This expression's result typing is not supported; the target contract cannot establish its type.");
             }
         }
@@ -682,13 +690,8 @@ internal sealed class TransformBindingValidationService
             .Where(item => !matchedWriteCandidateFieldIds.Contains(item.FieldId))
             .OrderBy(item => item.Ordinal)
             .ToArray();
-        if (missingRequiredColumns.Length > 0)
-        {
-            var missingNames = string.Join(", ", missingRequiredColumns.Select(item => item.FieldName));
-            throw new TransformBindingValidationException(
-                "TargetRequiredColumnMissing",
-                $"Final output rowset for target '{targetSqlIdentifier}' is missing required writable target column(s): {missingNames}.");
-        }
+        foreach (var missing in missingRequiredColumns)
+            MissingField(new(finalRowset.Id, resolution.Table.TableId, missing.FieldId), missing.FieldName, targetSqlIdentifier);
     }
 
     private TargetWriteValidation AddStrictTargetValidation(
@@ -770,6 +773,7 @@ internal sealed class TransformBindingValidationService
 
         var matchedTargetFieldIds = new HashSet<string>(StringComparer.Ordinal);
         var writeColumnLinks = new List<ValidationTargetColumnLink>();
+        var countReported = false;
         foreach (var item in writeEffect.Values.Select((value, ordinal) => (Value: value, Ordinal: ordinal)))
         {
             if (!actualColumnsById.TryGetValue(item.Value.ValueColumn.Id, out var actualColumn))
@@ -779,17 +783,35 @@ internal sealed class TransformBindingValidationService
                     $"Strict target validation for '{target.SqlIdentifier}' refers to missing write column '{item.Value.ValueColumn.Id}'.");
             }
 
-            var targetField = ResolveTargetField(
-                item.Value.TargetFieldName,
-                item.Ordinal,
-                writeCandidateFields,
-                targetFieldsByName,
-                target.SqlIdentifier);
+            var site = new AssessmentSite(actualColumn.Id, targetTable.TableId,
+                ScriptEntityId: item.Value.MetaTransformScriptScalarExpressionId);
+            ResolvedSchemaField? targetField;
+            if (!string.IsNullOrWhiteSpace(item.Value.TargetFieldName))
+            {
+                if (!targetFieldsByName.TryGetValue(item.Value.TargetFieldName, out targetField))
+                {
+                    UnmappedColumn(site, item.Value.TargetFieldName, target.SqlIdentifier);
+                    continue;
+                }
+            }
+            else if (item.Ordinal < writeCandidateFields.Length)
+                targetField = writeCandidateFields[item.Ordinal];
+            else
+            {
+                if (!countReported)
+                {
+                    ExceedsColumnCount(new(writeEffect.ValueRowset.Id, targetTable.TableId), writeEffect.Values.Count,
+                        writeCandidateFields.Length, target.SqlIdentifier);
+                    countReported = true;
+                }
+                continue;
+            }
+
+            site = site with { FieldId = targetField.FieldId };
             if (!matchedTargetFieldIds.Add(targetField.FieldId))
             {
-                throw new TransformBindingValidationException(
-                    "TargetOutputColumnDuplicateMapping",
-                $"Write for target '{target.SqlIdentifier}' maps more than once to field '{targetField.FieldName}'.");
+                DuplicateMapping(site, targetField.FieldName);
+                continue;
             }
 
             var targetMetaDataTypeId = EnsureMetaDataTypeKnown(
@@ -800,9 +822,9 @@ internal sealed class TransformBindingValidationService
             var valueDataType = item.Value.ValueColumn.DataType;
             if (valueDataType is null)
             {
-                throw new TransformBindingValidationException(
-                    "TargetWriteValueTypeNotResolved",
+                UnresolvedWrite(site, targetMetaDataTypeId,
                     $"Write value '{actualColumn.Name}' for target field '{targetTable.CanonicalSqlIdentifier}.{targetField.FieldName}' has no proven data type.");
+                continue;
             }
 
             var sourceMetaDataTypeId = EnsureMetaDataTypeKnown(
@@ -810,8 +832,8 @@ internal sealed class TransformBindingValidationService
                 "TargetWriteValueMetaDataTypeMissing",
                 "TargetWriteValueMetaDataTypeNotSanctioned",
                 $"Write value '{valueDataType.DisplayName}'");
-            ValidateTargetColumnTypeConformance(
-                sourceMetaDataTypeId,
+            if (!ValidateTargetColumnTypeConformance(
+                site, sourceMetaDataTypeId,
                 valueDataType.IsNullable,
                 valueDataType.Length,
                 valueDataType.Precision,
@@ -821,7 +843,7 @@ internal sealed class TransformBindingValidationService
                 targetField,
                 actualColumn.Name,
                 target.SqlIdentifier,
-                targetTable.CanonicalSqlIdentifier);
+                targetTable.CanonicalSqlIdentifier)) continue;
 
             var targetColumnLink = new ValidationTargetColumnLink
             {
@@ -845,12 +867,8 @@ internal sealed class TransformBindingValidationService
                 .Where(IsRequiredWriteColumn)
                 .Where(item => !matchedTargetFieldIds.Contains(item.FieldId))
                 .ToArray();
-            if (missingRequiredFields.Length > 0)
-            {
-                throw new TransformBindingValidationException(
-                    "TargetRequiredColumnMissing",
-                    $"Write for target '{target.SqlIdentifier}' is missing required writable target column(s): {string.Join(", ", missingRequiredFields.Select(item => item.FieldName))}.");
-            }
+            foreach (var missing in missingRequiredFields)
+                MissingField(new(writeEffect.ValueRowset.Id, targetTable.TableId, missing.FieldId), missing.FieldName, target.SqlIdentifier);
         }
 
         return new TargetWriteValidation(targetRowsetLink, writeColumnLinks);
@@ -1082,45 +1100,47 @@ internal sealed class TransformBindingValidationService
         return ignoredFields;
     }
 
-    private static ResolvedSchemaField ResolveTargetField(
-        string targetFieldName,
-        int ordinal,
-        IReadOnlyList<ResolvedSchemaField> writeCandidateFields,
-        IReadOnlyDictionary<string, ResolvedSchemaField> targetFieldsByName,
-        string targetSqlIdentifier)
+    private void Violation(AssessmentSite site, string code, string message,
+        Action<MetaTransformBindingModel, TargetContractViolation> save)
     {
-        if (!string.IsNullOrWhiteSpace(targetFieldName))
-        {
-            if (targetFieldsByName.TryGetValue(targetFieldName, out var namedField))
-            {
-                return namedField;
-            }
-
-            throw new TransformBindingValidationException(
-                "TargetOutputColumnNotInSchema",
-                $"Write for target '{targetSqlIdentifier}' includes column '{targetFieldName}', but no writable non-identity target field with that name exists.");
-        }
-
-        if (ordinal < writeCandidateFields.Count)
-        {
-            return writeCandidateFields[ordinal];
-        }
-
-        throw new TransformBindingValidationException(
-            "TargetRowsetColumnCountMismatch",
-            $"Write for target '{targetSqlIdentifier}' exposes more values than the target has writable non-identity fields.");
+        if (assessment is null) throw new TransformBindingValidationException(code, message);
+        assessment.Violation(site, code, message, save);
     }
 
-    private static void EnsureWritableTargetContract(string? targetSqlIdentifier, ResolvedSchemaTable targetTable)
-    {
-        if (targetTable.IsWritableTable)
-        {
-            return;
-        }
+    private void ExceedsColumnCount(AssessmentSite site, int actual, int expected, string target)
+        => Violation(site, "TargetRowsetColumnCountMismatch",
+            $"Final output rowset exposes {actual} write-contracted column(s), but target table '{target}' declares {expected} non-identity column(s).",
+            (m, v) => m.TargetColumnCountExceededList.Add(new() { Id = v.Id, TargetContractViolation = v,
+                WriteColumnCount = Number(actual), WritableColumnCount = Number(expected) }));
 
-        throw new TransformBindingValidationException(
-            "TargetSchemaObjectNotWritable",
-            $"Declared target identifier '{targetSqlIdentifier}' resolves to read-only view '{targetTable.CanonicalSqlIdentifier}', but transform binding targets must be writable table contracts.");
+    private void UnmappedColumn(AssessmentSite site, string name, string target)
+        => Violation(site, "TargetOutputColumnNotInSchema",
+            $"Write for target '{target}' includes column '{name}', but no writable non-identity target field with that name exists.",
+            (m, v) => m.UnmappedWriteColumnList.Add(new() { Id = v.Id, TargetContractViolation = v, OutputName = name }));
+
+    private void DuplicateMapping(AssessmentSite site, string field)
+        => Violation(site, "TargetOutputColumnDuplicateMapping", $"Write maps more than once to target field '{field}'.",
+            (m, v) => m.DuplicateWriteMappingList.Add(new() { Id = v.Id, TargetContractViolation = v }));
+
+    private void MissingField(AssessmentSite site, string field, string target)
+        => Violation(site, "TargetRequiredColumnMissing", $"Write for target '{target}' is missing required writable target column '{field}'.",
+            (m, v) => m.MissingRequiredTargetFieldList.Add(new() { Id = v.Id, TargetContractViolation = v }));
+
+    private void UnresolvedWrite(AssessmentSite site, string expectedType, string message)
+    {
+        if (assessment is null) throw new TransformBindingValidationException("TargetWriteValueTypeNotResolved", message);
+        assessment.Unresolved(site, message, expectedType);
+    }
+
+    private static string Number(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private bool EnsureWritableTargetContract(string? targetSqlIdentifier, ResolvedSchemaTable targetTable, string site)
+    {
+        if (targetTable.IsWritableTable) return true;
+        Violation(new(site, targetTable.TableId), "TargetSchemaObjectNotWritable",
+            $"Declared target identifier '{targetSqlIdentifier}' resolves to read-only view '{targetTable.CanonicalSqlIdentifier}', but transform binding targets must be writable table contracts.",
+            (m, v) => m.ReadOnlyWriteTargetList.Add(new() { Id = v.Id, TargetContractViolation = v }));
+        return false;
     }
 
     private static void ThrowResolutionFailure(
@@ -1247,36 +1267,6 @@ internal sealed class TransformBindingValidationService
         }
     }
 
-    private static void ValidateTypeDetailConformance(
-        string detailName,
-        string mismatchCode,
-        int? sourceDetail,
-        int? targetDetail,
-        string outputColumnName,
-        string targetSqlIdentifier,
-        string sourceDisplayName,
-        string targetFieldDisplayName)
-    {
-        if (!sourceDetail.HasValue || !targetDetail.HasValue)
-        {
-            return;
-        }
-
-        // SQL Server uses -1 for MAX length, rather than a negative capacity.
-        // Other facets retain their numeric comparison; absent facets are handled above.
-        var conforms = detailName == "Length" && (sourceDetail.Value == -1 || targetDetail.Value == -1)
-            ? targetDetail.Value == -1
-            : sourceDetail.Value <= targetDetail.Value;
-        if (conforms)
-        {
-            return;
-        }
-
-        throw new TransformBindingValidationException(
-            mismatchCode,
-            $"Final output column '{outputColumnName}' for target '{targetSqlIdentifier}' resolves from source '{sourceDisplayName}' with {detailName} '{sourceDetail.Value}', but target field '{targetFieldDisplayName}' declares {detailName} '{targetDetail.Value}'.");
-    }
-
     private static bool IsAnonymousSyntheticOutputColumn(
         Column outputColumn,
         IReadOnlyDictionary<string, ResolvedSchemaField> expectedColumnsByName)
@@ -1338,8 +1328,8 @@ internal sealed class TransformBindingValidationService
         });
     }
 
-    private static void ValidateTargetColumnTypeConformance(
-        string sourceMetaDataTypeId,
+    private bool ValidateTargetColumnTypeConformance(
+        AssessmentSite site, string sourceMetaDataTypeId,
         bool? sourceIsNullable,
         int? sourceLength,
         int? sourcePrecision,
@@ -1351,47 +1341,42 @@ internal sealed class TransformBindingValidationService
         string targetSqlIdentifier,
         string targetTableSqlIdentifier)
     {
-        if (!string.Equals(sourceMetaDataTypeId, targetMetaDataTypeId, StringComparison.Ordinal))
-        {
-            throw new TransformBindingValidationException(
-                "TargetColumnTypeConformanceMismatch",
-                $"Write column '{outputColumnName}' for target '{targetSqlIdentifier}' resolves from '{sourceDisplayName}' with MetaDataTypeId '{sourceMetaDataTypeId}', but target field '{targetTableSqlIdentifier}.{targetField.FieldName}' declares MetaDataTypeId '{targetMetaDataTypeId}'. The resulting expression type must match the target contract.");
-        }
-
+        var conforms = true;
+        var sameType = string.Equals(sourceMetaDataTypeId, targetMetaDataTypeId, StringComparison.Ordinal);
+        if (!sameType)
+            Reject("TargetColumnTypeConformanceMismatch",
+                $"Write column '{outputColumnName}' for target '{targetSqlIdentifier}' resolves from '{sourceDisplayName}' with MetaDataTypeId '{sourceMetaDataTypeId}', but target field '{targetTableSqlIdentifier}.{targetField.FieldName}' declares MetaDataTypeId '{targetMetaDataTypeId}'. The resulting expression type must match the target contract.",
+                (m, v) => m.TargetTypeMismatchList.Add(new() { Id = v.Id, TargetContractViolation = v,
+                    InferredMetaDataTypeId = sourceMetaDataTypeId, ExpectedMetaDataTypeId = targetMetaDataTypeId }));
         if (sourceIsNullable == true && targetField.IsNullable == false)
+            Reject("TargetColumnNullabilityConformanceMismatch",
+                $"Write column '{outputColumnName}' for target '{targetSqlIdentifier}' resolves from '{sourceDisplayName}' as nullable, but target field '{targetTableSqlIdentifier}.{targetField.FieldName}' is non-nullable.",
+                (m, v) => m.TargetNullabilityMismatchList.Add(new() { Id = v.Id, TargetContractViolation = v }));
+        if (!sameType) return false;
+
+        if (sourceLength is int length && targetField.Length is int limit && limit != -1 && (length == -1 || length > limit))
+            Reject("TargetColumnLengthConformanceMismatch", DetailMessage("Length", length, limit),
+                (m, v) => m.TargetLengthExceededList.Add(new() { Id = v.Id, TargetContractViolation = v,
+                    InferredLength = Number(length), TargetLength = Number(limit) }));
+        if (sourcePrecision is int precision && targetField.Precision is int maxPrecision && precision > maxPrecision)
+            Reject("TargetColumnPrecisionConformanceMismatch", DetailMessage("Precision", precision, maxPrecision),
+                (m, v) => m.TargetPrecisionExceededList.Add(new() { Id = v.Id, TargetContractViolation = v,
+                    InferredPrecision = Number(precision), TargetPrecision = Number(maxPrecision) }));
+        if (sourceScale is int scale && targetField.Scale is int maxScale && scale > maxScale)
+            Reject("TargetColumnScaleConformanceMismatch", DetailMessage("Scale", scale, maxScale),
+                (m, v) => m.TargetScaleExceededList.Add(new() { Id = v.Id, TargetContractViolation = v,
+                    InferredScale = Number(scale), TargetScale = Number(maxScale) }));
+
+        return conforms;
+
+        void Reject(string code, string message, Action<MetaTransformBindingModel, TargetContractViolation> save)
         {
-            throw new TransformBindingValidationException(
-                "TargetColumnNullabilityConformanceMismatch",
-                $"Write column '{outputColumnName}' for target '{targetSqlIdentifier}' resolves from '{sourceDisplayName}' as nullable, but target field '{targetTableSqlIdentifier}.{targetField.FieldName}' is non-nullable.");
+            conforms = false;
+            Violation(site, code, message, save);
         }
 
-        ValidateTypeDetailConformance(
-            "Length",
-            "TargetColumnLengthConformanceMismatch",
-            sourceLength,
-            targetField.Length,
-            outputColumnName,
-            targetSqlIdentifier,
-            sourceDisplayName,
-            $"{targetTableSqlIdentifier}.{targetField.FieldName}");
-        ValidateTypeDetailConformance(
-            "Precision",
-            "TargetColumnPrecisionConformanceMismatch",
-            sourcePrecision,
-            targetField.Precision,
-            outputColumnName,
-            targetSqlIdentifier,
-            sourceDisplayName,
-            $"{targetTableSqlIdentifier}.{targetField.FieldName}");
-        ValidateTypeDetailConformance(
-            "Scale",
-            "TargetColumnScaleConformanceMismatch",
-            sourceScale,
-            targetField.Scale,
-            outputColumnName,
-            targetSqlIdentifier,
-            sourceDisplayName,
-            $"{targetTableSqlIdentifier}.{targetField.FieldName}");
+        string DetailMessage(string facet, int actual, int expected) =>
+            $"Final output column '{outputColumnName}' for target '{targetSqlIdentifier}' resolves from source '{sourceDisplayName}' with {facet} '{actual}', but target field '{targetTableSqlIdentifier}.{targetField.FieldName}' declares {facet} '{expected}'.";
     }
 
     private sealed record TargetWriteValidation(

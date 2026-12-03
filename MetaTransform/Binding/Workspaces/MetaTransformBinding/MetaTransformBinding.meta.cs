@@ -4,6 +4,158 @@ using System.Collections.Generic;
 
 namespace MetaTransformBinding;
 
+public sealed partial class BindingAnalysis
+{
+    public string Id { get; set; } = null!;
+    public string TransformWorkspace { get; set; } = null!;
+    public string TransformFingerprint { get; set; } = null!;
+    public string TargetSchemaWorkspace { get; set; } = null!;
+    public string TargetSchemaFingerprint { get; set; } = null!;
+    public string DataTypeWorkspace { get; set; } = null!;
+    public string DataTypeFingerprint { get; set; } = null!;
+    public string ExecuteSystemName { get; set; } = null!;
+    public string? DefaultSchemaName { get; set; }
+}
+
+public sealed partial class AnalysisSourceSchema
+{
+    public string Id { get; set; } = null!;
+    public BindingAnalysis BindingAnalysis { get; set; } = null!;
+    public string Workspace { get; set; } = null!;
+    public string Fingerprint { get; set; } = null!;
+}
+
+public sealed partial class IgnoredTargetFieldName
+{
+    public string Id { get; set; } = null!;
+    public BindingAnalysis BindingAnalysis { get; set; } = null!;
+    public string Name { get; set; } = null!;
+}
+
+public sealed partial class IgnoredTargetFieldNameIfPresent
+{
+    public string Id { get; set; } = null!;
+    public BindingAnalysis BindingAnalysis { get; set; } = null!;
+    public string Name { get; set; } = null!;
+}
+
+public sealed partial class TransformAssessment
+{
+    public string Id { get; set; } = null!;
+    public BindingAnalysis BindingAnalysis { get; set; } = null!;
+    public string MetaTransformScriptTransformScriptId { get; set; } = null!;
+    public string TransformScriptName { get; set; } = null!;
+    public Validation? Validation { get; set; }
+}
+
+public sealed partial class AssessmentObservation
+{
+    public string Id { get; set; } = null!;
+    public TransformAssessment TransformAssessment { get; set; } = null!;
+    public string SiteId { get; set; } = null!;
+    public string? MetaTransformScriptEntityId { get; set; }
+    public string? MetaSchemaSchemaObjectId { get; set; }
+    public string? MetaSchemaFieldId { get; set; }
+    public string DiagnosticCode { get; set; } = null!;
+    public string Explanation { get; set; } = null!;
+}
+
+public sealed partial class BindingLimitation
+{
+    public string Id { get; set; } = null!;
+    public AssessmentObservation AssessmentObservation { get; set; } = null!;
+}
+
+public sealed partial class ValidationLimitation
+{
+    public string Id { get; set; } = null!;
+    public AssessmentObservation AssessmentObservation { get; set; } = null!;
+}
+
+public sealed partial class UnresolvedWriteType
+{
+    public string Id { get; set; } = null!;
+    public ValidationLimitation ValidationLimitation { get; set; } = null!;
+    public string ExpectedMetaDataTypeId { get; set; } = null!;
+}
+
+public sealed partial class TargetContractViolation
+{
+    public string Id { get; set; } = null!;
+    public AssessmentObservation AssessmentObservation { get; set; } = null!;
+}
+
+public sealed partial class TargetTypeMismatch
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+    public string InferredMetaDataTypeId { get; set; } = null!;
+    public string ExpectedMetaDataTypeId { get; set; } = null!;
+}
+
+public sealed partial class TargetNullabilityMismatch
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+}
+
+public sealed partial class TargetLengthExceeded
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+    public string InferredLength { get; set; } = null!;
+    public string TargetLength { get; set; } = null!;
+}
+
+public sealed partial class TargetPrecisionExceeded
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+    public string InferredPrecision { get; set; } = null!;
+    public string TargetPrecision { get; set; } = null!;
+}
+
+public sealed partial class TargetScaleExceeded
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+    public string InferredScale { get; set; } = null!;
+    public string TargetScale { get; set; } = null!;
+}
+
+public sealed partial class TargetColumnCountExceeded
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+    public string WriteColumnCount { get; set; } = null!;
+    public string WritableColumnCount { get; set; } = null!;
+}
+
+public sealed partial class MissingRequiredTargetField
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+}
+
+public sealed partial class UnmappedWriteColumn
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+    public string OutputName { get; set; } = null!;
+}
+
+public sealed partial class DuplicateWriteMapping
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+}
+
+public sealed partial class ReadOnlyWriteTarget
+{
+    public string Id { get; set; } = null!;
+    public TargetContractViolation TargetContractViolation { get; set; } = null!;
+}
+
 public sealed partial class Column
 {
     public string Id { get; set; } = null!;
@@ -230,6 +382,66 @@ public sealed partial class WriteValueScalarExpression
 public sealed partial class MetaTransformBindingModel
 {
     public static MetaTransformBindingModel CreateEmpty() => new();
+
+    public List<BindingAnalysis> BindingAnalysisList { get; set; } = new();
+    public RecordCollection<BindingAnalysis> BindingAnalyses => new(this, static model => model.BindingAnalysisList, static record => record.Id);
+
+    public List<AnalysisSourceSchema> AnalysisSourceSchemaList { get; set; } = new();
+    public RecordCollection<AnalysisSourceSchema> AnalysisSourceSchemas => new(this, static model => model.AnalysisSourceSchemaList, static record => record.Id);
+
+    public List<IgnoredTargetFieldName> IgnoredTargetFieldNameList { get; set; } = new();
+    public RecordCollection<IgnoredTargetFieldName> IgnoredTargetFieldNames => new(this, static model => model.IgnoredTargetFieldNameList, static record => record.Id);
+
+    public List<IgnoredTargetFieldNameIfPresent> IgnoredTargetFieldNameIfPresentList { get; set; } = new();
+    public RecordCollection<IgnoredTargetFieldNameIfPresent> IgnoredTargetFieldNamesIfPresent => new(this, static model => model.IgnoredTargetFieldNameIfPresentList, static record => record.Id);
+
+    public List<TransformAssessment> TransformAssessmentList { get; set; } = new();
+    public RecordCollection<TransformAssessment> TransformAssessments => new(this, static model => model.TransformAssessmentList, static record => record.Id);
+
+    public List<AssessmentObservation> AssessmentObservationList { get; set; } = new();
+    public RecordCollection<AssessmentObservation> AssessmentObservations => new(this, static model => model.AssessmentObservationList, static record => record.Id);
+
+    public List<BindingLimitation> BindingLimitationList { get; set; } = new();
+    public RecordCollection<BindingLimitation> BindingLimitations => new(this, static model => model.BindingLimitationList, static record => record.Id);
+
+    public List<ValidationLimitation> ValidationLimitationList { get; set; } = new();
+    public RecordCollection<ValidationLimitation> ValidationLimitations => new(this, static model => model.ValidationLimitationList, static record => record.Id);
+
+    public List<UnresolvedWriteType> UnresolvedWriteTypeList { get; set; } = new();
+    public RecordCollection<UnresolvedWriteType> UnresolvedWriteTypes => new(this, static model => model.UnresolvedWriteTypeList, static record => record.Id);
+
+    public List<TargetContractViolation> TargetContractViolationList { get; set; } = new();
+    public RecordCollection<TargetContractViolation> TargetContractViolations => new(this, static model => model.TargetContractViolationList, static record => record.Id);
+
+    public List<TargetTypeMismatch> TargetTypeMismatchList { get; set; } = new();
+    public RecordCollection<TargetTypeMismatch> TargetTypeMismatches => new(this, static model => model.TargetTypeMismatchList, static record => record.Id);
+
+    public List<TargetNullabilityMismatch> TargetNullabilityMismatchList { get; set; } = new();
+    public RecordCollection<TargetNullabilityMismatch> TargetNullabilityMismatches => new(this, static model => model.TargetNullabilityMismatchList, static record => record.Id);
+
+    public List<TargetLengthExceeded> TargetLengthExceededList { get; set; } = new();
+    public RecordCollection<TargetLengthExceeded> TargetLengthViolations => new(this, static model => model.TargetLengthExceededList, static record => record.Id);
+
+    public List<TargetPrecisionExceeded> TargetPrecisionExceededList { get; set; } = new();
+    public RecordCollection<TargetPrecisionExceeded> TargetPrecisionViolations => new(this, static model => model.TargetPrecisionExceededList, static record => record.Id);
+
+    public List<TargetScaleExceeded> TargetScaleExceededList { get; set; } = new();
+    public RecordCollection<TargetScaleExceeded> TargetScaleViolations => new(this, static model => model.TargetScaleExceededList, static record => record.Id);
+
+    public List<TargetColumnCountExceeded> TargetColumnCountExceededList { get; set; } = new();
+    public RecordCollection<TargetColumnCountExceeded> TargetColumnCountViolations => new(this, static model => model.TargetColumnCountExceededList, static record => record.Id);
+
+    public List<MissingRequiredTargetField> MissingRequiredTargetFieldList { get; set; } = new();
+    public RecordCollection<MissingRequiredTargetField> MissingRequiredTargetFields => new(this, static model => model.MissingRequiredTargetFieldList, static record => record.Id);
+
+    public List<UnmappedWriteColumn> UnmappedWriteColumnList { get; set; } = new();
+    public RecordCollection<UnmappedWriteColumn> UnmappedWriteColumns => new(this, static model => model.UnmappedWriteColumnList, static record => record.Id);
+
+    public List<DuplicateWriteMapping> DuplicateWriteMappingList { get; set; } = new();
+    public RecordCollection<DuplicateWriteMapping> DuplicateWriteMappings => new(this, static model => model.DuplicateWriteMappingList, static record => record.Id);
+
+    public List<ReadOnlyWriteTarget> ReadOnlyWriteTargetList { get; set; } = new();
+    public RecordCollection<ReadOnlyWriteTarget> ReadOnlyWriteTargets => new(this, static model => model.ReadOnlyWriteTargetList, static record => record.Id);
 
     public List<Column> ColumnList { get; set; } = new();
     public RecordCollection<Column> Columns => new(this, static model => model.ColumnList, static record => record.Id);

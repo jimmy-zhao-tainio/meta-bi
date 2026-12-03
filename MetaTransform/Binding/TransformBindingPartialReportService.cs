@@ -1,9 +1,21 @@
 using System.Text;
+using MetaTransformBinding;
 
 namespace MetaTransform.Binding;
 
 public sealed class TransformBindingPartialReportService
 {
+    public static IReadOnlyList<BindWorkspaceObjectIssue> GetIssues(MetaTransformBindingModel model)
+    {
+        var bindingLimitations = model.BindingLimitationList.Select(row => row.AssessmentObservation.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        return model.AssessmentObservationList.OrderBy(row => row.TransformAssessment.Id, StringComparer.Ordinal)
+            .ThenBy(row => row.Id, StringComparer.Ordinal)
+            .Select(row => new BindWorkspaceObjectIssue(row.TransformAssessment.MetaTransformScriptTransformScriptId,
+                row.TransformAssessment.TransformScriptName, bindingLimitations.Contains(row.Id) ? "Binding" : "Validation",
+                row.DiagnosticCode, row.Explanation)).ToArray();
+    }
+
     public string? Write(
         string partialReportPath,
         IReadOnlyList<BindWorkspaceObjectIssue> objectIssues)

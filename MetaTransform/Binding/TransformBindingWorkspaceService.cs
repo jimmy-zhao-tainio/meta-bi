@@ -1,3 +1,4 @@
+using Meta.Integration;
 using MetaSchema;
 using MetaDataType;
 using MetaDataType.Core;
@@ -58,7 +59,11 @@ public sealed class TransformBindingWorkspaceService
         var sourceSchemas = LoadSourceSchemaWorkspaces(sourceSchemaWorkspacePaths);
         var targetSchema = LoadSchemaWorkspace(targetSchemaWorkspaceFullPath, "target");
 
-        var dataTypes = MetaDataTypeWorkspaceProvider.LoadOrDefault(dataTypeWorkspacePath);
+        var catalogPath = string.IsNullOrWhiteSpace(dataTypeWorkspacePath)
+            ? MetaDataTypeWorkspaceProvider.DefaultWorkspacePath : Path.GetFullPath(dataTypeWorkspacePath);
+        var catalogState = TypedWorkspaceModelMapper.LoadStateAsync(catalogPath).GetAwaiter().GetResult();
+        var dataTypes = new MetaDataTypeWorkspaceBinding().Read(catalogState);
+        var catalogFingerprint = BindingInputSnapshot.Fingerprint(catalogState);
         var typeValidator = new SqlServerSchemaTypeValidator(dataTypes);
         foreach (var source in sourceSchemas) ValidateSchemaTypes(source.Model, "Source");
         ValidateSchemaTypes(targetSchema.Model, "Target");
@@ -77,7 +82,9 @@ public sealed class TransformBindingWorkspaceService
             .Select(item => item.SystemName)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var transformModel = MetaTransformScriptInstance.LoadFromWorkspace(transformWorkspaceFullPath);
+        var transformState = TypedWorkspaceModelMapper.LoadStateAsync(transformWorkspaceFullPath).GetAwaiter().GetResult();
+        var transformModel = new MetaTransformScriptWorkspaceBinding().Read(transformState);
+        var transformFingerprint = BindingInputSnapshot.Fingerprint(transformState);
         var transformScripts = ResolveScripts(transformModel);
         var sourceIdentifiers = CollectSourceIdentifierUsages(transformModel, transformScripts);
 
@@ -111,10 +118,6 @@ public sealed class TransformBindingWorkspaceService
             normalizedExecuteSystemName,
             normalizedExecuteSystemDefaultSchemaName);
 
-        var validationService = new TransformBindingValidationService(
-            dataTypes);
-
-        var objectIssues = new List<BindWorkspaceObjectIssue>();
         MetaTransformBindingModel validatedModel;
 
         if (!allowPartial)
@@ -129,7 +132,7 @@ public sealed class TransformBindingWorkspaceService
             EnsureBindingSucceeded(packages);
 
             var bindingModel = BuildCombinedBindingModel(packages);
-            validatedModel = validationService.ApplyValidation(
+            validatedModel = new TransformBindingValidationService(dataTypes).ApplyValidation(
                 bindingModel,
                 sourceSchemaModel: combinedSourceSchemaModel,
                 targetSchemaModel: targetSchema.Model,
@@ -138,6 +141,38 @@ public sealed class TransformBindingWorkspaceService
         }
         else
         {
+            validatedModel = MetaTransformBindingModel.CreateEmpty();
+        }
+
+        var analysis = new BindingAnalysis
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            TransformWorkspace = transformWorkspaceFullPath,
+            TargetSchemaWorkspace = targetSchemaWorkspaceFullPath,
+            DataTypeWorkspace = catalogPath,
+            TransformFingerprint = transformFingerprint,
+            TargetSchemaFingerprint = targetSchema.Fingerprint,
+            DataTypeFingerprint = catalogFingerprint,
+            ExecuteSystemName = normalizedExecuteSystemName,
+            DefaultSchemaName = normalizedExecuteSystemDefaultSchemaName.Length == 0 ? null : normalizedExecuteSystemDefaultSchemaName
+        };
+        validatedModel.BindingAnalysisList.Add(analysis);
+        foreach (var source in sourceSchemas)
+            validatedModel.AnalysisSourceSchemaList.Add(new() { Id = source.WorkspacePath, Workspace = source.WorkspacePath, Fingerprint = source.Fingerprint, BindingAnalysis = analysis });
+        foreach (var name in resolvedOptions.IgnoredTargetColumnNames)
+            validatedModel.IgnoredTargetFieldNameList.Add(new() { Id = name, Name = name, BindingAnalysis = analysis });
+        foreach (var name in resolvedOptions.IgnoredTargetColumnNamesIfPresent)
+            validatedModel.IgnoredTargetFieldNameIfPresentList.Add(new() { Id = name, Name = name, BindingAnalysis = analysis });
+        var assessments = transformScripts.ToDictionary(script => script.Id, script => new TransformAssessment
+        {
+            Id = script.Id, MetaTransformScriptTransformScriptId = script.Id, TransformScriptName = script.Name, BindingAnalysis = analysis
+        }, StringComparer.Ordinal);
+        validatedModel.TransformAssessmentList.AddRange(assessments.Values);
+
+        if (allowPartial)
+        {
+            var recorders = assessments.ToDictionary(pair => pair.Key,
+                pair => new TransformAssessmentRecorder(validatedModel, pair.Value), StringComparer.Ordinal);
             var packages = BindTransformScripts(
                 transformModel,
                 transformScripts,
@@ -145,29 +180,34 @@ public sealed class TransformBindingWorkspaceService
                 targetResolver,
                 normalizedExecuteSystemName,
                 normalizedExecuteSystemDefaultSchemaName, dataTypes,
-                objectIssues);
+                recorders);
 
-            validatedModel = MetaTransformBindingModel.CreateEmpty();
             foreach (var package in packages)
             {
+                var recorder = recorders[package.TransformScript.Id];
                 var packageModel = BuildCombinedBindingModel([package]);
                 try
                 {
-                    var validatedPackageModel = validationService.ApplyValidation(
+                    var validatedPackageModel = new TransformBindingValidationService(dataTypes, recorder).ApplyValidation(
                         packageModel,
                         sourceSchemaModel: combinedSourceSchemaModel,
                         targetSchemaModel: targetSchema.Model,
                         [package.Bound],
                         resolvedOptions);
-                    MergeBindingModel(validatedModel, validatedPackageModel, package.TransformScript.Name);
+                    if (!recorder.HasObservations)
+                        MergeBindingModel(validatedModel, validatedPackageModel, package.TransformScript.Name);
                 }
                 catch (TransformBindingValidationException ex)
                 {
-                    objectIssues.Add(CreateObjectIssue(package.TransformScript, "Validation", ex.Code, ex.Message));
+                    recorder.ValidationBlocked(ex);
                 }
             }
         }
 
+        foreach (var validation in validatedModel.ValidationList)
+            assessments[validation.TransformBinding.MetaTransformScriptTransformScriptId].Validation = validation;
+
+        var objectIssues = TransformBindingPartialReportService.GetIssues(validatedModel);
         return new BindToWorkspaceResult(
             validatedModel,
             string.Empty,
@@ -393,7 +433,7 @@ public sealed class TransformBindingWorkspaceService
         string executeSystemName,
         string executeSystemDefaultSchemaName,
         MetaDataTypeModel dataTypes,
-        ICollection<BindWorkspaceObjectIssue> objectIssues)
+        IReadOnlyDictionary<string, TransformAssessmentRecorder> recorders)
     {
         var context = new TransformBindingContext(
             transformModel,
@@ -412,7 +452,8 @@ public sealed class TransformBindingWorkspaceService
 
                 if (bound.HasErrors)
                 {
-                    objectIssues.Add(CreateBindingIssue(transformScript, bound));
+                    foreach (var issue in bound.Issues)
+                        recorders[transformScript.Id].BindingBlocked(issue.Code, issue.Message, issue.MetaTransformScriptEntityId);
                     continue;
                 }
 
@@ -420,11 +461,11 @@ public sealed class TransformBindingWorkspaceService
             }
             catch (TransformBindingValidationException ex)
             {
-                objectIssues.Add(CreateObjectIssue(transformScript, "Binding", ex.Code, ex.Message));
+                recorders[transformScript.Id].BindingBlocked(ex.Code, ex.Message, null);
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
             {
-                objectIssues.Add(CreateObjectIssue(transformScript, "Binding", ex.GetType().Name, ex.Message));
+                recorders[transformScript.Id].BindingBlocked(ex.GetType().Name, ex.Message, null);
             }
         }
 
@@ -570,7 +611,8 @@ public sealed class TransformBindingWorkspaceService
 
     private static SchemaWorkspaceInput LoadSchemaWorkspace(string workspaceFullPath, string role)
     {
-        var model = Meta.Integration.TypedWorkspaceModelMapper.Load(workspaceFullPath, new MetaSchemaWorkspaceBinding());
+        var state = TypedWorkspaceModelMapper.LoadStateAsync(workspaceFullPath).GetAwaiter().GetResult();
+        var model = new MetaSchemaWorkspaceBinding().Read(state);
         if (model.SystemList.Count != 1)
         {
             throw new TransformBindingValidationException(
@@ -586,7 +628,7 @@ public sealed class TransformBindingWorkspaceService
                 $"The {role} schema workspace '{workspaceFullPath}' has a system row with blank Name.");
         }
 
-        return new SchemaWorkspaceInput(workspaceFullPath, model, systemName);
+        return new SchemaWorkspaceInput(workspaceFullPath, model, systemName, BindingInputSnapshot.Fingerprint(state));
     }
 
     private static IReadOnlyList<SourceIdentifierUsage> CollectSourceIdentifierUsages(
@@ -751,20 +793,6 @@ public sealed class TransformBindingWorkspaceService
         return combined;
     }
 
-    private static BindWorkspaceObjectIssue CreateBindingIssue(
-        TransformScript transformScript,
-        TransformBindingResult bound)
-    {
-        var firstError = bound.Issues.FirstOrDefault();
-        return firstError is null
-            ? CreateObjectIssue(
-                transformScript,
-                "Binding",
-                "BindingFailed",
-                $"Transform script '{transformScript.Name}' produced one or more binding errors.")
-            : CreateObjectIssue(transformScript, "Binding", firstError.Code, firstError.Message);
-    }
-
     private static BindWorkspaceObjectIssue CreateObjectIssue(
         TransformScript transformScript,
         string stage,
@@ -787,7 +815,8 @@ public sealed class TransformBindingWorkspaceService
     private sealed record SchemaWorkspaceInput(
         string WorkspacePath,
         MetaSchemaModel Model,
-        string SystemName);
+        string SystemName,
+        string Fingerprint);
 
     private sealed record SourceIdentifierUsage(
         string TransformScriptName,
@@ -810,7 +839,7 @@ public sealed record BindToWorkspaceResult(
     int TargetColumnValidationCount = 0,
     IReadOnlyList<BindWorkspaceObjectIssue>? ObjectIssues = null)
 {
-    public int SkippedTransformScriptCount => ObjectIssues?.Count ?? 0;
+    public int SkippedTransformScriptCount => ObjectIssues?.Select(issue => issue.TransformScriptId).Distinct(StringComparer.Ordinal).Count() ?? 0;
 }
 
 public sealed record BindWorkspaceObjectIssue(

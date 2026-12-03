@@ -207,6 +207,14 @@ FROM dbo.SourceView AS s
             Assert.Equal("TargetSchemaObjectNotWritable", ex.Code);
             Assert.Contains("View", ex.Message, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("writable table contracts", ex.Message, StringComparison.OrdinalIgnoreCase);
+            new TransformBindingWorkspaceService().BindValidatedToXmlWorkspace(transformWorkspacePath,
+                [sourceSchemaWorkspacePath], targetSchemaWorkspacePath, "ExecDb", null, bindingWorkspacePath, allowPartial: true);
+            var assessment = TransformBindingModels.LoadWorkspace(bindingWorkspacePath);
+            var readOnly = Assert.Single(assessment.ReadOnlyWriteTargetList);
+            Assert.Equal(targetSchema.SchemaObjectList.Single().Id, readOnly.TargetContractViolation.AssessmentObservation.MetaSchemaSchemaObjectId);
+            Assert.Null(Assert.Single(assessment.TransformAssessmentList).Validation);
+            Assert.Empty(assessment.ValidationLimitationList);
+            Assert.Empty(assessment.ValidationTargetColumnLinkList);
         }
         finally
         {

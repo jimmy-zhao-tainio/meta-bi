@@ -38,16 +38,7 @@ public sealed class DataQualityToSqlConverter
         var sourceState = TypedWorkspaceModelMapper.LoadStateAsync(workspacePath).GetAwaiter().GetResult();
         if (sourceState.Model.FindEntity("PhysicalJoinComparison") is null)
             throw new InvalidOperationException("This DQ workspace predates physical join evidence. Recreate it from its transform and binding workspaces before generating checks.");
-        if (sourceState.Model.FindEntity("RowsetJoinComparison") is null)
-        {
-            var current = MetaDataQualityModels.LoadContract();
-            var physicalOnly = current.Clone();
-            physicalOnly.Entities.RemoveAll(entity => entity.Name == "RowsetJoinComparison");
-            if (sourceState.Model.ComputeContractSignature() != physicalOnly.ComputeContractSignature())
-                throw new InvalidOperationException("The saved DQ contract is incompatible. Recreate it from its transform and binding workspaces.");
-            // The one added entity has no incoming required relationship. Existing evidence stays physical-only.
-            sourceState = new InMemoryWorkspace(current, sourceState.Instance);
-        }
+        sourceState = MetaDataQualityModels.IncludeAssessmentSource(sourceState);
         var source = new MetaDataQualityWorkspaceBinding().Read(sourceState);
         var metaSql = Materialize(sourceState, progress);
         var candidateViews = metaSql.ViewList

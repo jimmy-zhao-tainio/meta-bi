@@ -18,6 +18,7 @@ public static class MetaDataQualityModelAccess
     public static void VisitCollections(IMetaDataQualityCollectionVisitor visitor)
     {
         global::System.ArgumentNullException.ThrowIfNull(visitor);
+        visitor.Visit<global::MetaDataQuality.BindingAssessmentSource>("BindingAssessmentSource", static model => model.BindingAssessmentSourceList, static row => row.Id, static (row, id) => row.Id = id);
         visitor.Visit<global::MetaDataQuality.CompleteOccurrenceFilterScope>("CompleteOccurrenceFilterScope", static model => model.CompleteOccurrenceFilterScopeList, static row => row.Id, static (row, id) => row.Id = id);
         visitor.Visit<global::MetaDataQuality.CorpusColumnEquivalence>("CorpusColumnEquivalence", static model => model.CorpusColumnEquivalenceList, static row => row.Id, static (row, id) => row.Id = id);
         visitor.Visit<global::MetaDataQuality.CorpusColumnEquivalenceOccurrenceLink>("CorpusColumnEquivalenceOccurrenceLink", static model => model.CorpusColumnEquivalenceOccurrenceLinkList, static row => row.Id, static (row, id) => row.Id = id);

@@ -1793,7 +1793,7 @@ public sealed class MetaOrchestrationAnalysisService
             }
 
             var transformModel = Meta.Integration.TypedWorkspaceModelMapper.Load(fullTransformWorkspacePath, new global::MetaTransformScript.MetaTransformScriptWorkspaceBinding(), searchUpward: false);
-            var bindingModel = Meta.Integration.TypedWorkspaceModelMapper.Load(fullBindingWorkspacePath, new global::MetaTransformBinding.MetaTransformBindingWorkspaceBinding(), searchUpward: false);
+            var bindingModel = Meta.Integration.TypedWorkspaceModelMapper.Load(fullBindingWorkspacePath, new global::MetaTransform.Binding.AssessmentAwareBindingReader(), searchUpward: false);
             var navigator = new TransformScriptNavigator(transformModel);
             var context = new TransformWorkspaceProfileContext(
                 fullTransformWorkspacePath,

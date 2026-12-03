@@ -2,7 +2,7 @@
 <MetaCli>
   <ParameterList>
     <Parameter Id="param-from-transform-workspace-binding-workspace" ValueShapeId="shape-path">
-      <Description>MetaTransformBinding workspace used to scan only validated scripts.</Description>
+      <Description>Binding workspace supplying target assessments and validated scripts for runtime check discovery.</Description>
       <Name>binding-workspace</Name>
     </Parameter>
     <Parameter Id="param-from-transform-workspace-output-connection-env" ValueShapeId="shape-text">
@@ -31,7 +31,7 @@
       <Name>show-candidate-ids</Name>
     </Parameter>
     <Parameter Id="param-inspect-show-cases" ValueShapeId="shape-flag">
-      <Description>Show candidate adjustment cases.</Description>
+      <Description>Show target assessment evidence and candidate adjustment cases.</Description>
       <Name>show-cases</Name>
     </Parameter>
     <Parameter Id="param-inspect-top-cases" ValueShapeId="shape-count">

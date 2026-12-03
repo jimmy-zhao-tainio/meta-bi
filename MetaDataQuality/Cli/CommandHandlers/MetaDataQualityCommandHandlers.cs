@@ -40,6 +40,9 @@ internal sealed class MetaDataQualityCommandHandlers
             var result = workspaceService.CreateFromTransformWorkspace(
                 transformWorkspacePathValue,
                 bindingWorkspacePathValue);
+            if (invocation.IsPresent("output-xml") || invocation.IsPresent("output-csharp"))
+                foreach (var source in result.Model.BindingAssessmentSourceList)
+                    source.Workspace = Path.GetRelativePath(Path.GetFullPath(output), source.Workspace);
             await workspaces.CreateAsync("output", result.Model, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding()).ConfigureAwait(false);
 
             presenter.WriteInfo($"Workspace: {output}");
@@ -80,8 +83,24 @@ internal sealed class MetaDataQualityCommandHandlers
 
         try
         {
-            var result = inspectionService.Inspect(model);
+            var result = inspectionService.Inspect(model, workspacePath);
             presenter.WriteInfo($"Views ready to create: {result.PendingCount + result.PromotedCount}");
+            if (result.BindingAssessment is { } assessment)
+            {
+                presenter.WriteInfo($"Transforms assessed: {assessment.Attempted} (validated: {assessment.Validated})");
+                presenter.WriteInfo($"Target contract violations: {assessment.Violations.Count}");
+                presenter.WriteInfo($"Assessment limitations: {assessment.Limitations.Count}");
+                if (showCases)
+                {
+                    var observations = assessment.Violations.Select(v => v.AssessmentObservation).Concat(assessment.Limitations).ToArray();
+                    foreach (var item in observations.Take(topCases))
+                        presenter.WriteInfo($"  {item.TransformAssessment.TransformScriptName} [{item.DiagnosticCode}] {item.MetaSchemaFieldId ?? item.MetaSchemaSchemaObjectId ?? item.SiteId}: {item.Explanation}");
+                    if (observations.Length > topCases)
+                        presenter.WriteInfo($"  Showing {topCases} of {observations.Length} observations. Increase with --top-cases.");
+                }
+            }
+            else
+                presenter.WriteInfo("Binding assessment evidence unavailable.");
             foreach (var group in result.NonExecutableFindings)
             {
                 presenter.WriteInfo($"Check candidates skipped ({group.CandidateIds.Count}): {group.Reason}");

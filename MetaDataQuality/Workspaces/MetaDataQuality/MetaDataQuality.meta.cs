@@ -4,6 +4,13 @@ using System.Collections.Generic;
 
 namespace MetaDataQuality;
 
+public sealed partial class BindingAssessmentSource
+{
+    public string Id { get; set; } = null!;
+    public string? BindingAnalysisId { get; set; }
+    public string Workspace { get; set; } = null!;
+}
+
 public sealed partial class CompleteOccurrenceFilterScope
 {
     public string Id { get; set; } = null!;
@@ -319,6 +326,9 @@ public sealed partial class SuspiciousExtraJoinPredicate
 public sealed partial class MetaDataQualityModel
 {
     public static MetaDataQualityModel CreateEmpty() => new();
+
+    public List<BindingAssessmentSource> BindingAssessmentSourceList { get; set; } = new();
+    public RecordCollection<BindingAssessmentSource> BindingAssessmentSources => new(this, static model => model.BindingAssessmentSourceList, static record => record.Id);
 
     public List<CompleteOccurrenceFilterScope> CompleteOccurrenceFilterScopeList { get; set; } = new();
     public RecordCollection<CompleteOccurrenceFilterScope> CompleteOccurrenceFilterScopes => new(this, static model => model.CompleteOccurrenceFilterScopeList, static record => record.Id);

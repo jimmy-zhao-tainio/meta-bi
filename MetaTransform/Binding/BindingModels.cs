@@ -9,7 +9,10 @@ public sealed record RuntimeColumn(
     string Id,
     string Name,
     int Ordinal,
-    RuntimeColumnDataType? DataType = null);
+    RuntimeColumnDataType? DataType = null)
+{
+    public string? MetaTransformScriptScalarExpressionId { get; init; }
+}
 
 public sealed record RuntimeColumnDataType(
     string MetaDataTypeId,

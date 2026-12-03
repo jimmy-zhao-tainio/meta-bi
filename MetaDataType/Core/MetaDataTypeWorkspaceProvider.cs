@@ -21,6 +21,6 @@ public static class MetaDataTypeWorkspaceProvider
     public static Task<InMemoryWorkspace> LoadDefaultStateAsync(CancellationToken cancellationToken = default) =>
         TypedWorkspaceModelMapper.LoadStateAsync(DefaultWorkspacePath, cancellationToken);
 
-    private static string DefaultWorkspacePath =>
+    public static string DefaultWorkspacePath =>
         Path.Combine(AppContext.BaseDirectory, "Workspaces", "MetaDataType");
 }

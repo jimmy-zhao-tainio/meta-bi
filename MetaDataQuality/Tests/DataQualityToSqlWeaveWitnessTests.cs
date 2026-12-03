@@ -229,7 +229,7 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         var savedOutput = Path.Combine(CliTestRunner.FindRepositoryRoot(),
             "Demos", "AdventureWorksBiStackDemo", "Runs", "dq");
         var workspace = Path.Combine(savedOutput, "DataQuality");
-        var model = TypedWorkspaceModelMapper.Load(workspace, new MetaDataQualityWorkspaceBinding(), searchUpward: false);
+        var model = TypedWorkspaceModelMapper.Load(workspace, new DataQualityWorkspaceReader(), searchUpward: false);
         var physical = Assert.Single(model.PhysicalJoinComparisonList).JoinPattern;
         Assert.Equal("LeftOuter", physical.QualifiedJoinType);
         var key = Assert.Single(model.JoinPatternKeyPartList, row => row.JoinPattern == physical);

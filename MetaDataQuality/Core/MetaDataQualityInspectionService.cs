@@ -5,6 +5,9 @@ namespace MetaDataQuality.Core;
 public sealed class MetaDataQualityInspectionService
 {
     public MetaDataQualityInspectionResult Inspect(MetaDataQualityModel model)
+        => Inspect(model, Directory.GetCurrentDirectory());
+
+    public MetaDataQualityInspectionResult Inspect(MetaDataQualityModel model, string workspaceDirectory)
     {
         ArgumentNullException.ThrowIfNull(model);
 
@@ -101,6 +104,8 @@ public sealed class MetaDataQualityInspectionService
                 .Select(group => new NonExecutableFindingGroup(group.Key, group.OrderBy(row => row.Id, StringComparer.Ordinal)
                     .Select(row => row.Id).ToArray())).ToArray())
         {
+            BindingAssessment = model.BindingAssessmentSourceList.SingleOrDefault() is { } source
+                ? BindingAssessmentInspection.Read(source, workspaceDirectory) : null,
             UnsupportedJoinPatterns = model.JoinPatternList
                 .Where(pattern => !string.IsNullOrWhiteSpace(pattern.UnsupportedReason))
                 .OrderBy(pattern => pattern.Id, StringComparer.Ordinal)
@@ -373,6 +378,7 @@ public sealed record MetaDataQualityInspectionResult(
     IReadOnlyList<MetaDataQualityJoinSituation> PendingSituations,
     IReadOnlyList<NonExecutableFindingGroup> NonExecutableFindings)
 {
+    public BindingAssessmentInspection? BindingAssessment { get; init; }
     public IReadOnlyList<UnsupportedJoinPatternFinding> UnsupportedJoinPatterns { get; init; } = [];
 }
 
