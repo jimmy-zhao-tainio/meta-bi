@@ -369,7 +369,21 @@ function Get-ProbeImportTargetSqlIdentifier {
         return $null
     }
 
-    $targetViewSuffix = (Get-ProbeSystemConfig -Database $Database).TargetViewSuffix
+    $system = Get-ProbeSystemConfig -Database $Database
+    # Match the schema-qualified view base name before adding a corpus system prefix.
+    # Explicit mappings are ordered; only the first matching rule is applied.
+    foreach ($mapping in $system.TargetMappings) {
+        $match = $mapping.Regex.Match($BaseName)
+        if (-not $match.Success) { continue }
+
+        $targetBaseName = $mapping.Regex.Replace($BaseName, $mapping.Replacement, 1)
+        if ([string]::IsNullOrWhiteSpace($targetBaseName)) {
+            throw "Target mapping for system '$Database' produced an empty target for '$BaseName'."
+        }
+        return $TargetPrefix + $targetBaseName
+    }
+
+    $targetViewSuffix = $system.TargetViewSuffix
     if ([string]::IsNullOrWhiteSpace($targetViewSuffix)) { return $null }
     if (-not $BaseName.EndsWith($targetViewSuffix, [System.StringComparison]::OrdinalIgnoreCase)) {
         return $null
@@ -883,7 +897,7 @@ function Get-ProbeSettings {
     $defaultSchemas = @{}
     $sqlConnections = @{}
     $reserved = @("Corpus", "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS", "TestRuns", "Tests")
-    $allowed = @("SystemName", "ConnectionString", "ConnectionEnv", "DefaultSchema", "ImportTransforms", "AllowEmptyTransforms", "SourceSystems", "TargetViewSuffix", "IgnoreTargetColumnsIfPresent", "GenerateDataQuality")
+    $allowed = @("SystemName", "ConnectionString", "ConnectionEnv", "DefaultSchema", "ImportTransforms", "AllowEmptyTransforms", "SourceSystems", "TargetViewSuffix", "TargetMappings", "IgnoreTargetColumnsIfPresent", "GenerateDataQuality")
     foreach ($key in $loaded.Systems.Keys) {
         $name = [string]$key
         if ($name -notmatch '\A[A-Za-z][A-Za-z0-9_-]*\z' -or $name -in $reserved -or $name -match '\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z' -or $systems.Contains($name)) {
@@ -928,6 +942,35 @@ function Get-ProbeSettings {
         if ($entry.Contains("IgnoreTargetColumnsIfPresent")) {
             $ignores = @($entry.IgnoreTargetColumnsIfPresent | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         }
+        $targetMappings = @()
+        if ($entry.Contains("TargetMappings")) {
+            if ($entry.Contains("TargetViewSuffix")) {
+                throw "Configure either TargetMappings or TargetViewSuffix for system '$name', not both."
+            }
+            if ($entry.TargetMappings -isnot [System.Array]) {
+                throw "$name.TargetMappings must be an ordered array of Pattern/Replacement dictionaries."
+            }
+            foreach ($mapping in $entry.TargetMappings) {
+                if ($mapping -isnot [System.Collections.IDictionary] -or -not $mapping.Contains("Pattern") -or -not $mapping.Contains("Replacement") -or $mapping.Pattern -isnot [string] -or [string]::IsNullOrWhiteSpace($mapping.Pattern) -or $mapping.Replacement -isnot [string]) {
+                    throw "Each $name.TargetMappings entry requires a nonempty string Pattern and a string Replacement."
+                }
+                foreach ($property in $mapping.Keys) {
+                    if ($property -notin @("Pattern", "Replacement")) {
+                        throw "Unknown target mapping property '$property' for system '$name'."
+                    }
+                }
+                try {
+                    $regexOptions = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
+                    $regex = [regex]::new($mapping.Pattern, $regexOptions, [TimeSpan]::FromSeconds(2))
+                } catch {
+                    throw "Invalid target mapping regex '$($mapping.Pattern)' for system '$name': $($_.Exception.Message)"
+                }
+                $targetMappings += @{
+                    Regex = $regex
+                    Replacement = $mapping.Replacement
+                }
+            }
+        }
         $systems[$name] = @{
             SystemName = $systemName
             DefaultSchema = $defaultSchema
@@ -935,6 +978,7 @@ function Get-ProbeSettings {
             AllowEmptyTransforms = $optional
             SourceSystems = $sources
             TargetViewSuffix = [string]$entry["TargetViewSuffix"]
+            TargetMappings = $targetMappings
             IgnoreTargetColumnsIfPresent = $ignores
             GenerateDataQuality = $dq
         }
