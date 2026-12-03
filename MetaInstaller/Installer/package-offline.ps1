@@ -322,6 +322,15 @@ foreach ($workspace in $workspaces) {
     Copy-SanctionedWorkspace -Source $workspace.Source -Target $workspace.Target
 }
 
+# Bundle the authored probe and its public phase implementations. Local settings and exports stay outside the payload.
+$probeSource = Join-Path $repoRoot 'scripts\offline-corpus-probe'
+$probeTarget = Join-Path $payloadDir 'offline-corpus-probe'
+foreach ($entry in Get-Content -LiteralPath (Join-Path $probeSource 'Probe.MetaMesh\files.txt')) {
+    $target = Join-Path $probeTarget $entry
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+    [IO.File]::Copy((Join-Path $probeSource $entry), $target)
+}
+
 Write-Host 'Removing debug symbol files (*.pdb) from release payload...'
 Get-ChildItem -LiteralPath $outDir -Recurse -Filter '*.pdb' -File | Remove-Item -Force
 

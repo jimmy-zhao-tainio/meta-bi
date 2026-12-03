@@ -28,9 +28,7 @@ function Assert-Contains {
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $splitter = Join-Path $root "split-sql-objects.ps1"
-$common = Join-Path $root "0-probe-common.ps1"
 $fixture = Join-Path $root "Tests\sample-objects.sql"
-. $common
 
 $createdTemporaryOutput = $false
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
@@ -66,21 +64,6 @@ try {
         if (-not ($manifestRows | Where-Object { $_.ObjectKind -eq $kind })) {
             throw "Manifest did not contain expected ObjectKind '$kind'."
         }
-    }
-
-    $targetViewTarget = Get-ProbeImportTargetSqlIdentifier -ObjectKind "View" -BaseName "dbo.Customer_TargetView" -TargetPrefix "WarehouseDb."
-    if ($targetViewTarget -ne "WarehouseDb.dbo.Customer") {
-        throw "Expected _TargetView import target to drop suffix and keep prefix; got '$targetViewTarget'."
-    }
-
-    $helperTarget = Get-ProbeImportTargetSqlIdentifier -ObjectKind "View" -BaseName "dbo.Customer" -TargetPrefix "WarehouseDb."
-    if ($null -ne $helperTarget) {
-        throw "Expected non-_TargetView import target to be blank; got '$helperTarget'."
-    }
-
-    $tvfTarget = Get-ProbeImportTargetSqlIdentifier -ObjectKind "InlineTvf" -BaseName "dbo.fnCustomer_TargetView" -TargetPrefix "WarehouseDb."
-    if ($null -ne $tvfTarget) {
-        throw "Expected InlineTvf import target to be blank; got '$tvfTarget'."
     }
 
     Write-Host "Splitter self-test passed."

@@ -897,7 +897,7 @@ function Get-ProbeSettings {
     $defaultSchemas = @{}
     $sqlConnections = @{}
     $reserved = @("Corpus", "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS", "TestRuns", "Tests")
-    $allowed = @("SystemName", "ConnectionString", "ConnectionEnv", "DefaultSchema", "ImportTransforms", "AllowEmptyTransforms", "SourceSystems", "TargetViewSuffix", "TargetMappings", "IgnoreTargetColumnsIfPresent", "GenerateDataQuality")
+    $allowed = @("SystemName", "ExpectedDatabase", "ConnectionString", "ConnectionEnv", "DefaultSchema", "ImportTransforms", "AllowEmptyTransforms", "SourceSystems", "TargetViewSuffix", "TargetMappings", "IgnoreTargetColumnsIfPresent", "GenerateDataQuality")
     foreach ($key in $loaded.Systems.Keys) {
         $name = [string]$key
         if ($name -notmatch '\A[A-Za-z][A-Za-z0-9_-]*\z' -or $name -in $reserved -or $name -match '\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z' -or $systems.Contains($name)) {
@@ -922,6 +922,10 @@ function Get-ProbeSettings {
         $systemName = if ($entry.Contains("SystemName")) { [string]$entry.SystemName } else { $name }
         if ([string]::IsNullOrWhiteSpace($systemName) -or $systemName -in @($systemNames.Values)) {
             throw "Missing or duplicate SystemName for $name."
+        }
+        if ($entry.Contains("ExpectedDatabase") -and ($entry.ExpectedDatabase -isnot [string] -or
+            [string]::IsNullOrWhiteSpace($entry.ExpectedDatabase) -or $entry.ExpectedDatabase.Length -gt 128)) {
+            throw "$name.ExpectedDatabase must be a SQL Server database name of 1 to 128 characters."
         }
         $defaultSchema = if ($entry.Contains("DefaultSchema")) { [string]$entry.DefaultSchema } else { "dbo" }
         $connectionString = [string]$entry["ConnectionString"]
@@ -973,6 +977,7 @@ function Get-ProbeSettings {
         }
         $systems[$name] = @{
             SystemName = $systemName
+            ExpectedDatabase = [string]$entry["ExpectedDatabase"]
             DefaultSchema = $defaultSchema
             ImportTransforms = $import
             AllowEmptyTransforms = $optional

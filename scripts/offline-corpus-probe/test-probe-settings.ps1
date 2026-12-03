@@ -27,6 +27,8 @@ try {
     if ((Get-ProbeRawInputs)["Gamma"] -ne "Gamma-Views.txt") { throw "Unexpected raw export name" }
     if (-not (Test-ProbeOptionalTransformDatabase -Database "Gamma")) { throw "Expected optional transform" }
     if ((Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "dbo.Sales_Load" -TargetPrefix "Beta." -Database Beta) -ne "Beta.dbo.Sales") { throw "Unexpected target" }
+    if ($null -ne (Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "dbo.Sales" -TargetPrefix "Beta." -Database Beta)) { throw "Unmatched suffix must be targetless" }
+    if ($null -ne (Get-ProbeImportTargetSqlIdentifier -ObjectKind InlineTvf -BaseName "dbo.Sales_Load" -TargetPrefix "Beta." -Database Beta)) { throw "Functions must not acquire a suffix-mapped target" }
     if ($null -ne (Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "dbo.Sales_Load" -Database Gamma)) { throw "Targetless default violated" }
     if ($settings.Systems.Gamma.IgnoreTargetColumnsIfPresent.Count -ne 0) { throw "Unexpected default column ignores" }
     if ((Get-ProbeImportTargetSqlIdentifier -ObjectKind View -BaseName "dbo.SummarySales_LoadView" -Database Gamma) -ne "dbo.SummarySales") { throw "First mapping must win" }
@@ -53,6 +55,12 @@ try {
     $rejected = $false
     try { $null = Get-ProbeSettings -RootFull $root } catch { $rejected = $_.Exception.Message -like "*Unknown source system*" }
     if (-not $rejected) { throw "Unknown source reference was not rejected" }
+    @'
+@{ Systems = @{ Alpha = @{ ExpectedDatabase = ('x' * 129) } } }
+'@ | Set-Content -LiteralPath (Join-Path $root "probe-settings.ps1") -Encoding UTF8
+    $rejected = $false
+    try { $null = Get-ProbeSettings -RootFull $root } catch { $rejected = $_.Exception.Message -like "*ExpectedDatabase*" }
+    if (-not $rejected) { throw "Overlong catalog name was not rejected" }
     Write-Host "Probe configuration tests passed."
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force

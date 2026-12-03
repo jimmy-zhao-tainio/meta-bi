@@ -15,6 +15,14 @@
 !/split-sql-objects.ps1
 !/test-splitter.ps1
 !/test-probe-settings.ps1
+!/Probe.MetaMesh/
+/Probe.MetaMesh/*
+!/Probe.MetaMesh/workspace.meta
+!/Probe.MetaMesh/model.xml
+!/Probe.MetaMesh/instances/
+!/Probe.MetaMesh/setup.ps1
+!/Probe.MetaMesh/review.ps1
+!/Probe.MetaMesh/files.txt
 !/Tests/
 /Tests/*
 !/Tests/sample-objects.sql

@@ -11,18 +11,31 @@ public static class CliTestRunner
         string arguments,
         string? pathPrefix = null,
         TimeSpan? timeout = null,
-        string? workingDirectory = null,
-        string? standardInput = null)
+        string? workingDirectory = null)
     {
         var startInfo = CreateManagedCliStartInfo(
             cliAssemblyName,
             arguments,
             pathPrefix,
             workingDirectory);
-        startInfo.RedirectStandardInput = standardInput != null;
+        return RunProcess(startInfo, $"Could not start {cliAssemblyName} CLI process.", timeout ?? DefaultTimeout, null);
+    }
+
+    public static (int ExitCode, string Output) RunMeshOperation(string workspace, string operation, string? standardInput = null)
+    {
+        var startInfo = new ProcessStartInfo("meta-mesh")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = standardInput != null,
+            CreateNoWindow = true,
+        };
         if (standardInput != null)
             startInfo.StandardInputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        return RunProcess(startInfo, $"Could not start {cliAssemblyName} CLI process.", timeout ?? DefaultTimeout, standardInput);
+        foreach (var argument in new[] { "run", "--workspace", workspace, "--operation", operation, "--verbose" })
+            startInfo.ArgumentList.Add(argument);
+        return RunProcess(startInfo, "Could not start meta-mesh.", DefaultTimeout, standardInput);
     }
 
     public static ProcessStartInfo CreateManagedCliStartInfo(

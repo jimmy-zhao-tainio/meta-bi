@@ -4,9 +4,6 @@ namespace MetaTransformScript.Sql;
 
 public sealed partial class MetaTransformScriptSqlService
 {
-    public static void ValidateTargetIdentifierPatterns(string sourcePattern, string targetPattern) =>
-        CompileTargetIdentifierPatterns(sourcePattern, targetPattern);
-
     private static TransformScriptTargetIdentifierSourcePattern CompileTargetIdentifierPatterns(string sourcePattern, string targetPattern)
     {
         var source = TransformScriptTargetIdentifierSourcePattern.Compile(sourcePattern);

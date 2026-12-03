@@ -2,30 +2,27 @@
 
 Generic, offline corpus tooling around the Meta-BI CLIs. Configure any number of SQL Server systems; no particular warehouse topology, database names, target naming convention or audit columns are assumed.
 
-## Running a SQL Server view probe with MetaMesh
+## Run through MetaMesh
 
-With the Meta and Meta-BI CLIs on PATH, start setup from the repository root.
+From the repository root, start setup with the Meta and Meta-BI CLIs on your path. Keep `--verbose` so Mesh displays the interactive prompts. The Meta-BI installer payload includes the same workspace under `offline-corpus-probe\Probe.MetaMesh` in its bin directory.
 
-~~~powershell
-meta-mesh run --workspace .\MetaDataQuality\Workspaces\Probe.MetaMesh --operation setup --verbose
-~~~
+```powershell
+meta-mesh run --workspace .\scripts\offline-corpus-probe\Probe.MetaMesh --operation setup --verbose
+```
 
-The installed DQ CLI also provides `meta-data-quality setup-mesh`. Choose a new directory, the executing database, the schema containing its views, and any additional source databases used for binding. Configure one probe per executing database. Enter the names of connection environment variables during setup and set their values in the shell that runs Mesh. The default target rules map `dbo.SummaryOrders_LoadView` to `dbo.SummaryOrders` and `dbo.Sales_LoadView` to `dbo.Sales_Live`. Custom rules use TransformScript's named captures, in the order entered. Choosing `none` leaves target identifiers unset.
+Choose a new site folder. Supply an existing trusted `probe-settings.ps1` to reuse its settings exactly, or choose checked databases, reference databases, connection-variable names, source systems and ordered target-name regex rules interactively. The default rules come from `probe-settings.example.ps1`. Each site holds its own Mesh workspace and probe tools. An existing probe folder containing these tools and settings can run its Mesh operations directly.
 
-~~~powershell
-$site = 'C:\DQ\Sales'
-meta-mesh run --workspace $site --operation import --verbose
+```powershell
+$mesh = 'C:\DQ\Sales\Probe.MetaMesh'
+meta-mesh run --workspace $mesh --operation import --verbose
+meta-mesh run --workspace $mesh --operation inspect --verbose
+meta-mesh run --workspace $mesh --operation deploy --verbose
+meta-mesh run --workspace $mesh --operation run --verbose
+```
 
-# Copy the completed Snapshot path printed by import.
-$snapshot = Read-Host 'Snapshot path'
-meta-mesh run --workspace $snapshot --operation inspect --verbose
-meta-mesh run --workspace $snapshot --operation deploy --verbose
-meta-mesh run --workspace $site --operation run --verbose
-~~~
+`import` runs `sync` → `split` → `import-transforms` → `extract-schemas` → `bind` → `generate`. Each is also an independent Mesh operation. For example, after fixing a binding configuration, run `bind` and `generate` again. The operations call the numbered probe implementations below and use their exit codes, clean-import requirement, workspaces and reports. `status` shows configured systems, available outputs and the latest phase report. Use `meta-mesh operations --workspace $mesh` to list the operations.
 
-Each import captures the views and schemas in a new directory, binds the transforms, promotes SQL-capable checks, and writes `Deploy.sql`. Read `binding-partial.tsv` for binding gaps. Successful imports print the `Probe.MetaMesh` path. Failed imports retain `Collecting.MetaMesh` and the evidence collected so far. Keep the snapshot at its original path so Binding can reopen its inputs.
-
-Deploy installs the selected snapshot's SQL in the executing database and uses the MetaDQ review store. Run measures the deployed checks against current data. Use the script workflow below for inline table-valued functions, multi-system batch configuration, or per-module import failure reporting. A view conversion error stops the Mesh import.
+Review the generated SQL before running `deploy`. Use `run` to measure the deployed checks against current data. Both Mesh operations verify the target catalog before writing. Guided setup records the database name you supplied. Existing settings can keep a logical system name and use the database in the connection string. Rerunning a phase refreshes its working outputs in this site. Use setup with the same settings and a new site folder to retain an earlier complete corpus.
 
 ## Configure
 
@@ -40,6 +37,7 @@ Edit the Systems dictionary. Each key identifies a local workspace and export. U
 | System setting | Meaning | Default |
 | --- | --- | --- |
 | SystemName | Logical SQL system/database identity used by binding and corpus target qualification | Key |
+| ExpectedDatabase | Physical catalog the Mesh must verify before deploying or measuring checks | Database/Initial Catalog in connection string |
 | ConnectionString | Local SQL Server connection string; specify Database/Initial Catalog | None |
 | ConnectionEnv | Name of an environment variable containing the connection string; alternative to ConnectionString | None |
 | ImportTransforms | Synchronize and import views and T-SQL functions; false means schema-only | true |

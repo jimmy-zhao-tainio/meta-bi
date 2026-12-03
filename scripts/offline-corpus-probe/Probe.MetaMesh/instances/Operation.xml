@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaMesh>
+  <OperationList>
+    <Operation Id="operation:setup" MeshId="mesh:default">
+      <Description>Create a configured probe folder or reuse an existing settings file.</Description>
+      <Name>setup</Name>
+    </Operation>
+    <Operation Id="operation:sync" MeshId="mesh:default">
+      <Description>Fetch view and function definitions from the configured SQL Server databases.</Description>
+      <Name>sync</Name>
+    </Operation>
+    <Operation Id="operation:split" MeshId="mesh:default">
+      <Description>Split exported modules and write the per-system manifests.</Description>
+      <Name>split</Name>
+    </Operation>
+    <Operation Id="operation:import-transforms" MeshId="mesh:default">
+      <Description>Import views and inline table-valued functions into the per-system and corpus workspaces.</Description>
+      <Name>import-transforms</Name>
+    </Operation>
+    <Operation Id="operation:extract-schemas" MeshId="mesh:default">
+      <Description>Extract schemas for checked and reference-only systems.</Description>
+      <Name>extract-schemas</Name>
+    </Operation>
+    <Operation Id="operation:bind" MeshId="mesh:default">
+      <Description>Bind transforms against their configured source and target schemas.</Description>
+      <Name>bind</Name>
+    </Operation>
+    <Operation Id="operation:generate" MeshId="mesh:default">
+      <Description>Discover, inspect and promote DQ candidates and generate review SQL.</Description>
+      <Name>generate</Name>
+    </Operation>
+    <Operation Id="operation:import" MeshId="mesh:default">
+      <Description>Run sync, split, transform import, schema extraction, binding and check generation in order.</Description>
+      <Name>import</Name>
+    </Operation>
+    <Operation Id="operation:inspect" MeshId="mesh:default">
+      <Description>Show candidate checks and binding findings for the configured DQ systems.</Description>
+      <Name>inspect</Name>
+    </Operation>
+    <Operation Id="operation:deploy" MeshId="mesh:default">
+      <Description>Install the generated SQL in the configured databases.</Description>
+      <Name>deploy</Name>
+    </Operation>
+    <Operation Id="operation:run" MeshId="mesh:default">
+      <Description>Execute the deployed checks against current data and save the findings.</Description>
+      <Name>run</Name>
+    </Operation>
+    <Operation Id="operation:status" MeshId="mesh:default">
+      <Description>Show configured systems, available workspaces and the latest phase report.</Description>
+      <Name>status</Name>
+    </Operation>
+  </OperationList>
+</MetaMesh>

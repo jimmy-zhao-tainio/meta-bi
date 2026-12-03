@@ -1,0 +1,101 @@
+#requires -Version 5.1
+$root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $root '0-probe-common.ps1')
+if ([Console]::IsInputRedirected) { [Console]::InputEncoding = New-Object Text.UTF8Encoding($false) }
+
+function Ask([string]$Prompt, [string]$Default = '') {
+    if ($Default) { $Prompt += " [$Default]" }
+    [Console]::Write(('{0}: ' -f $Prompt))
+    $answer = [Console]::ReadLine()
+    if ($null -eq $answer) { throw 'Input ended before setup was complete.' }
+    if ($answer.Trim()) { return $answer.Trim() }
+    return $Default
+}
+
+function Literal([string]$Value) {
+    return "'" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Value) + "'"
+}
+
+function New-Settings([string]$Path) {
+    $systems = [ordered]@{}
+    $name = Ask 'Database containing transforms to check'
+    if (!$name) { throw 'Enter a database name.' }
+    while ($name) {
+        $defaultKey = if ($name -match '\A[A-Za-z][A-Za-z0-9_-]*\z') { $name } else { 'System' + ($systems.Count + 1) }
+        $key = Ask 'Local system key (used for folders and reports)' $defaultKey
+        if ($systems.Contains($key)) { throw "Duplicate system key '$key'." }
+        $variable = Ask "Connection variable for $name" ('PROBE_' + $key.ToUpperInvariant().Replace('-', '_') + '_SQL')
+        if ($variable -notmatch '\A[A-Za-z_][A-Za-z0-9_]*\z') { throw 'Enter the name of an environment variable.' }
+        $role = if (!$systems.Count) { 'check' } else { Ask 'Role (check/reference)' 'reference' }
+        if ($role -notin @('check', 'reference')) { throw 'Choose check or reference.' }
+        $systems[$key] = @{ Name = $name; Variable = $variable; Check = $role -eq 'check' }
+        $name = Ask 'Another database (Enter to finish)'
+    }
+
+    $lines = [Collections.Generic.List[string]]::new()
+    $lines.Add('@{ Systems = [ordered]@{')
+    $example = & (Join-Path $root 'probe-settings.example.ps1')
+    foreach ($key in $systems.Keys) {
+        $db = $systems[$key]
+        $lines.Add("    $(Literal $key) = @{")
+        $lines.Add("        SystemName = $(Literal $db.Name)")
+        $lines.Add("        ConnectionEnv = $(Literal $db.Variable)")
+        if ($db.Check) {
+            $lines.Add('        GenerateDataQuality = $true')
+            $lines.Add("        ExpectedDatabase = $(Literal $db.Name)")
+            $lines.Add("        DefaultSchema = $(Literal (Ask "Default schema for $key" 'dbo'))")
+            $otherKeys = @($systems.Keys | Where-Object { $_ -ne $key })
+            if ($otherKeys.Count) {
+                $sources = Ask "Additional source keys for $key ($($otherKeys -join ', '), Enter for local only)"
+                $keys = @($sources -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+                $lines.Add("        SourceSystems = @($(($keys | ForEach-Object { Literal $_ }) -join ', '))")
+            }
+            Write-Host "Default target rules for $key (first match wins):"
+            foreach ($rule in $example.Systems.Sales.TargetMappings) { Write-Host "  $($rule.Pattern) -> $($rule.Replacement)" }
+            $mode = Ask 'Naming rules (standard/custom/none)' 'standard'
+            $rules = switch ($mode) {
+                'standard' { $example.Systems.Sales.TargetMappings }
+                'none' { }
+                'custom' {
+                    while ($pattern = Ask 'Source regex (Enter to finish)') {
+                        @{ Pattern = $pattern; Replacement = (Ask 'Replacement (for example $1_Live)') }
+                    }
+                }
+                default { throw 'Choose standard, custom or none.' }
+            }
+            $lines.Add('        TargetMappings = @(')
+            foreach ($rule in $rules) {
+                $lines.Add("            @{ Pattern = $(Literal $rule.Pattern); Replacement = $(Literal $rule.Replacement) }")
+            }
+            $lines.Add('        )')
+        } else {
+            $lines.Add('        ImportTransforms = $false')
+        }
+        $lines.Add('    }')
+    }
+    $lines.Add('} }')
+    [IO.File]::WriteAllLines($Path, $lines, [Text.UTF8Encoding]::new($true))
+}
+
+$answer = Ask 'New probe folder (full path)'
+if ($answer -notmatch '^(?:[a-zA-Z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)') { throw 'Enter a full path for the new probe folder.' }
+$site = [IO.Path]::GetFullPath($answer).TrimEnd('\', '/')
+if (Test-Path -LiteralPath $site) { throw "Choose a new folder. '$site' already exists." }
+$settingsFile = Ask 'Existing probe-settings.ps1 to reuse (Enter for guided setup)'
+$stage = "$site.setup-$([Guid]::NewGuid().ToString('N'))"
+try {
+    [void][IO.Directory]::CreateDirectory($stage)
+    foreach ($entry in Get-Content -LiteralPath (Join-Path $PSScriptRoot 'files.txt')) {
+        $to = Join-Path $stage $entry
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
+        [IO.File]::Copy((Join-Path $root $entry), $to)
+    }
+    $settingsPath = Join-Path $stage 'probe-settings.ps1'
+    if ($settingsFile) { [IO.File]::Copy($settingsFile, $settingsPath) } else { New-Settings $settingsPath }
+    $settings = Get-ProbeSettings -RootFull $stage
+    [IO.Directory]::Move($stage, $site)
+    Write-Host "Configured $($settings.Systems.Count) system(s) in $site"
+    Write-Host ('meta-mesh run --workspace "{0}\Probe.MetaMesh" --operation import --verbose' -f $site)
+} finally {
+    if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
+}
