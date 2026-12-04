@@ -1,43 +1,27 @@
-# MetaDQ in Grafana
+# MetaDQ quality monitor
 
-Import these five dashboards into the same Grafana organization. They use Grafana’s built-in Microsoft SQL Server data source. All queries read reporting views in MetaDQ. Measurement SQL appears as evidence and is never executed by a panel.
+Import [overview.json](overview.json) into Grafana using its built-in Microsoft SQL Server data source. The monitor refreshes every five minutes. It shows current structural findings, runtime outcomes, analytical coverage and 30 days of history. Open it in Grafana kiosk mode for continuous display.
 
-| Dashboard | Start here to |
-| --- | --- |
-| System overview | Choose an assessment and run. Click a violation category or the number of checks awaiting review. |
-| Structural quality | See individual violations, affected transformations, target field identifiers, observed and expected values, and the original diagnostic. |
-| Data quality | Inspect each check in a run, its outcome, its review decision, and its saved measurement and supplementary SQL. |
-| Assessment coverage | Inspect binding and validation outcomes, join comparison limitations, generation outcomes, placements and reasons for skipped checks. |
-| Historical development | Compare assessments and runs from one source over the selected time range. Open an earlier assessment or run directly. |
+## Installation
 
-## Set up the data source
+1. Deploy a current DataQualityToSql pack, or apply [MetaDQ.Reporting.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Reporting.sql) in SSMS to an existing MetaDQ installation with assessment history. The script installs reporting views in MetaDQ.
+2. Map a dedicated read-only identity to a user in MetaDQ. Grant that user access to the four reporting views below. On an upgrade from the investigation dashboards, revoke the earlier reader's direct grants on AssessmentHistory, MeasurementRuns, MeasurementEvidence, CheckReview, ReviewDetails, TransformationCoverage, ConformanceFindings and CandidateCoverage if those were granted solely for Grafana. Preserve permissions used by SSMS operators.
+3. Set the SQL Server data source's default database to **MetaDQ**. Import **overview.json**, select that data source and retain the supplied UID. It updates the previous System overview. Remove the four previous MetaDQ investigation dashboards if installed. [SQL Server data source](https://grafana.com/docs/grafana/latest/datasources/mssql/configure/) · [Dashboard import](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/import-dashboards/)
 
-1. Use a MetaDQ database with the assessment-history and saved-measurement schema. New DataQualityToSql packs include the reporting views. For an existing installation with that schema, a database owner can run `MetaDQ.Reporting.sql` once in SSMS. It is included beside this guide in the transfer ZIP and lives under `MetaConvert/DataQualityToSql` in the repository. It creates or updates three views inside MetaDQ.
-2. Give the Grafana service a dedicated read-only identity. In SSMS, map that identity to a database user in MetaDQ. The following grants are sufficient. Substitute your existing database user for the name in brackets.
+```sql
+USE [MetaDQ];
+GRANT SELECT ON OBJECT::dbo.MonitoringOverview     TO [GrafanaReader];
+GRANT SELECT ON OBJECT::dbo.MonitoringDistribution TO [GrafanaReader];
+GRANT SELECT ON OBJECT::dbo.MonitoringAssessment   TO [GrafanaReader];
+GRANT SELECT ON OBJECT::dbo.MonitoringRun          TO [GrafanaReader];
+```
 
-   ```sql
-   USE [MetaDQ];
-   GRANT SELECT ON OBJECT::dbo.AssessmentHistory       TO [GrafanaReader];
-   GRANT SELECT ON OBJECT::dbo.TransformationCoverage  TO [GrafanaReader];
-   GRANT SELECT ON OBJECT::dbo.ConformanceFindings     TO [GrafanaReader];
-   GRANT SELECT ON OBJECT::dbo.CandidateCoverage       TO [GrafanaReader];
-   GRANT SELECT ON OBJECT::dbo.MeasurementRuns         TO [GrafanaReader];
-   GRANT SELECT ON OBJECT::dbo.CheckReview             TO [GrafanaReader];
-   GRANT SELECT ON OBJECT::dbo.ReviewDetails           TO [GrafanaReader];
-   GRANT SELECT ON OBJECT::dbo.MeasurementEvidence     TO [GrafanaReader];
-   ```
+## Reading the monitor
 
-3. Configure the Microsoft SQL Server data source with this identity and **MetaDQ** as its default database. Use **Save & test**. Grant viewers access to the Grafana dashboards according to who may read transformation definitions and saved SQL. [Grafana SQL Server configuration](https://grafana.com/docs/grafana/latest/datasources/mssql/configure/)
-4. Open **Dashboards → New → Import**, upload each JSON file and select the same MetaDQ data source each time. Keep the supplied dashboard UIDs so drill-down links resolve. Open **MetaDQ - System overview**. The light theme matches the overview reference. [Grafana dashboard import](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/import-dashboards/)
+- **Current scope.** Each source contributes its currently registered assessment and its most recently finished whole-source run for that assessment. A scoped rerun or a run still in progress leaves those results in place. A new assessment waits for its own measurements. Registering an identical pack again reuses its original assessment timestamp. The two clocks show the newest contributing UTC timestamps. Partial-source totals are flagged with a fraction. A dash means evidence is unavailable.
+- **Structural quality.** The validation percentage uses all assessed transformations with assessment evidence as its denominator. One transformation with several established violations counts once in the headline and once per finding in the distribution.
+- **Runtime quality.** One executed measurement yields one outcome. Failed executions count among attempts. Completed measurements with missing result evidence have a separate outcome. Pattern reviews, waiting checks and interrupted checks without a measured outcome are excluded. Review counts refer to measurements with suspect rows. MetaDQ currently records a reviewer dismissal and has no affirmative confirmation decision. Confirmed runtime issues therefore have no count on the dashboard.
+- **Coverage.** Generated and unmeasurable counts refer to distinct candidates, regardless of placement count. Cannot generate and No SQL produced count as unmeasurable. Pending promotion and generated pattern reviews remain separately available in SSMS. Binding, validation and join-comparison limitations describe the reach of the analysis.
+- **History.** Each point represents a recorded assessment or finished whole-source run. Multiple sources have separate series. Read structural and runtime counts alongside the number assessed and the number of checks generated. Extending an assessment to more transformations can increase the findings count even when the underlying data is unchanged.
 
-## Walk through an assessment
-
-Select an assessment by source, registration time and ID. The run selector lists whole-source runs first, newest first, followed by transformation-scoped runs. Assessment figures describe the registered pack. Review counts and measured outcomes describe the selected run. An assessment can be explored before its first measurement.
-
-Click a red category bar to open the corresponding **Affected transformations and columns** table. Each row represents one finding. One transformation can contribute several findings. Evidence columns contain the values captured for that category. Open a cell’s inspector to copy its complete contents.
-
-Click **Checks awaiting review**, then click a check number or finding title. **Saved evidence** shows the recorded explanation, review disposition, reviewer and reason where available. **Executed measurement SQL** is the stored measurement definition for that run, also available for clean results. Other rows contain any saved detail, evidence and match-probe SQL. Where a historical run lacks the definition, the panel says so. Record review decisions through the existing MetaDQ workflow in SSMS.
-
-For the team demonstration, open **Assessment coverage → Check generation and placement**. The generated measurement count shows how many unique check definitions MetaDataQuality produced from the transformations. Placements show how many times those candidates apply. A suspect row is evidence for review. Only the reviewer can decide whether an optional relationship, reduction or other pattern is acceptable.
-
-History uses assessment registration time and run start time in UTC. Registrations without binding evidence show unavailable structural totals. Runs created before MetaDQ recorded their assessment ID remain accessible through the existing SSMS review tools.
+Use `MetaDQ.dbo.Dashboard` and `MetaDQ.dbo.Explain` in SSMS to investigate individual findings, review decisions and saved measurement SQL.
