@@ -2,9 +2,9 @@ using MetaDataQuality;
 
 namespace MetaDataQuality.Core;
 
-internal static class MetaDataQualityCandidateKindMap
+public static class MetaDataQualityCandidateKindMap
 {
-    public static readonly IReadOnlySet<string> KnownKinds = new HashSet<string>(StringComparer.Ordinal)
+    internal static readonly IReadOnlySet<string> KnownKinds = new HashSet<string>(StringComparer.Ordinal)
     {
         CandidateKinds.ForcedUniqueness,
         CandidateKinds.NonDeterministicRowSelection,

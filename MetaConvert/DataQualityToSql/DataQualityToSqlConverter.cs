@@ -10,7 +10,7 @@ using MetaWeaveScript.Execution;
 
 namespace MetaConvert.DataQualityToSql;
 
-public sealed class DataQualityToSqlConverter
+public sealed partial class DataQualityToSqlConverter
 {
     private const string MetaSqlDatabaseName = "DataQuality";
     private const string OperationalSqlFileName = "MetaDQ.Operational.sql";
@@ -40,6 +40,8 @@ public sealed class DataQualityToSqlConverter
             throw new InvalidOperationException("This DQ workspace predates physical join evidence. Recreate it from its transform and binding workspaces before generating checks.");
         sourceState = MetaDataQualityModels.IncludeAssessmentSource(sourceState);
         var source = new MetaDataQualityWorkspaceBinding().Read(sourceState);
+        var binding = BindingAssessmentInspection.LoadReferencedAnalysis(source.BindingAssessmentSourceList.SingleOrDefault(),
+            Path.GetFullPath(workspacePath));
         var metaSql = Materialize(sourceState, progress);
         var candidateViews = metaSql.ViewList
             .Where(view => view.Name.StartsWith("v_", StringComparison.Ordinal))
@@ -58,8 +60,14 @@ public sealed class DataQualityToSqlConverter
 
         var candidateById = source.DataQualityCandidateList.ToDictionary(candidate => candidate.Id, StringComparer.Ordinal);
         var checks = BuildChecks(source, candidateViews, summaryViews, candidateById);
-        var transforms = BuildTransformScope(source, checks.Select(c => c.Id).ToHashSet(StringComparer.Ordinal));
-        var catalog = RegisterChecks(checks, transforms, sourceDatabase);
+        var generated = checks.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var scope = BuildTransformScope(source);
+        var transforms = scope.Where(t => generated.Contains(t.CandidateId)).ToArray();
+        foreach (var t in transforms)
+            if (t.ScriptId.Length > 512 || t.Name.Length > 512)
+                throw new InvalidOperationException($"Transform '{t.ScriptId}' exceeds the 512-character runtime scope identifier or name limit.");
+        var assessment = BuildAssessmentRegistration(source, binding, checks, scope);
+        var catalog = RegisterChecks(checks, transforms, sourceDatabase, assessment, binding?.BindingAnalysisList.Single().Id);
         var operational = OperationalSql.Value + Environment.NewLine + ExplainSql.Value;
         if (IsSqlFilePath(outputPath))
         {
@@ -117,7 +125,7 @@ public sealed class DataQualityToSqlConverter
         return new MetaSqlWorkspaceBinding().Read(result.OutputWorkspace!);
     }
 
-    public const string DeploymentMarker = "/* MetaDQ central deployment v1 */";
+    public const string DeploymentMarker = "/* MetaDQ central deployment v2 */";
 
     private sealed record RegisteredCheck(string Id, string Name, string SummaryView, string WithClause,
         string SummaryBody, string DetailSql, string? MatchProbe, string? Evidence, string? Hint, bool PerInputRow);
@@ -172,7 +180,8 @@ public sealed class DataQualityToSqlConverter
         return sql[header.Length..].TrimStart()[2..].Trim().TrimEnd(';');
     }
 
-    private static string RegisterChecks(RegisteredCheck[] checks, CheckTransform[] transforms, string? sourceDatabase)
+    private static string RegisterChecks(RegisteredCheck[] checks, CheckTransform[] transforms, string? sourceDatabase,
+        string assessment, string? analysisId)
     {
         if (sourceDatabase is not null && !IsSqlIdentifier(sourceDatabase))
             throw new ArgumentException("Supply a SQL Server database name of 1 to 128 characters.", nameof(sourceDatabase));
@@ -184,18 +193,33 @@ public sealed class DataQualityToSqlConverter
                 THROW 51000, N'Select the source database for registration or supply --source-database when generating SQL.', 1;
             SET XACT_ABORT ON;
             BEGIN TRANSACTION;
-            IF NOT EXISTS (SELECT 1 FROM [MetaDQ].dbo.CheckSource WITH (UPDLOCK,HOLDLOCK) WHERE SourceDatabaseName=@source)
+            IF NOT EXISTS (SELECT 1 FROM [MetaDQ].dbo.CheckSource WITH (XLOCK,HOLDLOCK) WHERE SourceDatabaseName=@source)
                 INSERT [MetaDQ].dbo.CheckSource (SourceDatabaseName) VALUES (@source);
             DELETE FROM [MetaDQ].dbo.CheckTransform WHERE SourceDatabaseName=@source;
             DELETE FROM [MetaDQ].dbo.CheckCatalog WHERE SourceDatabaseName=@source;
             """);
+        var definitions = new StringBuilder();
         foreach (var c in checks)
         {
-            sql.AppendLine("INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)");
-            sql.AppendLine($"VALUES (@source,{SqlString(c.Id)},{SqlString(c.Name)},{SqlString(c.SummaryView)},{SqlString(c.WithClause)},{SqlString(c.SummaryBody)},{SqlString(c.DetailSql)},{SqlStringOrNull(c.MatchProbe)},{SqlStringOrNull(c.Evidence)},{SqlStringOrNull(c.Hint)},{(c.PerInputRow ? 1 : 0)});");
+            definitions.Append("INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)\n");
+            definitions.Append($"VALUES (@source,{SqlString(c.Id)},{SqlString(c.Name)},{SqlString(c.SummaryView)},{SqlString(c.WithClause)},{SqlString(c.SummaryBody)},{SqlString(c.DetailSql)},{SqlStringOrNull(c.MatchProbe)},{SqlStringOrNull(c.Evidence)},{SqlStringOrNull(c.Hint)},{(c.PerInputRow ? 1 : 0)});\n");
         }
+        sql.Append(definitions);
         foreach (var t in transforms)
             sql.AppendLine($"INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,{SqlString(t.CandidateId)},{SqlString(t.ScriptId)},{SqlString(t.Name)});");
+        var analysis = SqlStringOrNull(analysisId);
+        var fingerprint = System.Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            Encoding.UTF8.GetBytes(analysis + "\n" + assessment + definitions)));
+        sql.AppendLine($"""
+            DECLARE @assessment bigint, @pack binary(32)=0x{fingerprint};
+            SELECT @assessment=AssessmentId FROM [MetaDQ].dbo.Assessment WHERE SourceDatabaseName=@source AND PackHash=@pack;
+            IF @assessment IS NULL
+            BEGIN
+                INSERT [MetaDQ].dbo.Assessment(SourceDatabaseName,PackHash,BindingAnalysisId) VALUES(@source,@pack,{analysis});
+                SET @assessment=SCOPE_IDENTITY();
+            """);
+        sql.Append(assessment).AppendLine("END;");
+        sql.AppendLine("UPDATE [MetaDQ].dbo.CheckSource SET AssessmentId=@assessment WHERE SourceDatabaseName=@source;");
         sql.AppendLine("COMMIT;").AppendLine("GO");
         return sql.ToString();
     }
@@ -203,7 +227,7 @@ public sealed class DataQualityToSqlConverter
     private static string SqlString(string value) => "N'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
     private static string SqlStringOrNull(string? value) => value is null ? "NULL" : SqlString(value);
 
-    private static CheckTransform[] BuildTransformScope(MetaDataQualityModel source, HashSet<string> deployedCandidates)
+    private static CheckTransform[] BuildTransformScope(MetaDataQualityModel source)
     {
         var occurrences = source.JoinPatternOccurrenceList.ToLookup(row => row.JoinPattern.Id);
         var corpus = source.CorpusRelationshipPatternOccurrenceLinkList.ToLookup(
@@ -212,16 +236,14 @@ public sealed class DataQualityToSqlConverter
             row => row.CorpusColumnEquivalence.Id, row => row.JoinPatternOccurrence);
 
         IEnumerable<CheckTransform> Match(DataQualityCandidate candidate, IEnumerable<JoinPatternOccurrence> matches) =>
-            deployedCandidates.Contains(candidate.Id)
-                ? matches.Select(row => new CheckTransform(candidate.Id, row.TransformScriptId, row.TransformScriptName))
-                : [];
+            matches.Select(row => new CheckTransform(candidate.Id, row.TransformScriptId, row.TransformScriptName));
 
         var scope = source.DataQualityCandidateJoinPatternLinkList.SelectMany(row => Match(row.DataQualityCandidate, occurrences[row.JoinPattern.Id]))
-            .Concat(source.ForcedUniquenessList.Where(row => deployedCandidates.Contains(row.DataQualityCandidate.Id))
+            .Concat(source.ForcedUniquenessList
                 .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
-            .Concat(source.NonDeterministicRowSelectionList.Where(row => deployedCandidates.Contains(row.DataQualityCandidate.Id))
+            .Concat(source.NonDeterministicRowSelectionList
                 .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
-            .Concat(source.ConflictingDiscardedValuesList.Where(row => deployedCandidates.Contains(row.DataQualityCandidate.Id))
+            .Concat(source.ConflictingDiscardedValuesList
                 .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
             .Concat(source.ImpliedForeignKeyMissingReferenceList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern.Id])))
             .Concat(source.ImpliedUniqueKeyViolationList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern.Id])))
@@ -242,8 +264,6 @@ public sealed class DataQualityToSqlConverter
 
         foreach (var script in scope.GroupBy(row => row.ScriptId, StringComparer.Ordinal))
         {
-            if (script.Key.Length > 512 || script.Any(row => row.Name.Length > 512))
-                throw new InvalidOperationException($"Transform '{script.Key}' exceeds the 512-character DQ scope identifier or name limit.");
             if (script.Select(row => row.Name).Distinct(StringComparer.Ordinal).Skip(1).Any())
                 throw new InvalidOperationException($"Transform '{script.Key}' has inconsistent names in the DQ workspace.");
         }
@@ -454,7 +474,7 @@ public sealed class DataQualityToSqlConverter
             OutputPath = outputPath,
             CandidateViewCount = candidateViewCount,
             DashboardViewCount = 1,
-            OperationalTableCount = 7,
+            OperationalTableCount = 12,
             OperationalProcedureCount = 6,
         };
 

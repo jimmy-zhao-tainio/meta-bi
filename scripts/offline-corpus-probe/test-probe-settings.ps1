@@ -64,17 +64,19 @@ try {
     $pack = Join-Path $root 'Review.sql'
     $source = "Sales'2026"
     Set-Content -LiteralPath $pack -Encoding UTF8 -Value @(
-        '/* MetaDQ central deployment v1 */',
+        '/* MetaDQ central deployment v2 */',
         "DECLARE @source sysname = DB_NAME(DB_ID(N'Sales''2026'));"
     )
     Assert-ProbeDqPack -Path $pack -SourceDatabaseName $source
     $rejected = $false
     try { Assert-ProbeDqPack $pack 'AnotherSource' } catch { $rejected = $_.Exception.Message -like '*configured source*' }
     if (!$rejected) { throw 'Pack for another source was accepted.' }
-    Set-Content -LiteralPath $pack -Value 'CREATE SCHEMA [dq];'
-    $rejected = $false
-    try { Assert-ProbeDqPack $pack $source } catch { $rejected = $_.Exception.Message -like '*Older files*' }
-    if (!$rejected) { throw 'Legacy source installer was accepted.' }
+    foreach ($oldHeader in @('CREATE SCHEMA [dq];', '/* MetaDQ central deployment v1 */')) {
+        Set-Content -LiteralPath $pack -Value $oldHeader
+        $rejected = $false
+        try { Assert-ProbeDqPack $pack $source } catch { $rejected = $_.Exception.Message -like '*assessment-aware MetaDQ pack*' }
+        if (!$rejected) { throw "Outdated pack was accepted: $oldHeader" }
+    }
     Write-Host "Probe configuration tests passed."
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force

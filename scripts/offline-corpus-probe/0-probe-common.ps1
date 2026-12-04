@@ -1538,8 +1538,8 @@ function Get-ProbeDqStoreConnection {
 
 function Assert-ProbeDqPack {
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$SourceDatabaseName)
-    if ((Get-Content -LiteralPath $Path -Encoding UTF8 -TotalCount 1) -cne '/* MetaDQ central deployment v1 */') {
-        throw "Regenerate $Path with step 5 before deployment. Older files install objects in source databases."
+    if ((Get-Content -LiteralPath $Path -Encoding UTF8 -TotalCount 1) -cne '/* MetaDQ central deployment v2 */') {
+        throw "Regenerate $Path with step 5 before deployment. This probe requires an assessment-aware MetaDQ pack."
     }
     $sourceLiteral = $SourceDatabaseName.Replace("'", "''")
     $binding = "DECLARE @source sysname = DB_NAME(DB_ID(N'$sourceLiteral'));"

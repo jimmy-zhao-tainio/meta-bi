@@ -366,8 +366,68 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N''dbo.RunL
 GO
 
 EXEC [MetaDQ].sys.sp_executesql N'
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF OBJECT_ID(N''dbo.Assessment'', N''U'') IS NULL
+BEGIN
+    CREATE TABLE dbo.Assessment (
+        AssessmentId bigint IDENTITY PRIMARY KEY, SourceDatabaseName sysname NOT NULL,
+        RegisteredAtUtc datetime2(3) NOT NULL DEFAULT SYSUTCDATETIME(), PackHash binary(32) NOT NULL,
+        BindingAnalysisId nvarchar(max) NULL, UNIQUE(SourceDatabaseName, PackHash), UNIQUE(SourceDatabaseName,AssessmentId));
+    CREATE TABLE dbo.AssessmentTransform (
+        AssessmentId bigint NOT NULL REFERENCES dbo.Assessment, TransformNo int NOT NULL,
+        TransformScriptId nvarchar(max) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Transform] nvarchar(max) COLLATE Latin1_General_100_BIN2 NOT NULL, Outcome nvarchar(32) NULL
+            CHECK(Outcome IN (N''Validated'',N''Binding failed'',N''Validation failed'',N''Outcome unavailable'')),
+        PRIMARY KEY(AssessmentId,TransformNo));
+    CREATE TABLE dbo.AssessmentFinding (
+        AssessmentId bigint NOT NULL, FindingNo int NOT NULL, TransformNo int NOT NULL,
+        ObservationId nvarchar(max) NOT NULL, FindingClass nvarchar(32) NOT NULL CHECK(FindingClass IN
+            (N''Target contract violation'',N''Binding limitation'',N''Validation limitation'',N''Join comparison limitation'')), Category nvarchar(max) NOT NULL,
+        DiagnosticCode nvarchar(max) NULL, SiteId nvarchar(max) NOT NULL, ScriptEntityId nvarchar(max) NULL,
+        SchemaObjectId nvarchar(max) NULL, FieldId nvarchar(max) NULL, Explanation nvarchar(max) NOT NULL,
+        ObservedValue nvarchar(max) NULL, ExpectedValue nvarchar(max) NULL,
+        PRIMARY KEY(AssessmentId,FindingNo), FOREIGN KEY(AssessmentId,TransformNo) REFERENCES dbo.AssessmentTransform);
+    CREATE TABLE dbo.AssessmentCandidate (
+        AssessmentId bigint NOT NULL REFERENCES dbo.Assessment, CandidateNo int NOT NULL,
+        CandidateId nvarchar(max) COLLATE Latin1_General_100_BIN2 NOT NULL, CheckName nvarchar(max) NOT NULL,
+        Kind nvarchar(max) NULL, GenerationOutcome nvarchar(32) NOT NULL CHECK(GenerationOutcome IN
+            (N''Generated measurement'',N''Generated pattern review'',N''Cannot generate'',N''Awaiting promotion'',N''No SQL produced'')), Reason nvarchar(max) NULL,
+        Rationale nvarchar(max) NULL, Assumptions nvarchar(max) NULL, PRIMARY KEY(AssessmentId,CandidateNo));
+    CREATE TABLE dbo.AssessmentPlacement (
+        AssessmentId bigint NOT NULL, CandidateNo int NOT NULL, TransformNo int NOT NULL,
+        PRIMARY KEY(AssessmentId,CandidateNo,TransformNo),
+        FOREIGN KEY(AssessmentId,CandidateNo) REFERENCES dbo.AssessmentCandidate,
+        FOREIGN KEY(AssessmentId,TransformNo) REFERENCES dbo.AssessmentTransform);
+END;
+IF COL_LENGTH(N''dbo.CheckSource'',N''AssessmentId'') IS NULL
+    ALTER TABLE dbo.CheckSource ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
+IF COL_LENGTH(N''dbo.RunLog'',N''AssessmentId'') IS NULL
+    ALTER TABLE dbo.RunLog ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
+COMMIT;
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER VIEW dbo.ConformanceFindings AS
+SELECT a.SourceDatabaseName, a.RegisteredAtUtc, t.TransformScriptId,t.[Transform], f.*
+FROM dbo.AssessmentFinding f JOIN dbo.AssessmentTransform t ON t.AssessmentId=f.AssessmentId AND t.TransformNo=f.TransformNo
+JOIN dbo.Assessment a ON a.AssessmentId=f.AssessmentId;
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER VIEW dbo.CandidateCoverage AS
+SELECT a.SourceDatabaseName,c.*, p.TransformNo,t.TransformScriptId,t.[Transform]
+FROM dbo.AssessmentCandidate c JOIN dbo.Assessment a ON a.AssessmentId=c.AssessmentId
+LEFT JOIN dbo.AssessmentPlacement p ON p.AssessmentId=c.AssessmentId AND p.CandidateNo=c.CandidateNo
+LEFT JOIN dbo.AssessmentTransform t ON t.AssessmentId=p.AssessmentId AND t.TransformNo=p.TransformNo;
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW [dbo].[CheckReview] AS
-SELECT r.[RunId], r.[SourceDatabaseName], r.[Status] AS [RunStatus], c.[CandidateId], r.[TransformName],
+SELECT r.[RunId], r.[SourceDatabaseName], r.AssessmentId, r.[Status] AS [RunStatus], c.[CandidateId], r.[TransformName],
        ROW_NUMBER() OVER (PARTITION BY c.[RunId] ORDER BY c.[CandidateId]) AS [CheckNo],
        f.[CandidateKind], f.[OutputMode],
        CASE f.[CandidateKind]
@@ -376,14 +436,10 @@ SELECT r.[RunId], r.[SourceDatabaseName], r.[Status] AS [RunStatus], c.[Candidat
             WHEN N''OuterJoinNullExpansion'' THEN N''Missing matches in outer joins''
             ELSE f.[FindingTitle]
        END AS [FindingTitle],
-       CASE WHEN c.[ErrorMessage] IS NOT NULL THEN N''Check failed''
-            WHEN c.[CompletedAtUtc] IS NULL AND r.[Status] <> N''Running'' THEN N''Run interrupted''
-            WHEN c.[StartedAtUtc] IS NULL THEN N''Waiting to run''
-            WHEN c.[CompletedAtUtc] IS NULL THEN N''Running''
-            WHEN f.[HasRuntimeCounts] = 0 THEN N''Review transform pattern''
-            WHEN f.[FindingGroups] > 0 THEN N''Review affected rows''
-            ELSE N''No rows found''
-       END AS [Outcome],
+       result.Outcome,
+       CASE WHEN review.ReviewedAtUtc IS NOT NULL THEN N''Dismissed by reviewer''
+            WHEN result.Outcome IN (N''Transform pattern identified'',N''Suspect rows found'') THEN N''Awaiting review''
+            ELSE N''Not applicable'' END AS ReviewDisposition,
        f.[CheckedRelationship], f.[Transforms], f.[FindingGroups], f.[SuspectRows],
        COALESCE(c.[ErrorMessage], f.[Explanation]) AS [Explanation],
        c.[CompletedAtUtc] AS [CheckedAtUtc], review.[ReviewedAtUtc], review.[ReviewedBy], review.[Reason] AS [ReviewReason]
@@ -398,7 +454,6 @@ OUTER APPLY
            CASE WHEN COUNT(DISTINCT COALESCE(f.[RelationshipLabel], N'''')) = 1
                 THEN NULLIF(MAX(COALESCE(f.[RelationshipLabel], N'''')), N'''') END AS [CheckedRelationship],
            CASE WHEN COUNT(DISTINCT f.[TransformViews]) = 1 THEN MAX(f.[TransformViews]) END AS [Transforms],
-           COALESCE(MAX(CASE WHEN f.[FindingGroupCount] IS NULL THEN 0 ELSE 1 END), 0) AS [HasRuntimeCounts],
            CASE WHEN MAX(CASE WHEN f.[FindingGroupCount] IS NULL THEN 0 ELSE 1 END) = 1
                 THEN SUM(COALESCE(f.[FindingGroupCount], 0)) END AS [FindingGroups],
            CASE WHEN MAX(CASE WHEN f.[TotalSuspectCount] IS NULL THEN 0 ELSE 1 END) = 1
@@ -410,7 +465,15 @@ OUTER APPLY
            END AS [Explanation]
     FROM [dbo].[FindingLog] AS f
     WHERE f.[RunId] = c.[RunId] AND f.[CandidateId] = c.[CandidateId]
-) AS f;
+) AS f
+CROSS APPLY (VALUES (CASE WHEN c.ErrorMessage IS NOT NULL THEN N''Execution error''
+    WHEN c.CompletedAtUtc IS NULL AND r.Status <> N''Running'' THEN N''Run interrupted''
+    WHEN c.CompletedAtUtc IS NULL AND c.StartedAtUtc IS NULL THEN N''Waiting to run''
+    WHEN c.CompletedAtUtc IS NULL THEN N''Running''
+    WHEN f.OutputMode=N''SemanticReviewFinding'' THEN N''Transform pattern identified''
+    WHEN f.FindingGroups>0 THEN N''Suspect rows found''
+    WHEN f.FindingGroups=0 THEN N''No suspect rows''
+    ELSE N''Measurement unavailable'' END)) result(Outcome);
 ';
 GO
 
@@ -418,12 +481,13 @@ EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.ReviewDetails AS
 SELECT r.*, c.CheckName,
         CASE
-            WHEN r.ReviewedAtUtc IS NOT NULL THEN CONCAT_WS(N'' '', N''No issue.'', r.ReviewReason COLLATE DATABASE_DEFAULT)
-            WHEN r.Outcome = N''Check failed'' THEN N''The SQL check failed. Open the error before relying on it.''
-            WHEN r.Outcome = N''No rows found'' THEN N''The last run found no rows for this check.''
-            WHEN r.Outcome = N''Review transform pattern'' THEN
+            WHEN r.ReviewedAtUtc IS NOT NULL THEN CONCAT_WS(N'' '', N''Dismissed by reviewer.'', r.ReviewReason COLLATE DATABASE_DEFAULT)
+            WHEN r.Outcome = N''Execution error'' THEN N''The SQL check failed. Open the error before relying on it.''
+            WHEN r.Outcome = N''Measurement unavailable'' THEN N''The saved check has no measurement or pattern evidence.''
+            WHEN r.Outcome = N''No suspect rows'' THEN N''The last run found no rows for this check.''
+            WHEN r.Outcome = N''Transform pattern identified'' THEN
                 CONCAT_WS(N'' '', N''The transform differs from the common pattern.'', c.CheckHint)
-            WHEN r.Outcome = N''Review affected rows'' THEN
+            WHEN r.Outcome = N''Suspect rows found'' THEN
                 CONCAT_WS(N'' '',
                     CASE
                         WHEN r.CandidateKind IN (N''JoinOrphan'', N''OuterJoinNullExpansion'', N''ImpliedForeignKeyMissingReference'') AND r.SuspectRows IS NOT NULL THEN
@@ -462,44 +526,44 @@ BEGIN
         THROW 51000, N''@SourceDatabaseName is required.'', 1;
     END;
 
-    IF DB_ID(@SourceDatabaseName) IS NULL
-    BEGIN
-        THROW 51000, N''Source database was not found.'', 1;
-    END;
-
-    SET @SourceDatabaseName = DB_NAME(DB_ID(@SourceDatabaseName));
-
     DECLARE @runIdLocal bigint;
-    IF NOT EXISTS (SELECT 1 FROM dbo.CheckSource WHERE SourceDatabaseName=@SourceDatabaseName)
-        THROW 51000, N''No checks have been registered for this source in MetaDQ.'', 1;
-    DECLARE @transformName nvarchar(512);
-    IF @Transform IS NOT NULL AND @TransformScriptId IS NOT NULL
-        THROW 51000, N''Supply either the transform name or the script ID.'', 1;
-    SET @Transform = COALESCE(@Transform, @TransformScriptId);
-    IF @Transform IS NOT NULL
-    BEGIN
-        SELECT @TransformScriptId = MIN(TransformScriptId) FROM dbo.CheckTransform
-        WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@Transform;
-        IF @TransformScriptId IS NULL
-            SELECT @TransformScriptId = CASE WHEN COUNT(DISTINCT TransformScriptId)=1 THEN MIN(TransformScriptId) END
-            FROM dbo.CheckTransform WHERE SourceDatabaseName=@SourceDatabaseName AND [Transform]=@Transform;
-        IF @TransformScriptId IS NULL
-            THROW 51000, N''This transform is unknown or ambiguous. Supply its script ID.'', 1;
-        SELECT @transformName=MIN([Transform]) FROM dbo.CheckTransform
-        WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@TransformScriptId;
-    END;
-    INSERT INTO [dbo].[RunLog] ([SourceDatabaseName], [Status], [TransformScriptId], [TransformName])
-    VALUES (@SourceDatabaseName, N''Running'', @TransformScriptId, @transformName);
-    SET @runIdLocal = SCOPE_IDENTITY();
-    SET @RunId = @runIdLocal;
-
     BEGIN TRY
+        BEGIN TRANSACTION;
+        DECLARE @assessment bigint;
+        -- Plan against the registered source. An unavailable source is a saved
+        -- execution error for its checks, including when DB_ID now returns NULL.
+        SELECT @assessment=AssessmentId,@SourceDatabaseName=SourceDatabaseName
+        FROM dbo.CheckSource WITH (UPDLOCK,HOLDLOCK) WHERE SourceDatabaseName=@SourceDatabaseName;
+        IF @@ROWCOUNT=0
+            THROW 51000, N''No checks have been registered for this source in MetaDQ.'', 1;
+        DECLARE @transformName nvarchar(512);
+        IF @Transform IS NOT NULL AND @TransformScriptId IS NOT NULL
+            THROW 51000, N''Supply either the transform name or the script ID.'', 1;
+        SET @Transform = COALESCE(@Transform, @TransformScriptId);
+        IF @Transform IS NOT NULL
+        BEGIN
+            SELECT @TransformScriptId = MIN(TransformScriptId) FROM dbo.CheckTransform
+            WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@Transform;
+            IF @TransformScriptId IS NULL
+                SELECT @TransformScriptId = CASE WHEN COUNT(DISTINCT TransformScriptId)=1 THEN MIN(TransformScriptId) END
+                FROM dbo.CheckTransform WHERE SourceDatabaseName=@SourceDatabaseName AND [Transform]=@Transform;
+            IF @TransformScriptId IS NULL
+                THROW 51000, N''This transform is unknown or ambiguous. Supply its script ID.'', 1;
+            SELECT @transformName=MIN([Transform]) FROM dbo.CheckTransform
+            WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@TransformScriptId;
+        END;
+        INSERT INTO [dbo].[RunLog] ([SourceDatabaseName], [Status], [TransformScriptId], [TransformName], AssessmentId)
+        VALUES (@SourceDatabaseName, N''Running'', @TransformScriptId, @transformName, @assessment);
+        SET @runIdLocal = SCOPE_IDENTITY();
+        SET @RunId = @runIdLocal;
+
         SELECT c.* INTO #plan FROM dbo.CheckCatalog c
         WHERE c.SourceDatabaseName=@SourceDatabaseName AND (@TransformScriptId IS NULL OR EXISTS
             (SELECT 1 FROM dbo.CheckTransform t WHERE t.SourceDatabaseName=c.SourceDatabaseName
              AND t.CandidateId=c.CandidateId AND t.TransformScriptId=@TransformScriptId));
         INSERT dbo.RunCheck (RunId,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint)
         SELECT @runIdLocal,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint FROM #plan;
+        COMMIT TRANSACTION;
 
         DECLARE @insertSql nvarchar(max) =
             N''INSERT INTO [MetaDQ].[dbo].[FindingLog] ([RunId], [DQView], [Issue], [FindingTitle], [FindingCategory], [OutputMode], [CandidateId], [CandidateKind], [Relationship], [RelationshipLabel], [ReferencingObject], [ReferencedObject], [CheckedObject], [SuspectSide], [SuspectObject], [LookupObject], [RelatedObject], [CorpusRelationship], [CorpusRelationshipPattern], [DominantPattern], [OutlierPattern], [TransformViews], [GeneratedView], [RowsReturned], [ResultRowCount], [FindingGroupCount], [TotalSuspectCount], [SuspectRowCount], [Explanation], [FindingExplanation], [EvidenceSummary], [EvidenceOccurrenceCount], [OutlierOccurrenceCount], [EvidenceTransformCount], [OutlierTransformCount], [EvidenceConsensusRatio], [DominantConsensusRatio], [EvidenceOutlierRatio], [OutlierRatio], [EvidenceQuality], [ConfidenceBand], [ConfidenceReason], [EvidenceDiversitySummary], [ConfidenceSummary], [DistinctTransformCount], [DistinctSourceTransformCount], [DistinctSourceObjectCount], [DistinctRelationshipPatternCount], [EffectiveTransformCount], [RecommendedAction], [RuntimeCountStatus], [ReviewQuery], [DetailQuery], [TransformViewQuery], [SupportingTransformQuery]) '' +
@@ -551,6 +615,7 @@ BEGIN
         WHERE [RunId] = @runIdLocal;
     END TRY
     BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
         UPDATE [dbo].[RunLog]
         SET [CompletedAtUtc] = SYSUTCDATETIME(),
             [Status] = N''Failed'',
@@ -796,7 +861,7 @@ BEGIN
            r.[Why look],
            CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step]
     FROM dbo.ReviewDetails r
-    WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome<>N''No rows found'')
+    WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome<>N''No suspect rows'')
     ORDER BY [Transform], [Check], r.CandidateId;
 END;
 ';

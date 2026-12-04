@@ -28,7 +28,28 @@ Review the generated SQL before running `deploy`. Use `run` to measure the deplo
 EXEC MetaDQ.dbo.Dashboard;
 ```
 
-The first grid summarizes each source. **Checks** counts unique definitions. The status totals count each placement of a check on a transform. The second lists errors and findings first. **Next step** opens evidence for a saved result or measures an unchecked transform. Each **Measure source** command starts a full run. Use `EXEC MetaDQ.dbo.Dashboard @Help = 1;` for filtering and measurement examples.
+The first grid summarizes each source. **Assessed** counts transformations for which Binding recorded an assessment. **Contract violations** and **Assessment limitations** count observations. Their adjoining columns count distinct affected transformations. A transformation can have both. **Checks** counts distinct generated definitions, including pattern reviews. **Check placements** counts their modeled links to transformations. A check placed on several transformations contributes once to **Checks needing review** if any placement still needs review.
+
+The following grids show transformation outcomes, conformance categories, candidate generation, measurement outcomes and the check list. **Next step** opens saved evidence or measures an unchecked transformation. For individual observations, skipped candidates and their reasons, run:
+
+```sql
+EXEC MetaDQ.dbo.Dashboard @SourceDatabaseName=N'YourDatabase', @Details=1;
+EXEC MetaDQ.dbo.Dashboard @SourceDatabaseName=N'YourDatabase', @Transform=N'dbo.YourView';
+```
+
+| Population | Meaning |
+|---|---|
+| Assessed transformations | **Validated** has a saved validation. **Binding failed** has blocking binding evidence. **Validation failed** reached validation and has a violation or limitation. **Outcome unavailable** is an attempted assessment with neither a validation nor diagnostic evidence. |
+| Conformance findings | A **target contract violation** identifies an observed structural incompatibility. **Binding limitation** and **validation limitation** identify questions the assessment could not settle. **Join comparison limitation** identifies a join occurrence for which DQ could not construct a comparison and is counted separately from Binding's limitations. The detail carries the original site, field, diagnostic, explanation and modeled observed/expected values. |
+| Check candidates | **Generated measurement** produces counts from source data. **Generated pattern review** exposes a modeled transform pattern for human judgment. **Cannot generate** retains the modeled skip reason. **Awaiting promotion** is eligible for selection. **No SQL produced** retains any remaining candidate for which the generator emitted no check. |
+| Latest check outcome | **Not run** has no execution for this assessment and placement. **Waiting to run** and **Running** describe a saved run in progress. **Execution error** carries the check error. **Run interrupted** identifies an unfinished check in an ended run. Successful measurements report **Suspect rows found** or **No suspect rows**. **Transform pattern identified** records a pattern for review. **Measurement unavailable** identifies a completed record with no counts or declared pattern evidence. |
+| Review decision | **Awaiting review** and **Dismissed by reviewer** apply to reviewable results. **Not applicable** covers other outcomes. Dismissing a finding keeps the measurement, reviewer, timestamp and reason. A subsequent run gets its own disposition. |
+
+Each placement appears once in its outcome/decision group. The same definition can have different decisions across placements, so adding distinct-check counts across groups can double-count it. Checks without a recorded placement have a separate count. The dashboard reads saved results. `Measure` starts a run and records execution errors if a registered source has become unavailable.
+
+**History and SQL access.** In MetaDQ, `dbo.Assessment` identifies each registered snapshot and its Binding analysis, and `dbo.CheckSource.AssessmentId` selects the current one. Reinstalling the same pack reuses its snapshot. `dbo.TransformationCoverage`, `dbo.ConformanceFindings` and `dbo.CandidateCoverage` are queryable by assessment ID. Candidate coverage has one row per placement, or one row with a NULL transform for an unplaced candidate. `dbo.RunLog` and `dbo.CheckReview` expose execution history by run and assessment. `dbo.DashboardChecks` selects the latest applicable run for each current placement. A source-wide run applies to every placement of a measured check. A scoped run applies to its selected transformation.
+
+**Upgrading an existing probe.** Refresh the probe tools and run `generate` and `deploy` to register the assessment from the retained Binding and DQ workspaces. Then run `run` for current measurements. Historical runs from earlier packs retain their original evidence and have a NULL assessment ID. A workspace without a referenced binding analysis shows **Unavailable** and NULL structural totals. A changed or missing referenced analysis stops generation. A pack that fails before deployment reports its error through the probe and leaves the previous registration in place. An assessment registered with zero findings shows zero.
 
 When upgrading an existing site, refresh the probe tools and its Mesh scripts, preserve `probe-settings.ps1` and the imported workspaces, then run `generate` and `deploy`. The deployment rejects older generated packs that install source objects. Existing source objects stay under the source owner's control.
 

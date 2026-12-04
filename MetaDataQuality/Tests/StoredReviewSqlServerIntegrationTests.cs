@@ -83,7 +83,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal(4, before.Select(row => row.Check).Distinct().Count());
             Assert.All(before, row =>
             {
-                Assert.Equal("Not checked", row.Detail);
+                Assert.Equal("Not run", row.Detail);
                 Assert.StartsWith($"EXEC [{logDatabase}].dbo.Measure", row.Investigate, StringComparison.Ordinal);
             });
 
@@ -126,7 +126,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal(outerFinding.Investigate, listedOuter.Investigate);
 
             var explanation = await Explain(master, finding);
-            Assert.False(explanation.Notes.ContainsKey("Mark no issue"));
+            Assert.False(explanation.Notes.ContainsKey("Dismiss finding"));
             Assert.Contains("@Transform", explanation.Notes["Review decision"], StringComparison.Ordinal);
             Assert.Contains("2 rows on the checked side", explanation.Notes["Saved result"], StringComparison.Ordinal);
             Assert.Equal(2, explanation.Grids.Count);
@@ -146,21 +146,23 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal("dbo.v_customer_orders", scoped.Transform);
             Assert.Equal(finding.Check, scoped.Check);
             var scopedExplanation = await Explain(master, scoped);
-            var mark = scopedExplanation.Notes["Mark no issue"].TrimEnd(';');
+            var mark = scopedExplanation.Notes["Dismiss finding"].TrimEnd(';');
             await Execute(master, mark + ", @Reason = N'Kopplingen saknas avsiktligt.';");
             await Execute(master, mark + ", @Reason = N'Retry should preserve the first reason';");
             var reviewed = await Explain(master, scoped);
-            Assert.StartsWith("No issue (", reviewed.Notes["Review"], StringComparison.Ordinal);
+            Assert.StartsWith("Dismissed by reviewer (", reviewed.Notes["Review"], StringComparison.Ordinal);
             Assert.Equal("Kopplingen saknas avsiktligt.", reviewed.Notes["Review reason"]);
             Assert.Equal(scopedExplanation.Notes["Saved result"], reviewed.Notes["Saved result"]);
             var saved = await Read(master, dashboard);
-            Assert.Equal("No issue", Assert.Single(saved, row => row.Investigate == scoped.Investigate).Detail);
-            Assert.Equal("Review affected rows", Assert.Single(saved, row =>
+            Assert.Equal("Suspect rows found", Assert.Single(saved, row => row.Investigate == scoped.Investigate).Detail);
+            Assert.Equal("Suspect rows found", Assert.Single(saved, row =>
                 row.Transform == "dbo.v_customer_regions" && row.Investigate == finding.Investigate).Detail);
             Assert.Contains(saved, row => row.Investigate == matchFinding.Investigate);
             var listedReview = Assert.Single(await RunReview(master, openDashboard, hasSummary: true),
                 row => row.Investigate == scoped.Investigate);
-            Assert.Equal("No issue. Kopplingen saknas avsiktligt.", listedReview.Detail);
+            Assert.Equal("Dismissed by reviewer. Kopplingen saknas avsiktligt.", listedReview.Detail);
+            Assert.Equal("Dismissed by reviewer", listedReview.Decision);
+            Assert.Equal("Suspect rows found", listedReview.Outcome);
             await using (var count = new SqlCommand($"""
                 SELECT COUNT(*) FROM [{logDatabase}].dbo.RunCheck c
                 JOIN [{logDatabase}].dbo.RunLog r ON r.RunId=c.RunId
@@ -170,7 +172,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var rerun = Assert.Single(await RunReview(source, measure + ", @Transform = N'dbo.v_customer_orders';"));
             Assert.Equal(finding.Detail, rerun.Detail);
             Assert.NotEqual(scoped.Investigate, rerun.Investigate);
-            Assert.True((await Explain(master, rerun)).Notes.ContainsKey("Mark no issue"));
+            Assert.True((await Explain(master, rerun)).Notes.ContainsKey("Dismiss finding"));
             Assert.Equal(reviewed.Notes["Review"], (await Explain(master, scoped)).Notes["Review"]);
 
             var patternExplanation = await Explain(master, pattern);
@@ -208,7 +210,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.NotEqual(pattern.Investigate, latestPattern.Investigate);
             var second = await Read(master, dashboard);
             var clean = Assert.Single(second, x => x.Check == finding.Check && x.Transform == "dbo.v_customer_orders");
-            Assert.Equal("No rows found", clean.Detail);
+            Assert.Equal("No suspect rows", clean.Detail);
             var historical = await Explain(master, finding);
             Assert.Equal(explanation.Notes["Saved result"], historical.Notes["Saved result"]);
             Assert.Contains("empty grid", historical.Notes["What the data shows now"], StringComparison.Ordinal);
@@ -229,8 +231,8 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var failureRun = await RunReview(source, measure);
             var third = await Read(master, dashboard);
             var failure = Assert.Single(failureRun, x => x.Detail.StartsWith("The SQL check failed", StringComparison.Ordinal));
-            Assert.Contains(third, row => row.Investigate == failure.Investigate && row.Detail == "Check failed");
-            Assert.Contains(third, row => row.Check == pattern.Check && row.Detail == "Review transform pattern");
+            Assert.Contains(third, row => row.Investigate == failure.Investigate && row.Detail == "Execution error");
+            Assert.Contains(third, row => row.Check == pattern.Check && row.Detail == "Transform pattern identified");
             var failureExplanation = await Explain(master, failure);
             Assert.Contains("AbsentTestTable", failureExplanation.Notes["SQL error"], StringComparison.Ordinal);
             Assert.Equal("-", failureExplanation.Notes["Saved result"]);
@@ -255,7 +257,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 {
                     var errors = new Dictionary<string, long>();
                     while (await reader.ReadAsync())
-                        errors.Add(reader.GetString(reader.GetOrdinal("Source")), reader.GetInt64(reader.GetOrdinal("Errors")));
+                        errors.Add(reader.GetString(reader.GetOrdinal("Source")), reader.GetInt32(reader.GetOrdinal("Checks with execution errors")));
                     Assert.Equal(2, errors.Count);
                     Assert.True(errors[otherDatabase] > errors[sourceDatabase]);
                 }
@@ -266,9 +268,30 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 }
                 // Restore the original registration. Saved results still describe the
                 // measured run, even though its registered SQL has since been replaced.
+                model.DataQualityCandidates[runtimeCheck].Name += " revised";
+                var revised = Path.Combine(root, "Revised");
+                TypedWorkspaceModelMapper.Create(model, MetaDataQualityModels.LoadContract(), new MetaDataQualityWorkspaceBinding(), revised, "xml");
+                new DataQualityToSqlConverter().Convert(revised, deploymentPath, null, sourceDatabase);
+                var revisedPack = (await File.ReadAllTextAsync(deploymentPath))
+                    .Replace("[MetaDQ]", $"[{logDatabase}]", StringComparison.Ordinal)
+                    .Replace("N'MetaDQ'", $"N'{logDatabase}'", StringComparison.Ordinal);
+                foreach (var batch in Regex.Split(revisedPack, @"(?m)^GO\s*$"))
+                    if (!string.IsNullOrWhiteSpace(batch)) await Execute(master, batch);
+                await using (var stale = new SqlCommand($"SELECT COUNT(*) FROM {dashboard} WHERE SourceDatabaseName=N'{sourceDatabase}' AND (Outcome<>N'Not run' OR RunId IS NOT NULL);", master))
+                    Assert.Equal(0, await stale.ExecuteScalarAsync());
+                Assert.Equal(failureExplanation.Notes["SQL error"], (await Explain(master, failure)).Notes["SQL error"]);
                 foreach (var batch in Regex.Split(deployment, @"(?m)^GO\s*$"))
                     if (!string.IsNullOrWhiteSpace(batch)) await Execute(source, batch);
                 Assert.Equal(failureExplanation.Notes["SQL error"], (await Explain(master, failure)).Notes["SQL error"]);
+                // A registered source disappearing must leave an auditable execution attempt.
+                await Execute(master, $"DROP DATABASE [{otherDatabase}];");
+                await Execute(master, $"EXEC [{logDatabase}].dbo.Run @SourceDatabaseName=N'{otherDatabase}', @EmitResults=0;");
+                await using (var missing = new SqlCommand($"""
+                    SELECT COUNT(*) FROM [{logDatabase}].dbo.CheckReview WHERE RunId=(
+                        SELECT MAX(RunId) FROM [{logDatabase}].dbo.RunLog WHERE SourceDatabaseName=N'{otherDatabase}')
+                        AND Outcome=N'Execution error' AND Explanation LIKE N'%{otherDatabase}%';
+                    """, master))
+                    Assert.Equal(4, await missing.ExecuteScalarAsync());
                 await Execute(master, $"""
                     DELETE FROM [{logDatabase}].dbo.CheckTransform WHERE SourceDatabaseName=N'{otherDatabase}';
                     DELETE FROM [{logDatabase}].dbo.CheckCatalog WHERE SourceDatabaseName=N'{otherDatabase}';
@@ -278,11 +301,11 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 await using var savedResults = await history.ExecuteReaderAsync();
                 Assert.True(await savedResults.ReadAsync());
                 Assert.Equal(otherDatabase, savedResults.GetString(savedResults.GetOrdinal("Source")));
-                Assert.True(savedResults.GetInt64(savedResults.GetOrdinal("Errors")) > 0);
+                Assert.True(savedResults.GetInt32(savedResults.GetOrdinal("Checks with execution errors")) > 0);
             }
             finally
             {
-                await Execute(master, $"DROP DATABASE [{otherDatabase}];");
+                await Execute(master, $"DROP DATABASE IF EXISTS [{otherDatabase}];");
             }
 
         }
@@ -306,26 +329,46 @@ public sealed class StoredReviewSqlServerIntegrationTests
         await using var command = new SqlCommand(sql, connection) { CommandTimeout = 60 };
         await using var reader = await command.ExecuteReaderAsync();
         var expectedPlacements = 0L;
-        var expectedCounts = new Dictionary<string, long>();
+        var checksNeedingReview = 0;
+        var checksWithErrors = 0;
+        var measurementCounts = new Dictionary<(string Outcome,string Decision), long>();
         if (hasSummary)
         {
             Assert.True(await reader.ReadAsync());
             expectedPlacements = reader.GetInt64(reader.GetOrdinal("Check placements"));
-            foreach (var name in new[] { "Needs review", "Errors", "Not checked", "No issue", "Clean" })
-                expectedCounts[name] = reader.GetInt64(reader.GetOrdinal(name));
+            checksNeedingReview = reader.GetInt32(reader.GetOrdinal("Checks needing review"));
+            checksWithErrors = reader.GetInt32(reader.GetOrdinal("Checks with execution errors"));
             Assert.Equal(4, reader.GetInt32(reader.GetOrdinal("Checks")));
+            Assert.Equal("Unavailable", reader.GetString(reader.GetOrdinal("Binding evidence")));
+            Assert.True(reader.IsDBNull(reader.GetOrdinal("Assessed")));
             Assert.False(await reader.ReadAsync());
+            Assert.True(await reader.NextResultAsync()); // No binding assessments in this fixture.
+            Assert.False(await reader.ReadAsync());
+            Assert.True(await reader.NextResultAsync()); // No observations.
+            Assert.False(await reader.ReadAsync());
+            Assert.True(await reader.NextResultAsync());
+            var generated = new Dictionary<string, int>();
+            while (await reader.ReadAsync())
+                generated.Add(reader.GetString(1), reader.GetInt32(2));
+            Assert.Equal(3, generated["Generated measurement"]);
+            Assert.Equal(1, generated["Generated pattern review"]);
+            Assert.True(await reader.NextResultAsync());
+            while (await reader.ReadAsync())
+            {
+                measurementCounts.Add((reader.GetString(1), reader.GetString(2)), reader.GetInt64(4));
+                Assert.Equal(0L, reader.GetInt64(5)); // Every witness check has a placement.
+            }
             Assert.True(await reader.NextResultAsync());
         }
         var review = await ReadRows(reader, showHints: true, dashboard: hasSummary);
         if (hasSummary)
         {
             Assert.Equal(expectedPlacements, review.Count);
-            Assert.Equal(expectedPlacements, expectedCounts.Values.Sum());
-            Assert.Equal(review.Count(r => r.Detail.StartsWith("No issue.", StringComparison.Ordinal)), expectedCounts["No issue"]);
-            Assert.Equal(review.Count(r => r.Detail.StartsWith("Not yet checked.", StringComparison.Ordinal)), expectedCounts["Not checked"]);
-            Assert.Equal(review.Count(r => r.Detail.StartsWith("The SQL check failed", StringComparison.Ordinal)), expectedCounts["Errors"]);
-            Assert.Equal(review.Count(r => r.Detail.StartsWith("The last run found no rows", StringComparison.Ordinal)), expectedCounts["Clean"]);
+            Assert.Equal(expectedPlacements, measurementCounts.Values.Sum());
+            Assert.Equal(checksNeedingReview, review.Where(r => r.Decision == "Awaiting review").Select(r => r.Check).Distinct().Count());
+            Assert.Equal(checksWithErrors, review.Where(r => r.Outcome is "Execution error" or "Run interrupted").Select(r => r.Check).Distinct().Count());
+            foreach (var group in review.GroupBy(r => (r.Outcome!,r.Decision!)))
+                Assert.Equal(group.LongCount(), measurementCounts[group.Key]);
         }
         if (verifyOutputId)
         {
@@ -351,7 +394,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
 
     private static async Task<List<ReviewRow>> ReadRows(SqlDataReader reader, bool showHints = false, bool dashboard = false)
     {
-        string[] columns = dashboard ? ["Source", "Transform", "Check", "Outcome", "Why look", "Next step"] : showHints ? ["Transform", "Check", "Why look", "Next step"]
+        string[] columns = dashboard ? ["Source", "Transform", "Check", "Outcome", "Review decision", "Why look", "Last measured UTC", "RunId", "Next step"] : showHints ? ["Transform", "Check", "Why look", "Next step"]
             : ["Transform", "Check", "Outcome", "Investigate"];
         Assert.Equal(columns, Enumerable.Range(0, reader.FieldCount).Select(reader.GetName));
         var results = new List<ReviewRow>();
@@ -360,7 +403,9 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 reader.IsDBNull(reader.GetOrdinal("Transform")) ? null : reader.GetString(reader.GetOrdinal("Transform")),
                 reader.GetString(reader.GetOrdinal("Check")),
                 reader.GetString(reader.GetOrdinal(showHints ? "Why look" : "Outcome")),
-                reader.GetString(reader.GetOrdinal(showHints ? "Next step" : "Investigate"))));
+                reader.GetString(reader.GetOrdinal(showHints ? "Next step" : "Investigate")))
+            { Outcome = dashboard ? reader.GetString(reader.GetOrdinal("Outcome")) : null,
+              Decision = dashboard ? reader.GetString(reader.GetOrdinal("Review decision")) : null });
         return results;
     }
 
@@ -410,5 +455,9 @@ public sealed class StoredReviewSqlServerIntegrationTests
     }
 
     private sealed record EvidenceGrid(string[] Columns, List<object[]> Rows);
-    private sealed record ReviewRow(string? Transform, string Check, string Detail, string? Investigate);
+    private sealed record ReviewRow(string? Transform, string Check, string Detail, string? Investigate)
+    {
+        public string? Outcome { get; init; }
+        public string? Decision { get; init; }
+    }
 }

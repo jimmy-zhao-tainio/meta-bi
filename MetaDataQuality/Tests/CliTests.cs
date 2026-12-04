@@ -802,7 +802,7 @@ LEFT OUTER JOIN dbo.[Order] o
             Assert.True(result.ScriptCount > 0);
             Assert.True(result.CandidateViewCount > 0);
             Assert.Equal(1, result.DashboardViewCount);
-            Assert.Equal(7, result.OperationalTableCount);
+            Assert.Equal(12, result.OperationalTableCount);
             Assert.Equal(6, result.OperationalProcedureCount);
             Assert.DoesNotContain("CREATE OR ALTER VIEW [dq].[", sql, StringComparison.Ordinal);
             Assert.Contains("CREATE OR ALTER PROCEDURE dbo.Dashboard", sql, StringComparison.Ordinal);
@@ -900,7 +900,7 @@ LEFT OUTER JOIN dbo.[Order] o
 
             Assert.Equal(0, result.CandidateViewCount);
             Assert.Equal(1, result.DashboardViewCount);
-            Assert.Equal(7, result.OperationalTableCount);
+            Assert.Equal(12, result.OperationalTableCount);
             Assert.Equal(6, result.OperationalProcedureCount);
             Assert.Equal(2, result.ScriptCount);
             Assert.Contains("CREATE OR ALTER PROCEDURE dbo.Dashboard", sql, StringComparison.Ordinal);

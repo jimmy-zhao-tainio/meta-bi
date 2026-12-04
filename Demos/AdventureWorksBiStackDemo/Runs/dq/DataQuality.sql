@@ -1,4 +1,4 @@
-/* MetaDQ central deployment v1 */
+/* MetaDQ central deployment v2 */
 /* MetaDataQuality operational store */
 IF DB_ID(N'MetaDQ') IS NULL
 BEGIN
@@ -367,8 +367,68 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N''dbo.RunL
 GO
 
 EXEC [MetaDQ].sys.sp_executesql N'
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF OBJECT_ID(N''dbo.Assessment'', N''U'') IS NULL
+BEGIN
+    CREATE TABLE dbo.Assessment (
+        AssessmentId bigint IDENTITY PRIMARY KEY, SourceDatabaseName sysname NOT NULL,
+        RegisteredAtUtc datetime2(3) NOT NULL DEFAULT SYSUTCDATETIME(), PackHash binary(32) NOT NULL,
+        BindingAnalysisId nvarchar(max) NULL, UNIQUE(SourceDatabaseName, PackHash), UNIQUE(SourceDatabaseName,AssessmentId));
+    CREATE TABLE dbo.AssessmentTransform (
+        AssessmentId bigint NOT NULL REFERENCES dbo.Assessment, TransformNo int NOT NULL,
+        TransformScriptId nvarchar(max) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Transform] nvarchar(max) COLLATE Latin1_General_100_BIN2 NOT NULL, Outcome nvarchar(32) NULL
+            CHECK(Outcome IN (N''Validated'',N''Binding failed'',N''Validation failed'',N''Outcome unavailable'')),
+        PRIMARY KEY(AssessmentId,TransformNo));
+    CREATE TABLE dbo.AssessmentFinding (
+        AssessmentId bigint NOT NULL, FindingNo int NOT NULL, TransformNo int NOT NULL,
+        ObservationId nvarchar(max) NOT NULL, FindingClass nvarchar(32) NOT NULL CHECK(FindingClass IN
+            (N''Target contract violation'',N''Binding limitation'',N''Validation limitation'',N''Join comparison limitation'')), Category nvarchar(max) NOT NULL,
+        DiagnosticCode nvarchar(max) NULL, SiteId nvarchar(max) NOT NULL, ScriptEntityId nvarchar(max) NULL,
+        SchemaObjectId nvarchar(max) NULL, FieldId nvarchar(max) NULL, Explanation nvarchar(max) NOT NULL,
+        ObservedValue nvarchar(max) NULL, ExpectedValue nvarchar(max) NULL,
+        PRIMARY KEY(AssessmentId,FindingNo), FOREIGN KEY(AssessmentId,TransformNo) REFERENCES dbo.AssessmentTransform);
+    CREATE TABLE dbo.AssessmentCandidate (
+        AssessmentId bigint NOT NULL REFERENCES dbo.Assessment, CandidateNo int NOT NULL,
+        CandidateId nvarchar(max) COLLATE Latin1_General_100_BIN2 NOT NULL, CheckName nvarchar(max) NOT NULL,
+        Kind nvarchar(max) NULL, GenerationOutcome nvarchar(32) NOT NULL CHECK(GenerationOutcome IN
+            (N''Generated measurement'',N''Generated pattern review'',N''Cannot generate'',N''Awaiting promotion'',N''No SQL produced'')), Reason nvarchar(max) NULL,
+        Rationale nvarchar(max) NULL, Assumptions nvarchar(max) NULL, PRIMARY KEY(AssessmentId,CandidateNo));
+    CREATE TABLE dbo.AssessmentPlacement (
+        AssessmentId bigint NOT NULL, CandidateNo int NOT NULL, TransformNo int NOT NULL,
+        PRIMARY KEY(AssessmentId,CandidateNo,TransformNo),
+        FOREIGN KEY(AssessmentId,CandidateNo) REFERENCES dbo.AssessmentCandidate,
+        FOREIGN KEY(AssessmentId,TransformNo) REFERENCES dbo.AssessmentTransform);
+END;
+IF COL_LENGTH(N''dbo.CheckSource'',N''AssessmentId'') IS NULL
+    ALTER TABLE dbo.CheckSource ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
+IF COL_LENGTH(N''dbo.RunLog'',N''AssessmentId'') IS NULL
+    ALTER TABLE dbo.RunLog ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
+COMMIT;
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER VIEW dbo.ConformanceFindings AS
+SELECT a.SourceDatabaseName, a.RegisteredAtUtc, t.TransformScriptId,t.[Transform], f.*
+FROM dbo.AssessmentFinding f JOIN dbo.AssessmentTransform t ON t.AssessmentId=f.AssessmentId AND t.TransformNo=f.TransformNo
+JOIN dbo.Assessment a ON a.AssessmentId=f.AssessmentId;
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER VIEW dbo.CandidateCoverage AS
+SELECT a.SourceDatabaseName,c.*, p.TransformNo,t.TransformScriptId,t.[Transform]
+FROM dbo.AssessmentCandidate c JOIN dbo.Assessment a ON a.AssessmentId=c.AssessmentId
+LEFT JOIN dbo.AssessmentPlacement p ON p.AssessmentId=c.AssessmentId AND p.CandidateNo=c.CandidateNo
+LEFT JOIN dbo.AssessmentTransform t ON t.AssessmentId=p.AssessmentId AND t.TransformNo=p.TransformNo;
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW [dbo].[CheckReview] AS
-SELECT r.[RunId], r.[SourceDatabaseName], r.[Status] AS [RunStatus], c.[CandidateId], r.[TransformName],
+SELECT r.[RunId], r.[SourceDatabaseName], r.AssessmentId, r.[Status] AS [RunStatus], c.[CandidateId], r.[TransformName],
        ROW_NUMBER() OVER (PARTITION BY c.[RunId] ORDER BY c.[CandidateId]) AS [CheckNo],
        f.[CandidateKind], f.[OutputMode],
        CASE f.[CandidateKind]
@@ -377,14 +437,10 @@ SELECT r.[RunId], r.[SourceDatabaseName], r.[Status] AS [RunStatus], c.[Candidat
             WHEN N''OuterJoinNullExpansion'' THEN N''Missing matches in outer joins''
             ELSE f.[FindingTitle]
        END AS [FindingTitle],
-       CASE WHEN c.[ErrorMessage] IS NOT NULL THEN N''Check failed''
-            WHEN c.[CompletedAtUtc] IS NULL AND r.[Status] <> N''Running'' THEN N''Run interrupted''
-            WHEN c.[StartedAtUtc] IS NULL THEN N''Waiting to run''
-            WHEN c.[CompletedAtUtc] IS NULL THEN N''Running''
-            WHEN f.[HasRuntimeCounts] = 0 THEN N''Review transform pattern''
-            WHEN f.[FindingGroups] > 0 THEN N''Review affected rows''
-            ELSE N''No rows found''
-       END AS [Outcome],
+       result.Outcome,
+       CASE WHEN review.ReviewedAtUtc IS NOT NULL THEN N''Dismissed by reviewer''
+            WHEN result.Outcome IN (N''Transform pattern identified'',N''Suspect rows found'') THEN N''Awaiting review''
+            ELSE N''Not applicable'' END AS ReviewDisposition,
        f.[CheckedRelationship], f.[Transforms], f.[FindingGroups], f.[SuspectRows],
        COALESCE(c.[ErrorMessage], f.[Explanation]) AS [Explanation],
        c.[CompletedAtUtc] AS [CheckedAtUtc], review.[ReviewedAtUtc], review.[ReviewedBy], review.[Reason] AS [ReviewReason]
@@ -399,7 +455,6 @@ OUTER APPLY
            CASE WHEN COUNT(DISTINCT COALESCE(f.[RelationshipLabel], N'''')) = 1
                 THEN NULLIF(MAX(COALESCE(f.[RelationshipLabel], N'''')), N'''') END AS [CheckedRelationship],
            CASE WHEN COUNT(DISTINCT f.[TransformViews]) = 1 THEN MAX(f.[TransformViews]) END AS [Transforms],
-           COALESCE(MAX(CASE WHEN f.[FindingGroupCount] IS NULL THEN 0 ELSE 1 END), 0) AS [HasRuntimeCounts],
            CASE WHEN MAX(CASE WHEN f.[FindingGroupCount] IS NULL THEN 0 ELSE 1 END) = 1
                 THEN SUM(COALESCE(f.[FindingGroupCount], 0)) END AS [FindingGroups],
            CASE WHEN MAX(CASE WHEN f.[TotalSuspectCount] IS NULL THEN 0 ELSE 1 END) = 1
@@ -411,7 +466,15 @@ OUTER APPLY
            END AS [Explanation]
     FROM [dbo].[FindingLog] AS f
     WHERE f.[RunId] = c.[RunId] AND f.[CandidateId] = c.[CandidateId]
-) AS f;
+) AS f
+CROSS APPLY (VALUES (CASE WHEN c.ErrorMessage IS NOT NULL THEN N''Execution error''
+    WHEN c.CompletedAtUtc IS NULL AND r.Status <> N''Running'' THEN N''Run interrupted''
+    WHEN c.CompletedAtUtc IS NULL AND c.StartedAtUtc IS NULL THEN N''Waiting to run''
+    WHEN c.CompletedAtUtc IS NULL THEN N''Running''
+    WHEN f.OutputMode=N''SemanticReviewFinding'' THEN N''Transform pattern identified''
+    WHEN f.FindingGroups>0 THEN N''Suspect rows found''
+    WHEN f.FindingGroups=0 THEN N''No suspect rows''
+    ELSE N''Measurement unavailable'' END)) result(Outcome);
 ';
 GO
 
@@ -419,12 +482,13 @@ EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.ReviewDetails AS
 SELECT r.*, c.CheckName,
         CASE
-            WHEN r.ReviewedAtUtc IS NOT NULL THEN CONCAT_WS(N'' '', N''No issue.'', r.ReviewReason COLLATE DATABASE_DEFAULT)
-            WHEN r.Outcome = N''Check failed'' THEN N''The SQL check failed. Open the error before relying on it.''
-            WHEN r.Outcome = N''No rows found'' THEN N''The last run found no rows for this check.''
-            WHEN r.Outcome = N''Review transform pattern'' THEN
+            WHEN r.ReviewedAtUtc IS NOT NULL THEN CONCAT_WS(N'' '', N''Dismissed by reviewer.'', r.ReviewReason COLLATE DATABASE_DEFAULT)
+            WHEN r.Outcome = N''Execution error'' THEN N''The SQL check failed. Open the error before relying on it.''
+            WHEN r.Outcome = N''Measurement unavailable'' THEN N''The saved check has no measurement or pattern evidence.''
+            WHEN r.Outcome = N''No suspect rows'' THEN N''The last run found no rows for this check.''
+            WHEN r.Outcome = N''Transform pattern identified'' THEN
                 CONCAT_WS(N'' '', N''The transform differs from the common pattern.'', c.CheckHint)
-            WHEN r.Outcome = N''Review affected rows'' THEN
+            WHEN r.Outcome = N''Suspect rows found'' THEN
                 CONCAT_WS(N'' '',
                     CASE
                         WHEN r.CandidateKind IN (N''JoinOrphan'', N''OuterJoinNullExpansion'', N''ImpliedForeignKeyMissingReference'') AND r.SuspectRows IS NOT NULL THEN
@@ -463,44 +527,44 @@ BEGIN
         THROW 51000, N''@SourceDatabaseName is required.'', 1;
     END;
 
-    IF DB_ID(@SourceDatabaseName) IS NULL
-    BEGIN
-        THROW 51000, N''Source database was not found.'', 1;
-    END;
-
-    SET @SourceDatabaseName = DB_NAME(DB_ID(@SourceDatabaseName));
-
     DECLARE @runIdLocal bigint;
-    IF NOT EXISTS (SELECT 1 FROM dbo.CheckSource WHERE SourceDatabaseName=@SourceDatabaseName)
-        THROW 51000, N''No checks have been registered for this source in MetaDQ.'', 1;
-    DECLARE @transformName nvarchar(512);
-    IF @Transform IS NOT NULL AND @TransformScriptId IS NOT NULL
-        THROW 51000, N''Supply either the transform name or the script ID.'', 1;
-    SET @Transform = COALESCE(@Transform, @TransformScriptId);
-    IF @Transform IS NOT NULL
-    BEGIN
-        SELECT @TransformScriptId = MIN(TransformScriptId) FROM dbo.CheckTransform
-        WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@Transform;
-        IF @TransformScriptId IS NULL
-            SELECT @TransformScriptId = CASE WHEN COUNT(DISTINCT TransformScriptId)=1 THEN MIN(TransformScriptId) END
-            FROM dbo.CheckTransform WHERE SourceDatabaseName=@SourceDatabaseName AND [Transform]=@Transform;
-        IF @TransformScriptId IS NULL
-            THROW 51000, N''This transform is unknown or ambiguous. Supply its script ID.'', 1;
-        SELECT @transformName=MIN([Transform]) FROM dbo.CheckTransform
-        WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@TransformScriptId;
-    END;
-    INSERT INTO [dbo].[RunLog] ([SourceDatabaseName], [Status], [TransformScriptId], [TransformName])
-    VALUES (@SourceDatabaseName, N''Running'', @TransformScriptId, @transformName);
-    SET @runIdLocal = SCOPE_IDENTITY();
-    SET @RunId = @runIdLocal;
-
     BEGIN TRY
+        BEGIN TRANSACTION;
+        DECLARE @assessment bigint;
+        -- Plan against the registered source. An unavailable source is a saved
+        -- execution error for its checks, including when DB_ID now returns NULL.
+        SELECT @assessment=AssessmentId,@SourceDatabaseName=SourceDatabaseName
+        FROM dbo.CheckSource WITH (UPDLOCK,HOLDLOCK) WHERE SourceDatabaseName=@SourceDatabaseName;
+        IF @@ROWCOUNT=0
+            THROW 51000, N''No checks have been registered for this source in MetaDQ.'', 1;
+        DECLARE @transformName nvarchar(512);
+        IF @Transform IS NOT NULL AND @TransformScriptId IS NOT NULL
+            THROW 51000, N''Supply either the transform name or the script ID.'', 1;
+        SET @Transform = COALESCE(@Transform, @TransformScriptId);
+        IF @Transform IS NOT NULL
+        BEGIN
+            SELECT @TransformScriptId = MIN(TransformScriptId) FROM dbo.CheckTransform
+            WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@Transform;
+            IF @TransformScriptId IS NULL
+                SELECT @TransformScriptId = CASE WHEN COUNT(DISTINCT TransformScriptId)=1 THEN MIN(TransformScriptId) END
+                FROM dbo.CheckTransform WHERE SourceDatabaseName=@SourceDatabaseName AND [Transform]=@Transform;
+            IF @TransformScriptId IS NULL
+                THROW 51000, N''This transform is unknown or ambiguous. Supply its script ID.'', 1;
+            SELECT @transformName=MIN([Transform]) FROM dbo.CheckTransform
+            WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@TransformScriptId;
+        END;
+        INSERT INTO [dbo].[RunLog] ([SourceDatabaseName], [Status], [TransformScriptId], [TransformName], AssessmentId)
+        VALUES (@SourceDatabaseName, N''Running'', @TransformScriptId, @transformName, @assessment);
+        SET @runIdLocal = SCOPE_IDENTITY();
+        SET @RunId = @runIdLocal;
+
         SELECT c.* INTO #plan FROM dbo.CheckCatalog c
         WHERE c.SourceDatabaseName=@SourceDatabaseName AND (@TransformScriptId IS NULL OR EXISTS
             (SELECT 1 FROM dbo.CheckTransform t WHERE t.SourceDatabaseName=c.SourceDatabaseName
              AND t.CandidateId=c.CandidateId AND t.TransformScriptId=@TransformScriptId));
         INSERT dbo.RunCheck (RunId,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint)
         SELECT @runIdLocal,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint FROM #plan;
+        COMMIT TRANSACTION;
 
         DECLARE @insertSql nvarchar(max) =
             N''INSERT INTO [MetaDQ].[dbo].[FindingLog] ([RunId], [DQView], [Issue], [FindingTitle], [FindingCategory], [OutputMode], [CandidateId], [CandidateKind], [Relationship], [RelationshipLabel], [ReferencingObject], [ReferencedObject], [CheckedObject], [SuspectSide], [SuspectObject], [LookupObject], [RelatedObject], [CorpusRelationship], [CorpusRelationshipPattern], [DominantPattern], [OutlierPattern], [TransformViews], [GeneratedView], [RowsReturned], [ResultRowCount], [FindingGroupCount], [TotalSuspectCount], [SuspectRowCount], [Explanation], [FindingExplanation], [EvidenceSummary], [EvidenceOccurrenceCount], [OutlierOccurrenceCount], [EvidenceTransformCount], [OutlierTransformCount], [EvidenceConsensusRatio], [DominantConsensusRatio], [EvidenceOutlierRatio], [OutlierRatio], [EvidenceQuality], [ConfidenceBand], [ConfidenceReason], [EvidenceDiversitySummary], [ConfidenceSummary], [DistinctTransformCount], [DistinctSourceTransformCount], [DistinctSourceObjectCount], [DistinctRelationshipPatternCount], [EffectiveTransformCount], [RecommendedAction], [RuntimeCountStatus], [ReviewQuery], [DetailQuery], [TransformViewQuery], [SupportingTransformQuery]) '' +
@@ -552,6 +616,7 @@ BEGIN
         WHERE [RunId] = @runIdLocal;
     END TRY
     BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
         UPDATE [dbo].[RunLog]
         SET [CompletedAtUtc] = SYSUTCDATETIME(),
             [Status] = N''Failed'',
@@ -797,7 +862,7 @@ BEGIN
            r.[Why look],
            CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step]
     FROM dbo.ReviewDetails r
-    WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome<>N''No rows found'')
+    WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome<>N''No suspect rows'')
     ORDER BY [Transform], [Check], r.CandidateId;
 END;
 ';
@@ -807,19 +872,21 @@ EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.DashboardChecks AS
 SELECT c.SourceDatabaseName, t.TransformScriptId, COALESCE(t.[Transform],r.Transforms COLLATE Latin1_General_100_BIN2) AS [Transform],
        COALESCE(r.FindingTitle,c.CheckName) AS [Check], c.CandidateId,
-       CASE WHEN r.ReviewedAtUtc IS NOT NULL THEN N''No issue'' ELSE COALESCE(r.Outcome,N''Not checked'') END AS Outcome,
+       COALESCE(r.Outcome,N''Not run'') AS Outcome, COALESCE(r.ReviewDisposition,N''Not applicable'') AS ReviewDisposition,
+       s.AssessmentId, r.RunId,
        COALESCE(r.[Why look],CONCAT_WS(N'' '',N''Not yet checked.'',c.CheckHint)) AS [Why look], r.CheckedAtUtc,
        CASE WHEN r.CheckNo IS NOT NULL THEN CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'')
             ELSE CONCAT(N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName = N'', QUOTENAME(c.SourceDatabaseName,CHAR(39)),
                         CASE WHEN t.TransformScriptId IS NOT NULL THEN N'', @Transform = N'' + CHAR(39) +
                              REPLACE(t.TransformScriptId COLLATE DATABASE_DEFAULT,CHAR(39),CHAR(39)+CHAR(39)) + CHAR(39) END,N'';'') END AS [Next step]
 FROM dbo.CheckCatalog c
+JOIN dbo.CheckSource s ON s.SourceDatabaseName=c.SourceDatabaseName
 LEFT JOIN dbo.CheckTransform t ON t.SourceDatabaseName=c.SourceDatabaseName AND t.CandidateId=c.CandidateId
 OUTER APPLY (
     SELECT TOP (1) r.RunId FROM dbo.RunLog r JOIN dbo.RunCheck k ON k.RunId=r.RunId
     WHERE r.SourceDatabaseName=c.SourceDatabaseName AND k.CandidateId COLLATE Latin1_General_100_BIN2=c.CandidateId
       AND (r.TransformScriptId IS NULL OR r.TransformScriptId COLLATE Latin1_General_100_BIN2=t.TransformScriptId)
-      AND r.Status IN (N''Completed'',N''CompletedWithErrors'',N''Failed'')
+      AND (r.AssessmentId=s.AssessmentId OR (r.AssessmentId IS NULL AND s.AssessmentId IS NULL))
     ORDER BY r.RunId DESC
 ) latest
 LEFT JOIN dbo.ReviewDetails r ON r.RunId=latest.RunId AND r.CandidateId COLLATE Latin1_General_100_BIN2=c.CandidateId
@@ -827,9 +894,9 @@ UNION ALL
 -- Existing installations can open saved outcomes before registering an updated pack.
 SELECT r.SourceDatabaseName, NULL, COALESCE(r.TransformName,r.Transforms) COLLATE Latin1_General_100_BIN2,
        COALESCE(r.FindingTitle,r.CandidateId),r.CandidateId COLLATE Latin1_General_100_BIN2,
-       CASE WHEN r.ReviewedAtUtc IS NOT NULL THEN N''No issue'' ELSE r.Outcome END,r.[Why look],r.CheckedAtUtc,
+       r.Outcome,r.ReviewDisposition,l.AssessmentId,r.RunId,r.[Why look],r.CheckedAtUtc,
        CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'')
-FROM dbo.ReviewDetails r
+FROM dbo.ReviewDetails r JOIN dbo.RunLog l ON l.RunId=r.RunId
 WHERE NOT EXISTS (SELECT 1 FROM dbo.CheckSource s WHERE s.SourceDatabaseName=r.SourceDatabaseName)
   AND r.RunId=(SELECT MAX(l.RunId) FROM dbo.RunLog l JOIN dbo.RunCheck c ON c.RunId=l.RunId
       WHERE l.SourceDatabaseName=r.SourceDatabaseName AND c.CandidateId=r.CandidateId
@@ -838,50 +905,121 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.CheckSource s WHERE s.SourceDatabaseName=r.S
 GO
 
 EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER VIEW dbo.TransformationCoverage AS
+SELECT a.SourceDatabaseName,a.RegisteredAtUtc,t.AssessmentId,t.TransformNo,t.TransformScriptId,t.[Transform],t.Outcome,
+       COUNT_BIG(CASE WHEN f.FindingClass=N''Target contract violation'' THEN 1 END) AS ContractViolations,
+       COUNT_BIG(CASE WHEN f.FindingClass IN (N''Binding limitation'',N''Validation limitation'') THEN 1 END) AS Limitations
+FROM dbo.AssessmentTransform t JOIN dbo.Assessment a ON a.AssessmentId=t.AssessmentId
+LEFT JOIN dbo.AssessmentFinding f ON f.AssessmentId=t.AssessmentId AND f.TransformNo=t.TransformNo
+WHERE t.Outcome IS NOT NULL
+GROUP BY a.SourceDatabaseName,a.RegisteredAtUtc,t.AssessmentId,t.TransformNo,t.TransformScriptId,t.[Transform],t.Outcome;
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER PROCEDURE dbo.Dashboard
     @SourceDatabaseName sysname = NULL,
-    @Transform nvarchar(512) = NULL,
-    @Help bit = 0
+    @Transform nvarchar(max) = NULL,
+    @Help bit = 0,
+    @Details bit = 0
 AS
 BEGIN
     SET NOCOUNT ON;
     IF @Help=1
     BEGIN
-        SELECT [SQL], [What it does] FROM (VALUES
-            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Show saved results across sources.''),
-            (2,N''EXEC [MetaDQ].dbo.Dashboard @SourceDatabaseName = N''''Source'''';'',N''Focus on one source. Add @Transform to filter by name or script ID.''),
-            (3,N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName = N''''Source'''';'',N''Measure every registered check for one source.''),
-            (4,N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName = N''''Source'''', @Transform = N''''Transform'''';'',N''Measure one transform. Add @IncludeClean = 1 to see clean checks.''),
-            (5,NULL,N''Copy Next step to inspect evidence or measure an unchecked transform. Measure one transform to record a review decision for it.'')
+        SELECT [SQL],[What it does] FROM (VALUES
+            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Assessment coverage, conformance, check generation and current measurements across sources.''),
+            (2,N''EXEC [MetaDQ].dbo.Dashboard @SourceDatabaseName=N''''Source'''', @Details=1;'',N''Include every assessed transformation, observation and check candidate. @Transform filters by ID or name.''),
+            (3,N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName=N''''Source'''';'',N''Measure the current checks. Add @Transform to measure one transformation.''),
+            (4,N''SELECT * FROM [MetaDQ].dbo.ConformanceFindings;'',N''Historical observations, including the diagnostic, site and expected and observed evidence.''),
+            (5,N''SELECT * FROM [MetaDQ].dbo.CheckReview;'',N''Measurement and review history by run and check. Use Next step in the dashboard for individual evidence.'')
         ) h(n,[SQL],[What it does]) ORDER BY n;
         RETURN;
     END;
-    SELECT * INTO #checks FROM dbo.DashboardChecks
-    WHERE (@SourceDatabaseName IS NULL OR SourceDatabaseName=@SourceDatabaseName)
-      AND (@Transform IS NULL OR TransformScriptId=@Transform OR [Transform]=@Transform);
+    -- Pin the registration while copying its current check list. Totals and drill-down
+    -- share these rows even when a run completes during result delivery.
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    SELECT s.SourceDatabaseName,s.AssessmentId,a.BindingAnalysisId,a.RegisteredAtUtc
+    INTO #sources FROM dbo.CheckSource s WITH (HOLDLOCK) LEFT JOIN dbo.Assessment a ON a.AssessmentId=s.AssessmentId
+    WHERE @SourceDatabaseName IS NULL OR s.SourceDatabaseName=@SourceDatabaseName
+    UNION ALL SELECT DISTINCT l.SourceDatabaseName,NULL,NULL,NULL FROM dbo.RunLog l
+    WHERE (@SourceDatabaseName IS NULL OR l.SourceDatabaseName=@SourceDatabaseName)
+      AND NOT EXISTS (SELECT 1 FROM dbo.CheckSource s WHERE s.SourceDatabaseName=l.SourceDatabaseName);
 
-    SELECT s.SourceDatabaseName AS [Source], COUNT(DISTINCT c.CandidateId) AS [Checks],
-           COUNT_BIG(c.CandidateId) AS [Check placements],
-           COUNT_BIG(CASE WHEN c.Outcome IN (N''Review affected rows'',N''Review transform pattern'') THEN 1 END) AS [Needs review],
-           COUNT_BIG(CASE WHEN c.Outcome IN (N''Check failed'',N''Run interrupted'') THEN 1 END) AS [Errors],
-           COUNT_BIG(CASE WHEN c.Outcome=N''Not checked'' THEN 1 END) AS [Not checked],
-           COUNT_BIG(CASE WHEN c.Outcome=N''No issue'' THEN 1 END) AS [No issue],
-           COUNT_BIG(CASE WHEN c.Outcome=N''No rows found'' THEN 1 END) AS [Clean],
-           MAX(c.CheckedAtUtc) AS [Last checked UTC],
-           CASE WHEN s.Registered=1 THEN CONCAT(N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName = N'',QUOTENAME(s.SourceDatabaseName,CHAR(39)),N'';'')
-                ELSE N''Register the regenerated checks to measure this source.'' END AS [Measure source]
-    FROM (SELECT SourceDatabaseName,1 AS Registered FROM dbo.CheckSource UNION ALL
-          SELECT DISTINCT c.SourceDatabaseName,0 FROM #checks c WHERE NOT EXISTS
-              (SELECT 1 FROM dbo.CheckSource reg WHERE reg.SourceDatabaseName=c.SourceDatabaseName)) s
-    LEFT JOIN #checks c ON c.SourceDatabaseName=s.SourceDatabaseName
-    WHERE (@SourceDatabaseName IS NULL OR s.SourceDatabaseName=@SourceDatabaseName)
-      AND (@Transform IS NULL OR c.CandidateId IS NOT NULL)
-    GROUP BY s.SourceDatabaseName,s.Registered ORDER BY s.SourceDatabaseName;
+    SELECT t.* INTO #transforms FROM dbo.TransformationCoverage t JOIN #sources s ON s.AssessmentId=t.AssessmentId
+    WHERE @Transform IS NULL OR t.TransformScriptId=@Transform OR t.[Transform]=@Transform;
+    SELECT f.* INTO #findings FROM dbo.ConformanceFindings f JOIN #sources s ON s.AssessmentId=f.AssessmentId
+    WHERE @Transform IS NULL OR f.TransformScriptId=@Transform OR f.[Transform]=@Transform;
+    SELECT c.* INTO #candidates FROM dbo.CandidateCoverage c JOIN #sources s ON s.AssessmentId=c.AssessmentId
+    WHERE @Transform IS NULL OR c.TransformScriptId=@Transform OR c.[Transform]=@Transform;
+    SELECT c.* INTO #checks FROM dbo.DashboardChecks c JOIN #sources s ON s.SourceDatabaseName=c.SourceDatabaseName
+        AND (s.AssessmentId=c.AssessmentId OR s.AssessmentId IS NULL)
+    WHERE @Transform IS NULL OR c.TransformScriptId=@Transform OR c.[Transform]=@Transform;
+    COMMIT TRANSACTION;
 
-    SELECT SourceDatabaseName AS [Source],[Transform],[Check],Outcome,[Why look],[Next step]
-    FROM #checks ORDER BY CASE Outcome WHEN N''Check failed'' THEN 0 WHEN N''Run interrupted'' THEN 0
-        WHEN N''Review affected rows'' THEN 1 WHEN N''Review transform pattern'' THEN 2 WHEN N''Not checked'' THEN 3 ELSE 4 END,
+    SELECT s.SourceDatabaseName AS [Source],s.AssessmentId AS [Assessment],
+        CASE WHEN s.BindingAnalysisId IS NULL THEN N''Unavailable'' ELSE N''Available'' END AS [Binding evidence],
+        CASE WHEN s.BindingAnalysisId IS NOT NULL THEN t.Assessed END AS [Assessed],
+        CASE WHEN s.BindingAnalysisId IS NOT NULL THEN COALESCE(t.Violations,0) END AS [Contract violations],
+        CASE WHEN s.BindingAnalysisId IS NOT NULL THEN t.WithViolations END AS [Transforms with violations],
+        CASE WHEN s.BindingAnalysisId IS NOT NULL THEN COALESCE(t.Limitations,0) END AS [Assessment limitations],
+        CASE WHEN s.BindingAnalysisId IS NOT NULL THEN t.Limited END AS [Transforms with limitations],
+        c.Checks AS [Checks],c.Placements AS [Check placements],
+        c.OpenChecks AS [Checks needing review], c.Errors AS [Checks with execution errors]
+    FROM #sources s CROSS APPLY (
+        SELECT COUNT_BIG(*) Assessed,
+            SUM(ContractViolations) Violations,COUNT_BIG(CASE WHEN ContractViolations>0 THEN 1 END) WithViolations,
+            SUM(Limitations) Limitations,COUNT_BIG(CASE WHEN Limitations>0 THEN 1 END) Limited
+        FROM #transforms WHERE AssessmentId=s.AssessmentId
+    ) t CROSS APPLY (
+        SELECT COUNT(DISTINCT CandidateId) Checks,COUNT_BIG(TransformScriptId) Placements,
+            COUNT(DISTINCT CASE WHEN ReviewDisposition=N''Awaiting review'' THEN CandidateId END) OpenChecks,
+            COUNT(DISTINCT CASE WHEN Outcome IN (N''Execution error'',N''Run interrupted'') THEN CandidateId END) Errors
+        FROM #checks WHERE SourceDatabaseName=s.SourceDatabaseName
+    ) c
+    WHERE @Transform IS NULL OR t.Assessed>0 OR c.Checks>0 OR EXISTS(SELECT 1 FROM #candidates g WHERE g.AssessmentId=s.AssessmentId)
+        OR EXISTS(SELECT 1 FROM #findings f WHERE f.AssessmentId=s.AssessmentId)
+    ORDER BY [Source];
+
+    SELECT SourceDatabaseName AS [Source],Outcome AS [Transformation outcome],COUNT_BIG(*) AS [Transformations]
+    FROM #transforms GROUP BY SourceDatabaseName,Outcome ORDER BY [Source],Outcome;
+
+    SELECT SourceDatabaseName AS [Source],FindingClass AS [Finding class],Category,
+        COUNT_BIG(*) AS [Findings],COUNT(DISTINCT TransformNo) AS [Affected transformations]
+    FROM #findings GROUP BY SourceDatabaseName,FindingClass,Category ORDER BY [Source],[Finding class],Findings DESC,Category;
+
+    SELECT SourceDatabaseName AS [Source],GenerationOutcome AS [Generation outcome],
+        COUNT(DISTINCT CandidateNo) AS [Unique candidates],COUNT_BIG(TransformNo) AS [Transform placements]
+    FROM #candidates GROUP BY SourceDatabaseName,GenerationOutcome ORDER BY [Source],[Generation outcome];
+
+    SELECT SourceDatabaseName AS [Source],Outcome AS [Measurement outcome],ReviewDisposition AS [Review decision],
+        COUNT(DISTINCT CandidateId) AS [Distinct checks in group],COUNT_BIG(TransformScriptId) AS [Transform placements],
+        COUNT_BIG(CASE WHEN TransformScriptId IS NULL THEN 1 END) AS [Without recorded placement]
+    FROM #checks GROUP BY SourceDatabaseName,Outcome,ReviewDisposition ORDER BY [Source],[Measurement outcome],[Review decision];
+
+    SELECT SourceDatabaseName AS [Source],[Transform],[Check],Outcome,ReviewDisposition AS [Review decision],[Why look],
+        CheckedAtUtc AS [Last measured UTC],RunId,[Next step]
+    FROM #checks ORDER BY CASE WHEN Outcome IN (N''Execution error'',N''Run interrupted'') THEN 0
+        WHEN ReviewDisposition=N''Awaiting review'' THEN 1 WHEN Outcome=N''Not run'' THEN 2 ELSE 3 END,
         SourceDatabaseName,[Transform],[Check],CandidateId,TransformScriptId;
+
+    IF @Details=1 OR @Transform IS NOT NULL
+    BEGIN
+        SELECT SourceDatabaseName AS [Source],[Transform],TransformScriptId,Outcome,ContractViolations,Limitations
+        FROM #transforms ORDER BY [Source],[Transform],TransformScriptId;
+        SELECT SourceDatabaseName AS [Source],[Transform],FindingClass,Category,DiagnosticCode,SchemaObjectId,
+            FieldId,SiteId,Explanation,ObservedValue,ExpectedValue,ObservationId,ScriptEntityId,TransformScriptId
+        FROM #findings ORDER BY [Source],[Transform],FindingClass,FindingNo;
+        SELECT SourceDatabaseName AS [Source],[Transform],CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,TransformScriptId
+        FROM #candidates ORDER BY [Source],GenerationOutcome,CandidateNo,TransformNo;
+        SELECT s.SourceDatabaseName AS [Source],s.AssessmentId,s.RegisteredAtUtc,s.BindingAnalysisId,
+            l.RunId,l.Status AS RunStatus,l.TransformName,l.StartedAtUtc,l.CompletedAtUtc,l.ErrorMessage
+        FROM #sources s OUTER APPLY (SELECT TOP (1) r.* FROM dbo.RunLog r
+            WHERE r.SourceDatabaseName=s.SourceDatabaseName AND (r.AssessmentId=s.AssessmentId OR s.AssessmentId IS NULL)
+              AND (@Transform IS NULL OR r.TransformScriptId IS NULL OR r.TransformScriptId=@Transform OR r.TransformName=@Transform)
+            ORDER BY r.RunId DESC) l ORDER BY [Source];
+    END;
 END;
 ';
 GO
@@ -909,7 +1047,7 @@ BEGIN
            @DetailSql = c.[DetailSql], @Probe = c.[MatchProbe], @EvidenceQuery = c.[EvidenceQuery], @CandidateId = r.[CandidateId],
            @Groups = r.[FindingGroups], @Rows = r.[SuspectRows], @PerInputRow = c.[PerInputRow],
            @ScopedTransform = r.[TransformName], @ReviewedBy = r.[ReviewedBy], @ReviewReason = r.[ReviewReason],
-           @Error = CASE WHEN r.[Outcome] = N''Check failed'' THEN r.[Explanation] END
+           @Error = CASE WHEN r.[Outcome] = N''Execution error'' THEN r.[Explanation] END
     FROM [MetaDQ].[dbo].[CheckReview] AS r
     JOIN dbo.RunCheck AS c ON c.RunId=r.RunId AND c.CandidateId=r.CandidateId
     WHERE r.[RunId] = @RunId AND r.[SourceDatabaseName] = @SourceDatabase AND r.[CheckNo] = @CheckNo;
@@ -921,7 +1059,7 @@ BEGIN
     DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;
     DECLARE @Parameters nvarchar(256) = N''@Matched bigint OUTPUT, @Repeated bigint OUTPUT, @Maximum bigint OUTPUT'';
 
-    IF @Probe IS NOT NULL AND @Outcome IN (N''Review affected rows'', N''No rows found'')
+    IF @Probe IS NOT NULL AND @Outcome IN (N''Suspect rows found'', N''No suspect rows'')
     BEGIN
         BEGIN TRY
             SET @Probe = N''USE '' + QUOTENAME(@SourceDatabase) + N'';'' + @Probe;
@@ -932,7 +1070,7 @@ BEGIN
         END CATCH;
     END;
 
-    IF @Outcome = N''Review affected rows''
+    IF @Outcome = N''Suspect rows found''
     BEGIN
         IF @Kind = N''JoinMultiplicityExplosion'' AND @PerInputRow = 1
         BEGIN
@@ -967,7 +1105,7 @@ BEGIN
         ELSE
             SET @Observed = CONCAT(@Groups, N'' results were saved by this check.'');
     END
-    ELSE IF @Outcome = N''Review transform pattern''
+    ELSE IF @Outcome = N''Transform pattern identified''
     BEGIN
         SET @Observed = N''The saved comparison found a relationship or filter written differently in these transforms.'';
         SET @Decision = CASE @Kind
@@ -978,9 +1116,9 @@ BEGIN
             ELSE N''Compare the common and different conditions below. Confirm which one represents the relationship for the listed transform before changing it.''
             END;
     END
-    ELSE IF @Outcome = N''No rows found''
+    ELSE IF @Outcome = N''No suspect rows''
         SET @Observed = N''This check returned zero rows in the saved run.'';
-    ELSE IF @Outcome = N''Check failed''
+    ELSE IF @Outcome = N''Execution error''
         SET @Decision = N''SQL Server stopped this check. Resolve the error below, then rerun the checks to obtain a result.'';
 
     IF @Repeated IS NOT NULL
@@ -1000,13 +1138,13 @@ BEGIN
         IF @Repeated = 0
             SET @EvidenceQuery = NULL;
     END
-    ELSE IF @Outcome = N''Review affected rows'' AND @Mode = N''RuntimeCheck'' AND @DetailSql IS NOT NULL
+    ELSE IF @Outcome = N''Suspect rows found'' AND @Mode = N''RuntimeCheck'' AND @DetailSql IS NOT NULL
     BEGIN
         SET @Current = N''The sample uses current data. An empty grid means the evidence query found no matching issues now.'';
     END
-    ELSE IF @Outcome = N''Review affected rows'' AND @DetailSql IS NULL
+    ELSE IF @Outcome = N''Suspect rows found'' AND @DetailSql IS NULL
         SET @Current = N''This run predates stored evidence queries. Rerun the registered checks for current evidence.'';
-    ELSE IF @Outcome = N''Review transform pattern''
+    ELSE IF @Outcome = N''Transform pattern identified''
         SET @EvidenceQuery = N''SELECT TOP (20) [RelationshipLabel] AS [Relationship], [TransformViews] AS [Transforms],
        [DominantPattern] AS [Common condition], [OutlierPattern] AS [Different condition]
 FROM [MetaDQ].[dbo].[FindingLog]
@@ -1016,7 +1154,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
     ELSE
         SET @EvidenceQuery = NULL;
 
-    IF @EvidenceQuery IS NOT NULL AND @Outcome <> N''Review transform pattern''
+    IF @EvidenceQuery IS NOT NULL AND @Outcome <> N''Transform pattern identified''
         SET @EvidenceQuery = N''USE '' + QUOTENAME(@SourceDatabase) + N'';'' + NCHAR(10) + @EvidenceQuery;
 
     SELECT [Topic], [WhatToKnow]
@@ -1030,12 +1168,12 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (7, N''SQL error'', @Error),
         (8, N''Match check error'', @EvidenceError),
         (9, N''Evidence query'', @EvidenceQuery),
-        (10, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(N''No issue ('', @ReviewedBy, N'')'') END),
+        (10, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(N''Dismissed by reviewer ('', @ReviewedBy, N'')'') END),
         (11, N''Review reason'', @ReviewReason),
-        (12, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @Outcome IN (N''Review affected rows'',N''Review transform pattern'')
+        (12, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @Outcome IN (N''Suspect rows found'',N''Transform pattern identified'')
             THEN N''To record a decision for a single transform, run MetaDQ.dbo.Measure with its source and @Transform, then open its evidence.'' END),
-        (13, N''Mark no issue'', CASE WHEN @ScopedTransform IS NOT NULL AND @ReviewedBy IS NULL
-                                      AND @Outcome IN (N''Review affected rows'', N''Review transform pattern'') THEN
+        (13, N''Dismiss finding'', CASE WHEN @ScopedTransform IS NOT NULL AND @ReviewedBy IS NULL
+                                      AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'') THEN
             CONCAT(N''EXEC [MetaDQ].dbo.MarkNoIssue @RunId = '', @RunId,
                    N'', @CheckNo = '', @CheckNo, N'';'') END)
     ) AS notes([Position], [Topic], [WhatToKnow])
@@ -1067,10 +1205,10 @@ BEGIN
     FROM [MetaDQ].[dbo].[CheckReview]
     WHERE [RunId] = @RunId AND [CheckNo] = @CheckNo
       AND [TransformName] IS NOT NULL AND [RunStatus] IN (N''Completed'', N''CompletedWithErrors'')
-      AND [Outcome] IN (N''Review affected rows'', N''Review transform pattern'');
+      AND [Outcome] IN (N''Suspect rows found'', N''Transform pattern identified'');
 
     IF @CandidateId IS NULL
-        THROW 51000, N''No reviewable finding was found. Use the Mark no issue command from MetaDQ.dbo.Explain.'', 1;
+        THROW 51000, N''No reviewable finding was found. Use the Dismiss finding command from MetaDQ.dbo.Explain.'', 1;
 
     INSERT INTO [MetaDQ].[dbo].[FindingReview] ([RunId], [CandidateId], [ReviewedBy], [Reason])
     SELECT @RunId, @CandidateId, ORIGINAL_LOGIN(), NULLIF(TRIM(@Reason), N'''')
@@ -1080,7 +1218,7 @@ BEGIN
         WHERE [RunId] = @RunId AND [CandidateId] = @CandidateId
     );
 
-    SELECT N''No issue'' AS [Review], [ReviewedBy], [Reason]
+    SELECT N''Dismissed by reviewer'' AS [Review], [ReviewedBy], [Reason]
     FROM [MetaDQ].[dbo].[FindingReview]
     WHERE [RunId] = @RunId AND [CandidateId] = @CandidateId;
 END;
@@ -1092,7 +1230,7 @@ IF @source IS NULL OR DB_ID(@source) <= 4 OR DB_ID(@source) = DB_ID(N'MetaDQ')
     THROW 51000, N'Select the source database for registration or supply --source-database when generating SQL.', 1;
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
-IF NOT EXISTS (SELECT 1 FROM [MetaDQ].dbo.CheckSource WITH (UPDLOCK,HOLDLOCK) WHERE SourceDatabaseName=@source)
+IF NOT EXISTS (SELECT 1 FROM [MetaDQ].dbo.CheckSource WITH (XLOCK,HOLDLOCK) WHERE SourceDatabaseName=@source)
     INSERT [MetaDQ].dbo.CheckSource (SourceDatabaseName) VALUES (@source);
 DELETE FROM [MetaDQ].dbo.CheckTransform WHERE SourceDatabaseName=@source;
 DELETE FROM [MetaDQ].dbo.CheckCatalog WHERE SourceDatabaseName=@source;
@@ -25945,5 +26083,497 @@ INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScri
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.23',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.27',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.31',N'TransformScript:14',N'Dim_Geography');
+DECLARE @assessment bigint, @pack binary(32)=0x0E8BAC25BDE2AF78CFCD7D3C6FA94AC5EB512C831DE9C09A1D7E70AF752F6357;
+SELECT @assessment=AssessmentId FROM [MetaDQ].dbo.Assessment WHERE SourceDatabaseName=@source AND PackHash=@pack;
+IF @assessment IS NULL
+BEGIN
+    INSERT [MetaDQ].dbo.Assessment(SourceDatabaseName,PackHash,BindingAnalysisId) VALUES(@source,@pack,NULL);
+    SET @assessment=SCOPE_IDENTITY();
+INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,1,N'TransformScript:13',N'Dim_Product',NULL);
+INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,2,N'TransformScript:14',N'Dim_Geography',NULL);
+INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,3,N'TransformScript:15',N'Dim_Customer',NULL);
+INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,4,N'TransformScript:16',N'Dim_Salesperson',NULL);
+INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,5,N'TransformScript:17',N'Dim_SalesTerritory',NULL);
+INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,6,N'TransformScript:18',N'Fact_SalesOrder',NULL);
+INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,7,N'TransformScript:19',N'Fact_SalesLine',NULL);
+INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,8,N'TransformScript:20',N'Fact_SalespersonQuota',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,1,N'JoinMultiplicityExplosion.JoinPattern.1.50',N'JoinMultiplicityExplosion:JoinPattern.1',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,1,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,2,N'JoinMultiplicityExplosion.JoinPattern.10.34',N'JoinMultiplicityExplosion:JoinPattern.10',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,2,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,3,N'JoinMultiplicityExplosion.JoinPattern.11.2',N'JoinMultiplicityExplosion:JoinPattern.11',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,3,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,4,N'JoinMultiplicityExplosion.JoinPattern.12.6',N'JoinMultiplicityExplosion:JoinPattern.12',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,4,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,5,N'JoinMultiplicityExplosion.JoinPattern.13.10',N'JoinMultiplicityExplosion:JoinPattern.13',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,5,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,6,N'JoinMultiplicityExplosion.JoinPattern.14.14',N'JoinMultiplicityExplosion:JoinPattern.14',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,6,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,7,N'JoinMultiplicityExplosion.JoinPattern.15.18',N'JoinMultiplicityExplosion:JoinPattern.15',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,7,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,8,N'JoinMultiplicityExplosion.JoinPattern.16.236',N'JoinMultiplicityExplosion:JoinPattern.16',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,8,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,9,N'JoinMultiplicityExplosion.JoinPattern.17.66',N'JoinMultiplicityExplosion:JoinPattern.17',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,9,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,10,N'JoinMultiplicityExplosion.JoinPattern.18.70',N'JoinMultiplicityExplosion:JoinPattern.18',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,10,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,11,N'JoinMultiplicityExplosion.JoinPattern.19.74',N'JoinMultiplicityExplosion:JoinPattern.19',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,11,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,12,N'JoinMultiplicityExplosion.JoinPattern.2.54',N'JoinMultiplicityExplosion:JoinPattern.2',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,12,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,13,N'JoinMultiplicityExplosion.JoinPattern.20.78',N'JoinMultiplicityExplosion:JoinPattern.20',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,13,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,14,N'JoinMultiplicityExplosion.JoinPattern.21.152',N'JoinMultiplicityExplosion:JoinPattern.21',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,14,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,15,N'JoinMultiplicityExplosion.JoinPattern.22.155',N'JoinMultiplicityExplosion:JoinPattern.22',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,15,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,16,N'JoinMultiplicityExplosion.JoinPattern.23.158',N'JoinMultiplicityExplosion:JoinPattern.23',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,16,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,17,N'JoinMultiplicityExplosion.JoinPattern.24.161',N'JoinMultiplicityExplosion:JoinPattern.24',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,17,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,18,N'JoinMultiplicityExplosion.JoinPattern.25.164',N'JoinMultiplicityExplosion:JoinPattern.25',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,18,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,19,N'JoinMultiplicityExplosion.JoinPattern.26.167',N'JoinMultiplicityExplosion:JoinPattern.26',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,19,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,20,N'JoinMultiplicityExplosion.JoinPattern.27.170',N'JoinMultiplicityExplosion:JoinPattern.27',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,20,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,21,N'JoinMultiplicityExplosion.JoinPattern.28.173',N'JoinMultiplicityExplosion:JoinPattern.28',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,21,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,22,N'JoinMultiplicityExplosion.JoinPattern.29.176',N'JoinMultiplicityExplosion:JoinPattern.29',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,22,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,23,N'JoinMultiplicityExplosion.JoinPattern.3.58',N'JoinMultiplicityExplosion:JoinPattern.3',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,23,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,24,N'JoinMultiplicityExplosion.JoinPattern.30.179',N'JoinMultiplicityExplosion:JoinPattern.30',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,24,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,25,N'JoinMultiplicityExplosion.JoinPattern.31.182',N'JoinMultiplicityExplosion:JoinPattern.31',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,25,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,26,N'JoinMultiplicityExplosion.JoinPattern.32.186',N'JoinMultiplicityExplosion:JoinPattern.32',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,26,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,27,N'JoinMultiplicityExplosion.JoinPattern.33.190',N'JoinMultiplicityExplosion:JoinPattern.33',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,27,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,28,N'JoinMultiplicityExplosion.JoinPattern.34.194',N'JoinMultiplicityExplosion:JoinPattern.34',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,28,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,29,N'JoinMultiplicityExplosion.JoinPattern.35.198',N'JoinMultiplicityExplosion:JoinPattern.35',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,29,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,30,N'JoinMultiplicityExplosion.JoinPattern.36.202',N'JoinMultiplicityExplosion:JoinPattern.36',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,30,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,31,N'JoinMultiplicityExplosion.JoinPattern.37.206',N'JoinMultiplicityExplosion:JoinPattern.37',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,31,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,32,N'JoinMultiplicityExplosion.JoinPattern.38.209',N'JoinMultiplicityExplosion:JoinPattern.38',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,32,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,33,N'JoinMultiplicityExplosion.JoinPattern.39.212',N'JoinMultiplicityExplosion:JoinPattern.39',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,33,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,34,N'JoinMultiplicityExplosion.JoinPattern.4.62',N'JoinMultiplicityExplosion:JoinPattern.4',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,34,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,35,N'JoinMultiplicityExplosion.JoinPattern.40.215',N'JoinMultiplicityExplosion:JoinPattern.40',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,35,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,36,N'JoinMultiplicityExplosion.JoinPattern.41.218',N'JoinMultiplicityExplosion:JoinPattern.41',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,36,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,37,N'JoinMultiplicityExplosion.JoinPattern.42.82',N'JoinMultiplicityExplosion:JoinPattern.42',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,37,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,38,N'JoinMultiplicityExplosion.JoinPattern.43.85',N'JoinMultiplicityExplosion:JoinPattern.43',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,38,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,39,N'JoinMultiplicityExplosion.JoinPattern.44.88',N'JoinMultiplicityExplosion:JoinPattern.44',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,39,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,40,N'JoinMultiplicityExplosion.JoinPattern.45.91',N'JoinMultiplicityExplosion:JoinPattern.45',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,40,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,41,N'JoinMultiplicityExplosion.JoinPattern.46',N'JoinMultiplicityExplosion:JoinPattern',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,41,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,42,N'JoinMultiplicityExplosion.JoinPattern.46.94',N'JoinMultiplicityExplosion:JoinPattern.46',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,42,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,43,N'JoinMultiplicityExplosion.JoinPattern.47.98',N'JoinMultiplicityExplosion:JoinPattern.47',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,43,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,44,N'JoinMultiplicityExplosion.JoinPattern.48.102',N'JoinMultiplicityExplosion:JoinPattern.48',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,44,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,45,N'JoinMultiplicityExplosion.JoinPattern.49.106',N'JoinMultiplicityExplosion:JoinPattern.49',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,45,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,46,N'JoinMultiplicityExplosion.JoinPattern.5.38',N'JoinMultiplicityExplosion:JoinPattern.5',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,46,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,47,N'JoinMultiplicityExplosion.JoinPattern.50.110',N'JoinMultiplicityExplosion:JoinPattern.50',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,47,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,48,N'JoinMultiplicityExplosion.JoinPattern.51.114',N'JoinMultiplicityExplosion:JoinPattern.51',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,48,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,49,N'JoinMultiplicityExplosion.JoinPattern.52.118',N'JoinMultiplicityExplosion:JoinPattern.52',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,49,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,50,N'JoinMultiplicityExplosion.JoinPattern.53.121',N'JoinMultiplicityExplosion:JoinPattern.53',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,50,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,51,N'JoinMultiplicityExplosion.JoinPattern.54.124',N'JoinMultiplicityExplosion:JoinPattern.54',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,51,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,52,N'JoinMultiplicityExplosion.JoinPattern.55.127',N'JoinMultiplicityExplosion:JoinPattern.55',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,52,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,53,N'JoinMultiplicityExplosion.JoinPattern.56.130',N'JoinMultiplicityExplosion:JoinPattern.56',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,53,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,54,N'JoinMultiplicityExplosion.JoinPattern.57.133',N'JoinMultiplicityExplosion:JoinPattern.57',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,54,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,55,N'JoinMultiplicityExplosion.JoinPattern.58.136',N'JoinMultiplicityExplosion:JoinPattern.58',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,55,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,56,N'JoinMultiplicityExplosion.JoinPattern.59.139',N'JoinMultiplicityExplosion:JoinPattern.59',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,56,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,57,N'JoinMultiplicityExplosion.JoinPattern.6.42',N'JoinMultiplicityExplosion:JoinPattern.6',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,57,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,58,N'JoinMultiplicityExplosion.JoinPattern.60.142',N'JoinMultiplicityExplosion:JoinPattern.60',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,58,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,59,N'JoinMultiplicityExplosion.JoinPattern.61.146',N'JoinMultiplicityExplosion:JoinPattern.61',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,59,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,60,N'JoinMultiplicityExplosion.JoinPattern.62.149',N'JoinMultiplicityExplosion:JoinPattern.62',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,60,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,61,N'JoinMultiplicityExplosion.JoinPattern.63.221',N'JoinMultiplicityExplosion:JoinPattern.63',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,61,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,62,N'JoinMultiplicityExplosion.JoinPattern.64.224',N'JoinMultiplicityExplosion:JoinPattern.64',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,62,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,63,N'JoinMultiplicityExplosion.JoinPattern.65.227',N'JoinMultiplicityExplosion:JoinPattern.65',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,63,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,64,N'JoinMultiplicityExplosion.JoinPattern.66.230',N'JoinMultiplicityExplosion:JoinPattern.66',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,64,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,65,N'JoinMultiplicityExplosion.JoinPattern.67.233',N'JoinMultiplicityExplosion:JoinPattern.67',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,65,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,66,N'JoinMultiplicityExplosion.JoinPattern.7.22',N'JoinMultiplicityExplosion:JoinPattern.7',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,66,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,67,N'JoinMultiplicityExplosion.JoinPattern.8.26',N'JoinMultiplicityExplosion:JoinPattern.8',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,67,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,68,N'JoinMultiplicityExplosion.JoinPattern.9.30',N'JoinMultiplicityExplosion:JoinPattern.9',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,68,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,69,N'JoinOrphan.JoinPattern.1.49',N'JoinOrphan:JoinPattern.1',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,69,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,70,N'JoinOrphan.JoinPattern.10.33',N'JoinOrphan:JoinPattern.10',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,70,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,71,N'JoinOrphan.JoinPattern.11.1',N'JoinOrphan:JoinPattern.11',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,71,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,72,N'JoinOrphan.JoinPattern.12.5',N'JoinOrphan:JoinPattern.12',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,72,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,73,N'JoinOrphan.JoinPattern.13.9',N'JoinOrphan:JoinPattern.13',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,73,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,74,N'JoinOrphan.JoinPattern.14.13',N'JoinOrphan:JoinPattern.14',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,74,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,75,N'JoinOrphan.JoinPattern.15.17',N'JoinOrphan:JoinPattern.15',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,75,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,76,N'JoinOrphan.JoinPattern.16.235',N'JoinOrphan:JoinPattern.16',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,76,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,77,N'JoinOrphan.JoinPattern.17.65',N'JoinOrphan:JoinPattern.17',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,77,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,78,N'JoinOrphan.JoinPattern.18.69',N'JoinOrphan:JoinPattern.18',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,78,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,79,N'JoinOrphan.JoinPattern.19.73',N'JoinOrphan:JoinPattern.19',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,79,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,80,N'JoinOrphan.JoinPattern.2.53',N'JoinOrphan:JoinPattern.2',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,80,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,81,N'JoinOrphan.JoinPattern.20.77',N'JoinOrphan:JoinPattern.20',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,81,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,82,N'JoinOrphan.JoinPattern.21.151',N'JoinOrphan:JoinPattern.21',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,82,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,83,N'JoinOrphan.JoinPattern.22.154',N'JoinOrphan:JoinPattern.22',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,83,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,84,N'JoinOrphan.JoinPattern.23.157',N'JoinOrphan:JoinPattern.23',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,84,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,85,N'JoinOrphan.JoinPattern.24.160',N'JoinOrphan:JoinPattern.24',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,85,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,86,N'JoinOrphan.JoinPattern.25.163',N'JoinOrphan:JoinPattern.25',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,86,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,87,N'JoinOrphan.JoinPattern.26.166',N'JoinOrphan:JoinPattern.26',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,87,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,88,N'JoinOrphan.JoinPattern.27.169',N'JoinOrphan:JoinPattern.27',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,88,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,89,N'JoinOrphan.JoinPattern.28.172',N'JoinOrphan:JoinPattern.28',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,89,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,90,N'JoinOrphan.JoinPattern.29.175',N'JoinOrphan:JoinPattern.29',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,90,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,91,N'JoinOrphan.JoinPattern.3.57',N'JoinOrphan:JoinPattern.3',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,91,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,92,N'JoinOrphan.JoinPattern.30.178',N'JoinOrphan:JoinPattern.30',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,92,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,93,N'JoinOrphan.JoinPattern.31.181',N'JoinOrphan:JoinPattern.31',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,93,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,94,N'JoinOrphan.JoinPattern.32.185',N'JoinOrphan:JoinPattern.32',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,94,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,95,N'JoinOrphan.JoinPattern.33.189',N'JoinOrphan:JoinPattern.33',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,95,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,96,N'JoinOrphan.JoinPattern.34.193',N'JoinOrphan:JoinPattern.34',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,96,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,97,N'JoinOrphan.JoinPattern.35.197',N'JoinOrphan:JoinPattern.35',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,97,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,98,N'JoinOrphan.JoinPattern.36.201',N'JoinOrphan:JoinPattern.36',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,98,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,99,N'JoinOrphan.JoinPattern.37.205',N'JoinOrphan:JoinPattern.37',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,99,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,100,N'JoinOrphan.JoinPattern.38.208',N'JoinOrphan:JoinPattern.38',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,100,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,101,N'JoinOrphan.JoinPattern.39.211',N'JoinOrphan:JoinPattern.39',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,101,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,102,N'JoinOrphan.JoinPattern.4.61',N'JoinOrphan:JoinPattern.4',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,102,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,103,N'JoinOrphan.JoinPattern.40.214',N'JoinOrphan:JoinPattern.40',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,103,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,104,N'JoinOrphan.JoinPattern.41.217',N'JoinOrphan:JoinPattern.41',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,104,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,105,N'JoinOrphan.JoinPattern.42.81',N'JoinOrphan:JoinPattern.42',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,105,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,106,N'JoinOrphan.JoinPattern.43.84',N'JoinOrphan:JoinPattern.43',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,106,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,107,N'JoinOrphan.JoinPattern.44.87',N'JoinOrphan:JoinPattern.44',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,107,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,108,N'JoinOrphan.JoinPattern.45',N'JoinOrphan:JoinPattern',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,108,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,109,N'JoinOrphan.JoinPattern.45.90',N'JoinOrphan:JoinPattern.45',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,109,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,110,N'JoinOrphan.JoinPattern.46.93',N'JoinOrphan:JoinPattern.46',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,110,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,111,N'JoinOrphan.JoinPattern.47.97',N'JoinOrphan:JoinPattern.47',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,111,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,112,N'JoinOrphan.JoinPattern.48.101',N'JoinOrphan:JoinPattern.48',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,112,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,113,N'JoinOrphan.JoinPattern.49.105',N'JoinOrphan:JoinPattern.49',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,113,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,114,N'JoinOrphan.JoinPattern.5.37',N'JoinOrphan:JoinPattern.5',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,114,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,115,N'JoinOrphan.JoinPattern.50.109',N'JoinOrphan:JoinPattern.50',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,115,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,116,N'JoinOrphan.JoinPattern.51.113',N'JoinOrphan:JoinPattern.51',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,116,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,117,N'JoinOrphan.JoinPattern.52.117',N'JoinOrphan:JoinPattern.52',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,117,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,118,N'JoinOrphan.JoinPattern.53.120',N'JoinOrphan:JoinPattern.53',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,118,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,119,N'JoinOrphan.JoinPattern.54.123',N'JoinOrphan:JoinPattern.54',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,119,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,120,N'JoinOrphan.JoinPattern.55.126',N'JoinOrphan:JoinPattern.55',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,120,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,121,N'JoinOrphan.JoinPattern.56.129',N'JoinOrphan:JoinPattern.56',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,121,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,122,N'JoinOrphan.JoinPattern.57.132',N'JoinOrphan:JoinPattern.57',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,122,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,123,N'JoinOrphan.JoinPattern.58.135',N'JoinOrphan:JoinPattern.58',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,123,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,124,N'JoinOrphan.JoinPattern.59.138',N'JoinOrphan:JoinPattern.59',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,124,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,125,N'JoinOrphan.JoinPattern.6.41',N'JoinOrphan:JoinPattern.6',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,125,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,126,N'JoinOrphan.JoinPattern.60.141',N'JoinOrphan:JoinPattern.60',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,126,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,127,N'JoinOrphan.JoinPattern.61.145',N'JoinOrphan:JoinPattern.61',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,127,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,128,N'JoinOrphan.JoinPattern.62.148',N'JoinOrphan:JoinPattern.62',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,128,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,129,N'JoinOrphan.JoinPattern.63.220',N'JoinOrphan:JoinPattern.63',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,129,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,130,N'JoinOrphan.JoinPattern.64.223',N'JoinOrphan:JoinPattern.64',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,130,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,131,N'JoinOrphan.JoinPattern.65.226',N'JoinOrphan:JoinPattern.65',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,131,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,132,N'JoinOrphan.JoinPattern.66.229',N'JoinOrphan:JoinPattern.66',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,132,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,133,N'JoinOrphan.JoinPattern.67.232',N'JoinOrphan:JoinPattern.67',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,133,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,134,N'JoinOrphan.JoinPattern.7.21',N'JoinOrphan:JoinPattern.7',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,134,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,135,N'JoinOrphan.JoinPattern.8.25',N'JoinOrphan:JoinPattern.8',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,135,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,136,N'JoinOrphan.JoinPattern.9.29',N'JoinOrphan:JoinPattern.9',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,136,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,137,N'OuterJoinNullExpansion.JoinPattern.1.51',N'OuterJoinNullExpansion:JoinPattern.1',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,137,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,138,N'OuterJoinNullExpansion.JoinPattern.10.35',N'OuterJoinNullExpansion:JoinPattern.10',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,138,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,139,N'OuterJoinNullExpansion.JoinPattern.11.3',N'OuterJoinNullExpansion:JoinPattern.11',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,139,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,140,N'OuterJoinNullExpansion.JoinPattern.12.7',N'OuterJoinNullExpansion:JoinPattern.12',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,140,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,141,N'OuterJoinNullExpansion.JoinPattern.13.11',N'OuterJoinNullExpansion:JoinPattern.13',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,141,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,142,N'OuterJoinNullExpansion.JoinPattern.14.15',N'OuterJoinNullExpansion:JoinPattern.14',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,142,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,143,N'OuterJoinNullExpansion.JoinPattern.15.19',N'OuterJoinNullExpansion:JoinPattern.15',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,143,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,144,N'OuterJoinNullExpansion.JoinPattern.16.237',N'OuterJoinNullExpansion:JoinPattern.16',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,144,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,145,N'OuterJoinNullExpansion.JoinPattern.17.67',N'OuterJoinNullExpansion:JoinPattern.17',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,145,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,146,N'OuterJoinNullExpansion.JoinPattern.18.71',N'OuterJoinNullExpansion:JoinPattern.18',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,146,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,147,N'OuterJoinNullExpansion.JoinPattern.19.75',N'OuterJoinNullExpansion:JoinPattern.19',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,147,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,148,N'OuterJoinNullExpansion.JoinPattern.2.55',N'OuterJoinNullExpansion:JoinPattern.2',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,148,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,149,N'OuterJoinNullExpansion.JoinPattern.20.79',N'OuterJoinNullExpansion:JoinPattern.20',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,149,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,150,N'OuterJoinNullExpansion.JoinPattern.3.59',N'OuterJoinNullExpansion:JoinPattern.3',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,150,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,151,N'OuterJoinNullExpansion.JoinPattern.31.183',N'OuterJoinNullExpansion:JoinPattern.31',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,151,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,152,N'OuterJoinNullExpansion.JoinPattern.32.187',N'OuterJoinNullExpansion:JoinPattern.32',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,152,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,153,N'OuterJoinNullExpansion.JoinPattern.33.191',N'OuterJoinNullExpansion:JoinPattern.33',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,153,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,154,N'OuterJoinNullExpansion.JoinPattern.34.195',N'OuterJoinNullExpansion:JoinPattern.34',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,154,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,155,N'OuterJoinNullExpansion.JoinPattern.35.199',N'OuterJoinNullExpansion:JoinPattern.35',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,155,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,156,N'OuterJoinNullExpansion.JoinPattern.36.203',N'OuterJoinNullExpansion:JoinPattern.36',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,156,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,157,N'OuterJoinNullExpansion.JoinPattern.4.63',N'OuterJoinNullExpansion:JoinPattern.4',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,157,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,158,N'OuterJoinNullExpansion.JoinPattern.46.95',N'OuterJoinNullExpansion:JoinPattern.46',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,158,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,159,N'OuterJoinNullExpansion.JoinPattern.47',N'OuterJoinNullExpansion:JoinPattern',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,159,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,160,N'OuterJoinNullExpansion.JoinPattern.47.99',N'OuterJoinNullExpansion:JoinPattern.47',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,160,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,161,N'OuterJoinNullExpansion.JoinPattern.48.103',N'OuterJoinNullExpansion:JoinPattern.48',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,161,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,162,N'OuterJoinNullExpansion.JoinPattern.49.107',N'OuterJoinNullExpansion:JoinPattern.49',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,162,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,163,N'OuterJoinNullExpansion.JoinPattern.5.39',N'OuterJoinNullExpansion:JoinPattern.5',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,163,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,164,N'OuterJoinNullExpansion.JoinPattern.50.111',N'OuterJoinNullExpansion:JoinPattern.50',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,164,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,165,N'OuterJoinNullExpansion.JoinPattern.51.115',N'OuterJoinNullExpansion:JoinPattern.51',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,165,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,166,N'OuterJoinNullExpansion.JoinPattern.6.43',N'OuterJoinNullExpansion:JoinPattern.6',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,166,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,167,N'OuterJoinNullExpansion.JoinPattern.60.143',N'OuterJoinNullExpansion:JoinPattern.60',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,167,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,168,N'OuterJoinNullExpansion.JoinPattern.7.23',N'OuterJoinNullExpansion:JoinPattern.7',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,168,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,169,N'OuterJoinNullExpansion.JoinPattern.8.27',N'OuterJoinNullExpansion:JoinPattern.8',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,169,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,170,N'OuterJoinNullExpansion.JoinPattern.9.31',N'OuterJoinNullExpansion:JoinPattern.9',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,170,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,171,N'OutputDuplicateRisk.JoinPattern.1.52',N'OutputDuplicateRisk:JoinPattern.1',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,171,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,172,N'OutputDuplicateRisk.JoinPattern.10.36',N'OutputDuplicateRisk:JoinPattern.10',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,172,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,173,N'OutputDuplicateRisk.JoinPattern.11.4',N'OutputDuplicateRisk:JoinPattern.11',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,173,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,174,N'OutputDuplicateRisk.JoinPattern.12.8',N'OutputDuplicateRisk:JoinPattern.12',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,174,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,175,N'OutputDuplicateRisk.JoinPattern.13.12',N'OutputDuplicateRisk:JoinPattern.13',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,175,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,176,N'OutputDuplicateRisk.JoinPattern.14.16',N'OutputDuplicateRisk:JoinPattern.14',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,176,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,177,N'OutputDuplicateRisk.JoinPattern.15.20',N'OutputDuplicateRisk:JoinPattern.15',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,177,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,178,N'OutputDuplicateRisk.JoinPattern.16.238',N'OutputDuplicateRisk:JoinPattern.16',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,178,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,179,N'OutputDuplicateRisk.JoinPattern.17.68',N'OutputDuplicateRisk:JoinPattern.17',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,179,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,180,N'OutputDuplicateRisk.JoinPattern.18.72',N'OutputDuplicateRisk:JoinPattern.18',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,180,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,181,N'OutputDuplicateRisk.JoinPattern.19.76',N'OutputDuplicateRisk:JoinPattern.19',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,181,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,182,N'OutputDuplicateRisk.JoinPattern.2.56',N'OutputDuplicateRisk:JoinPattern.2',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,182,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,183,N'OutputDuplicateRisk.JoinPattern.20.80',N'OutputDuplicateRisk:JoinPattern.20',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,183,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,184,N'OutputDuplicateRisk.JoinPattern.21.153',N'OutputDuplicateRisk:JoinPattern.21',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,184,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,185,N'OutputDuplicateRisk.JoinPattern.22.156',N'OutputDuplicateRisk:JoinPattern.22',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,185,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,186,N'OutputDuplicateRisk.JoinPattern.23.159',N'OutputDuplicateRisk:JoinPattern.23',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,186,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,187,N'OutputDuplicateRisk.JoinPattern.24.162',N'OutputDuplicateRisk:JoinPattern.24',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,187,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,188,N'OutputDuplicateRisk.JoinPattern.25.165',N'OutputDuplicateRisk:JoinPattern.25',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,188,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,189,N'OutputDuplicateRisk.JoinPattern.26.168',N'OutputDuplicateRisk:JoinPattern.26',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,189,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,190,N'OutputDuplicateRisk.JoinPattern.27.171',N'OutputDuplicateRisk:JoinPattern.27',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,190,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,191,N'OutputDuplicateRisk.JoinPattern.28.174',N'OutputDuplicateRisk:JoinPattern.28',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,191,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,192,N'OutputDuplicateRisk.JoinPattern.29.177',N'OutputDuplicateRisk:JoinPattern.29',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,192,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,193,N'OutputDuplicateRisk.JoinPattern.3.60',N'OutputDuplicateRisk:JoinPattern.3',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,193,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,194,N'OutputDuplicateRisk.JoinPattern.30.180',N'OutputDuplicateRisk:JoinPattern.30',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,194,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,195,N'OutputDuplicateRisk.JoinPattern.31.184',N'OutputDuplicateRisk:JoinPattern.31',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,195,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,196,N'OutputDuplicateRisk.JoinPattern.32.188',N'OutputDuplicateRisk:JoinPattern.32',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,196,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,197,N'OutputDuplicateRisk.JoinPattern.33.192',N'OutputDuplicateRisk:JoinPattern.33',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,197,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,198,N'OutputDuplicateRisk.JoinPattern.34.196',N'OutputDuplicateRisk:JoinPattern.34',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,198,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,199,N'OutputDuplicateRisk.JoinPattern.35.200',N'OutputDuplicateRisk:JoinPattern.35',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,199,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,200,N'OutputDuplicateRisk.JoinPattern.36.204',N'OutputDuplicateRisk:JoinPattern.36',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,200,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,201,N'OutputDuplicateRisk.JoinPattern.37.207',N'OutputDuplicateRisk:JoinPattern.37',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,201,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,202,N'OutputDuplicateRisk.JoinPattern.38.210',N'OutputDuplicateRisk:JoinPattern.38',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,202,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,203,N'OutputDuplicateRisk.JoinPattern.39.213',N'OutputDuplicateRisk:JoinPattern.39',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,203,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,204,N'OutputDuplicateRisk.JoinPattern.4.64',N'OutputDuplicateRisk:JoinPattern.4',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,204,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,205,N'OutputDuplicateRisk.JoinPattern.40.216',N'OutputDuplicateRisk:JoinPattern.40',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,205,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,206,N'OutputDuplicateRisk.JoinPattern.41.219',N'OutputDuplicateRisk:JoinPattern.41',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,206,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,207,N'OutputDuplicateRisk.JoinPattern.42.83',N'OutputDuplicateRisk:JoinPattern.42',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,207,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,208,N'OutputDuplicateRisk.JoinPattern.43.86',N'OutputDuplicateRisk:JoinPattern.43',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,208,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,209,N'OutputDuplicateRisk.JoinPattern.44.89',N'OutputDuplicateRisk:JoinPattern.44',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,209,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,210,N'OutputDuplicateRisk.JoinPattern.45.92',N'OutputDuplicateRisk:JoinPattern.45',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,210,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,211,N'OutputDuplicateRisk.JoinPattern.46.96',N'OutputDuplicateRisk:JoinPattern.46',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,211,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,212,N'OutputDuplicateRisk.JoinPattern.47.100',N'OutputDuplicateRisk:JoinPattern.47',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,212,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,213,N'OutputDuplicateRisk.JoinPattern.48',N'OutputDuplicateRisk:JoinPattern',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,213,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,214,N'OutputDuplicateRisk.JoinPattern.48.104',N'OutputDuplicateRisk:JoinPattern.48',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,214,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,215,N'OutputDuplicateRisk.JoinPattern.49.108',N'OutputDuplicateRisk:JoinPattern.49',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,215,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,216,N'OutputDuplicateRisk.JoinPattern.5.40',N'OutputDuplicateRisk:JoinPattern.5',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,216,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,217,N'OutputDuplicateRisk.JoinPattern.50.112',N'OutputDuplicateRisk:JoinPattern.50',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,217,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,218,N'OutputDuplicateRisk.JoinPattern.51.116',N'OutputDuplicateRisk:JoinPattern.51',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,218,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,219,N'OutputDuplicateRisk.JoinPattern.52.119',N'OutputDuplicateRisk:JoinPattern.52',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,219,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,220,N'OutputDuplicateRisk.JoinPattern.53.122',N'OutputDuplicateRisk:JoinPattern.53',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,220,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,221,N'OutputDuplicateRisk.JoinPattern.54.125',N'OutputDuplicateRisk:JoinPattern.54',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,221,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,222,N'OutputDuplicateRisk.JoinPattern.55.128',N'OutputDuplicateRisk:JoinPattern.55',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,222,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,223,N'OutputDuplicateRisk.JoinPattern.56.131',N'OutputDuplicateRisk:JoinPattern.56',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,223,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,224,N'OutputDuplicateRisk.JoinPattern.57.134',N'OutputDuplicateRisk:JoinPattern.57',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,224,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,225,N'OutputDuplicateRisk.JoinPattern.58.137',N'OutputDuplicateRisk:JoinPattern.58',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,225,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,226,N'OutputDuplicateRisk.JoinPattern.59.140',N'OutputDuplicateRisk:JoinPattern.59',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,226,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,227,N'OutputDuplicateRisk.JoinPattern.6.44',N'OutputDuplicateRisk:JoinPattern.6',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,227,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,228,N'OutputDuplicateRisk.JoinPattern.60.144',N'OutputDuplicateRisk:JoinPattern.60',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,228,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,229,N'OutputDuplicateRisk.JoinPattern.61.147',N'OutputDuplicateRisk:JoinPattern.61',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,229,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,230,N'OutputDuplicateRisk.JoinPattern.62.150',N'OutputDuplicateRisk:JoinPattern.62',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,230,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,231,N'OutputDuplicateRisk.JoinPattern.63.222',N'OutputDuplicateRisk:JoinPattern.63',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,231,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,232,N'OutputDuplicateRisk.JoinPattern.64.225',N'OutputDuplicateRisk:JoinPattern.64',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,232,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,233,N'OutputDuplicateRisk.JoinPattern.65.228',N'OutputDuplicateRisk:JoinPattern.65',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,233,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,234,N'OutputDuplicateRisk.JoinPattern.66.231',N'OutputDuplicateRisk:JoinPattern.66',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,234,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,235,N'OutputDuplicateRisk.JoinPattern.67.234',N'OutputDuplicateRisk:JoinPattern.67',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,235,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,236,N'OutputDuplicateRisk.JoinPattern.7.24',N'OutputDuplicateRisk:JoinPattern.7',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,236,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,237,N'OutputDuplicateRisk.JoinPattern.8.28',N'OutputDuplicateRisk:JoinPattern.8',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,237,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,238,N'OutputDuplicateRisk.JoinPattern.9.32',N'OutputDuplicateRisk:JoinPattern.9',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,238,2);
+END;
+UPDATE [MetaDQ].dbo.CheckSource SET AssessmentId=@assessment WHERE SourceDatabaseName=@source;
 COMMIT;
 GO
