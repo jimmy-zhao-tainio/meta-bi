@@ -462,7 +462,7 @@ internal sealed partial class TransformBindingSession
             $"{transformScript.Id}:mutation-target-table-source",
             targetExposedName,
             targetRowset.SqlIdentifier ?? string.Empty,
-            targetRowset);
+            targetRowset) { HasExplicitAlias = !string.IsNullOrWhiteSpace(targetAlias) };
         var localSources = new[] { targetSource }
             .Concat(visibleSources)
             .ToArray();

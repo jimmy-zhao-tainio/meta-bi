@@ -142,6 +142,105 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     }
 
     [Fact]
+    public async Task SchemaQualifiedSelfJoinKeepsBothOccurrencesThroughValidationAndMeasurement()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            const string sql = """
+                SELECT dbo.SourceRows.RowId
+                FROM dbo.SourceRows
+                JOIN dbo.SourceRows AS parent ON parent.RowId = dbo.SourceRows.Population;
+                """;
+            Assert.Equal(new[] { 1, 2 }, await ReadIntsAsync(connection, sql));
+
+            var model = await DiscoverAsync(root, sql);
+            var saved = TransformBindingModels.LoadWorkspace(Path.Combine(root, "binding"));
+            var references = saved.ColumnReferenceList.Select(r => (r.TableSource.ExposedName, r.Column.Name))
+                .OrderBy(r => r.ExposedName, StringComparer.Ordinal).ThenBy(r => r.Name, StringComparer.Ordinal);
+            Assert.Equal(new[] { ("SourceRows", "Population"), ("SourceRows", "RowId"), ("parent", "RowId") }, references);
+            Assert.All(saved.ColumnReferenceList, reference => Assert.Same(reference.TableSource.Rowset, reference.Column.Rowset));
+
+            var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
+            Assert.Equal(1, new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []).PromotedThisRunCount);
+            var check = await RegisterSingleCheckAsync(Materialize(model, root), connection);
+            Assert.Equal(new[] { ("RowId=11", 1L), ("RowId=12", 1L), ("RowId=13", 1L) }, await ReadDetailsAsync(connection, check));
+        });
+    }
+
+    [Fact]
+    public async Task CaseVariedSelfJoinsKeepTheirThreeBoundOccurrences()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            const string sql = """
+                WITH tree AS (
+                    SELECT DISTINCT a.RowId
+                    FROM dbo.SourceRows a
+                    LEFT JOIN dbo.SourceRows b ON a.Population = b.RowID
+                    LEFT JOIN dbo.SourceRows c ON a.Code = c.RowID
+                    LEFT JOIN dbo.SourceRows d ON a.RowId = d.RowID
+                )
+                SELECT t.RowId FROM tree t;
+                """;
+            Assert.Equal(new[] { 1, 2, 11, 12, 13 }, await ReadIntsAsync(connection, sql));
+            var model = await DiscoverAsync(root, sql);
+            Assert.Equal(3, model.JoinPatternOccurrenceList.Count);
+            Assert.All(model.JoinPatternOccurrenceList, row => Assert.Null(row.JoinPattern.UnsupportedReason));
+            Assert.Equal(3, model.JoinOrphanList.Count);
+            Assert.Equal(3, model.JoinMultiplicityExplosionList.Count);
+            Assert.Equal(3, model.OuterJoinNullExpansionList.Count);
+            var promoted = new MetaDataQualityPromotionService().Promote(model, [], false,
+                [CandidateKinds.JoinOrphan, CandidateKinds.JoinMultiplicityExplosion, CandidateKinds.OuterJoinNullExpansion]);
+            Assert.Equal(9, promoted.PromotedThisRunCount);
+            var artifact = Materialize(model, root);
+            Assert.Equal(9, artifact.CandidateViewCount);
+            var store = await InstallCatalogAsync(artifact, connection);
+            await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
+            var completed = await ReadIntsAsync(connection, $"""
+                SELECT COUNT(*) FROM [{store}].dbo.RunCheck
+                WHERE CompletedAtUtc IS NOT NULL AND ErrorMessage IS NULL;
+                """);
+            Assert.Equal(new[] { 9 }, completed);
+        }, caseSensitive: false);
+    }
+
+    [Theory]
+    [InlineData(false, false, "cODE")]
+    [InlineData(false, true, "cODE")]
+    [InlineData(true, false, "cODE")]
+    [InlineData(true, true, "cODE")]
+    [InlineData(true, false, "Code")]
+    [InlineData(true, true, "Code")]
+    public async Task BoundJoinChecksRetainTheAuthoredColumnSpelling(bool caseSensitive, bool filteredCte, string spelling)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            var population = filteredCte ? "WITH eligible AS (SELECT Code FROM dbo.AllowedCodes WHERE Code = 1)" : "";
+            var source = filteredCte ? "eligible" : "dbo.AllowedCodes";
+            var sql = $"{population} SELECT i.RowId FROM {source} a JOIN dbo.IncomingCodes i ON a.{spelling} = i.Code;";
+            var model = await DiscoverAsync(root, sql);
+            Assert.Null(Assert.Single(model.JoinPatternOccurrenceList).JoinPattern.UnsupportedReason);
+            Assert.Equal(filteredCte ? 0 : 1, model.PhysicalJoinComparisonList.Count);
+            var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
+            Assert.Equal(1, new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []).PromotedThisRunCount);
+            var check = await RegisterSingleCheckAsync(Materialize(model, root), connection);
+
+            if (caseSensitive && spelling != "Code")
+            {
+                var originalError = await Assert.ThrowsAsync<SqlException>(() => ReadIntsAsync(connection, sql));
+                Assert.Equal(207, originalError.Number);
+                var checkError = await Assert.ThrowsAsync<SqlException>(() => ReadDetailsAsync(connection, check));
+                Assert.Equal(originalError.Number, checkError.Number);
+                return;
+            }
+
+            Assert.Equal(filteredCte ? new[] { 11 } : new[] { 11, 12 }, await ReadIntsAsync(connection, sql));
+            Assert.Equal(filteredCte ? new[] { ("i.Code=2", 1L), ("i.Code=9", 1L) } : new[] { ("Code=9", 1L) },
+                await ReadDetailsAsync(connection, check));
+        }, caseSensitive);
+    }
+
+    [Fact]
     public async Task AggregateOutputWithThePhysicalColumnNameHasItsOwnPopulation()
     {
         await WithSqlServerAsync(async (connection, root) =>
@@ -554,6 +653,16 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Contains($"[{expectedPhysicalSchema}].[IncomingCodes]", sql, StringComparison.Ordinal);
             Assert.DoesNotContain("[Fixture].", sql, StringComparison.Ordinal);
         }
+        var store = await InstallCatalogAsync(artifact, connection);
+        await using var catalog = new SqlCommand($"SELECT WithClause + CHAR(10) + SummaryBody, DetailSql FROM [{store}].dbo.CheckCatalog;", connection);
+        await using var reader = await catalog.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(sql, reader.GetString(1));
+        return new CheckQueries(sql, reader.GetString(0));
+    }
+
+    private static async Task<string> InstallCatalogAsync(DataQualityToSqlResult artifact, SqlConnection connection)
+    {
         var store = connection.Database + "_Review";
         foreach (var file in new[] { "MetaDQ.Operational.sql", "MetaDQ.Catalog.sql" })
         {
@@ -563,21 +672,23 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             foreach (var batch in Regex.Split(install, @"(?m)^GO\s*$").Where(b => !string.IsNullOrWhiteSpace(b)))
                 await ExecuteAsync(connection, batch);
         }
-        await using var catalog = new SqlCommand($"SELECT WithClause + CHAR(10) + SummaryBody, DetailSql FROM [{store}].dbo.CheckCatalog;", connection);
-        await using var reader = await catalog.ExecuteReaderAsync();
-        Assert.True(await reader.ReadAsync());
-        Assert.Equal(sql, reader.GetString(1));
-        return new CheckQueries(sql, reader.GetString(0));
+        return store;
     }
 
-    private static async Task WithSqlServerAsync(Func<SqlConnection, string, Task> test)
+    private static async Task WithSqlServerAsync(Func<SqlConnection, string, Task> test, bool? caseSensitive = null)
     {
         var suffix = Guid.NewGuid().ToString("N");
         var root = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", suffix);
         var database = "DqRowsets_" + suffix;
         await using var master = new SqlConnection($"{Server};Database=master");
         await master.OpenAsync();
-        await ExecuteAsync(master, $"CREATE DATABASE [{database}];");
+        var collation = caseSensitive switch
+        {
+            true => " COLLATE Latin1_General_100_CS_AS",
+            false => " COLLATE Latin1_General_100_CI_AS",
+            null => "",
+        };
+        await ExecuteAsync(master, $"CREATE DATABASE [{database}]{collation};");
         try
         {
             await using var source = new SqlConnection($"{Server};Database={database}");

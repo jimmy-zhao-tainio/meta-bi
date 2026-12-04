@@ -46,11 +46,14 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 string ProjectColumn(ColumnReferenceExpression expression)
                 {
                     var column = binding.FindColumnReference(scan.ScriptId, expression.Id);
-                    if (column is null || column.Column.Rowset != column.TableSource.Rowset || expression.ColumnType != "Regular"
-                        || !columnReferenceMultiPartByColumnReferenceId.TryGetValue(expression.Id, out var link)
-                        || !TryGetMultiPartIdentifierValues(link.MultiPartIdentifier.Id, out var parts) || parts.Length == 0
-                        || !string.Equals(parts[^1], column.Column.Name, StringComparison.Ordinal))
+                    if (column is null || column.Column.Rowset != column.TableSource.Rowset)
                         throw new UnsupportedRowset("A predicate column has no unique bound source.");
+                    if (expression.ColumnType != "Regular"
+                        || !columnReferenceMultiPartByColumnReferenceId.TryGetValue(expression.Id, out var link)
+                        || !TryGetMultiPartIdentifierValues(link.MultiPartIdentifier.Id, out var parts) || parts.Length == 0)
+                        throw new UnsupportedRowset("A predicate column lacks a regular identifier.");
+                    if (!string.Equals(parts[^1], column.Column.Name, StringComparison.OrdinalIgnoreCase))
+                        throw new UnsupportedRowset("The authored column name disagrees with its validated binding.");
                     var id = column.TableSource.MetaTransformScriptTableReferenceId;
                     var onLeft = left.TableReferences.Contains(id);
                     if (onLeft == right.TableReferences.Contains(id))
@@ -64,7 +67,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         throw new UnsupportedRowset("The authored qualifier disagrees with the bound input.");
                     var qualifier = physical is { Alias: null }
                         ? string.Join(".", physical.IdentifierParts.Select(Quote)) : Quote(alias);
-                    var key = new ProjectedColumn(alias, column.Column.Name, qualifier);
+                    // Replay the authored spelling so the source catalog decides case sensitivity.
+                    var key = new ProjectedColumn(alias, parts[^1], qualifier);
                     if (!columns.TryGetValue(key, out var projected))
                         columns.Add(key, projected = $"k{columns.Count + 1}");
                     return (onLeft ? "[dq_left]." : "[dq_right].") + Quote(projected);

@@ -46,7 +46,10 @@ public sealed record RuntimeTableSource(
     string SyntaxTableReferenceId,
     string ExposedName,
     string SqlIdentifier,
-    RuntimeRowset Rowset);
+    RuntimeRowset Rowset)
+{
+    internal bool HasExplicitAlias { get; init; }
+}
 
 internal sealed record RuntimeStoredProcedureOperationBinding(
     string MetaTransformScriptStoredProcedureContractOperationId,

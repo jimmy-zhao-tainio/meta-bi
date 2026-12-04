@@ -108,6 +108,8 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
     [InlineData("SELECT s.Amount AS Value FROM dbo.SourceRows s UNION ALL SELECT 0 FROM dbo.SourceRows t;", "decimal", null, 7, 2)]
     [InlineData("SELECT s.TextValue AS Value FROM dbo.SourceRows s UNION ALL SELECT CAST(N'x' AS nvarchar(20)) FROM dbo.SourceRows t;", "nvarchar", 50, null, null)]
     [InlineData("SELECT NULL AS Value FROM dbo.SourceRows s UNION ALL SELECT t.TextValue FROM dbo.SourceRows t;", "nvarchar", 50, null, null)]
+    [InlineData("SELECT s.TextValue AS Value FROM dbo.SourceRows s UNION ALL SELECT CAST(t.TextValue AS date) FROM dbo.SourceRows t;", "date", null, null, null)]
+    [InlineData("SELECT CAST(s.OccurredAt AS datetime2(3)) AS Value FROM dbo.SourceRows s UNION SELECT t.RecordedText FROM dbo.SourceRows t;", "datetime2", null, 3, null)]
     public void CteAndSetOperations_PreserveResultEvidence(string sql, string type, int? length, int? precision, int? scale)
     {
         using var fixture = new Fixture("", type, length, precision, scale, sql);
@@ -118,6 +120,37 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
         Assert.Equal(precision, actual.Precision);
         Assert.Equal(scale, actual.Scale);
         Assert.Single(fixture.Validate().Model.ValidationTargetColumnTypeExactList);
+    }
+
+    [Theory]
+    [InlineData("datetime", null)]
+    [InlineData("nvarchar", "TargetColumnTypeConformanceMismatch")]
+    public void UnionOfTimestampTextAndNull_BindsFromSourcesBeforeCheckingTarget(string targetType, string? expectedError)
+    {
+        const string sql = """
+            WITH events AS (SELECT s.OccurredAt AS Value FROM dbo.SourceRows s)
+            SELECT e.Value FROM events e
+            UNION SELECT t.RecordedText FROM dbo.SourceRows t
+            UNION SELECT NULL;
+            """;
+        using var fixture = new Fixture("", targetType, length: targetType == "nvarchar" ? 23 : null, sql: sql);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var type = Assert.Single(bound.TopLevelRowset!.Columns).DataType;
+        Assert.NotNull(type);
+        Assert.Equal(fixture.TypeId("datetime"), type.MetaDataTypeId);
+        Assert.True(type.IsNullable);
+        Assert.Null(type.Length);
+        if (expectedError is not null)
+        {
+            Assert.Equal(expectedError, Assert.Throws<TransformBindingValidationException>(() => fixture.Validate()).Code);
+            return;
+        }
+        fixture.Validate();
+        var saved = TransformBindingModels.LoadWorkspace(fixture.Output);
+        var exact = Assert.Single(saved.ValidationTargetColumnTypeExactList);
+        Assert.Equal(fixture.TypeId("datetime"), exact.SourceMetaDataTypeId);
+        Assert.Equal(exact.SourceMetaDataTypeId, exact.TargetMetaDataTypeId);
     }
 
     [Theory]
@@ -225,6 +258,8 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
             AddField(source, "Amount", "decimal", null, 7, 2);
             AddField(source, "Number", "int");
             AddField(source, "TextValue", "nvarchar", 50);
+            AddField(source, "OccurredAt", "datetime");
+            AddField(source, "RecordedText", "nvarchar", 23);
             var target = Schema("TargetRows");
             AddField(target, "Value", type, length, precision, scale);
             foreach (var f in source.FieldList) f.IsNullable = sourceNullable ? "true" : "false";

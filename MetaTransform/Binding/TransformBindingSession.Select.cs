@@ -402,196 +402,12 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        if (parts.Count == 2)
+        if (parts.Count > 5)
         {
-            var matchedLocalSources = localVisibleTableSources
-                .Where(item => string.Equals(item.ExposedName, parts[0], StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-
-            RuntimeTableSource[] matchedSources;
-            if (matchedLocalSources.Length > 1)
-            {
-                issues.Add(new TransformBindingIssue(
-                    "ColumnQualifierAmbiguous",
-                    $"Column qualifier '{parts[0]}' matches more than one visible table source.",
-                    syntaxEntityId));
-                return null;
-            }
-
-            if (matchedLocalSources.Length == 1)
-            {
-                matchedSources = matchedLocalSources;
-            }
-            else
-            {
-                var matchedInheritedSources = inheritedVisibleTableSources
-                    .Where(item => string.Equals(item.ExposedName, parts[0], StringComparison.OrdinalIgnoreCase))
-                    .ToArray();
-
-                if (matchedInheritedSources.Length == 0)
-                {
-                    issues.Add(new TransformBindingIssue(
-                        "ColumnQualifierNotFound",
-                        $"Column qualifier '{parts[0]}' from column reference '{FormatIdentifierParts(parts)}' is not visible in the current query scope. Visible table sources: {FormatVisibleTableSources(scope.VisibleTableSources)}.",
-                        syntaxEntityId));
-                    return null;
-                }
-
-                if (matchedInheritedSources.Length > 1)
-                {
-                    issues.Add(new TransformBindingIssue(
-                        "ColumnQualifierAmbiguous",
-                        $"Column qualifier '{parts[0]}' matches more than one visible table source.",
-                        syntaxEntityId));
-                    return null;
-                }
-
-                matchedSources = matchedInheritedSources;
-            }
-
-            var matchedColumns = matchedSources[0].Rowset.Columns
-                .Where(item => string.Equals(item.Name, parts[1], StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-
-            if (matchedColumns.Length == 0)
-            {
-                if (CanInferSourceColumn(matchedSources[0]))
-                {
-                    if (sourceSchemaResolver is not null &&
-                        matchedSources[0].Rowset.Columns.Count > 0)
-                    {
-                        issues.Add(new TransformBindingIssue(
-                            "QualifiedColumnReferenceNotFound",
-                            $"Column '{parts[1]}' from column reference '{FormatIdentifierParts(parts)}' is not exposed by table source '{FormatTableSource(matchedSources[0])}'.",
-                            syntaxEntityId));
-                        return null;
-                    }
-
-                    var inferredColumn = EnsureInferredSourceColumn(matchedSources[0], parts[1]);
-                    return ValidateGroupedColumnReference(
-                        syntaxEntityId,
-                        parts,
-                        inferredColumn,
-                        matchedSources[0],
-                        groupingContext,
-                        withinAggregate);
-                }
-
-                issues.Add(new TransformBindingIssue(
-                    "QualifiedColumnReferenceNotFound",
-                    $"Column '{parts[1]}' from column reference '{FormatIdentifierParts(parts)}' is not exposed by table source '{FormatTableSource(matchedSources[0])}'.",
-                    syntaxEntityId));
-                return null;
-            }
-
-            if (matchedColumns.Length > 1)
-            {
-                issues.Add(new TransformBindingIssue(
-                    "QualifiedColumnReferenceAmbiguous",
-                    $"Column '{parts[1]}' resolves ambiguously within table source '{parts[0]}'.",
-                    syntaxEntityId));
-                return null;
-            }
-
-            return ValidateGroupedColumnReference(
-                syntaxEntityId,
-                parts,
-                matchedColumns[0],
-                matchedSources[0],
-                groupingContext,
-                withinAggregate);
-        }
-
-        var qualifiedMultipartReference = TryBindQualifiedMultipartColumnReference(
-            parts,
-            syntaxEntityId,
-            localVisibleTableSources,
-            inheritedVisibleTableSources,
-            groupingContext,
-            withinAggregate);
-        if (qualifiedMultipartReference is not null)
-        {
-            return qualifiedMultipartReference;
-        }
-
-        issues.Add(new TransformBindingIssue(
-            "UnsupportedColumnReferenceShape",
-            $"Column reference '{FormatIdentifierParts(parts)}' uses {parts.Count} identifier parts; binding supports one-part, two-part, or source-qualified multipart references.",
-            syntaxEntityId));
-        return null;
-    }
-
-    private RuntimeColumnReference? TryBindQualifiedMultipartColumnReference(
-        IReadOnlyList<string> parts,
-        string syntaxEntityId,
-        IReadOnlyList<RuntimeTableSource> localVisibleTableSources,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
-        RuntimeGroupingContext? groupingContext,
-        bool withinAggregate)
-    {
-        if (parts.Count <= 2)
-        {
-            return null;
-        }
-
-        var exposedNameMatchedSources = localVisibleTableSources
-            .Where(item => string.Equals(item.ExposedName, parts[0], StringComparison.OrdinalIgnoreCase))
-            .Concat(inheritedVisibleTableSources.Where(item => string.Equals(item.ExposedName, parts[0], StringComparison.OrdinalIgnoreCase)))
-            .Distinct()
-            .ToArray();
-
-        if (exposedNameMatchedSources.Length == 1)
-        {
-            var candidateColumnNames = new[]
-            {
-                string.Join(".", parts.Skip(1)),
-                string.Concat(parts.Skip(1))
-            };
-
-            foreach (var candidateColumnName in candidateColumnNames)
-            {
-                var matchedColumns = exposedNameMatchedSources[0].Rowset.Columns
-                    .Where(item => string.Equals(item.Name, candidateColumnName, StringComparison.OrdinalIgnoreCase))
-                    .ToArray();
-
-                if (matchedColumns.Length == 1)
-                {
-                    return ValidateGroupedColumnReference(
-                        syntaxEntityId,
-                        parts,
-                        matchedColumns[0],
-                        exposedNameMatchedSources[0],
-                        groupingContext,
-                        withinAggregate);
-                }
-            }
-        }
-
-        var sourceQualifiedReference = TryBindSourceQualifiedMultipartColumnReference(
-            parts,
-            syntaxEntityId,
-            localVisibleTableSources,
-            inheritedVisibleTableSources,
-            groupingContext,
-            withinAggregate);
-        if (sourceQualifiedReference is not null)
-        {
-            return sourceQualifiedReference;
-        }
-
-        return null;
-    }
-
-    private RuntimeColumnReference? TryBindSourceQualifiedMultipartColumnReference(
-        IReadOnlyList<string> parts,
-        string syntaxEntityId,
-        IReadOnlyList<RuntimeTableSource> localVisibleTableSources,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
-        RuntimeGroupingContext? groupingContext,
-        bool withinAggregate)
-    {
-        if (parts.Count <= 2)
-        {
+            issues.Add(new TransformBindingIssue(
+                "UnsupportedColumnReferenceShape",
+                $"Column reference '{FormatIdentifierParts(parts)}' exceeds a server-qualified column name.",
+                syntaxEntityId));
             return null;
         }
 
@@ -615,6 +431,10 @@ internal sealed partial class TransformBindingSession
 
         if (matchedSources.Length == 0)
         {
+            issues.Add(new TransformBindingIssue(
+                "ColumnQualifierNotFound",
+                $"Column qualifier '{FormatIdentifierParts(sourceQualifierParts)}' from column reference '{FormatIdentifierParts(parts)}' is not visible in the current query scope. Visible table sources: {FormatVisibleTableSources(scope.VisibleTableSources)}.",
+                syntaxEntityId));
             return null;
         }
 
@@ -685,6 +505,16 @@ internal sealed partial class TransformBindingSession
         RuntimeTableSource tableSource,
         IReadOnlyList<string> qualifierParts)
     {
+        if (qualifierParts.Count == 1)
+        {
+            return string.Equals(tableSource.ExposedName, qualifierParts[0], StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (tableSource.HasExplicitAlias || string.IsNullOrEmpty(tableSource.SqlIdentifier))
+        {
+            return false;
+        }
+
         if (IdentifierPartsMatch(GetIdentifierParts(tableSource.SqlIdentifier), qualifierParts))
         {
             return true;

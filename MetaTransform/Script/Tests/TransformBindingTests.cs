@@ -2212,19 +2212,21 @@ FROM dbo.B AS b;
         Assert.Contains(bound.Rowsets, item => item.DerivationKind == "Join");
     }
 
-    [Fact]
-    public void BindCrossApplyQueryDerivedTable_CanResolveOuterScopeColumns()
+    [Theory]
+    [InlineData("SourceId")]
+    [InlineData("Source.Id")]
+    public void BindCrossApplyQueryDerivedTable_CanResolveOuterScopeColumns(string column)
     {
-        var sql = """
+        var sql = $"""
 CREATE VIEW dbo.v_apply_dt AS
 SELECT
     s.Id,
-    applySource.Source.Id
+    applySource.[{column}]
 FROM dbo.SourceTable AS s
 CROSS APPLY
 (
     SELECT
-        s.Id AS SourceId
+        s.Id AS [{column}]
 ) AS applySource;
 """;
 
@@ -2258,7 +2260,7 @@ CROSS APPLY
             .OrderBy(item => int.Parse(item.Ordinal))
             .Select(item => item.Name)
             .ToArray();
-        Assert.Equal(["Id", "SourceId"], finalColumns);
+        Assert.Equal(["Id", column], finalColumns);
     }
 
     [Fact]

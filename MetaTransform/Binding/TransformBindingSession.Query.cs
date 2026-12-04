@@ -681,11 +681,12 @@ internal sealed partial class TransformBindingSession
                 $"{binaryQueryExpression.Id}:column:{ordinal + 1}",
                 pair.First.Name,
                 ordinal,
-                ReconcileDataType(pair.First.DataType, pair.Second.DataType)))
+                ReconcileSetColumnType(binaryQueryExpression, pair.First.DataType, pair.Second.DataType)))
             .ToArray();
     }
 
-    private RuntimeColumnDataType? ReconcileDataType(
+    private RuntimeColumnDataType? ReconcileSetColumnType(
+        BinaryQueryExpression operation,
         RuntimeColumnDataType? first,
         RuntimeColumnDataType? second)
     {
@@ -694,7 +695,20 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        return CommonDataType(first, second);
+        var common = CommonDataType(first, second);
+        if (common is not null || operation.BinaryQueryExpressionType != "Union")
+        {
+            return common;
+        }
+
+        // UNION converts character inputs to the temporal operand's type, retaining its scale.
+        var left = SqlName(first);
+        var right = SqlName(second);
+        if (IsTemporal(left) && IsText(right))
+            return first with { IsNullable = NullableUnion(first, second), DisplayName = "temporal union result" };
+        if (IsText(left) && IsTemporal(right))
+            return second with { IsNullable = NullableUnion(first, second), DisplayName = "temporal union result" };
+        return null;
     }
 
     private IReadOnlyList<string>? TryDeriveOutputColumnNamesFromQueryExpression(string queryExpressionId)

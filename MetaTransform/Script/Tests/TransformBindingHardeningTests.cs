@@ -19,6 +19,58 @@ FROM [SourceDb].[ExternalSchema].[SourceTable]
         Assert.False(bound.HasErrors);
     }
 
+    [Theory]
+    [InlineData("Org.dbo.Staff")]
+    [InlineData("dbo.Staff")]
+    public void MultipartSelfJoinBindsEachColumnToItsOwnOccurrence(string source)
+    {
+        var bound = BindSql($"""
+            CREATE VIEW dbo.v_reporting AS
+            SELECT {source}.Id AS StaffId, manager.Id AS ManagerId
+            FROM {source}
+            LEFT JOIN {source} AS manager ON manager.Id = {source}.ManagerId
+            """, CreateSchema("Org", ("dbo", "Staff", ["Id", "ManagerId"])));
+
+        Assert.Empty(bound.Issues);
+        Assert.Equal(4, bound.ColumnReferences.Count);
+        var staff = Assert.Single(bound.TableSources, source => source.ExposedName == "Staff");
+        var manager = Assert.Single(bound.TableSources, source => source.ExposedName == "manager");
+        Assert.NotEqual(staff.SyntaxTableReferenceId, manager.SyntaxTableReferenceId);
+        Assert.All(bound.ColumnReferences, reference => Assert.Equal(
+            reference.IdentifierParts[0] == "manager" ? manager.SyntaxTableReferenceId : staff.SyntaxTableReferenceId,
+            reference.ResolvedTableSource.SyntaxTableReferenceId));
+    }
+
+    [Theory]
+    [InlineData("Org.dbo.Staff.Id", "manager", "ColumnQualifierNotFound")]
+    [InlineData("Org.dbo.Staff.Id", "Staff", "ColumnQualifierNotFound")]
+    [InlineData("dbo.Staff.Id", "dbo", "ColumnQualifierNotFound")]
+    [InlineData("Org.dbo.Staff.UnknownField", null, "QualifiedColumnReferenceNotFound")]
+    public void MultipartSelfJoinReportsOneReasonForAnUnboundColumn(string column, string? alias, string expected)
+    {
+        var from = alias is null ? "Org.dbo.Staff" : $"Org.dbo.Staff AS [{alias}]";
+        var bound = BindSql($"CREATE VIEW dbo.v_missing AS SELECT {column} AS Result FROM {from}",
+            CreateSchema("Org", ("dbo", "Staff", ["Id", "StaffId"])));
+
+        Assert.Equal(expected, Assert.Single(bound.Issues).Code);
+        Assert.Empty(bound.ColumnReferences);
+    }
+
+    [Fact]
+    public void MultipartSelfJoinInsideExistsCanReferToTheOuterUnaliasedTable()
+    {
+        var bound = BindSql("""
+            CREATE VIEW dbo.v_reporting AS
+            SELECT Org.dbo.Staff.Id FROM Org.dbo.Staff
+            WHERE EXISTS (SELECT 1 FROM Org.dbo.Staff AS manager WHERE manager.Id = Org.dbo.Staff.ManagerId)
+            """, CreateSchema("Org", ("dbo", "Staff", ["Id", "ManagerId"])));
+
+        Assert.Empty(bound.Issues);
+        var outer = Assert.Single(bound.TableSources, source => source.ExposedName == "Staff");
+        var correlated = Assert.Single(bound.ColumnReferences, reference => reference.ResolvedColumn.Name == "ManagerId");
+        Assert.Equal(outer.SyntaxTableReferenceId, correlated.ResolvedTableSource.SyntaxTableReferenceId);
+    }
+
     [Fact]
     public void BindTransform_AllowsQualifiedGroupedColumnInsideScalarWrapper()
     {

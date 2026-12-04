@@ -17,6 +17,8 @@ internal sealed partial class TransformBindingSession
     private static bool IsNumeric(string name) => name is "tinyint" or "smallint" or "int" or "bigint" or
         "decimal" or "numeric" or "money" or "smallmoney" or "real" or "float";
     private static bool IsText(string name) => name is "char" or "varchar" or "nchar" or "nvarchar";
+    private static bool IsTemporal(string name) => name is "date" or "time" or "smalldatetime" or
+        "datetime" or "datetime2" or "datetimeoffset";
 
     private static string CommonTextName(string first, string second)
     {

@@ -195,8 +195,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 var boundColumn = scan.BindingEvidence.FindColumnReference(scan.ScriptId, columnReference.Id);
                 if (boundColumn is null || boundColumn.Column.Rowset != boundColumn.TableSource.Rowset
-                    || !IsSupportedIdentifier(boundColumn.Column.Name)
-                    || !string.Equals(boundColumn.Column.Name, parts[^1], StringComparison.Ordinal))
+                    || !IsSupportedIdentifier(parts[^1])
+                    || !string.Equals(boundColumn.Column.Name, parts[^1], StringComparison.OrdinalIgnoreCase))
                 {
                     return null;
                 }
@@ -206,7 +206,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return boundInput is null
                     || (parts.Length > 1 && !MatchesQualifier(boundInput, parts[..^1], StringComparer.OrdinalIgnoreCase))
                     ? null
-                    : new PhysicalOperand(boundInput, boundColumn.Column.Name);
+                    : new PhysicalOperand(boundInput, parts[^1]);
             }
 
             if (parts.Length < 2 || !IsSupportedIdentifier(parts[^1]))

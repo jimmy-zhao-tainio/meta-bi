@@ -50,7 +50,7 @@ internal sealed partial class TransformBindingSession
         }
 
         var sqlIdentifier = TransformScriptSqlIdentifier.FormatParts(identifierParts);
-        var exposedName = navigator.TryGetTableAlias(tableReference) ?? identifierParts.Last();
+        var alias = navigator.TryGetTableAlias(tableReference);
         var columns = new List<RuntimeColumn>();
         if (sourceSchemaResolver is not null)
         {
@@ -86,9 +86,9 @@ internal sealed partial class TransformBindingSession
 
         var tableSource = new RuntimeTableSource(
             tableReference.Id,
-            exposedName,
+            alias ?? identifierParts[^1],
             sqlIdentifier,
-            rowset);
+            rowset) { HasExplicitAlias = alias is not null };
 
         TrackTableSource(tableSource);
         return new RuntimeTableReferenceBinding(rowset, [tableSource]);

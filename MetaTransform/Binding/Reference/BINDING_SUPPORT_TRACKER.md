@@ -40,7 +40,11 @@ independent of authored source-to-destination conversion policy.
   including MAX. A cast preserves an aggregate/subquery's possible NULL result.
 - Derived tables, CTEs, scalar subqueries and supported set-operation inputs
   propagate result contracts. Set operations reconcile supported numeric or
-  character types and facets. Outer joins and OUTER APPLY introduce nullability
+  character types and facets. UNION and UNION ALL between a date/time column
+  and a CHAR, VARCHAR, NCHAR or NVARCHAR column take the date/time type and
+  retain its scale. A bare NULL branch makes the output nullable. SQL Server
+  can still reject individual text values during execution.
+  Outer joins and OUTER APPLY introduce nullability
   on their null-extended side.
 
 This is bounded type analysis, not SQL Server compilation or value execution.
@@ -58,6 +62,10 @@ IDs must match; the different-type destination policy is unchanged.
 
 - Named table reference
 - Table alias
+  In a self-join, a qualified table name identifies the unaliased occurrence.
+  An explicitly aliased occurrence exposes its alias, even when the alias has the
+  same spelling as the table. The bound reference retains the individual source
+  occurrence for both sides of the join.
 - Derived table
 - Inline VALUES
 - Common table expression
