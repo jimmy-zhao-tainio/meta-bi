@@ -28,6 +28,8 @@ Review the generated SQL before running `deploy`. Use `run` to measure the deplo
 EXEC MetaDQ.dbo.Dashboard;
 ```
 
+For a read-only Grafana overview with links to individual findings and saved measurement SQL, import the [MetaDQ dashboards](../../MetaDataQuality/Grafana/README.md).
+
 The first grid summarizes each source. **Assessed** counts transformations for which Binding recorded an assessment. **Contract violations** and **Assessment limitations** count observations. Their adjoining columns count distinct affected transformations. A transformation can have both. **Checks** counts distinct generated definitions, including pattern reviews. **Check placements** counts their modeled links to transformations. A check placed on several transformations contributes once to **Checks needing review** if any placement still needs review.
 
 The following grids show transformation outcomes, conformance categories, candidate generation, measurement outcomes and the check list. **Next step** opens saved evidence or measures an unchecked transformation. For individual observations, skipped candidates and their reasons, run:

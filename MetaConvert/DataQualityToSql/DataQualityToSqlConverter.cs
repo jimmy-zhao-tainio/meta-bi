@@ -23,6 +23,8 @@ public sealed partial class DataQualityToSqlConverter
     private static readonly Lazy<string> OperationalSql = new(LoadOperationalSql);
     private static readonly Lazy<string> ExplainSql = new(() =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "MetaDQ.Explain.sql"), Encoding.UTF8));
+    private static readonly Lazy<string> ReportingSql = new(() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "MetaDQ.Reporting.sql"), Encoding.UTF8));
 
     public DataQualityToSqlResult Convert(string workspacePath, string outputPath)
         => Convert(workspacePath, outputPath, progress: null);
@@ -68,7 +70,7 @@ public sealed partial class DataQualityToSqlConverter
                 throw new InvalidOperationException($"Transform '{t.ScriptId}' exceeds the 512-character runtime scope identifier or name limit.");
         var assessment = BuildAssessmentRegistration(source, binding, checks, scope);
         var catalog = RegisterChecks(checks, transforms, sourceDatabase, assessment, binding?.BindingAnalysisList.Single().Id);
-        var operational = OperationalSql.Value + Environment.NewLine + ExplainSql.Value;
+        var operational = string.Join(Environment.NewLine, OperationalSql.Value, ExplainSql.Value, ReportingSql.Value);
         if (IsSqlFilePath(outputPath))
         {
             var path = Path.GetFullPath(outputPath);

@@ -1,0 +1,306 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_METADQ",
+      "label": "MetaDQ",
+      "description": "Read-only Microsoft SQL Server data source with MetaDQ as its default database.",
+      "type": "datasource",
+      "pluginId": "mssql",
+      "pluginName": "Microsoft SQL Server"
+    }
+  ],
+  "uid": "metadq-history",
+  "title": "MetaDQ - Historical development",
+  "tags": [
+    "MetaDQ"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "utc",
+  "editable": true,
+  "graphTooltip": 0,
+  "refresh": "",
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": false
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "assessment",
+        "label": "Assessment",
+        "type": "query",
+        "datasource": {
+          "type": "mssql",
+          "uid": "${DS_METADQ}"
+        },
+        "query": "SELECT __text, __value\nFROM (\n  SELECT CONCAT(SourceDatabaseName, N' · Assessment ', AssessmentId, N' · ', CONVERT(char(16), RegisteredAtUtc, 120), N' UTC') AS __text, CONVERT(varchar(20), AssessmentId) AS __value, AssessmentId AS SortId\n  FROM dbo.AssessmentHistory\n  UNION ALL SELECT N'No registered assessments', '-1', -1 WHERE NOT EXISTS (SELECT 1 FROM dbo.AssessmentHistory)\n) a ORDER BY SortId DESC",
+        "refresh": 1,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "hide": 0,
+        "skipUrlSync": false,
+        "options": [],
+        "current": {}
+      },
+      {
+        "name": "run",
+        "label": "Measurement run",
+        "type": "query",
+        "datasource": {
+          "type": "mssql",
+          "uid": "${DS_METADQ}"
+        },
+        "query": "SELECT __text, __value FROM (\n  SELECT CONCAT(N'Run ',RunId,N' · ',COALESCE(TransformName, TransformScriptId,N'Whole source'),N' · ',Status) AS __text, CONVERT(varchar(20),RunId) AS __value, CASE WHEN TransformScriptId IS NULL THEN 0 ELSE 1 END AS ScopeOrder, RunId\n  FROM dbo.MeasurementRuns WHERE AssessmentId=TRY_CONVERT(bigint, ${assessment:sqlstring})\n  UNION ALL SELECT N'No run recorded', '-1', 2, -1 WHERE NOT EXISTS (SELECT 1 FROM dbo.MeasurementRuns WHERE AssessmentId=TRY_CONVERT(bigint, ${assessment:sqlstring}))\n) r ORDER BY ScopeOrder, RunId DESC",
+        "refresh": 1,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "hide": 2,
+        "skipUrlSync": false,
+        "options": [],
+        "current": {}
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "System overview",
+      "url": "d/metadq-overview/metadq-system-overview?${assessment:queryparam}&${run:queryparam}",
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": false
+    },
+    {
+      "type": "link",
+      "title": "Structural quality",
+      "url": "d/metadq-structural/metadq-structural-quality?${assessment:queryparam}&${run:queryparam}",
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": false
+    },
+    {
+      "type": "link",
+      "title": "Data quality",
+      "url": "d/metadq-data/metadq-data-quality?${assessment:queryparam}&${run:queryparam}",
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": false
+    },
+    {
+      "type": "link",
+      "title": "Assessment coverage",
+      "url": "d/metadq-coverage/metadq-assessment-coverage?${assessment:queryparam}&${run:queryparam}",
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Assessment history",
+      "type": "timeseries",
+      "description": "Saved assessment snapshots for the selected source. A pack that is run repeatedly still contributes one assessment. Missing binding evidence leaves a gap.",
+      "datasource": {
+        "type": "mssql",
+        "uid": "${DS_METADQ}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "${DS_METADQ}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT RegisteredAtUtc AS [time],AssessedTransforms AS [Assessed transformations],ContractViolations AS [Contract violations],TransformsWithViolations AS [Affected transformations] FROM dbo.AssessmentHistory WHERE SourceDatabaseName=(SELECT SourceDatabaseName FROM dbo.AssessmentHistory WHERE AssessmentId=TRY_CONVERT(bigint, ${assessment:sqlstring})) AND $__timeFilter(RegisteredAtUtc) ORDER BY RegisteredAtUtc,AssessmentId",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Contract violations"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom",
+          "displayMode": "list"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Assessment snapshots",
+      "type": "table",
+      "description": "Select an assessment to open its overview. All history panels use the time picker and the selected assessment’s source.",
+      "datasource": {
+        "type": "mssql",
+        "uid": "${DS_METADQ}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "${DS_METADQ}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT AssessmentId AS [Assessment],RegisteredAtUtc AS [Registered UTC],AssessedTransforms AS [Assessed transformations],ContractViolations AS [Contract violations],TransformsWithViolations AS [Affected transformations],GeneratedMeasurements AS [Generated runtime checks] FROM dbo.AssessmentHistory WHERE SourceDatabaseName=(SELECT SourceDatabaseName FROM dbo.AssessmentHistory WHERE AssessmentId=TRY_CONVERT(bigint, ${assessment:sqlstring})) AND $__timeFilter(RegisteredAtUtc) ORDER BY RegisteredAtUtc DESC,AssessmentId DESC",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "inspect": true,
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Assessment"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open this assessment",
+                    "url": "d/metadq-overview/metadq-system-overview?var-assessment=${__data.fields[\"Assessment\"]}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Measurement runs",
+      "type": "table",
+      "description": "Each row is a separate run. Compare runs with the same scope. Review counts reflect the saved decisions available now.",
+      "datasource": {
+        "type": "mssql",
+        "uid": "${DS_METADQ}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "${DS_METADQ}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT r.RunId AS [Run],r.AssessmentId AS [Assessment],r.StartedAtUtc AS [Started UTC],COALESCE(r.TransformName,r.TransformScriptId,N'Whole source') AS Scope,r.Status,COUNT_BIG(c.RunId) AS [Checks in run],COUNT_BIG(CASE WHEN c.Outcome=N'Suspect rows found' THEN 1 END) AS [With suspect rows],COUNT_BIG(CASE WHEN c.Outcome=N'Execution error' THEN 1 END) AS [Execution errors],COUNT_BIG(CASE WHEN c.ReviewDisposition=N'Awaiting review' THEN 1 END) AS [Awaiting review]\nFROM dbo.MeasurementRuns r LEFT JOIN dbo.CheckReview c ON c.RunId=r.RunId\nWHERE r.SourceDatabaseName=(SELECT SourceDatabaseName FROM dbo.AssessmentHistory WHERE AssessmentId=TRY_CONVERT(bigint, ${assessment:sqlstring})) AND r.AssessmentId IS NOT NULL AND $__timeFilter(r.StartedAtUtc)\nGROUP BY r.RunId,r.AssessmentId,r.StartedAtUtc,r.TransformName,r.TransformScriptId,r.Status ORDER BY r.StartedAtUtc DESC,r.RunId DESC",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "inspect": true,
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Run"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open this run",
+                    "url": "d/metadq-data/metadq-data-quality?var-assessment=${__data.fields[\"Assessment\"]}&var-run=${__data.fields[\"Run\"]}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    }
+  ]
+}
