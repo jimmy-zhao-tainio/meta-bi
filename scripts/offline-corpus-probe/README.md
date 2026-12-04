@@ -22,7 +22,17 @@ meta-mesh run --workspace $mesh --operation run --verbose
 
 `import` runs `sync` → `split` → `import-transforms` → `extract-schemas` → `bind` → `generate`. Each is also an independent Mesh operation. For example, after fixing a binding configuration, run `bind` and `generate` again. The operations call the numbered probe implementations below and use their exit codes, clean-import requirement, workspaces and reports. `status` shows configured systems, available outputs and the latest phase report. Use `meta-mesh operations --workspace $mesh` to list the operations.
 
-Review the generated SQL before running `deploy`. Use `run` to measure the deployed checks against current data. Both Mesh operations verify the target catalog before writing. Guided setup records the database name you supplied. Existing settings can keep a logical system name and use the database in the connection string. Rerunning a phase refreshes its working outputs in this site. Use setup with the same settings and a new site folder to retain an earlier complete corpus.
+Review the generated SQL before running `deploy`. Use `run` to measure the deployed checks against current data. The source connections supply read access. Deployment registers the checks in MetaDQ on the same SQL Server. Measurement writes run history there. In SSMS, open the dashboard with
+
+```sql
+EXEC MetaDQ.dbo.Dashboard;
+```
+
+The first grid summarizes each source. **Checks** counts unique definitions. The status totals count each placement of a check on a transform. The second lists errors and findings first. **Next step** opens evidence for a saved result or measures an unchecked transform. Each **Measure source** command starts a full run. Use `EXEC MetaDQ.dbo.Dashboard @Help = 1;` for filtering and measurement examples.
+
+When upgrading an existing site, refresh the probe tools and its Mesh scripts, preserve `probe-settings.ps1` and the imported workspaces, then run `generate` and `deploy`. The deployment rejects older generated packs that install source objects. Existing source objects stay under the source owner's control.
+
+Guided setup records the database name you supplied. Existing settings can keep a logical system name and use the database in the connection string. Rerunning a phase refreshes its working outputs in this site. Use setup with the same settings and a new site folder to retain an earlier complete corpus.
 
 ## Configure
 
@@ -90,7 +100,7 @@ Make meta-transform-script, meta-schema, meta-transform-binding, meta-data-quali
 .\5-step-run-data-quality.ps1
 ```
 
-Run the numbered scripts in order, stopping at the first nonzero exit code. Review the generated SQL before explicitly running .\6-step-deploy-data-quality.ps1. Deployment changes databases and may create the shared MetaDQ operational database.
+Run the numbered scripts in order, stopping at the first nonzero exit code. Review the generated SQL before explicitly running .\6-step-deploy-data-quality.ps1. Deployment creates or updates the shared MetaDQ database.
 
 Alternatively run .\run-probe.ps1 -SyncSqlObjects -RunSchemaExtract -RunBinding -RunDQ. Deployment remains opt-in via -RunDQDeploy. The wrapper and numbered scripts use the same local configuration. Without -SyncSqlObjects, provide manual exports named <key>-Views.txt for the configured transform systems.
 
@@ -102,7 +112,7 @@ Alternatively run .\run-probe.ps1 -SyncSqlObjects -RunSchemaExtract -RunBinding 
 3. Extract SchemaWS/<key> for every configured system.
 4. Bind each transform system using its own schema as target and the configured source schemas, default schema and column ignores. Allow partial binding with a per-system report; skip an absent optional transform workspace.
 5. For each system with GenerateDataQuality enabled, create DataQualityWS/<key>, inspect, promote and generate DataQualityViews-<key>.sql. The numbered step requires a clean step 2 report. Runtime join checks use validated scripts. DQ inspection also shows target contract violations and analysis limitations from every assessed script in the referenced Binding workspace. Use `meta-data-quality inspect --workspace <quality-workspace> --show-cases` to see affected fields and evidence. Keep the Binding and DQ workspaces together when copying the run. Review findings and generated SQL before deployment.
-6. Explicitly deploy the generated SQL to each configured DQ system using its own connection. No DQ system is implicitly enabled.
+6. Register the generated packs for the selected systems in MetaDQ. A source must grant read access. Use an account with deployment rights in MetaDQ and permission to create MetaDQ only if it does not exist.
 
 Step 5 can also generate checks for transforms that reduce rows to one per key. For a consumed `ROW_NUMBER() = 1` selection or an equality-correlated `TOP (1)`, `ForcedUniqueness` reports keys with multiple eligible rows and their input counts. `NonDeterministicRowSelection` reports each key with multiple possible winners. The summary counts affected keys (`FindingGroupCount`) and all competing first-place rows across those keys (`TotalSuspectCount`). A unique winner with several older versions appears only in the first check. Unordered `TOP (1)` and `ORDER BY (SELECT NULL)` make every eligible row a possible winner. For `ORDER BY Timestamp DESC, NEWID()`, only rows sharing the latest timestamp can win. For grouped projections of keys and `MIN` or `MAX`, `ConflictingDiscardedValues` reports groups whose aggregate inputs differ, including groups with both a value and NULL. Choosing an extreme may be intentional.
 

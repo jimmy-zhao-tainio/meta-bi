@@ -9,6 +9,7 @@
     <Option Id="opt-business-datavault-to-sql-implementation-workspace" ParameterId="param-business-datavault-to-sql-implementation-workspace" />
     <Option Id="opt-business-datavault-to-sql-workspace" ParameterId="param-business-datavault-to-sql-workspace" />
     <Option Id="opt-data-quality-to-sql-out" ParameterId="param-data-quality-to-sql-out" />
+    <Option Id="opt-data-quality-to-sql-source-database" ParameterId="param-data-quality-to-sql-source-database" />
     <Option Id="opt-data-quality-to-sql-workspace" ParameterId="param-data-quality-to-sql-workspace" />
     <Option Id="opt-data-warehouse-to-sql-data-type-conversion-workspace" ParameterId="param-data-warehouse-to-sql-data-type-conversion-workspace" />
     <Option Id="opt-data-warehouse-to-sql-data-type-workspace" ParameterId="param-data-warehouse-to-sql-data-type-workspace" />

@@ -30,7 +30,7 @@ public sealed class DataQualityToSqlConverter
     public DataQualityToSqlResult Convert(
         string workspacePath,
         string outputPath,
-        Action<MetaWeaveScriptExecutionProgress>? progress)
+        Action<MetaWeaveScriptExecutionProgress>? progress, string? sourceDatabase = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(workspacePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -49,12 +49,6 @@ public sealed class DataQualityToSqlConverter
         var summaryViews = metaSql.ViewList
             .Where(view => view.Name.StartsWith("r_", StringComparison.Ordinal))
             .ToDictionary(view => view.Name[2..], StringComparer.Ordinal);
-        if (candidateViews.Any(view => view.Name.Equals("v_DataQualityReview", StringComparison.OrdinalIgnoreCase) ||
-                                       view.Name.Equals("v_ReviewChecks", StringComparison.OrdinalIgnoreCase) ||
-                                       view.Name.Equals("v_ReviewCheckTransforms", StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new InvalidOperationException("A generated check collides with a reserved Data Quality review view name.");
-        }
         if (candidateViews.Length + summaryViews.Count != metaSql.ViewList.Count ||
             candidateViews.Length != summaryViews.Count ||
             candidateViews.Any(view => !summaryViews.ContainsKey(ResolveCandidateId(view))))
@@ -63,44 +57,29 @@ public sealed class DataQualityToSqlConverter
         }
 
         var candidateById = source.DataQualityCandidateList.ToDictionary(candidate => candidate.Id, StringComparer.Ordinal);
-        var reviewSql = RenderReviewSql(candidateViews, candidateById, summaryViews, BuildJoinReviewQueries(source),
-            BuildTransformScope(source, candidateViews.Select(ResolveCandidateId).ToHashSet(StringComparer.Ordinal)));
-
+        var checks = BuildChecks(source, candidateViews, summaryViews, candidateById);
+        var transforms = BuildTransformScope(source, checks.Select(c => c.Id).ToHashSet(StringComparer.Ordinal));
+        var catalog = RegisterChecks(checks, transforms, sourceDatabase);
+        var operational = OperationalSql.Value + Environment.NewLine + ExplainSql.Value;
         if (IsSqlFilePath(outputPath))
         {
-            var fullPath = Path.GetFullPath(outputPath);
-            Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-            File.WriteAllText(
-                fullPath,
-                RenderCombinedSql(candidateViews, summaryViews, reviewSql),
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-
-            return CreateResult(fullPath, candidateViews.Length);
+            var path = Path.GetFullPath(outputPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, DeploymentMarker + Environment.NewLine + operational + Environment.NewLine + catalog);
+            return CreateResult(path, checks.Length);
         }
 
         var outputDirectory = Path.GetFullPath(outputPath);
+        if (File.Exists(Path.Combine(outputDirectory, "v_DataQualityReview.sql")))
+            throw new InvalidOperationException("This output folder contains a legacy source installer. Generate the central pack in a fresh folder.");
+        var fileNames = checks.Select(c => SanitizeFileName(c.Name) + ".sql").Append(OperationalSqlFileName).Append("MetaDQ.Catalog.sql");
+        if (fileNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != checks.Length + 2)
+            throw new InvalidOperationException("Check names collide in split SQL output. Generate a combined .sql file for this workspace.");
         Directory.CreateDirectory(outputDirectory);
-        foreach (var view in candidateViews)
-        {
-            var candidateId = ResolveCandidateId(view);
-            var candidate = candidateById[candidateId];
-            var filePath = Path.Combine(
-                outputDirectory,
-                $"{SanitizeFileName(candidate.Name)}.sql");
-            File.WriteAllText(
-                filePath,
-                RenderCheckSql(view, summaryViews[candidateId]),
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        }
-
-        File.WriteAllText(
-            Path.Combine(outputDirectory, "v_DataQualityReview.sql"),
-            reviewSql,
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        File.WriteAllText(
-            Path.Combine(outputDirectory, "MetaDQ.Operational.sql"),
-            OperationalSql.Value,
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        foreach (var check in checks)
+            File.WriteAllText(Path.Combine(outputDirectory, $"{SanitizeFileName(check.Name)}.sql"), check.DetailSql);
+        File.WriteAllText(Path.Combine(outputDirectory, "MetaDQ.Catalog.sql"), catalog);
+        File.WriteAllText(Path.Combine(outputDirectory, OperationalSqlFileName), operational);
 
         return CreateResult(outputDirectory, candidateViews.Length);
     }
@@ -138,264 +117,87 @@ public sealed class DataQualityToSqlConverter
         return new MetaSqlWorkspaceBinding().Read(result.OutputWorkspace!);
     }
 
-    private static string RenderReviewSql(
-        IReadOnlyList<View> candidateViews,
-        IReadOnlyDictionary<string, DataQualityCandidate> candidates,
-        IReadOnlyDictionary<string, View> summaries,
-        IReadOnlyDictionary<string, JoinReviewQueries> joinReviewQueries,
-        IReadOnlyList<CheckTransform> transforms)
+    public const string DeploymentMarker = "/* MetaDQ central deployment v1 */";
+
+    private sealed record RegisteredCheck(string Id, string Name, string SummaryView, string WithClause,
+        string SummaryBody, string DetailSql, string? MatchProbe, string? Evidence, string? Hint, bool PerInputRow);
+
+    private static RegisteredCheck[] BuildChecks(MetaDataQualityModel source, View[] views,
+        Dictionary<string, View> summaries, Dictionary<string, DataQualityCandidate> candidates)
     {
-        var builder = new StringBuilder();
-        AppendSchemaGuard(builder);
-        builder.AppendLine("CREATE OR ALTER VIEW [dq].[v_ReviewChecks] AS");
-        if (candidateViews.Count == 0)
+        var review = BuildJoinReviewQueries(source);
+        var clauses = source.RowsetJoinComparisonList.Select(x => x.WithClauseSql)
+            .Concat(source.RowReductionList.Select(x => x.WithClauseSql))
+            .OfType<string>().Select(s => s.Trim()).Where(s => s.Length > 0)
+            .Distinct(StringComparer.Ordinal).OrderByDescending(s => s.Length).ToArray();
+
+        return views.Select(view =>
         {
-            builder.AppendLine("SELECT CAST(NULL AS nvarchar(256)) AS CandidateId, CAST(NULL AS sysname) AS SummaryView,");
-            builder.AppendLine("       CAST(NULL AS sysname) AS DetailView, CAST(NULL AS nvarchar(256)) AS CheckName,");
-            builder.AppendLine("       CAST(NULL AS nvarchar(max)) AS MatchProbe, CAST(NULL AS nvarchar(max)) AS EvidenceQuery,");
-            builder.AppendLine("       CAST(NULL AS nvarchar(max)) AS CheckHint, CAST(NULL AS bit) AS PerInputRow WHERE 1 = 0;");
-        }
-        else
-        {
-            builder.AppendLine("SELECT CAST(v.CandidateId AS nvarchar(256)) AS CandidateId,");
-            builder.AppendLine("       CAST(v.SummaryView AS sysname) AS SummaryView, CAST(v.DetailView AS sysname) AS DetailView,");
-            builder.AppendLine("       CAST(v.CheckName AS nvarchar(256)) AS CheckName, CAST(v.MatchProbe AS nvarchar(max)) AS MatchProbe,");
-            builder.AppendLine("       CAST(v.EvidenceQuery AS nvarchar(max)) AS EvidenceQuery, CAST(v.CheckHint AS nvarchar(max)) AS CheckHint, CAST(v.PerInputRow AS bit) AS PerInputRow");
-            builder.AppendLine("FROM (VALUES");
-            for (var index = 0; index < candidateViews.Count; index++)
+            var id = ResolveCandidateId(view);
+            var candidate = candidates[id];
+            var detail = ViewQuery(view);
+            var prefix = "";
+            var body = detail;
+            if (detail.StartsWith("WITH ", StringComparison.OrdinalIgnoreCase))
             {
-                var view = candidateViews[index];
-                var id = ResolveCandidateId(view);
-                if (!candidates.TryGetValue(id, out var candidate))
-                    throw new InvalidOperationException($"The Data Quality weave produced a view for unknown candidate '{id}'.");
-                joinReviewQueries.TryGetValue(id, out var queries);
-                builder.Append($"    ({SqlString(id)}, {SqlString(summaries[id].Name)}, {SqlString(view.Name)}, {SqlString(candidate.Name)}, {SqlStringOrNull(queries?.MatchProbe)}, {SqlStringOrNull(queries?.EvidenceQuery)}, {SqlStringOrNull(queries?.CheckHint ?? candidate.Rationale)}, {(queries?.PerInputRow == true ? 1 : 0)})");
-                builder.AppendLine(index + 1 == candidateViews.Count ? "" : ",");
+                prefix = clauses.FirstOrDefault(c => detail.StartsWith(c, StringComparison.Ordinal)
+                    && detail.Length > c.Length && char.IsWhiteSpace(detail[c.Length]))
+                    ?? throw new InvalidOperationException($"Missing modeled CTE clause for '{id}'.");
+                body = detail[prefix.Length..].TrimStart();
             }
-            builder.AppendLine(") v(CandidateId, SummaryView, DetailView, CheckName, MatchProbe, EvidenceQuery, CheckHint, PerInputRow);");
-        }
+            var detailReference = $"FROM [dq].{QuoteIdentifier(view.Name)}";
+            var summary = ViewQuery(summaries[id]);
+            // Bind the relational input of the summary. Quoted captions and evidence text stay intact.
+            var input = summary.LastIndexOf("\n" + detailReference, StringComparison.Ordinal);
+            if (input < 0)
+                throw new InvalidOperationException($"Missing generated summary input for '{id}'.");
+            var derived = $"FROM (\n{body}\n) AS detail";
+            summary = summary[..(input + 1)] + derived + summary[(input + 1 + detailReference.Length)..];
+            review.TryGetValue(id, out var query);
+            var evidence = query?.PerInputRow == true
+                ? prefix + "\n" + query.EvidenceQuery.Replace(detailReference, derived, StringComparison.Ordinal)
+                : query?.EvidenceQuery ?? $"{prefix}\nSELECT TOP (20) * {derived} ORDER BY [SuspectCount] DESC, [KeyValues];";
+            return new RegisteredCheck(id, candidate.Name, summaries[id].Name, prefix, summary, detail,
+                query?.MatchProbe, evidence, query?.CheckHint ?? candidate.Rationale, query?.PerInputRow == true);
+        }).ToArray();
+    }
 
-        builder.AppendLine("GO");
-        AppendTransformScope(builder, transforms);
-        const string latestReviewScope = """
-            WITH LatestFullRun AS
-            (
-                SELECT MAX(RunId) AS RunId
-                FROM [MetaDQ].[dbo].[RunLog]
-                WHERE SourceDatabaseName = DB_NAME() AND TransformScriptId IS NULL
-                  AND Status IN (N'Completed', N'CompletedWithErrors')
-            ), LatestTransformRun AS
-            (
-                SELECT TransformScriptId COLLATE Latin1_General_100_BIN2 AS TransformScriptId, MAX(RunId) AS RunId
-                FROM [MetaDQ].[dbo].[RunLog]
-                WHERE SourceDatabaseName = DB_NAME() AND TransformScriptId IS NOT NULL
-                  AND Status IN (N'Completed', N'CompletedWithErrors')
-                GROUP BY TransformScriptId COLLATE Latin1_General_100_BIN2
-            ), ReviewScope AS
-            (
-                SELECT c.CandidateId, c.CheckName, c.CheckHint, c.PerInputRow, s.Transform, s.TransformScriptId,
-                       CASE WHEN f.RunId IS NULL OR t.RunId > f.RunId THEN t.RunId ELSE f.RunId END AS RunId
-                FROM [dq].[v_ReviewChecks] AS c
-                LEFT JOIN [dq].[v_ReviewCheckTransforms] AS s ON s.CandidateId = c.CandidateId
-                LEFT JOIN LatestTransformRun AS t ON t.TransformScriptId = s.TransformScriptId
-                CROSS JOIN LatestFullRun AS f
-            )
-            """;
-        builder.AppendLine($"""
-            CREATE OR ALTER VIEW [dq].[v_DataQualityReview] AS
-            {latestReviewScope}
-            {RenderReviewRows("ReviewScope AS c", "c.RunId", "c.Transform")};
-            GO
+    private static string ViewQuery(View view)
+    {
+        var header = $"CREATE OR ALTER VIEW [dq].{QuoteIdentifier(view.Name)}";
+        var sql = view.DefinitionSql?.Trim();
+        if (sql is null || !sql.StartsWith(header, StringComparison.Ordinal) ||
+            !sql[header.Length..].TrimStart().StartsWith("AS", StringComparison.Ordinal))
+            throw new InvalidOperationException($"Unexpected DQ weave definition for '{view.Name}'.");
+        return sql[header.Length..].TrimStart()[2..].Trim().TrimEnd(';');
+    }
 
-            CREATE OR ALTER PROCEDURE [dq].[Run]
-                @IncludeClean bit = 0,
-                @RunId bigint = NULL OUTPUT,
-                @Transform nvarchar(512) = NULL,
-                @All bit = 0,
-                @Help bit = 0
-            AS
-            BEGIN
-                SET NOCOUNT ON;
-                SET @RunId = NULL;
-
-                IF @Help = 1
-                BEGIN
-                    DECLARE @RunCommand nvarchar(300) = N'EXEC ' + QUOTENAME(DB_NAME()) + N'.dq.Run';
-                    DECLARE @ExampleTransform nvarchar(512), @ScopedCommand nvarchar(max);
-                    SELECT TOP (1) @ExampleTransform = TransformScriptId
-                    FROM [dq].[v_ReviewCheckTransforms]
-                    ORDER BY [Transform], TransformScriptId;
-
-                    IF @ExampleTransform IS NOT NULL
-                        SET @ScopedCommand = @RunCommand + N' @Transform = N''' + REPLACE(@ExampleTransform, N'''', N'''''') + N'''';
-
-                    SELECT [SQL], [What it does]
-                    FROM (VALUES
-                        (1, @RunCommand + N';', N'List the checks and their last saved results.'),
-                        (2, @ScopedCommand + N';', N'Run the checks for one transform. Pass its unique name or script ID to @Transform.'),
-                        (3, @ScopedCommand + N', @IncludeClean = 1;', N'Run a transform and include checks that found no rows.'),
-                        (4, @RunCommand + N' @All = 1;', N'Run every deployed check. Use for an intentional full run.'),
-                        (5, NULL, N'Use Next step on a saved result to open its evidence. Use Mark no issue there to record a review decision.')
-                    ) AS help([Position], [SQL], [What it does])
-                    WHERE [SQL] IS NOT NULL OR [Position] = 5
-                    ORDER BY [Position];
-                    RETURN;
-                END;
-
-                IF @Transform IS NULL AND ISNULL(@All, 0) = 0
-                BEGIN
-                    {latestReviewScope}, ListedChecks AS
-                    (
-                        {RenderReviewRows("ReviewScope AS c", "c.RunId", "c.Transform", showHints: true, scriptId: "c.TransformScriptId")}
-                    )
-                    SELECT * INTO #ListedChecks FROM ListedChecks;
-
-                    SELECT entries.[Item], entries.[Value]
-                    FROM (
-                        SELECT COUNT_BIG(*) AS ChecksListed,
-                               COUNT_BIG(CASE WHEN Outcome IN (N'Review affected rows', N'Review transform pattern') THEN 1 END) AS NeedsReview,
-                               COUNT_BIG(CASE WHEN Outcome = N'No issue' THEN 1 END) AS NoIssue,
-                               COUNT_BIG(CASE WHEN Outcome = N'No rows found' THEN 1 END) AS NoFindings,
-                               COUNT_BIG(CASE WHEN Outcome IN (N'Check failed', N'Run interrupted') THEN 1 END) AS CheckErrors,
-                               COUNT_BIG(CASE WHEN Outcome = N'Not checked' THEN 1 END) AS NotChecked
-                        FROM #ListedChecks
-                    ) AS totals
-                    CROSS APPLY (VALUES
-                        (1, N'Checks listed', CONVERT(nvarchar(20), totals.ChecksListed)),
-                        (2, N'Needs review', CONVERT(nvarchar(20), totals.NeedsReview)),
-                        (3, N'No issue', CONVERT(nvarchar(20), totals.NoIssue)),
-                        (4, N'No findings', CONVERT(nvarchar(20), totals.NoFindings)),
-                        (5, N'Check errors', CONVERT(nvarchar(20), totals.CheckErrors)),
-                        (6, N'Not yet checked', CONVERT(nvarchar(20), totals.NotChecked)),
-                        (7, N'How to use', N'Copy the SQL from Next step. To run one transform, pass its name to @Transform.'),
-                        (8, N'Help', CONCAT(N'EXEC ', QUOTENAME(DB_NAME()), N'.dq.Run @Help = 1;'))
-                    ) AS entries([Position], [Item], [Value])
-                    ORDER BY entries.[Position];
-
-                    SELECT [Transform], [Check], [Why look], [Next step]
-                    FROM #ListedChecks
-                    ORDER BY [Transform], [Check], CandidateId, TransformScriptId;
-                    RETURN;
-                END;
-
-                IF @Transform IS NOT NULL AND @All = 1
-                    THROW 51000, N'Choose a transform or request all checks.', 1;
-
-                DECLARE @TransformScriptId nvarchar(512), @Matches int;
-                IF @Transform IS NOT NULL
-                BEGIN
-                    SELECT TOP (1) @TransformScriptId = TransformScriptId
-                    FROM [dq].[v_ReviewCheckTransforms]
-                    WHERE TransformScriptId = @Transform COLLATE Latin1_General_100_BIN2;
-
-                    IF @TransformScriptId IS NULL
-                    BEGIN
-                        SELECT @TransformScriptId = MIN(TransformScriptId), @Matches = COUNT(DISTINCT TransformScriptId)
-                        FROM [dq].[v_ReviewCheckTransforms]
-                        WHERE [Transform] = @Transform COLLATE Latin1_General_100_BIN2;
-                        IF @Matches <> 1
-                            THROW 51000, N'This transform name is unknown or ambiguous. Use a unique name or the transform script ID.', 1;
-                    END;
-                END;
-
-                DECLARE @SourceDatabaseName sysname = DB_NAME();
-                EXEC [MetaDQ].[dbo].[Run]
-                    @SourceDatabaseName = @SourceDatabaseName,
-                    @RunId = @RunId OUTPUT,
-                    @EmitResults = 0,
-                    @TransformScriptId = @TransformScriptId;
-
-                {RenderReviewRows("[dq].[v_ReviewChecks] AS c CROSS JOIN [MetaDQ].[dbo].[RunLog] AS run", "run.RunId", "run.TransformName", showHints: true)}
-                WHERE run.RunId = @RunId AND r.CheckNo IS NOT NULL
-                  AND (@IncludeClean = 1 OR r.Outcome <> N'No rows found')
-                ORDER BY [Transform], [Check], c.CandidateId;
-            END;
-            GO
+    private static string RegisterChecks(RegisteredCheck[] checks, CheckTransform[] transforms, string? sourceDatabase)
+    {
+        if (sourceDatabase is not null && !IsSqlIdentifier(sourceDatabase))
+            throw new ArgumentException("Supply a SQL Server database name of 1 to 128 characters.", nameof(sourceDatabase));
+        var source = sourceDatabase is null ? "DB_NAME()" : SqlString(sourceDatabase);
+        var sql = new StringBuilder();
+        sql.AppendLine($"DECLARE @source sysname = DB_NAME(DB_ID({source}));");
+        sql.AppendLine("""
+            IF @source IS NULL OR DB_ID(@source) <= 4 OR DB_ID(@source) = DB_ID(N'MetaDQ')
+                THROW 51000, N'Select the source database for registration or supply --source-database when generating SQL.', 1;
+            SET XACT_ABORT ON;
+            BEGIN TRANSACTION;
+            IF NOT EXISTS (SELECT 1 FROM [MetaDQ].dbo.CheckSource WITH (UPDLOCK,HOLDLOCK) WHERE SourceDatabaseName=@source)
+                INSERT [MetaDQ].dbo.CheckSource (SourceDatabaseName) VALUES (@source);
+            DELETE FROM [MetaDQ].dbo.CheckTransform WHERE SourceDatabaseName=@source;
+            DELETE FROM [MetaDQ].dbo.CheckCatalog WHERE SourceDatabaseName=@source;
             """);
-        builder.AppendLine(ExplainSql.Value.TrimEnd('\r', '\n'));
-        return builder.ToString();
-    }
-
-    private static string RenderReviewRows(string from, string runId, string transform, bool showHints = false, string? scriptId = null)
-    {
-        var status = showHints ? RunHintSql : ReviewOutcomeSql;
-        var runCommand = scriptId is null ? "" : Environment.NewLine + "       " + $"""
-            WHEN {scriptId} IS NOT NULL THEN
-                CONCAT(N'EXEC ', QUOTENAME(DB_NAME()), N'.dq.Run @Transform = N''',
-                       REPLACE({scriptId}, N'''', N''''''), N''';')
-            """;
-        var actionColumn = showHints ? "[Next step]" : "[Investigate]";
-        var listDetails = scriptId is null ? "" : $", {ReviewOutcomeSql}, c.CandidateId, {scriptId} AS TransformScriptId";
-        return $"""
-            SELECT COALESCE({transform} COLLATE DATABASE_DEFAULT, r.Transforms COLLATE DATABASE_DEFAULT) AS [Transform],
-                   COALESCE(r.FindingTitle, c.CheckName) AS [Check],
-                   {status},
-                   CASE WHEN r.CheckNo IS NOT NULL THEN
-                       CONCAT(N'EXEC ', QUOTENAME(DB_NAME()), N'.dq.Explain @CheckNo = ', r.CheckNo,
-                              N', @RunId = ', r.RunId, N';'){runCommand}
-                   END AS {actionColumn}{listDetails}
-            FROM {from}
-            LEFT JOIN [MetaDQ].[dbo].[CheckReview] AS r
-              ON r.RunId = {runId} AND r.CandidateId COLLATE DATABASE_DEFAULT = c.CandidateId
-            """;
-    }
-
-    private const string ReviewOutcomeSql = """
-        CASE WHEN r.ReviewedAtUtc IS NOT NULL THEN N'No issue'
-             ELSE COALESCE(r.Outcome, N'Not checked') END AS [Outcome]
-        """;
-
-    private const string RunHintSql = """
-        CASE
-            WHEN r.ReviewedAtUtc IS NOT NULL THEN CONCAT_WS(N' ', N'No issue.', r.ReviewReason COLLATE DATABASE_DEFAULT)
-            WHEN r.Outcome = N'Check failed' THEN N'The SQL check failed. Open the error before relying on it.'
-            WHEN r.Outcome = N'No rows found' THEN N'The last run found no rows for this check.'
-            WHEN r.Outcome = N'Review transform pattern' THEN
-                CONCAT_WS(N' ', N'The transform differs from the common pattern.', c.CheckHint)
-            WHEN r.Outcome = N'Review affected rows' THEN
-                CONCAT_WS(N' ',
-                    CASE
-                        WHEN r.CandidateKind IN (N'JoinOrphan', N'OuterJoinNullExpansion', N'ImpliedForeignKeyMissingReference') AND r.SuspectRows IS NOT NULL THEN
-                            CONCAT(r.SuspectRows, CASE WHEN r.SuspectRows = 1 THEN N' row had no match.' ELSE N' rows had no match.' END)
-                        WHEN r.CandidateKind = N'JoinMultiplicityExplosion' AND c.PerInputRow = 1 THEN
-                            CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N' input row matched' ELSE N' input rows matched' END, N' more than once.')
-                        WHEN r.CandidateKind IN (N'JoinMultiplicityExplosion', N'OutputDuplicateRisk') AND r.SuspectRows IS NOT NULL THEN
-                            CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N' shared join key produced ' ELSE N' shared join keys produced ' END,
-                                   r.SuspectRows, N' joined rows.')
-                        WHEN r.CandidateKind = N'ImpliedUniqueKeyViolation' THEN CONCAT(r.FindingGroups, N' lookup keys repeated.')
-                        ELSE N'The last run found evidence to review.'
-                    END, c.CheckHint)
-            ELSE CONCAT_WS(N' ', N'Not yet checked.', c.CheckHint)
-        END AS [Why look]
-        """;
-
-    private static string RenderCombinedSql(
-        IReadOnlyList<View> candidateViews,
-        IReadOnlyDictionary<string, View> summaries,
-        string reviewSql)
-    {
-        var builder = new StringBuilder();
-        AppendSchemaGuard(builder);
-        builder.AppendLine(OperationalSql.Value);
-
-        foreach (var view in candidateViews)
+        foreach (var c in checks)
         {
-            AppendViewBatch(builder, view);
-            AppendViewBatch(builder, summaries[ResolveCandidateId(view)]);
-            builder.AppendLine();
+            sql.AppendLine("INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)");
+            sql.AppendLine($"VALUES (@source,{SqlString(c.Id)},{SqlString(c.Name)},{SqlString(c.SummaryView)},{SqlString(c.WithClause)},{SqlString(c.SummaryBody)},{SqlString(c.DetailSql)},{SqlStringOrNull(c.MatchProbe)},{SqlStringOrNull(c.Evidence)},{SqlStringOrNull(c.Hint)},{(c.PerInputRow ? 1 : 0)});");
         }
-
-        builder.Append(reviewSql);
-        return builder.ToString();
-    }
-
-    private static string RenderCheckSql(View view, View summary)
-    {
-        var builder = new StringBuilder();
-        AppendSchemaGuard(builder);
-        AppendViewBatch(builder, view);
-        AppendViewBatch(builder, summary);
-        return builder.ToString();
+        foreach (var t in transforms)
+            sql.AppendLine($"INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,{SqlString(t.CandidateId)},{SqlString(t.ScriptId)},{SqlString(t.Name)});");
+        sql.AppendLine("COMMIT;").AppendLine("GO");
+        return sql.ToString();
     }
 
     private static string SqlString(string value) => "N'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
@@ -447,32 +249,6 @@ public sealed class DataQualityToSqlConverter
         }
 
         return scope;
-    }
-
-    private static void AppendTransformScope(StringBuilder builder, IReadOnlyList<CheckTransform> scope)
-    {
-        builder.AppendLine("CREATE OR ALTER VIEW [dq].[v_ReviewCheckTransforms] AS");
-        if (scope.Count == 0)
-        {
-            builder.AppendLine("SELECT CAST(NULL AS nvarchar(256)) AS CandidateId,");
-            builder.AppendLine("       CAST(NULL AS nvarchar(512)) COLLATE Latin1_General_100_BIN2 AS TransformScriptId,");
-            builder.AppendLine("       CAST(NULL AS nvarchar(512)) COLLATE Latin1_General_100_BIN2 AS [Transform] WHERE 1 = 0;");
-        }
-        else
-        {
-            builder.AppendLine("SELECT CAST(v.CandidateId AS nvarchar(256)) AS CandidateId,");
-            builder.AppendLine("       CAST(v.TransformScriptId AS nvarchar(512)) COLLATE Latin1_General_100_BIN2 AS TransformScriptId,");
-            builder.AppendLine("       CAST(v.TransformName AS nvarchar(512)) COLLATE Latin1_General_100_BIN2 AS [Transform]");
-            builder.AppendLine("FROM (VALUES");
-            for (var index = 0; index < scope.Count; index++)
-            {
-                var row = scope[index];
-                builder.Append($"    ({SqlString(row.CandidateId)}, {SqlString(row.ScriptId)}, {SqlString(row.Name)})");
-                builder.AppendLine(index + 1 == scope.Count ? "" : ",");
-            }
-            builder.AppendLine(") v(CandidateId, TransformScriptId, TransformName);");
-        }
-        builder.AppendLine("GO");
     }
 
     private sealed record CheckTransform(string CandidateId, string ScriptId, string Name);
@@ -637,27 +413,6 @@ public sealed class DataQualityToSqlConverter
 
     private static string QuoteIdentifier(string value) => "[" + value.Replace("]", "]]", StringComparison.Ordinal) + "]";
 
-    private static void AppendSchemaGuard(StringBuilder builder)
-    {
-        builder.AppendLine("IF SCHEMA_ID(N'dq') IS NULL EXEC(N'CREATE SCHEMA [dq]');");
-        builder.AppendLine("GO");
-        builder.AppendLine();
-    }
-
-    private static void AppendViewBatch(StringBuilder builder, View view)
-    {
-        if (string.IsNullOrWhiteSpace(view.DefinitionSql))
-        {
-            throw new InvalidOperationException(
-                $"The sanctioned Data-Quality-to-SQL weave produced view '{view.Id}' " +
-                "without DefinitionSql.");
-        }
-
-        builder.Append(view.DefinitionSql.TrimEnd());
-        builder.AppendLine();
-        builder.AppendLine("GO");
-    }
-
     private static string ResolveCandidateId(View view)
     {
         const string prefix = "v_";
@@ -699,8 +454,8 @@ public sealed class DataQualityToSqlConverter
             OutputPath = outputPath,
             CandidateViewCount = candidateViewCount,
             DashboardViewCount = 1,
-            OperationalTableCount = 4,
-            OperationalProcedureCount = 2,
+            OperationalTableCount = 7,
+            OperationalProcedureCount = 6,
         };
 
     private static string LoadOperationalSql()

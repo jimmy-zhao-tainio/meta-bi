@@ -188,17 +188,9 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
 
             Assert.Equal(14, packaged.CandidateViewCount);
             Assert.Equal(16, packaged.ScriptCount);
-            Assert.All(
-                expected.ViewList,
-                view => Assert.Contains(view.DefinitionSql, sql, StringComparison.Ordinal));
-            Assert.Equal(
-                expected.ViewList.Count + 3,
-                CountOccurrences(sql, "CREATE OR ALTER VIEW [dq]."));
-            Assert.Contains("CREATE OR ALTER VIEW [dq].[v_ReviewCheckTransforms]", sql, StringComparison.Ordinal);
-            Assert.Contains("/* MetaDataQuality operational store */", sql, StringComparison.Ordinal);
-            Assert.Contains("CREATE OR ALTER PROCEDURE [dbo].[Run]", sql, StringComparison.Ordinal);
-            Assert.Contains("CREATE OR ALTER PROCEDURE [dbo].[Findings]", sql, StringComparison.Ordinal);
-            Assert.Contains("CREATE OR ALTER PROCEDURE [dq].[Run]", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("CREATE OR ALTER VIEW [dq].", sql, StringComparison.Ordinal);
+            Assert.Equal(14, CountOccurrences(sql, "INSERT [MetaDQ].dbo.CheckCatalog"));
+            Assert.Contains("CREATE OR ALTER PROCEDURE dbo.Dashboard", sql, StringComparison.Ordinal);
 
             var state = await TypedWorkspaceModelMapper.LoadStateAsync(sourcePath);
             var physicalOnlyContract = state.Model.Clone();
@@ -210,8 +202,14 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
             Assert.Equal(
                 split.ScriptCount,
                 Directory.EnumerateFiles(splitOutputPath, "*.sql", SearchOption.TopDirectoryOnly).Count());
-            Assert.True(File.Exists(Path.Combine(splitOutputPath, "v_DataQualityReview.sql")));
-            Assert.Contains("CREATE OR ALTER PROCEDURE [dq].[Run]", File.ReadAllText(Path.Combine(splitOutputPath, "v_DataQualityReview.sql")), StringComparison.Ordinal);
+            Assert.True(File.Exists(Path.Combine(splitOutputPath, "MetaDQ.Catalog.sql")));
+            Assert.Contains("INSERT [MetaDQ].dbo.CheckCatalog", File.ReadAllText(Path.Combine(splitOutputPath, "MetaDQ.Catalog.sql")), StringComparison.Ordinal);
+            foreach (var view in expected.ViewList.Where(v => v.Name.StartsWith("v_", StringComparison.Ordinal)))
+            {
+                var name = source.DataQualityCandidates[view.Name[2..]].Name;
+                var file = Path.Combine(splitOutputPath, string.Join("_", name.Split(Path.GetInvalidFileNameChars())) + ".sql");
+                Assert.EndsWith(File.ReadAllText(file), view.DefinitionSql.Trim().TrimEnd(';'), StringComparison.Ordinal);
+            }
             Assert.True(File.Exists(Path.Combine(splitOutputPath, "MetaDQ.Operational.sql")));
         }
         finally
@@ -260,7 +258,7 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         try
         {
             var output = Path.Combine(root, "DataQuality.sql");
-            Assert.Equal(170, new DataQualityToSqlConverter().Convert(workspace, output).CandidateViewCount);
+            Assert.Equal(170, new DataQualityToSqlConverter().Convert(workspace, output, null, "AdventureWorksAnalytics").CandidateViewCount);
             var expected = await File.ReadAllTextAsync(Path.Combine(savedOutput, "DataQuality.sql"));
             var actual = await File.ReadAllTextAsync(output);
             Assert.Equal(expected.ReplaceLineEndings("\n"), actual.ReplaceLineEndings("\n"));
@@ -376,20 +374,23 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
     [Theory]
     [InlineData("DataQualityReview")]
     [InlineData("ReviewChecks")]
-    public void ProductionConverter_RejectsCandidateNamesReservedForReviewViews(string reservedName)
+    public void ProductionConverter_StoresCandidatesNamedLikeFormerSourceViews(string candidateId)
     {
         var source = CreateWitnessModel();
         source.DataQualityCandidateList
             .Single(candidate => candidate.Id.StartsWith("JoinOrphan.", StringComparison.Ordinal))
-            .Id = reservedName;
+            .Id = candidateId;
         var root = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         try
         {
             var workspace = Path.Combine(root, "source");
             TypedWorkspaceXmlSerializer.Save(source, workspace, MetaDataQualityModels.LoadContract(), new MetaDataQualityWorkspaceBinding());
-            var error = Assert.Throws<InvalidOperationException>(() =>
-                new DataQualityToSqlConverter().Convert(workspace, Path.Combine(root, "output.sql")));
-            Assert.Contains("reserved Data Quality review view name", error.Message, StringComparison.Ordinal);
+            var path = Path.Combine(root, "output.sql");
+            new DataQualityToSqlConverter().Convert(workspace, path);
+            var pack = File.ReadAllText(path);
+            Assert.Contains($"VALUES (@source,N'{candidateId}',", pack, StringComparison.Ordinal);
+            Assert.DoesNotContain("CREATE OR ALTER VIEW [dq].", pack, StringComparison.Ordinal);
+
         }
         finally
         {

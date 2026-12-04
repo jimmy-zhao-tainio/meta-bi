@@ -206,17 +206,16 @@ public sealed class CorpusInferenceTests
         try
         {
             var workspace = Path.Combine(root, "quality");
-            var output = Path.Combine(root, "quality.sql");
+            var output = Path.Combine(root, "checks");
             Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(model, workspace, MetaDataQualityModels.LoadContract(),
                 new MetaDataQualityWorkspaceBinding());
             Assert.Equal(4, new DataQualityToSqlConverter().Convert(workspace, output).CandidateViewCount);
-            var batches = Regex.Split(File.ReadAllText(output), @"(?m)^GO\s*$");
             foreach (var (candidate, relationship) in model.ImpliedForeignKeyMissingReferenceList
                 .Select(row => (row.DataQualityCandidate, row.DominantPattern.CorpusRelationship))
                 .Concat(model.ImpliedUniqueKeyViolationList.Select(row => (row.DataQualityCandidate, row.DominantPattern.CorpusRelationship))))
             {
-                var detailView = Assert.Single(batches, batch => batch.Contains(
-                    $"CREATE OR ALTER VIEW [dq].[v_{candidate.Id}]", StringComparison.Ordinal));
+                var label = string.Join("_", candidate.Name.Split(Path.GetInvalidFileNameChars()));
+                var detailView = File.ReadAllText(Path.Combine(output, label + ".sql"));
                 var lookup = relationship.CanonicalSideAObjectName == "Dependent.dbo.Employee"
                     ? relationship.CanonicalSideBObjectName : relationship.CanonicalSideAObjectName;
                 var alternate = lookup == "Lookup.dbo.Employee" ? "lookup" : "Lookup";

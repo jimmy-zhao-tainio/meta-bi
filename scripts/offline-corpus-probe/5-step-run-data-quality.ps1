@@ -33,6 +33,7 @@ try {
     }
 
     Invoke-StepRunDataQuality `
+        -SqlConnections $settings.SqlConnections `
         -RunDqEffective $true `
         -AllowDqWithImportFailuresEffective $false `
         -RequiredCorpusFailures $requiredCorpusFailures `

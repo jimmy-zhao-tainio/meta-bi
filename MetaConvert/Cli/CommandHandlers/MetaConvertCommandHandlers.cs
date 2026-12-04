@@ -167,18 +167,17 @@ internal sealed class MetaConvertCommandHandlers
         {
             var result = await RunWithProgressAsync(
                 "Converting data quality to SQL",
-                () => Task.FromResult(new DataQualityToSqlConverter().Convert(workspacePath, outputPath)))
+                () => Task.FromResult(new DataQualityToSqlConverter().Convert(workspacePath, outputPath, null, invocation.Optional("source-database"))))
                 .ConfigureAwait(false);
             presenter.WriteInfo(
-                $"Generated {result.CandidateViewCount} data quality view script{(result.CandidateViewCount == 1 ? string.Empty : "s")}, " +
+                $"Generated {result.CandidateViewCount} data quality check{(result.CandidateViewCount == 1 ? string.Empty : "s")}, " +
                 $"{result.DashboardViewCount} saved-results dashboard, and MetaDQ operational SQL ({result.OperationalTableCount} tables, {result.OperationalProcedureCount} procedures).");
             presenter.WriteKeyValueBlock("Output", new[]
             {
-                ("DataQualityViews", result.CandidateViewCount.ToString()),
-                ("List checks", "EXEC dq.Run;"),
-                ("Help", "EXEC dq.Run @Help = 1;"),
+                ("Checks", result.CandidateViewCount.ToString()),
+                ("Dashboard", "EXEC MetaDQ.dbo.Dashboard;"),
+                ("Help", "EXEC MetaDQ.dbo.Dashboard @Help = 1;"),
                 ("Next step", "Use the SQL in a check's Next step column."),
-                ("Dashboard", "dq.v_DataQualityReview"),
                 ("MetaDQTables", result.OperationalTableCount.ToString()),
                 ("MetaDQProcedures", result.OperationalProcedureCount.ToString()),
                 ("Scripts", result.ScriptCount.ToString()),

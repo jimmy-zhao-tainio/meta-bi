@@ -209,12 +209,12 @@ Verification: all **54 MetaDataQuality tests passed** with
 `dotnet test MetaDataQuality/Tests/MetaDataQuality.Tests.csproj -c Release -m:1 -nr:false --nologo --verbosity quiet`.
 The separate existing full-unit timing-budget failure is unchanged.
 
-## Individual finding review
+## Historical individual finding review
 
-`Verification/review-dq-findings.sql` compares every nonempty view's actual
+`Verification/review-dq-findings.sql` compares the recorded installation's nonempty views and their
 business keys and SuspectCount values with an independent query of the OLTP
 source. Hash-key findings are resolved through the corresponding BDV hub; an
-unresolvable key remains a mismatch. The review explicitly covers the 45 current
+unresolvable key remains a mismatch. The review explicitly covers the 45 historical
 candidate IDs and reports any nonempty candidate outside that set. It is a
 diagnostic for this run, not a permanent whitelist.
 

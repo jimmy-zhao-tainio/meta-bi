@@ -1418,6 +1418,7 @@ function Invoke-StepBindTransforms {
 function Invoke-StepRunDataQuality {
     param(
         [Parameter(Mandatory = $true)][bool]$RunDqEffective,
+        [Parameter(Mandatory = $true)]$SqlConnections,
         [Parameter(Mandatory = $true)][bool]$AllowDqWithImportFailuresEffective,
         [Parameter(Mandatory = $true)]$RequiredCorpusFailures,
         [Parameter(Mandatory = $true)][string]$RootFull,
@@ -1487,17 +1488,63 @@ function Invoke-StepRunDataQuality {
             throw ("DataQuality {0} requires both {1} and {2}. Run steps 2 and 4 first." -f $run.Name, $run.TransformWorkspace, $run.BindingWorkspace)
         }
 
+        $sourceName = (Get-ProbeSystemConfig $run.Name).ExpectedDatabase
+        if (!$sourceName -and $SqlConnections[$run.Name]) {
+            $sourceName = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($SqlConnections[$run.Name]).InitialCatalog
+        }
+        $sourceArgs = @()
+        if ($sourceName) { $sourceArgs = @("--source-database", $sourceName) }
         $dqCommands = @(
             @{ Phase = ("DataQuality-Create-" + $run.Name); Exe = $metaDataQuality; Args = @("from-transform-workspace", "--transform-workspace", $run.TransformWorkspace, "--binding-workspace", $run.BindingWorkspace, "--output-xml", $run.QualityWorkspace) },
             @{ Phase = ("DataQuality-Inspect-" + $run.Name); Exe = $metaDataQuality; Args = @("inspect", "--workspace", $run.QualityWorkspace) },
             @{ Phase = ("DataQuality-Promote-" + $run.Name); Exe = $metaDataQuality; Args = @("promote", "--workspace", $run.QualityWorkspace, "--all") },
-            @{ Phase = ("DataQuality-ToSql-" + $run.Name); Exe = $metaConvert; Args = @("data-quality-to-sql", "--workspace", $run.QualityWorkspace, "--out", $run.SqlOutput) }
+            @{ Phase = ("DataQuality-ToSql-" + $run.Name); Exe = $metaConvert; Args = @("data-quality-to-sql", "--workspace", $run.QualityWorkspace, "--out", $run.SqlOutput) + $sourceArgs }
         )
 
         foreach ($command in $dqCommands) {
             $phaseResult = Invoke-PhaseCommand -Phase $command.Phase -Executable $command.Exe -Arguments $command.Args -RootFull $RootFull -LogsPath $LogsPath -LogIndex $LogIndex -PhaseFailureRecords $PhaseFailureRecords
             if ($phaseResult.ExitCode -ne 0) { break }
         }
+    }
+}
+
+# Resolve one SQL Server instance before installing the shared MetaDQ store.
+# This only reads the identity of each configured source connection.
+function Get-ProbeDqStoreConnection {
+    param([Parameter(Mandatory)]$SqlConnections)
+    $store = $null
+    $serverName = $null
+    foreach ($key in Get-ProbeDqDatabases) {
+        $conn = [System.Data.SqlClient.SqlConnection]::new($SqlConnections[$key])
+        try {
+            $conn.Open()
+            $expected = (Get-ProbeSystemConfig $key).ExpectedDatabase
+            $cmd = $conn.CreateCommand()
+            $cmd.CommandText = "SELECT CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')) WHERE DB_ID() > 4 AND DB_ID() <> ISNULL(DB_ID(N'MetaDQ'),0) AND (@expected=N'' OR DB_ID(@expected)=DB_ID());"
+            $null = $cmd.Parameters.Add('@expected',[System.Data.SqlDbType]::NVarChar,128)
+            $cmd.Parameters['@expected'].Value = [string]$expected
+            $server = $cmd.ExecuteScalar()
+            if (!$server) { throw "Check the configured source database for '$key'." }
+            if ($serverName -and $server -ne $serverName) { throw "The DQ sources must be readable from the same MetaDQ instance." }
+            $serverName = $server
+            if (!$store) {
+                $store = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($SqlConnections[$key])
+                $store['Initial Catalog'] = 'MetaDQ'
+            }
+        } finally { $conn.Dispose() }
+    }
+    return $store.ConnectionString
+}
+
+function Assert-ProbeDqPack {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$SourceDatabaseName)
+    if ((Get-Content -LiteralPath $Path -Encoding UTF8 -TotalCount 1) -cne '/* MetaDQ central deployment v1 */') {
+        throw "Regenerate $Path with step 5 before deployment. Older files install objects in source databases."
+    }
+    $sourceLiteral = $SourceDatabaseName.Replace("'", "''")
+    $binding = "DECLARE @source sysname = DB_NAME(DB_ID(N'$sourceLiteral'));"
+    if (!(Select-String -LiteralPath $Path -CaseSensitive -Encoding UTF8 -Pattern ('^' + [regex]::Escape($binding) + '$') -Quiet)) {
+        throw "Regenerate $Path for the configured source '$SourceDatabaseName' before deploying."
     }
 }
 
@@ -1523,9 +1570,9 @@ function Invoke-StepDeployDataQuality {
 
     if (@(Get-ProbeDqDatabases).Count -eq 0) { Write-ProbeLine "No systems configured for DataQuality."; return }
     Write-ProbeLine "DataQuality deployment enabled."
-    Write-ProbeLine "Deploying each DataQualityViews-*.sql file to its matching source database; the generated SQL also creates or updates [MetaDQ]."
+    Write-ProbeLine "Registering each source in MetaDQ. Source connections identify the source on the same SQL Server. All deployment writes target MetaDQ."
     Assert-ProbeDqDeploySqlConnections -SqlConnections $SqlConnections
-    Set-ProbeSqlConnectionEnvironment -SqlConnections $SqlConnections
+    $storeConnection = Get-ProbeDqStoreConnection $SqlConnections
 
     $metaSql = Resolve-Executable -Name "meta-sql"
     $null = $ExecutableReports.Add([PSCustomObject]@{ Name = "meta-sql"; Path = $metaSql; Version = Get-ExecutableVersionText -Executable $metaSql })
@@ -1534,14 +1581,13 @@ function Invoke-StepDeployDataQuality {
         foreach ($database in (Get-ProbeDqDatabases)) {
             @{
                 Name = $database
-                ConnectionEnv = Get-ProbeConnectionEnvName -Database $database
                 SqlOutput = "DataQualityViews-$database.sql"
                 Required = -not (Test-ProbeOptionalTransformDatabase -Database $database)
             }
         }
     )
 
-    foreach ($run in $dqDeployRuns) {
+    $eligible = foreach ($run in $dqDeployRuns) {
         $sqlOutputFull = [System.IO.Path]::GetFullPath((Join-Path $RootFull $run.SqlOutput))
         if (-not (Test-Path -LiteralPath $sqlOutputFull -PathType Leaf)) {
             if (-not $run.Required) {
@@ -1552,9 +1598,30 @@ function Invoke-StepDeployDataQuality {
             throw ("DataQuality deploy {0} requires {1}. Run step 5 first." -f $run.Name, $run.SqlOutput)
         }
 
+        $config = Get-ProbeSystemConfig $run.Name
+        $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($SqlConnections[$run.Name])
+        if (!$builder.InitialCatalog -or ($config.ExpectedDatabase -and $config.ExpectedDatabase -ne $builder.InitialCatalog)) {
+            throw "Check the source Database/Initial Catalog for $($run.Name) before registering checks."
+        }
+        $sourceName = if ($config.ExpectedDatabase) { $config.ExpectedDatabase } else { $builder.InitialCatalog }
+        Assert-ProbeDqPack -Path $sqlOutputFull -SourceDatabaseName $sourceName
+        $run
+    }
+    if (!$eligible) { return }
+    $bootstrap = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($storeConnection)
+    $bootstrap['Initial Catalog'] = 'master'
+    $connection = [System.Data.SqlClient.SqlConnection]::new($bootstrap.ConnectionString)
+    try {
+        $connection.Open()
+        $command = $connection.CreateCommand()
+        $command.CommandText = "IF DB_ID(N'MetaDQ') IS NULL EXEC(N'CREATE DATABASE [MetaDQ]');"
+        $null = $command.ExecuteNonQuery()
+    } finally { $connection.Dispose() }
+    [Environment]::SetEnvironmentVariable('META_PROBE_DQ_STORE', $storeConnection, 'Process')
+    foreach ($run in $eligible) {
         $args = @(
             "execute",
-            "--connection-env", $run.ConnectionEnv,
+            "--connection-env", "META_PROBE_DQ_STORE",
             "--file", $run.SqlOutput,
             "--timeout-seconds", ([string]$DqDeployTimeoutSeconds),
             "--quiet"

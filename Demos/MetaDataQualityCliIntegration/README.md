@@ -15,6 +15,7 @@ defaults to the current directory:
 
 ```powershell
 $env:META_DQ_DEMO_MASTER_SQL = "Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Encrypt=false"
+$env:META_DQ_DEMO_OPERATIONAL_SQL = "Server=.;Database=MetaDQ;Integrated Security=true;TrustServerCertificate=true;Encrypt=false"
 $env:META_DQ_DEMO_SOURCE_SQL = "Server=.;Database=MetaDataQualityCliIntegration;Integrated Security=true;TrustServerCertificate=true;Encrypt=false"
 
 cd MetaDataQualityCliIntegration.MetaMesh
@@ -24,7 +25,7 @@ meta-mesh run --operation build-data-quality
 ```
 
 Operations:
-- `cleanup`: drops the source and MetaDQ operational databases and removes generated outputs.
+- `cleanup`: removes the demo source database and generated files. The shared MetaDQ review history is retained.
 - `build-data-quality`: creates source SQL objects, imports transforms, discovers and promotes DQ candidates, then generates, deploys and runs the review pack.
 
 Workflow:
@@ -35,13 +36,13 @@ Workflow:
 - `meta-data-quality inspect` explains the generated DQ pack.
 - `meta-data-quality promote --all` promotes all generated candidates for SQL output.
 - `meta-convert data-quality-to-sql` writes `DataQualityViews.sql`.
-- `meta-sql execute` deploys generated DQ views, `dq.v_DataQualityReview`, and the `MetaDQ` operational pack.
-- `run-review.sql` explicitly runs every check and fails if a check could not complete. In a SQL editor, use `EXEC dq.Run;` to list checks and their last results or `EXEC dq.Run @All = 1;` to run the full pack.
+- `meta-sql execute` registers the generated checks and installs the dashboard in `MetaDQ`.
+- `run-review.sql` explicitly runs every check and fails if a check could not complete. In a SQL editor, use `EXEC MetaDQ.dbo.Dashboard;` to list checks and their last results or `EXEC MetaDQ.dbo.Measure @SourceDatabaseName = N'MetaDataQualityCliIntegration';` to run the full pack.
 
 What this demo proves:
-- generated DQ views are real SQL, not placeholders
-- original transform views are present in the same database and referenced by DQ output
-- `dq.v_DataQualityReview` shows the saved check list. Run the SQL in the **Investigate** column for the interpretation and evidence rows.
+- registered check queries read the seeded SQL tables
+- original transform views are present in the demo source database and referenced by DQ output
+- `MetaDQ.dbo.Dashboard` shows the saved check list. Run the SQL in the **Next step** column for the interpretation and evidence rows.
 - `MetaDQ.dbo.Run` persists each review run and `MetaDQ.dbo.Findings` returns actionable rows
 - `MetaDQ.dbo.RunLog`, `MetaDQ.dbo.RunCheck` and `MetaDQ.dbo.FindingLog` keep run history
 - row-multiplication and duplicate-output checks are suppressed when the transform projects detail-side identifiers such as `OrderId` or `InvoiceId`
@@ -53,6 +54,6 @@ Outputs:
 - `DataQualityWS`
 - `DataQualityViews.sql`
 - `MetaDataQualityCliIntegration` local SQL Server database
-- `dq.v_DataQualityReview` dashboard view
+- `MetaDQ.dbo.Dashboard` dashboard procedure
 - `MetaDQ` operational database with plain `dbo` objects
 

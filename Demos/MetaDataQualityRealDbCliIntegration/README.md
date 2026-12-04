@@ -48,7 +48,7 @@ What this demo proves:
 Database names:
 
 - `DEMO_DB=MetaDataQualityRealDbDemo`
-- `METADQ_DB=MetaDQ`
+- `MetaDQ` holds the shared review history and survives demo cleanup.
 
 Intentional bad data in this demo:
 
@@ -64,8 +64,8 @@ Important semantics:
 - semantic review findings are informational and do not execute row-level source-data suspect-row checks.
 - runtime checks execute against rows in `MetaDataQualityRealDbDemo`.
 
-The saved dashboard `dq.v_DataQualityReview` shows the transform, check and
-outcome. Run the SQL in the **Investigate** column for the interpretation and
+The saved dashboard `EXEC MetaDQ.dbo.Dashboard;` shows the transform, check and
+outcome. Run the SQL in the **Next step** column for the interpretation and
 evidence rows.
 
 Detailed evidence from `MetaDQ.dbo.Findings @RunId = …`:

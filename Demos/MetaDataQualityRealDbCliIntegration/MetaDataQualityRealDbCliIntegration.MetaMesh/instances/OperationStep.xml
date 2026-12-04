@@ -2,7 +2,7 @@
 <MetaMesh>
   <OperationStepList>
     <OperationStep Id="operation-step:build-real-db-data-quality:convert-data-quality-to-sql" OperationId="operation:build-real-db-data-quality" PreviousStepId="operation-step:build-real-db-data-quality:promote-sql-capable-candidates">
-      <Arguments>data-quality-to-sql --workspace "{mesh.root}\MetaDataQuality.Workspace" --out DataQualityViews.sql</Arguments>
+      <Arguments>data-quality-to-sql --source-database MetaDataQualityRealDbDemo --workspace "{mesh.root}\MetaDataQuality.Workspace" --out DataQualityViews.sql</Arguments>
       <Executable>meta-convert.exe</Executable>
       <Name>convert-data-quality-to-sql</Name>
       <WorkingDirectory></WorkingDirectory>
@@ -142,8 +142,13 @@
       <Executable>meta-sql.exe</Executable>
       <Name>deploy-027_customer_campaign_extra_outlier_01</Name>
     </OperationStep>
-    <OperationStep Id="operation-step:build-real-db-data-quality:deploy-data-quality-sql" OperationId="operation:build-real-db-data-quality" PreviousStepId="operation-step:build-real-db-data-quality:convert-data-quality-to-sql">
-      <Arguments>execute --connection-env {env:META_DQ_REAL_DEMO_SOURCE_SQL} --file DataQualityViews.sql</Arguments>
+    <OperationStep Id="operation-step:build-real-db-data-quality:ensure-metadq" OperationId="operation:build-real-db-data-quality" PreviousStepId="operation-step:build-real-db-data-quality:convert-data-quality-to-sql">
+      <Arguments>execute --connection-env {env:META_DQ_REAL_DEMO_MASTER_SQL} --query "IF DB_ID(N'MetaDQ') IS NULL EXEC(N'CREATE DATABASE [MetaDQ]');"</Arguments>
+      <Executable>meta-sql.exe</Executable>
+      <Name>ensure-metadq</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:build-real-db-data-quality:deploy-data-quality-sql" OperationId="operation:build-real-db-data-quality" PreviousStepId="operation-step:build-real-db-data-quality:ensure-metadq">
+      <Arguments>execute --connection-env {env:META_DQ_REAL_DEMO_OPERATIONAL_SQL} --file DataQualityViews.sql</Arguments>
       <Executable>meta-sql.exe</Executable>
       <Name>deploy-data-quality-sql</Name>
     </OperationStep>
@@ -182,7 +187,7 @@
       <Name>setup-demo-database</Name>
     </OperationStep>
     <OperationStep Id="operation-step:cleanup:drop-demo-databases" OperationId="operation:cleanup">
-      <Arguments>execute --connection-env {env:META_DQ_REAL_DEMO_MASTER_SQL} --quiet --file cleanup-demo-db.sql --var DEMO_DB=MetaDataQualityRealDbDemo --var METADQ_DB=MetaDQ</Arguments>
+      <Arguments>execute --connection-env {env:META_DQ_REAL_DEMO_MASTER_SQL} --quiet --file cleanup-demo-db.sql --var DEMO_DB=MetaDataQualityRealDbDemo</Arguments>
       <Executable>meta-sql.exe</Executable>
       <Name>drop-demo-databases</Name>
     </OperationStep>

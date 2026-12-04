@@ -802,14 +802,14 @@ LEFT OUTER JOIN dbo.[Order] o
             Assert.True(result.ScriptCount > 0);
             Assert.True(result.CandidateViewCount > 0);
             Assert.Equal(1, result.DashboardViewCount);
-            Assert.Equal(4, result.OperationalTableCount);
-            Assert.Equal(2, result.OperationalProcedureCount);
-            Assert.Contains("CREATE OR ALTER VIEW [dq].[", sql, StringComparison.Ordinal);
-            Assert.Contains("CREATE OR ALTER VIEW [dq].[v_DataQualityReview]", sql, StringComparison.Ordinal);
+            Assert.Equal(7, result.OperationalTableCount);
+            Assert.Equal(6, result.OperationalProcedureCount);
+            Assert.DoesNotContain("CREATE OR ALTER VIEW [dq].[", sql, StringComparison.Ordinal);
+            Assert.Contains("CREATE OR ALTER PROCEDURE dbo.Dashboard", sql, StringComparison.Ordinal);
             Assert.Contains("CREATE DATABASE [MetaDQ]", sql, StringComparison.Ordinal);
             Assert.Contains("CREATE OR ALTER PROCEDURE [dbo].[Run]", sql, StringComparison.Ordinal);
             Assert.Contains("CREATE OR ALTER PROCEDURE [dbo].[Findings]", sql, StringComparison.Ordinal);
-            Assert.Contains("v_DataQualityReview", sql, StringComparison.Ordinal);
+            Assert.Contains("dbo.CheckCatalog", sql, StringComparison.Ordinal);
             Assert.Contains("FROM [dbo].[Customer] AS [dq_left]", sql, StringComparison.Ordinal);
             Assert.Contains("FROM [dbo].[Order] AS [dq_right]", sql, StringComparison.Ordinal);
             Assert.Contains("[dq_left].[CustomerId] = [dq_right].[CustomerId]", sql, StringComparison.Ordinal);
@@ -900,11 +900,11 @@ LEFT OUTER JOIN dbo.[Order] o
 
             Assert.Equal(0, result.CandidateViewCount);
             Assert.Equal(1, result.DashboardViewCount);
-            Assert.Equal(4, result.OperationalTableCount);
-            Assert.Equal(2, result.OperationalProcedureCount);
+            Assert.Equal(7, result.OperationalTableCount);
+            Assert.Equal(6, result.OperationalProcedureCount);
             Assert.Equal(2, result.ScriptCount);
-            Assert.Contains("CREATE OR ALTER VIEW [dq].[v_DataQualityReview]", sql, StringComparison.Ordinal);
-            Assert.Contains("WHERE 1 = 0;", sql, StringComparison.Ordinal);
+            Assert.Contains("CREATE OR ALTER PROCEDURE dbo.Dashboard", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("INSERT [MetaDQ].dbo.CheckCatalog", sql, StringComparison.Ordinal);
             Assert.Contains("CREATE DATABASE [MetaDQ]", sql, StringComparison.Ordinal);
         }
         finally

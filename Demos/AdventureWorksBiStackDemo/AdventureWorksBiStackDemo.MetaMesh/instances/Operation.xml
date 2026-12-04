@@ -62,7 +62,7 @@
       <Name>deploy-business-vault</Name>
     </Operation>
     <Operation Id="operation:deploy-data-quality" MeshId="mesh:default">
-      <Description>Deploy the generated Data Quality views, review dashboard, and operational SQL to the analytical database.</Description>
+      <Description>Register checks for the analytical database and install the dashboard in MetaDQ.</Description>
       <Name>deploy-data-quality</Name>
     </Operation>
     <Operation Id="operation:deploy-dimensional-warehouse" MeshId="mesh:default">

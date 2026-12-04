@@ -2,7 +2,7 @@
 <MetaMesh>
   <OperationStepList>
     <OperationStep Id="operation-step:build-data-quality:convert-data-quality-to-sql" OperationId="operation:build-data-quality" PreviousStepId="operation-step:build-data-quality:promote-data-quality">
-      <Arguments>data-quality-to-sql --workspace "{mesh.root}\DataQualityWS" --out DataQualityViews.sql</Arguments>
+      <Arguments>data-quality-to-sql --source-database MetaDataQualityCliIntegration --workspace "{mesh.root}\DataQualityWS" --out DataQualityViews.sql</Arguments>
       <Executable>meta-convert.exe</Executable>
       <Name>convert-data-quality-to-sql</Name>
       <WorkingDirectory></WorkingDirectory>
@@ -17,8 +17,13 @@
       <Executable>meta-sql.exe</Executable>
       <Name>deploy-customer-order-view</Name>
     </OperationStep>
-    <OperationStep Id="operation-step:build-data-quality:deploy-data-quality-sql" OperationId="operation:build-data-quality" PreviousStepId="operation-step:build-data-quality:convert-data-quality-to-sql">
-      <Arguments>execute --connection-env {env:META_DQ_DEMO_SOURCE_SQL} --file DataQualityViews.sql</Arguments>
+    <OperationStep Id="operation-step:build-data-quality:ensure-metadq" OperationId="operation:build-data-quality" PreviousStepId="operation-step:build-data-quality:convert-data-quality-to-sql">
+      <Arguments>execute --connection-env {env:META_DQ_DEMO_MASTER_SQL} --query "IF DB_ID(N'MetaDQ') IS NULL EXEC(N'CREATE DATABASE [MetaDQ]');"</Arguments>
+      <Executable>meta-sql.exe</Executable>
+      <Name>ensure-metadq</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:build-data-quality:deploy-data-quality-sql" OperationId="operation:build-data-quality" PreviousStepId="operation-step:build-data-quality:ensure-metadq">
+      <Arguments>execute --connection-env {env:META_DQ_DEMO_OPERATIONAL_SQL} --file DataQualityViews.sql</Arguments>
       <Executable>meta-sql.exe</Executable>
       <Name>deploy-data-quality-sql</Name>
     </OperationStep>
@@ -63,11 +68,6 @@
       <Executable>meta-sql.exe</Executable>
       <Name>setup-source-database</Name>
     </OperationStep>
-    <OperationStep Id="operation-step:cleanup:drop-operational-database" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:drop-source-database">
-      <Arguments>execute --connection-env {env:META_DQ_DEMO_MASTER_SQL} --quiet --query "IF DB_ID(N'MetaDQ') IS NOT NULL BEGIN ALTER DATABASE [MetaDQ] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [MetaDQ]; END"</Arguments>
-      <Executable>meta-sql.exe</Executable>
-      <Name>drop-operational-database</Name>
-    </OperationStep>
     <OperationStep Id="operation-step:cleanup:drop-source-database" OperationId="operation:cleanup">
       <Arguments>execute --connection-env {env:META_DQ_DEMO_MASTER_SQL} --quiet --query "IF DB_ID(N'MetaDataQualityCliIntegration') IS NOT NULL BEGIN ALTER DATABASE [MetaDataQualityCliIntegration] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [MetaDataQualityCliIntegration]; END"</Arguments>
       <Executable>meta-sql.exe</Executable>
@@ -83,7 +83,7 @@
       <Executable>cmd.exe</Executable>
       <Name>remove-generated-sql</Name>
     </OperationStep>
-    <OperationStep Id="operation-step:cleanup:remove-transform-workspace" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:drop-operational-database">
+    <OperationStep Id="operation-step:cleanup:remove-transform-workspace" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:drop-source-database">
       <Arguments>/c if exist TransformWS rmdir /s /q TransformWS</Arguments>
       <Executable>cmd.exe</Executable>
       <Name>remove-transform-workspace</Name>

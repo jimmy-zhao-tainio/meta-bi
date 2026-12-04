@@ -178,6 +178,7 @@ try {
         -LogIndex ([ref]$logIndex)
 
     Invoke-StepRunDataQuality `
+        -SqlConnections $settings.SqlConnections `
         -RunDqEffective $runDqEffective `
         -AllowDqWithImportFailuresEffective $allowDqWithImportFailuresEffective `
         -RequiredCorpusFailures $requiredCorpusFailures `

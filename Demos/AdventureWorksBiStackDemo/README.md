@@ -64,6 +64,7 @@ The examples below use the local default SQL Server instance:
 ```powershell
 $env:AW_SOURCE_SQL = "Server=.;Database=AdventureWorks2022;Integrated Security=true;TrustServerCertificate=true;Encrypt=false"
 $env:AW_ADMIN_SQL = "Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Encrypt=false"
+$env:AW_DQ_SQL = "Server=.;Database=MetaDQ;Integrated Security=true;TrustServerCertificate=true;Encrypt=false"
 $env:AW_RDV_SQL = "Server=.;Database=AdventureWorksRawVault;Integrated Security=true;TrustServerCertificate=true;Encrypt=false"
 $env:AW_BDV_SQL = "Server=.;Database=AdventureWorksBusinessVault;Integrated Security=true;TrustServerCertificate=true;Encrypt=false"
 $env:AW_DW_SQL = "Server=.;Database=AdventureWorksAnalytics;Integrated Security=true;TrustServerCertificate=true;Encrypt=false"
@@ -164,13 +165,10 @@ records the counts and comparisons for that run.
 Inspect the findings on the local SQL Server instance:
 
 ```sql
-SELECT [Transform], [Check], Outcome, Investigate
-FROM [AdventureWorksAnalytics].[dq].[v_DataQualityReview]
-WHERE Outcome = N'Review affected rows'
-ORDER BY [Transform], [Check];
+EXEC MetaDQ.dbo.Dashboard @SourceDatabaseName = N'AdventureWorksAnalytics';
 ```
 
-Copy and run the SQL in the **Investigate** column for the assessment and
+Copy and run the SQL in the **Next step** column for the assessment and
 evidence. The list comes from the most recent saved run. The runtime evidence
 is labelled with its scope and uses current data. See
 [DQ-REVIEW.md](DQ-REVIEW.md) for the individual findings and supporting probes.

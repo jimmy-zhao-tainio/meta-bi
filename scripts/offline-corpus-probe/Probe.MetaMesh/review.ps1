@@ -43,27 +43,11 @@ if ($Action -eq 'Inspect') {
     return
 }
 
-# Verify every write target before the first deployment or measurement.
+# Check the read context for each source before measurement.
 Assert-ProbeDqDeploySqlConnections $settings.SqlConnections
-foreach ($key in $targets) {
-    $config = Get-ProbeSystemConfig $key
-    $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($settings.SqlConnections[$key])
-    $expected = if ($config.ExpectedDatabase) { $config.ExpectedDatabase } else { $builder.InitialCatalog }
-    if (!$expected) { throw "Specify Database/Initial Catalog in the $key connection string." }
-    $connection = [System.Data.SqlClient.SqlConnection]::new($builder.ConnectionString)
-    try {
-        $connection.Open()
-        $command = $connection.CreateCommand()
-        $command.CommandText = 'SELECT CASE WHEN DB_ID(@expected) = DB_ID() THEN 1 ELSE 0 END;'
-        $null = $command.Parameters.Add('@expected', [System.Data.SqlDbType]::NVarChar, 128)
-        $command.Parameters['@expected'].Value = $expected
-        if ($command.ExecuteScalar() -ne 1) {
-            throw "Connection for '$key' selects '$($connection.Database)'. Expected '$expected'."
-        }
-    } finally { $connection.Dispose() }
-}
+$storeConnection = Get-ProbeDqStoreConnection $settings.SqlConnections
 if ($Action -eq 'Measure') {
-    Set-ProbeSqlConnectionEnvironment $settings.SqlConnections
+    [Environment]::SetEnvironmentVariable('META_PROBE_DQ_STORE', $storeConnection, 'Process')
     $sql = Resolve-Executable -Name 'meta-sql'
     foreach ($key in $targets) {
         if ((Test-ProbeOptionalTransformDatabase $key) -and !(Test-Path -LiteralPath (Join-Path $root "DataQualityViews-$key.sql"))) {
@@ -71,7 +55,9 @@ if ($Action -eq 'Measure') {
             continue
         }
         Write-Host "Measuring $($settings.SystemNames[$key])"
-        & $sql execute --connection-env (Get-ProbeConnectionEnvName $key) --query 'EXEC dq.Run @All = 1;' --timeout-seconds 0
+        $sourceName = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($settings.SqlConnections[$key]).InitialCatalog.Replace("'", "''")
+        & $sql execute --connection-env META_PROBE_DQ_STORE --query "EXEC [MetaDQ].dbo.Measure @SourceDatabaseName=N'$sourceName';" --timeout-seconds 0
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     }
+    Write-Host "Open saved results in SQL Server with EXEC MetaDQ.dbo.Dashboard;"
 }

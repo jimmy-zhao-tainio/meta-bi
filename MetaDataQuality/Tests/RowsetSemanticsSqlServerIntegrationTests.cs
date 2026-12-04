@@ -81,7 +81,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 row => candidates.Contains(row.DataQualityCandidate)).DataQualityCandidate.Status);
             var promotion = new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
             Assert.Equal(1, promotion.TotalPromotedCount);
-            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ($"i.{outputColumn}=9", 1L) }, await ReadDetailsAsync(connection, view));
         });
     }
@@ -121,11 +121,11 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             var promoted = new MetaDataQualityPromotionService().Promote(model, [orphan.DataQualityCandidate.Id], false, []);
             Assert.Equal(1, promoted.PromotedThisRunCount);
             var artifact = Materialize(model, root);
-            var deployedView = await DeploySingleCheckAsync(artifact, connection, schemaName);
-            await using var command = new SqlCommand($"SELECT [KeyValues] FROM {deployedView};", connection);
+            var deployedView = await RegisterSingleCheckAsync(artifact, connection, schemaName);
+            await using var command = new SqlCommand(deployedView.Detail, connection);
             await using var reader = await command.ExecuteReaderAsync();
             Assert.True(await reader.ReadAsync());
-            Assert.Equal("Code=9", reader.GetString(0));
+            Assert.Equal("Code=9", reader.GetString(reader.GetOrdinal("KeyValues")));
             Assert.False(await reader.ReadAsync());
         });
     }
@@ -148,7 +148,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Empty(model.CorpusRelationshipList);
             var candidate = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
             new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
-            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ("i.RowId=11", 1L), ("i.RowId=12", 1L) }, await ReadDetailsAsync(connection, view));
         });
     }
@@ -174,7 +174,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 ? Assert.Single(model.JoinMultiplicityExplosionList, row => links.Contains(row.DataQualityCandidate)).DataQualityCandidate
                 : Assert.Single(model.OuterJoinNullExpansionList, row => links.Contains(row.DataQualityCandidate)).DataQualityCandidate;
             new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
-            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(fanout ? new[] { ("a.Code=1", 2L) } : new[] { ("a.Code=2", 1L), ("a.Code=<NULL>", 1L) },
                 await ReadDetailsAsync(connection, view));
         });
@@ -194,7 +194,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Empty(model.PhysicalJoinComparisonList);
             var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
             new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
-            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ("i.Code=2", 1L), ("i.Code=9", 1L) }, await ReadDetailsAsync(connection, view));
         });
     }
@@ -219,7 +219,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
             Assert.True(CandidateStatuses.IsPending(orphan), orphan.NonExecutableReason);
             new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
-            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ("i.Code=1", 1L), ("i.Code=2", 1L), ("i.Code=9", 1L) },
                 await ReadDetailsAsync(connection, view));
         });
@@ -264,7 +264,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Same(Assert.Single(model.RowReductionList), Assert.Single(model.RankedRowReductionList).RowReduction);
             var candidate = Assert.Single(model.DataQualityCandidateList, c => c.Name.StartsWith(kind + ":", StringComparison.Ordinal));
             new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
-            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             var rows = await ReadDetailsAsync(connection, view);
             Assert.Contains(("Code=2", expected), rows);
             if (kind == "ForcedUniqueness") Assert.Equal(new[] { ("Code=1", 3L), ("Code=2", 3L) }, rows);
@@ -310,7 +310,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             var model = await DiscoverAsync(root, inputs + selection, nullableTarget: form == "scalar");
             var candidate = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
             new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
-            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             var rows = await ReadDetailsAsync(connection, view);
             (string, long)[] expectedRows = groups switch
             {
@@ -320,12 +320,12 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 _ => throw new ArgumentOutOfRangeException(nameof(groups))
             };
             Assert.Equal(expectedRows, rows);
-            var summary = view.Replace("[v_", "[r_", StringComparison.Ordinal);
-            await using var command = new SqlCommand($"SELECT FindingGroupCount, TotalSuspectCount FROM {summary};", connection);
+            var summary = view.Summary;
+            await using var command = new SqlCommand(summary, connection);
             await using var reader = await command.ExecuteReaderAsync();
             Assert.True(await reader.ReadAsync());
-            Assert.Equal((long)groups, reader.GetInt64(0));
-            Assert.Equal((long)contenders, reader.GetInt64(1));
+            Assert.Equal((long)groups, reader.GetInt64(reader.GetOrdinal("FindingGroupCount")));
+            Assert.Equal((long)contenders, reader.GetInt64(reader.GetOrdinal("TotalSuspectCount")));
         });
     }
 
@@ -343,7 +343,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 """);
             var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
             new MetaDataQualityPromotionService().Promote(model, [tie.Id], false, []);
-            var rows = await ReadDetailsAsync(connection, await DeploySingleCheckAsync(Materialize(model, root), connection));
+            var rows = await ReadDetailsAsync(connection, await RegisterSingleCheckAsync(Materialize(model, root), connection));
             Assert.Equal(new[] { (expectedKey, count) }, rows);
         });
     }
@@ -363,7 +363,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 """);
             var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
             new MetaDataQualityPromotionService().Promote(model, [tie.Id], false, []);
-            var rows = await ReadDetailsAsync(connection, await DeploySingleCheckAsync(Materialize(model, root), connection));
+            var rows = await ReadDetailsAsync(connection, await RegisterSingleCheckAsync(Materialize(model, root), connection));
             Assert.Equal(new[] { ("Population=3", 3L) }, rows);
         });
     }
@@ -384,17 +384,17 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Same(Assert.Single(model.RowReductionList), Assert.Single(model.CorrelatedTopRowReductionList).RowReduction);
             var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
             new MetaDataQualityPromotionService().Promote(model, [tie.Id], false, []);
-            var view = await DeploySingleCheckAsync(Materialize(model, root), connection);
+            var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             var rows = await ReadDetailsAsync(connection, view);
             Assert.Equal(new[] { ("Code=1", 2L) }, rows);
-            var summary = view.Replace("[v_", "[r_", StringComparison.Ordinal);
-            await using var command = new SqlCommand($"SELECT ResultRowCount, TotalSuspectCount, EvidenceQuality, ConfidenceBand FROM {summary};", connection);
+            var summary = view.Summary;
+            await using var command = new SqlCommand(summary, connection);
             await using var reader = await command.ExecuteReaderAsync();
             Assert.True(await reader.ReadAsync());
-            Assert.Equal(1L, reader.GetInt64(0));
-            Assert.Equal(2L, reader.GetInt64(1));
-            Assert.Equal("Observed", reader.GetString(2));
-            Assert.True(reader.IsDBNull(3));
+            Assert.Equal(1L, reader.GetInt64(reader.GetOrdinal("ResultRowCount")));
+            Assert.Equal(2L, reader.GetInt64(reader.GetOrdinal("TotalSuspectCount")));
+            Assert.Equal("Observed", reader.GetString(reader.GetOrdinal("EvidenceQuality")));
+            Assert.True(reader.IsDBNull(reader.GetOrdinal("ConfidenceBand")));
             Assert.False(await reader.ReadAsync());
         });
     }
@@ -416,7 +416,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Empty(model.NonDeterministicRowSelectionList);
             var conflict = Assert.Single(model.ConflictingDiscardedValuesList).DataQualityCandidate;
             new MetaDataQualityPromotionService().Promote(model, [conflict.Id], false, []);
-            var rows = await ReadDetailsAsync(connection, await DeploySingleCheckAsync(Materialize(model, root), connection));
+            var rows = await ReadDetailsAsync(connection, await RegisterSingleCheckAsync(Materialize(model, root), connection));
             Assert.Equal(new[] { ("Population=2", 2L), ("Population=3", 3L) }, rows);
         });
     }
@@ -439,12 +439,12 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         });
     }
 
-    private static async Task<(string, long)[]> ReadDetailsAsync(SqlConnection connection, string view)
+    private static async Task<(string, long)[]> ReadDetailsAsync(SqlConnection connection, CheckQueries view)
     {
-        await using var command = new SqlCommand($"SELECT KeyValues, SuspectCount FROM {view};", connection);
+        await using var command = new SqlCommand(view.Detail, connection);
         await using var reader = await command.ExecuteReaderAsync();
         var rows = new List<(string, long)>();
-        while (await reader.ReadAsync()) rows.Add((reader.GetString(0), reader.GetInt64(1)));
+        while (await reader.ReadAsync()) rows.Add((reader.GetString(reader.GetOrdinal("KeyValues")), reader.GetInt64(reader.GetOrdinal("SuspectCount"))));
         return rows.OrderBy(row => row.Item1, StringComparer.Ordinal).ToArray();
     }
 
@@ -528,12 +528,14 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         return new DataQualityToSqlConverter().Convert(workspace, Path.Combine(root, "sql"));
     }
 
-    private static async Task<string> DeploySingleCheckAsync(
+    private sealed record CheckQueries(string Detail, string Summary);
+
+    private static async Task<CheckQueries> RegisterSingleCheckAsync(
         DataQualityToSqlResult artifact, SqlConnection connection, string? expectedPhysicalSchema = null)
     {
         Assert.Equal(1, artifact.CandidateViewCount);
         var check = Assert.Single(Directory.EnumerateFiles(artifact.OutputPath, "*.sql"),
-            file => Path.GetFileName(file) is not ("MetaDQ.Operational.sql" or "v_DataQualityReview.sql"));
+            file => Path.GetFileName(file) is not ("MetaDQ.Operational.sql" or "MetaDQ.Catalog.sql"));
         var sql = await File.ReadAllTextAsync(check);
         if (expectedPhysicalSchema is not null)
         {
@@ -541,12 +543,20 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Contains($"[{expectedPhysicalSchema}].[IncomingCodes]", sql, StringComparison.Ordinal);
             Assert.DoesNotContain("[Fixture].", sql, StringComparison.Ordinal);
         }
-        foreach (var batch in Regex.Split(sql, @"(?m)^GO\s*$").Where(batch => !string.IsNullOrWhiteSpace(batch)))
-            await ExecuteAsync(connection, batch);
-
-        var view = Regex.Match(sql, @"CREATE OR ALTER VIEW (\[dq\]\.\[[^\]]+\])");
-        Assert.True(view.Success, sql);
-        return view.Groups[1].Value;
+        var store = connection.Database + "_Review";
+        foreach (var file in new[] { "MetaDQ.Operational.sql", "MetaDQ.Catalog.sql" })
+        {
+            var install = (await File.ReadAllTextAsync(Path.Combine(artifact.OutputPath, file)))
+                .Replace("[MetaDQ]", $"[{store}]", StringComparison.Ordinal)
+                .Replace("N'MetaDQ'", $"N'{store}'", StringComparison.Ordinal);
+            foreach (var batch in Regex.Split(install, @"(?m)^GO\s*$").Where(b => !string.IsNullOrWhiteSpace(b)))
+                await ExecuteAsync(connection, batch);
+        }
+        await using var catalog = new SqlCommand($"SELECT WithClause + CHAR(10) + SummaryBody, DetailSql FROM [{store}].dbo.CheckCatalog;", connection);
+        await using var reader = await catalog.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(sql, reader.GetString(1));
+        return new CheckQueries(sql, reader.GetString(0));
     }
 
     private static async Task WithSqlServerAsync(Func<SqlConnection, string, Task> test)
@@ -573,7 +583,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         }
         finally
         {
-            await ExecuteAsync(master, $"DROP DATABASE [{database}];");
+            await ExecuteAsync(master, $"DROP DATABASE [{database}]; IF DB_ID(N'{database}_Review') IS NOT NULL DROP DATABASE [{database}_Review];");
             if (Directory.Exists(root))
                 Directory.Delete(root, recursive: true);
         }

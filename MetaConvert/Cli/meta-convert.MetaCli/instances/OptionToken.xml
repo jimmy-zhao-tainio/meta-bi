@@ -61,6 +61,9 @@
     <OptionToken Id="token-data-quality-to-sql-out" OptionId="opt-data-quality-to-sql-out">
       <Token>--out</Token>
     </OptionToken>
+    <OptionToken Id="token-data-quality-to-sql-source-database" OptionId="opt-data-quality-to-sql-source-database">
+      <Token>--source-database</Token>
+    </OptionToken>
     <OptionToken Id="token-data-quality-to-sql-workspace" OptionId="opt-data-quality-to-sql-workspace">
       <Token>--workspace</Token>
     </OptionToken>

@@ -6,7 +6,7 @@
       <Name>build-real-db-data-quality</Name>
     </Operation>
     <Operation Id="operation:cleanup" MeshId="mesh:default">
-      <Description>Remove generated workspaces, SQL output, and demo databases.</Description>
+      <Description>Remove generated workspaces, SQL output, and the demo source database.</Description>
       <Name>cleanup</Name>
     </Operation>
   </OperationList>

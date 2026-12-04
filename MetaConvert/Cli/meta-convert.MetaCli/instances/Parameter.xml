@@ -112,6 +112,10 @@
       <IsRequired>true</IsRequired>
       <Name>out</Name>
     </Parameter>
+    <Parameter Id="param-data-quality-to-sql-source-database" ValueShapeId="shape-text">
+      <Description>SQL database to read. Defaults to the database selected when registering the checks.</Description>
+      <Name>source-database</Name>
+    </Parameter>
     <Parameter Id="param-data-quality-to-sql-workspace" ValueShapeId="shape-path">
       <Description>Source workspace path. Defaults to the current directory.</Description>
       <Name>workspace</Name>

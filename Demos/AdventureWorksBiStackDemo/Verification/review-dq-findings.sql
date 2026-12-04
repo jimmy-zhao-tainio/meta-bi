@@ -1,4 +1,6 @@
--- Read-only review of the 45 nonempty candidates in this recorded demo run.
+-- Historical, read-only investigation of the recorded 45 findings. It reads
+-- the original installation's retained source views and candidate IDs.
+-- For today's registered checks, use MetaDQ.dbo.Dashboard or Verification/verify-stack.sql.
 -- Candidate IDs identify evidence being investigated, not an acceptance whitelist.
 -- Expected business keys and counts are computed independently from the OLTP source.
 SET NOCOUNT ON;

@@ -2182,7 +2182,7 @@
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-data-quality:render-data-quality-sql" OperationId="operation:create-data-quality" PreviousStepId="operation-step:create-data-quality:promote-data-quality">
-      <Arguments>data-quality-to-sql --workspace "{mesh.root}\Runs\dq\DataQuality" --out "{mesh.root}\Runs\dq\DataQuality.sql"</Arguments>
+      <Arguments>data-quality-to-sql --source-database AdventureWorksAnalytics --workspace "{mesh.root}\Runs\dq\DataQuality" --out "{mesh.root}\Runs\dq\DataQuality.sql"</Arguments>
       <Description>Render the promoted checks, dashboard, and operational SQL.</Description>
       <Executable>meta-convert.exe</Executable>
       <Name>render-data-quality-sql</Name>
@@ -3695,9 +3695,14 @@
       <Name>plan-business-vault-deployment</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
-    <OperationStep Id="operation-step:deploy-data-quality:deploy-data-quality-sql" OperationId="operation:deploy-data-quality">
-      <Arguments>execute --connection-env {env:AW_DW_SQL} --file "{mesh.root}\Runs\dq\DataQuality.sql"</Arguments>
-      <Description>Execute the generated Data Quality SQL against AdventureWorksAnalytics.</Description>
+    <OperationStep Id="operation-step:deploy-data-quality:ensure-metadq" OperationId="operation:deploy-data-quality">
+      <Arguments>execute --connection-env {env:AW_ADMIN_SQL} --query "IF DB_ID(N'MetaDQ') IS NULL EXEC(N'CREATE DATABASE [MetaDQ]');"</Arguments>
+      <Executable>meta-sql.exe</Executable>
+      <Name>ensure-metadq</Name>
+    </OperationStep>
+    <OperationStep Id="operation-step:deploy-data-quality:deploy-data-quality-sql" OperationId="operation:deploy-data-quality" PreviousStepId="operation-step:deploy-data-quality:ensure-metadq">
+      <Arguments>execute --connection-env {env:AW_DQ_SQL} --file "{mesh.root}\Runs\dq\DataQuality.sql"</Arguments>
+      <Description>Register the AdventureWorksAnalytics checks and dashboard in MetaDQ.</Description>
       <Executable>meta-sql.exe</Executable>
       <Name>deploy-data-quality-sql</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
