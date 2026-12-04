@@ -167,14 +167,16 @@ BEGIN
 
     DECLARE @Kind nvarchar(128), @Mode nvarchar(64), @Outcome nvarchar(64),
             @Title nvarchar(256), @Relationship nvarchar(512), @Transforms nvarchar(max),
-            @DetailSql nvarchar(max), @Error nvarchar(max), @Probe nvarchar(max), @EvidenceQuery nvarchar(max),
+            @MeasurementSql nvarchar(max), @DetailSql nvarchar(max), @Error nvarchar(max),
+            @Probe nvarchar(max), @EvidenceQuery nvarchar(max), @ShowSample bit = 0,
             @CandidateId nvarchar(256), @Groups bigint, @Rows bigint, @PerInputRow bit,
             @ScopedTransform nvarchar(512), @ReviewedBy sysname, @ReviewReason nvarchar(1000);
 
     SELECT @Kind = r.[CandidateKind], @Mode = r.[OutputMode], @Outcome = r.[Outcome],
            @Title = COALESCE(r.[FindingTitle], c.[CheckName], r.[CandidateId]),
            @Relationship = r.[CheckedRelationship], @Transforms = COALESCE(r.[TransformName], r.[Transforms]),
-           @DetailSql = c.[DetailSql], @Probe = c.[MatchProbe], @EvidenceQuery = c.[EvidenceQuery], @CandidateId = r.[CandidateId],
+           @MeasurementSql = c.MeasurementSql, @DetailSql = c.DetailSql, @Probe = c.MatchProbe,
+           @EvidenceQuery = c.EvidenceQuery, @CandidateId = r.CandidateId,
            @Groups = r.[FindingGroups], @Rows = r.[SuspectRows], @PerInputRow = c.[PerInputRow],
            @ScopedTransform = r.[TransformName], @ReviewedBy = r.[ReviewedBy], @ReviewReason = r.[ReviewReason],
            @Error = CASE WHEN r.[Outcome] = N''Execution error'' THEN r.[Explanation] END
@@ -188,11 +190,13 @@ BEGIN
     DECLARE @Observed nvarchar(max), @Decision nvarchar(max), @Current nvarchar(max), @EvidenceError nvarchar(max);
     DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;
     DECLARE @Parameters nvarchar(256) = N''@Matched bigint OUTPUT, @Repeated bigint OUTPUT, @Maximum bigint OUTPUT'';
+    DECLARE @context nvarchar(300) = N''USE '' + QUOTENAME(@SourceDatabase) + N'';'' + NCHAR(10);
+    SET @DetailSql = @context + @DetailSql;
+    SET @Probe = @context + @Probe;
 
     IF @Probe IS NOT NULL AND @Outcome IN (N''Suspect rows found'', N''No suspect rows'')
     BEGIN
         BEGIN TRY
-            SET @Probe = N''USE '' + QUOTENAME(@SourceDatabase) + N'';'' + @Probe;
             EXEC sys.sp_executesql @Probe, @Parameters, @Matched OUTPUT, @Repeated OUTPUT, @Maximum OUTPUT;
         END TRY
         BEGIN CATCH
@@ -247,7 +251,7 @@ BEGIN
             END;
     END
     ELSE IF @Outcome = N''No suspect rows''
-        SET @Observed = N''This check returned zero rows in the saved run.'';
+        SET @Observed = N''This measurement found zero suspect groups in the saved run.'';
     ELSE IF @Outcome = N''Execution error''
         SET @Decision = N''SQL Server stopped this check. Resolve the error below, then rerun the checks to obtain a result.'';
 
@@ -265,31 +269,33 @@ BEGIN
             THEN N''No correction is indicated for reuse of these keys. This measurement covers the named base-table join; output grain is a separate check.''
             ELSE N''For each key below, MatchesPerInputRow is the number of matches per input row. If each input should match once, correct the repeated lookup keys or qualify the join with the key column that distinguishes those rows.''
             END;
-        IF @Repeated = 0
-            SET @EvidenceQuery = NULL;
+        IF @Repeated > 0 SET @ShowSample = 1;
     END
     ELSE IF @Outcome = N''Suspect rows found'' AND @Mode = N''RuntimeCheck'' AND @DetailSql IS NOT NULL
     BEGIN
         SET @Current = N''The sample uses current data. An empty grid means the evidence query found no matching issues now.'';
+        SET @ShowSample = 1;
     END
     ELSE IF @Outcome = N''Suspect rows found'' AND @DetailSql IS NULL
         SET @Current = N''This run predates stored evidence queries. Rerun the registered checks for current evidence.'';
     ELSE IF @Outcome = N''Transform pattern identified''
+    BEGIN
+        SET @ShowSample = 1;
         SET @EvidenceQuery = N''SELECT TOP (20) [RelationshipLabel] AS [Relationship], [TransformViews] AS [Transforms],
        [DominantPattern] AS [Common condition], [OutlierPattern] AS [Different condition]
 FROM [MetaDQ].[dbo].[FindingLog]
 WHERE [RunId] = '' + CONVERT(nvarchar(20), @RunId) + N'' AND [CandidateId] = N''''''
        + REPLACE(@CandidateId, N'''''''', N'''''''''''') + N''''''
 ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
-    ELSE
-        SET @EvidenceQuery = NULL;
+    END;
 
     IF @EvidenceQuery IS NOT NULL AND @Outcome <> N''Transform pattern identified''
-        SET @EvidenceQuery = N''USE '' + QUOTENAME(@SourceDatabase) + N'';'' + NCHAR(10) + @EvidenceQuery;
+        SET @EvidenceQuery = @context + @EvidenceQuery;
 
     SELECT [Topic], [WhatToKnow]
     FROM (VALUES
-        (1, N''Check'', CONVERT(nvarchar(max), @Title)),
+        (0, N''Check'', CONVERT(nvarchar(max), @Title)),
+        (1, N''Outcome'', @Outcome),
         (2, N''Saved result'', COALESCE(@Observed, N''-'')),
         (3, N''Transform'', @Transforms),
         (4, N''Relationship'', @Relationship),
@@ -297,7 +303,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (6, N''What to do'', @Decision),
         (7, N''SQL error'', @Error),
         (8, N''Match check error'', @EvidenceError),
-        (9, N''Evidence query'', @EvidenceQuery),
+        (9, N''Measurement query'', @MeasurementSql),
         (10, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(N''Dismissed by reviewer ('', @ReviewedBy, N'')'') END),
         (11, N''Review reason'', @ReviewReason),
         (12, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @Outcome IN (N''Suspect rows found'',N''Transform pattern identified'')
@@ -305,18 +311,34 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (13, N''Dismiss finding'', CASE WHEN @ScopedTransform IS NOT NULL AND @ReviewedBy IS NULL
                                       AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'') THEN
             CONCAT(N''EXEC [MetaDQ].dbo.MarkNoIssue @RunId = '', @RunId,
-                   N'', @CheckNo = '', @CheckNo, N'';'') END)
+                   N'', @CheckNo = '', @CheckNo, N'';'') END),
+        (14, N''Measurement definition'', CASE WHEN @MeasurementSql IS NULL THEN N''The exact measurement SQL was not captured for this historical run.'' END),
+        (15, N''Check detail query'', @DetailSql),
+        (16, N''Evidence query'', @EvidenceQuery),
+        (17, N''Match probe query'', CASE WHEN @Probe IS NOT NULL THEN
+            CONVERT(nvarchar(max),N''DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;'') + NCHAR(10) + @Probe
+            + NCHAR(10) + N'';SELECT @Matched AS Matched, @Repeated AS Repeated, @Maximum AS MaximumMatches;'' END)
     ) AS notes([Position], [Topic], [WhatToKnow])
     WHERE NULLIF([WhatToKnow], N'''') IS NOT NULL
     ORDER BY [Position];
 
-    IF @EvidenceQuery IS NOT NULL
+    IF @ShowSample=1 AND @EvidenceQuery IS NOT NULL
     BEGIN TRY
         EXEC sys.sp_executesql @EvidenceQuery;
     END TRY
     BEGIN CATCH
         SELECT ERROR_MESSAGE() AS [Evidence error];
     END CATCH;
+
+    -- Early packs logged references to generated views. Preserve those references
+    -- even when the underlying view has since been replaced or removed.
+    IF @MeasurementSql IS NULL AND @DetailSql IS NULL AND EXISTS (
+        SELECT 1 FROM dbo.FindingLog WHERE RunId=@RunId AND CandidateId=@CandidateId
+            AND (DetailQuery IS NOT NULL OR ReviewQuery IS NOT NULL))
+        SELECT DISTINCT @context + DetailQuery AS [Historical detail reference],
+                        @context + ReviewQuery AS [Historical review reference]
+        FROM dbo.FindingLog WHERE RunId=@RunId AND CandidateId=@CandidateId
+            AND (DetailQuery IS NOT NULL OR ReviewQuery IS NOT NULL);
 END;
 ';
 GO

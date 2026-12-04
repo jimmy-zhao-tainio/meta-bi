@@ -344,6 +344,9 @@ IF COL_LENGTH(N''dbo.RunCheck'', N''DetailSql'') IS NULL
     ALTER TABLE dbo.RunCheck ADD DetailSql nvarchar(max), MatchProbe nvarchar(max), EvidenceQuery nvarchar(max),
         PerInputRow bit, CheckName nvarchar(256), CheckHint nvarchar(max);
 
+IF COL_LENGTH(N''dbo.RunCheck'', N''MeasurementSql'') IS NULL
+    ALTER TABLE dbo.RunCheck ADD MeasurementSql nvarchar(max) NULL;
+
 IF OBJECT_ID(N''dbo.FindingReview'', N''U'') IS NULL
 BEGIN
     CREATE TABLE [dbo].[FindingReview]
@@ -558,26 +561,55 @@ BEGIN
         SET @runIdLocal = SCOPE_IDENTITY();
         SET @RunId = @runIdLocal;
 
-        SELECT c.* INTO #plan FROM dbo.CheckCatalog c
+        DECLARE @context nvarchar(300) = N''USE '' + QUOTENAME(@SourceDatabaseName) + N'';'' + NCHAR(10);
+        DECLARE @projection nvarchar(max) = N''SELECT
+    [DQView], [Issue], [FindingTitle], [FindingCategory], [OutputMode], [CandidateId], [CandidateKind],
+    [Relationship], [RelationshipLabel], [ReferencingObject], [ReferencedObject], [CheckedObject],
+    [SuspectSide], [SuspectObject], [LookupObject], [RelatedObject], [CorpusRelationship],
+    [CorpusRelationshipPattern], [DominantPattern], [OutlierPattern], [TransformViews], [RowsReturned],
+    [ResultRowCount], [FindingGroupCount], [TotalSuspectCount], [SuspectRowCount], [Explanation],
+    [FindingExplanation], [EvidenceSummary], [EvidenceOccurrenceCount], [OutlierOccurrenceCount],
+    [EvidenceTransformCount], [OutlierTransformCount], [EvidenceConsensusRatio],
+    [DominantConsensusRatio], [EvidenceOutlierRatio], [OutlierRatio], [EvidenceQuality],
+    [ConfidenceBand], [ConfidenceReason], [EvidenceDiversitySummary], [ConfidenceSummary],
+    [DistinctTransformCount], [DistinctSourceTransformCount], [DistinctSourceObjectCount],
+    [DistinctRelationshipPatternCount], [EffectiveTransformCount], [RecommendedAction],
+    [RuntimeCountStatus], [ReviewQuery], [TransformViewQuery], [SupportingTransformQuery]
+FROM ('';
+
+        INSERT dbo.RunCheck (RunId,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint,MeasurementSql)
+        SELECT @runIdLocal,c.CandidateId,c.SummaryView,c.DetailSql,c.MatchProbe,c.EvidenceQuery,c.PerInputRow,c.CheckName,c.CheckHint,
+               @context + c.WithClause + NCHAR(10) + @projection + NCHAR(10) + c.SummaryBody + NCHAR(10)
+               + N'') AS result WHERE [CandidateId] = N'' + CHAR(39) + REPLACE(c.CandidateId,CHAR(39),CHAR(39)+CHAR(39)) + CHAR(39) + N'';''
+        FROM dbo.CheckCatalog c
         WHERE c.SourceDatabaseName=@SourceDatabaseName AND (@TransformScriptId IS NULL OR EXISTS
             (SELECT 1 FROM dbo.CheckTransform t WHERE t.SourceDatabaseName=c.SourceDatabaseName
              AND t.CandidateId=c.CandidateId AND t.TransformScriptId=@TransformScriptId));
-        INSERT dbo.RunCheck (RunId,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint)
-        SELECT @runIdLocal,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint FROM #plan;
         COMMIT TRANSACTION;
 
-        DECLARE @insertSql nvarchar(max) =
-            N''INSERT INTO [MetaDQ].[dbo].[FindingLog] ([RunId], [DQView], [Issue], [FindingTitle], [FindingCategory], [OutputMode], [CandidateId], [CandidateKind], [Relationship], [RelationshipLabel], [ReferencingObject], [ReferencedObject], [CheckedObject], [SuspectSide], [SuspectObject], [LookupObject], [RelatedObject], [CorpusRelationship], [CorpusRelationshipPattern], [DominantPattern], [OutlierPattern], [TransformViews], [GeneratedView], [RowsReturned], [ResultRowCount], [FindingGroupCount], [TotalSuspectCount], [SuspectRowCount], [Explanation], [FindingExplanation], [EvidenceSummary], [EvidenceOccurrenceCount], [OutlierOccurrenceCount], [EvidenceTransformCount], [OutlierTransformCount], [EvidenceConsensusRatio], [DominantConsensusRatio], [EvidenceOutlierRatio], [OutlierRatio], [EvidenceQuality], [ConfidenceBand], [ConfidenceReason], [EvidenceDiversitySummary], [ConfidenceSummary], [DistinctTransformCount], [DistinctSourceTransformCount], [DistinctSourceObjectCount], [DistinctRelationshipPatternCount], [EffectiveTransformCount], [RecommendedAction], [RuntimeCountStatus], [ReviewQuery], [DetailQuery], [TransformViewQuery], [SupportingTransformQuery]) '' +
-            N''SELECT @RunId, [DQView], [Issue], [FindingTitle], [FindingCategory], [OutputMode], [CandidateId], [CandidateKind], [Relationship], [RelationshipLabel], [ReferencingObject], [ReferencedObject], [CheckedObject], [SuspectSide], [SuspectObject], [LookupObject], [RelatedObject], [CorpusRelationship], [CorpusRelationshipPattern], [DominantPattern], [OutlierPattern], [TransformViews], @CandidateId, [RowsReturned], [ResultRowCount], [FindingGroupCount], [TotalSuspectCount], [SuspectRowCount], [Explanation], [FindingExplanation], [EvidenceSummary], [EvidenceOccurrenceCount], [OutlierOccurrenceCount], [EvidenceTransformCount], [OutlierTransformCount], [EvidenceConsensusRatio], [DominantConsensusRatio], [EvidenceOutlierRatio], [OutlierRatio], [EvidenceQuality], [ConfidenceBand], [ConfidenceReason], [EvidenceDiversitySummary], [ConfidenceSummary], [DistinctTransformCount], [DistinctSourceTransformCount], [DistinctSourceObjectCount], [DistinctRelationshipPatternCount], [EffectiveTransformCount], [RecommendedAction], [RuntimeCountStatus], CASE WHEN [ReviewQuery] IS NOT NULL THEN @Detail END, @Detail, CASE WHEN LEN([TransformViewQuery])>0 THEN @Context+[TransformViewQuery] END, CASE WHEN LEN([SupportingTransformQuery])>0 THEN @Context+[SupportingTransformQuery] END '' +
-            N''FROM '';
+        -- The source batch returns the measurement. Persist its rows in MetaDQ separately.
+        SELECT TOP (0)
+            [DQView], [Issue], [FindingTitle], [FindingCategory], [OutputMode], [CandidateId],
+            [CandidateKind], [Relationship], [RelationshipLabel], [ReferencingObject],
+            [ReferencedObject], [CheckedObject], [SuspectSide], [SuspectObject], [LookupObject],
+            [RelatedObject], [CorpusRelationship], [CorpusRelationshipPattern], [DominantPattern],
+            [OutlierPattern], [TransformViews], [RowsReturned], [ResultRowCount], [FindingGroupCount],
+            [TotalSuspectCount], [SuspectRowCount], [Explanation], [FindingExplanation],
+            [EvidenceSummary], [EvidenceOccurrenceCount], [OutlierOccurrenceCount],
+            [EvidenceTransformCount], [OutlierTransformCount], [EvidenceConsensusRatio],
+            [DominantConsensusRatio], [EvidenceOutlierRatio], [OutlierRatio], [EvidenceQuality],
+            [ConfidenceBand], [ConfidenceReason], [EvidenceDiversitySummary], [ConfidenceSummary],
+            [DistinctTransformCount], [DistinctSourceTransformCount], [DistinctSourceObjectCount],
+            [DistinctRelationshipPatternCount], [EffectiveTransformCount], [RecommendedAction],
+            [RuntimeCountStatus], [ReviewQuery], [TransformViewQuery], [SupportingTransformQuery]
+        INTO #measurement FROM dbo.FindingLog;
 
-        DECLARE @candidateId nvarchar(256), @with nvarchar(max), @body nvarchar(max), @detail nvarchar(max),
-                @checkSql nvarchar(max), @capturedRows bigint, @context nvarchar(300) = N''USE '' + QUOTENAME(@SourceDatabaseName) + N'';'' + NCHAR(10);
+        DECLARE @candidateId nvarchar(256), @measurementSql nvarchar(max), @detail nvarchar(max);
         DECLARE check_cursor CURSOR LOCAL FAST_FORWARD FOR
-            SELECT CandidateId,WithClause,SummaryBody,@context+DetailSql FROM #plan ORDER BY CandidateId;
+            SELECT CandidateId,MeasurementSql,@context+DetailSql FROM dbo.RunCheck WHERE RunId=@runIdLocal ORDER BY CandidateId;
 
         OPEN check_cursor;
-        FETCH NEXT FROM check_cursor INTO @candidateId, @with, @body, @detail;
+        FETCH NEXT FROM check_cursor INTO @candidateId, @measurementSql, @detail;
         WHILE @@FETCH_STATUS = 0
         BEGIN
             UPDATE [dbo].[RunCheck] SET [StartedAtUtc] = SYSUTCDATETIME()
@@ -585,13 +617,46 @@ BEGIN
 
             BEGIN TRY
                 BEGIN TRANSACTION;
-                SET @checkSql = @context + @with + NCHAR(10) + @insertSql + N''('' + @body + N'') AS result'' +
-                    N'' WHERE [CandidateId] = @CandidateId; SET @CapturedRows = ROWCOUNT_BIG();'';
-                EXEC sys.sp_executesql @checkSql,
-                    N''@RunId bigint, @CandidateId nvarchar(256), @CapturedRows bigint OUTPUT, @Detail nvarchar(max), @Context nvarchar(300)'',
-                    @RunId = @runIdLocal, @CandidateId = @candidateId, @CapturedRows = @capturedRows OUTPUT, @Detail=@detail, @Context=@context;
-                IF @capturedRows = 0
+                TRUNCATE TABLE #measurement;
+                INSERT #measurement EXEC sys.sp_executesql @measurementSql;
+                IF NOT EXISTS (SELECT 1 FROM #measurement)
                     THROW 51000, N''The check did not return its expected summary.'', 1;
+
+                INSERT dbo.FindingLog (
+                    [RunId], [DQView], [Issue], [FindingTitle], [FindingCategory], [OutputMode],
+                    [CandidateId], [CandidateKind], [Relationship], [RelationshipLabel],
+                    [ReferencingObject], [ReferencedObject], [CheckedObject], [SuspectSide],
+                    [SuspectObject], [LookupObject], [RelatedObject], [CorpusRelationship],
+                    [CorpusRelationshipPattern], [DominantPattern], [OutlierPattern], [TransformViews],
+                    [GeneratedView], [RowsReturned], [ResultRowCount], [FindingGroupCount],
+                    [TotalSuspectCount], [SuspectRowCount], [Explanation], [FindingExplanation],
+                    [EvidenceSummary], [EvidenceOccurrenceCount], [OutlierOccurrenceCount],
+                    [EvidenceTransformCount], [OutlierTransformCount], [EvidenceConsensusRatio],
+                    [DominantConsensusRatio], [EvidenceOutlierRatio], [OutlierRatio], [EvidenceQuality],
+                    [ConfidenceBand], [ConfidenceReason], [EvidenceDiversitySummary],
+                    [ConfidenceSummary], [DistinctTransformCount], [DistinctSourceTransformCount],
+                    [DistinctSourceObjectCount], [DistinctRelationshipPatternCount],
+                    [EffectiveTransformCount], [RecommendedAction], [RuntimeCountStatus], [ReviewQuery],
+                    [DetailQuery], [TransformViewQuery], [SupportingTransformQuery])
+                SELECT
+                    @runIdLocal, [DQView], [Issue], [FindingTitle], [FindingCategory], [OutputMode],
+                    [CandidateId], [CandidateKind], [Relationship], [RelationshipLabel],
+                    [ReferencingObject], [ReferencedObject], [CheckedObject], [SuspectSide],
+                    [SuspectObject], [LookupObject], [RelatedObject], [CorpusRelationship],
+                    [CorpusRelationshipPattern], [DominantPattern], [OutlierPattern], [TransformViews],
+                    @candidateId, [RowsReturned], [ResultRowCount], [FindingGroupCount],
+                    [TotalSuspectCount], [SuspectRowCount], [Explanation], [FindingExplanation],
+                    [EvidenceSummary], [EvidenceOccurrenceCount], [OutlierOccurrenceCount],
+                    [EvidenceTransformCount], [OutlierTransformCount], [EvidenceConsensusRatio],
+                    [DominantConsensusRatio], [EvidenceOutlierRatio], [OutlierRatio], [EvidenceQuality],
+                    [ConfidenceBand], [ConfidenceReason], [EvidenceDiversitySummary],
+                    [ConfidenceSummary], [DistinctTransformCount], [DistinctSourceTransformCount],
+                    [DistinctSourceObjectCount], [DistinctRelationshipPatternCount],
+                    [EffectiveTransformCount], [RecommendedAction], [RuntimeCountStatus], CASE WHEN
+                    [ReviewQuery] IS NOT NULL THEN @detail END, @detail, CASE WHEN
+                    LEN([TransformViewQuery])>0 THEN @context+[TransformViewQuery] END, CASE WHEN
+                    LEN([SupportingTransformQuery])>0 THEN @context+[SupportingTransformQuery] END
+                FROM #measurement;
 
                 UPDATE [dbo].[RunCheck] SET [CompletedAtUtc] = SYSUTCDATETIME()
                 WHERE [RunId] = @runIdLocal AND [CandidateId] = @candidateId;
@@ -604,7 +669,7 @@ BEGIN
                 WHERE [RunId] = @runIdLocal AND [CandidateId] = @candidateId;
             END CATCH;
 
-            FETCH NEXT FROM check_cursor INTO @candidateId, @with, @body, @detail;
+            FETCH NEXT FROM check_cursor INTO @candidateId, @measurementSql, @detail;
         END;
         CLOSE check_cursor;
         DEALLOCATE check_cursor;
@@ -1037,14 +1102,16 @@ BEGIN
 
     DECLARE @Kind nvarchar(128), @Mode nvarchar(64), @Outcome nvarchar(64),
             @Title nvarchar(256), @Relationship nvarchar(512), @Transforms nvarchar(max),
-            @DetailSql nvarchar(max), @Error nvarchar(max), @Probe nvarchar(max), @EvidenceQuery nvarchar(max),
+            @MeasurementSql nvarchar(max), @DetailSql nvarchar(max), @Error nvarchar(max),
+            @Probe nvarchar(max), @EvidenceQuery nvarchar(max), @ShowSample bit = 0,
             @CandidateId nvarchar(256), @Groups bigint, @Rows bigint, @PerInputRow bit,
             @ScopedTransform nvarchar(512), @ReviewedBy sysname, @ReviewReason nvarchar(1000);
 
     SELECT @Kind = r.[CandidateKind], @Mode = r.[OutputMode], @Outcome = r.[Outcome],
            @Title = COALESCE(r.[FindingTitle], c.[CheckName], r.[CandidateId]),
            @Relationship = r.[CheckedRelationship], @Transforms = COALESCE(r.[TransformName], r.[Transforms]),
-           @DetailSql = c.[DetailSql], @Probe = c.[MatchProbe], @EvidenceQuery = c.[EvidenceQuery], @CandidateId = r.[CandidateId],
+           @MeasurementSql = c.MeasurementSql, @DetailSql = c.DetailSql, @Probe = c.MatchProbe,
+           @EvidenceQuery = c.EvidenceQuery, @CandidateId = r.CandidateId,
            @Groups = r.[FindingGroups], @Rows = r.[SuspectRows], @PerInputRow = c.[PerInputRow],
            @ScopedTransform = r.[TransformName], @ReviewedBy = r.[ReviewedBy], @ReviewReason = r.[ReviewReason],
            @Error = CASE WHEN r.[Outcome] = N''Execution error'' THEN r.[Explanation] END
@@ -1058,11 +1125,13 @@ BEGIN
     DECLARE @Observed nvarchar(max), @Decision nvarchar(max), @Current nvarchar(max), @EvidenceError nvarchar(max);
     DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;
     DECLARE @Parameters nvarchar(256) = N''@Matched bigint OUTPUT, @Repeated bigint OUTPUT, @Maximum bigint OUTPUT'';
+    DECLARE @context nvarchar(300) = N''USE '' + QUOTENAME(@SourceDatabase) + N'';'' + NCHAR(10);
+    SET @DetailSql = @context + @DetailSql;
+    SET @Probe = @context + @Probe;
 
     IF @Probe IS NOT NULL AND @Outcome IN (N''Suspect rows found'', N''No suspect rows'')
     BEGIN
         BEGIN TRY
-            SET @Probe = N''USE '' + QUOTENAME(@SourceDatabase) + N'';'' + @Probe;
             EXEC sys.sp_executesql @Probe, @Parameters, @Matched OUTPUT, @Repeated OUTPUT, @Maximum OUTPUT;
         END TRY
         BEGIN CATCH
@@ -1117,7 +1186,7 @@ BEGIN
             END;
     END
     ELSE IF @Outcome = N''No suspect rows''
-        SET @Observed = N''This check returned zero rows in the saved run.'';
+        SET @Observed = N''This measurement found zero suspect groups in the saved run.'';
     ELSE IF @Outcome = N''Execution error''
         SET @Decision = N''SQL Server stopped this check. Resolve the error below, then rerun the checks to obtain a result.'';
 
@@ -1135,31 +1204,33 @@ BEGIN
             THEN N''No correction is indicated for reuse of these keys. This measurement covers the named base-table join; output grain is a separate check.''
             ELSE N''For each key below, MatchesPerInputRow is the number of matches per input row. If each input should match once, correct the repeated lookup keys or qualify the join with the key column that distinguishes those rows.''
             END;
-        IF @Repeated = 0
-            SET @EvidenceQuery = NULL;
+        IF @Repeated > 0 SET @ShowSample = 1;
     END
     ELSE IF @Outcome = N''Suspect rows found'' AND @Mode = N''RuntimeCheck'' AND @DetailSql IS NOT NULL
     BEGIN
         SET @Current = N''The sample uses current data. An empty grid means the evidence query found no matching issues now.'';
+        SET @ShowSample = 1;
     END
     ELSE IF @Outcome = N''Suspect rows found'' AND @DetailSql IS NULL
         SET @Current = N''This run predates stored evidence queries. Rerun the registered checks for current evidence.'';
     ELSE IF @Outcome = N''Transform pattern identified''
+    BEGIN
+        SET @ShowSample = 1;
         SET @EvidenceQuery = N''SELECT TOP (20) [RelationshipLabel] AS [Relationship], [TransformViews] AS [Transforms],
        [DominantPattern] AS [Common condition], [OutlierPattern] AS [Different condition]
 FROM [MetaDQ].[dbo].[FindingLog]
 WHERE [RunId] = '' + CONVERT(nvarchar(20), @RunId) + N'' AND [CandidateId] = N''''''
        + REPLACE(@CandidateId, N'''''''', N'''''''''''') + N''''''
 ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
-    ELSE
-        SET @EvidenceQuery = NULL;
+    END;
 
     IF @EvidenceQuery IS NOT NULL AND @Outcome <> N''Transform pattern identified''
-        SET @EvidenceQuery = N''USE '' + QUOTENAME(@SourceDatabase) + N'';'' + NCHAR(10) + @EvidenceQuery;
+        SET @EvidenceQuery = @context + @EvidenceQuery;
 
     SELECT [Topic], [WhatToKnow]
     FROM (VALUES
-        (1, N''Check'', CONVERT(nvarchar(max), @Title)),
+        (0, N''Check'', CONVERT(nvarchar(max), @Title)),
+        (1, N''Outcome'', @Outcome),
         (2, N''Saved result'', COALESCE(@Observed, N''-'')),
         (3, N''Transform'', @Transforms),
         (4, N''Relationship'', @Relationship),
@@ -1167,7 +1238,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (6, N''What to do'', @Decision),
         (7, N''SQL error'', @Error),
         (8, N''Match check error'', @EvidenceError),
-        (9, N''Evidence query'', @EvidenceQuery),
+        (9, N''Measurement query'', @MeasurementSql),
         (10, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(N''Dismissed by reviewer ('', @ReviewedBy, N'')'') END),
         (11, N''Review reason'', @ReviewReason),
         (12, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @Outcome IN (N''Suspect rows found'',N''Transform pattern identified'')
@@ -1175,18 +1246,34 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (13, N''Dismiss finding'', CASE WHEN @ScopedTransform IS NOT NULL AND @ReviewedBy IS NULL
                                       AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'') THEN
             CONCAT(N''EXEC [MetaDQ].dbo.MarkNoIssue @RunId = '', @RunId,
-                   N'', @CheckNo = '', @CheckNo, N'';'') END)
+                   N'', @CheckNo = '', @CheckNo, N'';'') END),
+        (14, N''Measurement definition'', CASE WHEN @MeasurementSql IS NULL THEN N''The exact measurement SQL was not captured for this historical run.'' END),
+        (15, N''Check detail query'', @DetailSql),
+        (16, N''Evidence query'', @EvidenceQuery),
+        (17, N''Match probe query'', CASE WHEN @Probe IS NOT NULL THEN
+            CONVERT(nvarchar(max),N''DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;'') + NCHAR(10) + @Probe
+            + NCHAR(10) + N'';SELECT @Matched AS Matched, @Repeated AS Repeated, @Maximum AS MaximumMatches;'' END)
     ) AS notes([Position], [Topic], [WhatToKnow])
     WHERE NULLIF([WhatToKnow], N'''') IS NOT NULL
     ORDER BY [Position];
 
-    IF @EvidenceQuery IS NOT NULL
+    IF @ShowSample=1 AND @EvidenceQuery IS NOT NULL
     BEGIN TRY
         EXEC sys.sp_executesql @EvidenceQuery;
     END TRY
     BEGIN CATCH
         SELECT ERROR_MESSAGE() AS [Evidence error];
     END CATCH;
+
+    -- Early packs logged references to generated views. Preserve those references
+    -- even when the underlying view has since been replaced or removed.
+    IF @MeasurementSql IS NULL AND @DetailSql IS NULL AND EXISTS (
+        SELECT 1 FROM dbo.FindingLog WHERE RunId=@RunId AND CandidateId=@CandidateId
+            AND (DetailQuery IS NOT NULL OR ReviewQuery IS NOT NULL))
+        SELECT DISTINCT @context + DetailQuery AS [Historical detail reference],
+                        @context + ReviewQuery AS [Historical review reference]
+        FROM dbo.FindingLog WHERE RunId=@RunId AND CandidateId=@CandidateId
+            AND (DetailQuery IS NOT NULL OR ReviewQuery IS NOT NULL);
 END;
 ';
 GO

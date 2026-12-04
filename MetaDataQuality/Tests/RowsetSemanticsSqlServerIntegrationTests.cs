@@ -83,6 +83,17 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Equal(1, promotion.TotalPromotedCount);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ($"i.{outputColumn}=9", 1L) }, await ReadDetailsAsync(connection, view));
+            var store = connection.Database + "_Review";
+            await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
+            await using var saved = new SqlCommand($"SELECT MeasurementSql FROM [{store}].dbo.RunCheck;", connection);
+            var measurement = Assert.IsType<string>(await saved.ExecuteScalarAsync());
+            Assert.StartsWith($"USE [{connection.Database}];\nWITH ", measurement, StringComparison.OrdinalIgnoreCase);
+            await using var replay = new SqlCommand(measurement, connection);
+            await using var result = await replay.ExecuteReaderAsync();
+            Assert.True(await result.ReadAsync());
+            Assert.Equal(1L, result.GetInt64(result.GetOrdinal("TotalSuspectCount")));
+            Assert.Equal(orphan.Id, result.GetString(result.GetOrdinal("CandidateId")));
+            Assert.False(await result.ReadAsync());
         });
     }
 

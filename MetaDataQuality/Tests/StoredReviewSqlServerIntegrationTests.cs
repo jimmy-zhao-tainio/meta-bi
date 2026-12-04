@@ -129,6 +129,8 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.False(explanation.Notes.ContainsKey("Dismiss finding"));
             Assert.Contains("@Transform", explanation.Notes["Review decision"], StringComparison.Ordinal);
             Assert.Contains("2 rows on the checked side", explanation.Notes["Saved result"], StringComparison.Ordinal);
+            var measured = await Replay(master, explanation.Notes["Measurement query"]);
+            Assert.Equal(2L, measured.Rows.Sum(r => Convert.ToInt64(r[Array.IndexOf(measured.Columns, "TotalSuspectCount")])));
             Assert.Equal(2, explanation.Grids.Count);
             var orders = Assert.Single(explanation.Grids, grid => grid.Columns.Contains("Order.CustomerId"));
             Assert.Equal(new[] { "Customer.CustomerId", "Order.CustomerId" }, orders.Columns);
@@ -176,6 +178,9 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal(reviewed.Notes["Review"], (await Explain(master, scoped)).Notes["Review"]);
 
             var patternExplanation = await Explain(master, pattern);
+            var patternMeasurement = await Replay(master, patternExplanation.Notes["Measurement query"]);
+            Assert.NotEmpty(patternMeasurement.Rows);
+            Assert.All(patternMeasurement.Rows, r => Assert.Equal(analysisCheck, r[Array.IndexOf(patternMeasurement.Columns, "CandidateId")]));
             var conditions = Assert.Single(patternExplanation.Grids);
             Assert.Equal(new[] { "Relationship", "Transforms", "Common condition", "Different condition" }, conditions.Columns);
             Assert.NotEmpty(conditions.Rows);
@@ -188,7 +193,9 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Contains("1 join-key groups", reused.Notes["Saved result"], StringComparison.Ordinal);
             Assert.Contains("3 input rows matched; each had exactly one match", reused.Notes["What the data shows now"], StringComparison.Ordinal);
             Assert.Empty(reused.Grids);
-            Assert.False(reused.Notes.ContainsKey("Evidence query"));
+            Assert.Contains("Evidence query", reused.Notes.Keys);
+            var probe = await Replay(master, reused.Notes["Match probe query"]);
+            Assert.Equal(0L, Assert.Single(probe.Rows)[Array.IndexOf(probe.Columns, "Repeated")]);
             await SetSourceReadOnly(false);
             await Execute(source, "INSERT dbo.OrderLine VALUES (1);");
             await SetSourceReadOnly(true);
@@ -211,6 +218,19 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var second = await Read(master, dashboard);
             var clean = Assert.Single(second, x => x.Check == finding.Check && x.Transform == "dbo.v_customer_orders");
             Assert.Equal("No suspect rows", clean.Detail);
+            var cleanExplanation = await Explain(master, clean);
+            var savedMeasurement = cleanExplanation.Notes["Measurement query"];
+            Assert.NotEqual(savedMeasurement, cleanExplanation.Notes["Check detail query"]);
+            Assert.NotEqual(savedMeasurement, cleanExplanation.Notes["Evidence query"]);
+            Assert.StartsWith($"USE [{sourceDatabase}];", savedMeasurement, StringComparison.Ordinal);
+            Assert.Contains("Evidence query", cleanExplanation.Notes.Keys);
+            var cleanMeasurement = await Replay(master, savedMeasurement);
+            Assert.NotEmpty(cleanMeasurement.Rows);
+            Assert.All(cleanMeasurement.Rows, row =>
+            {
+                Assert.Equal(runtimeCheck, row[Array.IndexOf(cleanMeasurement.Columns, "CandidateId")]);
+                Assert.Equal(0L, Convert.ToInt64(row[Array.IndexOf(cleanMeasurement.Columns, "FindingGroupCount")]));
+            });
             var historical = await Explain(master, finding);
             Assert.Equal(explanation.Notes["Saved result"], historical.Notes["Saved result"]);
             Assert.Contains("empty grid", historical.Notes["What the data shows now"], StringComparison.Ordinal);
@@ -235,6 +255,11 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Contains(third, row => row.Check == pattern.Check && row.Detail == "Transform pattern identified");
             var failureExplanation = await Explain(master, failure);
             Assert.Contains("AbsentTestTable", failureExplanation.Notes["SQL error"], StringComparison.Ordinal);
+            var failedSql = failureExplanation.Notes["Measurement query"];
+            Assert.Contains("dbo.AbsentTestTable", failedSql, StringComparison.Ordinal);
+            var replayError = await Assert.ThrowsAsync<SqlException>(() => Replay(master, failedSql));
+            Assert.Contains("AbsentTestTable", replayError.Message, StringComparison.Ordinal);
+            Assert.Equal(savedMeasurement, (await Explain(master, clean)).Notes["Measurement query"]);
             Assert.Equal("-", failureExplanation.Notes["Saved result"]);
             Assert.Empty(failureExplanation.Grids);
             await RunReview(master, openDashboard, hasSummary: true);
@@ -283,6 +308,26 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 foreach (var batch in Regex.Split(deployment, @"(?m)^GO\s*$"))
                     if (!string.IsNullOrWhiteSpace(batch)) await Execute(source, batch);
                 Assert.Equal(failureExplanation.Notes["SQL error"], (await Explain(master, failure)).Notes["SQL error"]);
+                Assert.Equal(failedSql, (await Explain(master, failure)).Notes["Measurement query"]);
+                // Older runs have a saved detail query at most. A current catalog entry cannot establish their measurement.
+                await Execute(master, $"UPDATE [{logDatabase}].dbo.RunCheck SET MeasurementSql=NULL WHERE CandidateId=N'{runtimeCheck}' AND ErrorMessage IS NOT NULL;");
+                var legacy = await Explain(master, failure);
+                Assert.False(legacy.Notes.ContainsKey("Measurement query"));
+                Assert.Contains("not captured", legacy.Notes["Measurement definition"], StringComparison.Ordinal);
+                Assert.Contains("Check detail query", legacy.Notes.Keys);
+                // Pre-snapshot packs sometimes saved only a reference to a view in the source.
+                await Execute(master, $"""
+                    UPDATE [{logDatabase}].dbo.RunCheck SET MeasurementSql=NULL, DetailSql=NULL, EvidenceQuery=NULL
+                    WHERE RunId=1 AND CandidateId=N'{runtimeCheck}';
+                    UPDATE [{logDatabase}].dbo.FindingLog SET DetailQuery=N'SELECT * FROM dq.OriginalDetail;', ReviewQuery=NULL
+                    WHERE RunId=1 AND CandidateId=N'{runtimeCheck}';
+                    """);
+                var early = await Explain(master, finding);
+                Assert.Contains("not captured", early.Notes["Measurement definition"], StringComparison.Ordinal);
+                var references = Assert.Single(early.Grids);
+                Assert.Equal(new[] { "Historical detail reference", "Historical review reference" }, references.Columns);
+                Assert.Equal(new object[] { $"USE [{sourceDatabase}];\nSELECT * FROM dq.OriginalDetail;", DBNull.Value },
+                    Assert.Single(references.Rows));
                 // A registered source disappearing must leave an auditable execution attempt.
                 await Execute(master, $"DROP DATABASE [{otherDatabase}];");
                 await Execute(master, $"EXEC [{logDatabase}].dbo.Run @SourceDatabaseName=N'{otherDatabase}', @EmitResults=0;");
@@ -422,7 +467,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
         while (await reader.NextResultAsync())
             evidence.Add(await ReadEvidenceGrid(reader));
 
-        if (notes.TryGetValue("Evidence query", out var query))
+        if (evidence.Count > 0 && notes.TryGetValue("Evidence query", out var query))
         {
             // The query shown in the first grid can be copied and run as-is from master.
             await using var replay = new SqlConnection(connection.ConnectionString);
@@ -439,6 +484,15 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.False(await replayReader.NextResultAsync());
         }
         return (notes, evidence);
+    }
+
+    private static async Task<EvidenceGrid> Replay(SqlConnection origin, string sql)
+    {
+        await using var connection = new SqlConnection(origin.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new SqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        return await ReadEvidenceGrid(reader);
     }
 
     private static async Task<EvidenceGrid> ReadEvidenceGrid(SqlDataReader reader)
