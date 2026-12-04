@@ -88,7 +88,11 @@ public sealed class GrafanaReportingTests
                 """);
             var historicalSql = await Query("SELECT MeasurementSql FROM dbo.MeasurementEvidence WHERE RunId=1");
             Assert.Equal("  SELECT N'Månad';  ", historicalSql.Rows[0][0]);
-            foreach (var view in new[] { "MonitoringOverview", "MonitoringDistribution", "MonitoringAssessment", "MonitoringRun" })
+            var categories = (await Query("SELECT Population, Category, Findings FROM dbo.MonitoringDistribution")).AsEnumerable();
+            Assert.Equal(2L, Assert.Single(categories, r => (string)r["Category"] == "Data type mismatch")["Findings"]);
+            Assert.Equal(1L, Assert.Single(categories, r => (string)r["Category"] == "Missing references")["Findings"]);
+            Assert.Equal(2, categories.Count(r => (string)r["Population"] == "Limitations"));
+            foreach (var view in new[] { "MonitoringOverview", "MonitoringAssessment", "MonitoringRun" })
                 await Exec($"GRANT SELECT ON dbo.{view} TO DashboardReader");
             await Exec("EXECUTE AS USER = 'DashboardReader';");
             var denied = await Assert.ThrowsAsync<SqlException>(() => Query("SELECT * FROM dbo.MeasurementEvidence"));
@@ -116,12 +120,20 @@ public sealed class GrafanaReportingTests
             Assert.Equal(1L, overview["Suspect"]);
             Assert.Equal(1L, overview["Dismissed"]);
             Assert.Equal(0L, overview["AwaitingReview"]);
-            Assert.Equal("Data type mismatch · 2", Assert.Single(results[4].AsEnumerable())["Caption"]);
-            Assert.Equal(2L, results[4].Rows[0]["Findings"]);
-            Assert.Equal("Missing references · 1", Assert.Single(results[5].AsEnumerable())["Caption"]);
-            Assert.Equal(2, results[9].Rows.Count);
-            Assert.Contains(results[11].AsEnumerable(), r => r.IsNull("value") && (string)r["metric"] == "Violations · Example");
-            Assert.Equal(2, results[12].AsEnumerable().Count(r => (string)r["metric"] == "Suspect rows"));
+            Assert.Equal(new (string, long, string?)[]
+            {
+                ("Transforms with violations", 1, "suffix: of 3"),
+                ("Checks generated", 2, "suffix: of 3"),
+                ("Checks with suspect rows", 1, "suffix: of 2"),
+                ("Execution errors", 1, null)
+            }, results[1].AsEnumerable().Select(r => ((string)r["Indicator"], (long)r["Amount"], r.Field<string>("Unit"))));
+            Assert.Contains("1/2 sources", (string)results[3].Rows[0]["Measurement run finished"]);
+            var trend = results[11].AsEnumerable();
+            Assert.Contains(trend, r => (string)r["metric"] == "Transforms with violations · Example" && r.IsNull("value"));
+            Assert.Contains(trend, r => (string)r["metric"] == "Transforms with violations · Other" && (decimal)r["value"] == 0m);
+            Assert.Equal(new decimal[] { 0m, 50m }, trend
+                .Where(r => (string)r["metric"] == "Measurements with suspect rows · Example")
+                .Select(r => (decimal)r["value"]));
 
             await Exec("REVERT; UPDATE dbo.CheckSource SET AssessmentId=2 WHERE SourceDatabaseName='Example';");
             var awaiting = Assert.Single((await Query("SELECT * FROM dbo.MonitoringOverview")).AsEnumerable());
@@ -130,6 +142,13 @@ public sealed class GrafanaReportingTests
             Assert.True(awaiting.IsNull("Executed"));
             Assert.True(awaiting.IsNull("LatestMeasurementUtc"));
             Assert.Equal(0L, awaiting["Affected"]);
+            var summarySql = panels.Single(p => p.GetProperty("id").GetInt32() == 1)
+                .GetProperty("targets")[0].GetProperty("rawSql").GetString()!;
+            var summary = (await Query(summarySql)).AsEnumerable().ToDictionary(r => (string)r["Indicator"]);
+            Assert.Equal(0L, summary["Transforms with violations"]["Amount"]);
+            Assert.Equal("suffix: of 1", summary["Transforms with violations"]["Unit"]);
+            Assert.True(summary["Checks with suspect rows"].IsNull("Amount"));
+            Assert.True(summary["Checks with suspect rows"].IsNull("Unit"));
         }
         finally
         {

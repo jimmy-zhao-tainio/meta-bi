@@ -11,7 +11,7 @@
   ],
   "uid": "metadq-overview",
   "title": "MetaDQ · Quality monitor",
-  "description": "Current structural findings, measured outcomes and analytical coverage across registered sources.",
+  "description": "Structural quality, runtime measurements and check generation for the current assessments, with a 30-day trend.",
   "tags": [
     "MetaDQ"
   ],
@@ -33,27 +33,14 @@
   "links": [],
   "panels": [
     {
-      "id": 14,
-      "type": "row",
+      "id": 1,
       "title": "MetaDQ · Current quality",
-      "collapsed": false,
-      "panels": [],
+      "type": "stat",
+      "description": "Affected transformations out of all assessed. Generated checks out of candidates with a generation outcome (generated or unable to generate). Suspect measurements out of all executed attempts. Execution errors remain separate. A dash means results are unavailable.",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
-        "h": 1
-      }
-    },
-    {
-      "id": 1,
-      "title": "Structural quality",
-      "type": "stat",
-      "description": "Validated is the share of assessed transformations that passed validation. A transformation with several established violations counts once under With violations.",
-      "gridPos": {
-        "x": 0,
-        "y": 1,
-        "w": 9,
+        "w": 16,
         "h": 3
       },
       "datasource": {
@@ -69,7 +56,7 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT Assessed, ValidatedPercent AS [Validated], Affected AS [With violations], Violations AS [Violations] FROM dbo.MonitoringOverview",
+          "rawSql": "SELECT m.Indicator, m.Amount, CASE WHEN m.Total IS NOT NULL THEN CONCAT('suffix: of ', m.Total) END AS Unit\nFROM dbo.MonitoringOverview\nCROSS APPLY (VALUES\n    (1, 'Transforms with violations', Affected, Assessed),\n    (2, 'Checks generated', Generated, Generated + CannotGenerate),\n    (3, 'Checks with suspect rows', Suspect, Executed),\n    (4, 'Execution errors', Errors, NULL)\n) m(SortOrder, Indicator, Amount, Total)\nORDER BY m.SortOrder",
           "format": "table"
         }
       ],
@@ -86,30 +73,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Validated"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percent"
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#347758"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "With violations"
+              "options": "Transforms with violations"
             },
             "properties": [
               {
@@ -139,7 +103,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Violations"
+              "options": "Checks with suspect rows"
             },
             "properties": [
               {
@@ -159,73 +123,13 @@
                     },
                     {
                       "value": 1,
-                      "color": "#BD4149"
+                      "color": "#A85F16"
                     }
                   ]
                 }
               }
             ]
-          }
-        ]
-      },
-      "options": {
-        "orientation": "vertical",
-        "textMode": "value_and_name",
-        "wideLayout": false,
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "text": {
-          "valueSize": 29,
-          "titleSize": 12
-        }
-      }
-    },
-    {
-      "id": 2,
-      "title": "Runtime measurements",
-      "type": "stat",
-      "description": "Distinct executed measurements in the current whole-source runs, including execution errors. A dash means no corresponding run is available.",
-      "gridPos": {
-        "x": 9,
-        "y": 1,
-        "w": 6,
-        "h": 3
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
           },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "SELECT Executed, Errors AS [Execution errors] FROM dbo.MonitoringOverview",
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#334C68"
-          }
-        },
-        "overrides": [
           {
             "matcher": {
               "id": "byName",
@@ -270,13 +174,34 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": ""
+          "fields": "/.*/"
         },
         "text": {
-          "valueSize": 29,
-          "titleSize": 12
+          "titleSize": 12,
+          "valueSize": 24
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "rowsToFields",
+          "options": {
+            "mappings": [
+              {
+                "fieldName": "Indicator",
+                "handlerKey": "field.name"
+              },
+              {
+                "fieldName": "Amount",
+                "handlerKey": "field.value"
+              },
+              {
+                "fieldName": "Unit",
+                "handlerKey": "unit"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": 3,
@@ -284,9 +209,9 @@
       "type": "stat",
       "description": "Newest timestamps across current sources. Counts include available sources. A fraction flags partial coverage. A failed whole-source run remains visible. Re-registering an identical assessment retains its registration time.",
       "gridPos": {
-        "x": 15,
-        "y": 1,
-        "w": 9,
+        "x": 16,
+        "y": 0,
+        "w": 8,
         "h": 3
       },
       "datasource": {
@@ -338,523 +263,14 @@
       }
     },
     {
-      "id": 4,
-      "title": "Target contract violations",
-      "type": "bargauge",
-      "description": "Individual structural findings in the active assessments. Each bar counts findings in one category.",
-      "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 8,
-        "h": 6
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "WITH bins AS (SELECT Category, Findings FROM dbo.MonitoringDistribution WHERE Population='Structural')\nSELECT CONCAT(Category,N' · ',Findings) AS Caption, Findings FROM bins\nUNION ALL SELECT CASE WHEN Violations IS NULL THEN 'Awaiting assessment' ELSE 'None recorded' END, Violations FROM dbo.MonitoringOverview WHERE NOT EXISTS (SELECT 1 FROM bins)\nORDER BY Findings DESC, Caption",
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#BD4149"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": true,
-        "namePlacement": "top",
-        "textMode": "name",
-        "sizing": "manual",
-        "minVizHeight": 17,
-        "maxVizHeight": 24,
-        "valueMode": "hidden",
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "text": {
-          "titleSize": 12,
-          "valueSize": 12
-        }
-      },
-      "transformations": [
-        {
-          "id": "rowsToFields",
-          "options": {
-            "mappings": [
-              {
-                "fieldName": "Caption",
-                "handlerKey": "field.name"
-              },
-              {
-                "fieldName": "Findings",
-                "handlerKey": "field.value"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 5,
-      "title": "Potential issues by category",
-      "type": "bargauge",
-      "description": "Distinct measurements returning suspect rows, grouped by the kind of issue. A measurement counts once regardless of how many rows it returned.",
-      "gridPos": {
-        "x": 8,
-        "y": 4,
-        "w": 8,
-        "h": 6
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "WITH bins AS (SELECT Category, Findings FROM dbo.MonitoringDistribution WHERE Population='Suspect')\nSELECT CONCAT(Category,N' · ',Findings) AS Caption, Findings FROM bins\nUNION ALL SELECT CASE WHEN Suspect IS NULL THEN 'Awaiting measurement' ELSE 'None recorded' END, Suspect FROM dbo.MonitoringOverview WHERE NOT EXISTS (SELECT 1 FROM bins)\nORDER BY Findings DESC, Caption",
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#A85F16"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": true,
-        "namePlacement": "top",
-        "textMode": "name",
-        "sizing": "manual",
-        "minVizHeight": 17,
-        "maxVizHeight": 24,
-        "valueMode": "hidden",
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "text": {
-          "titleSize": 12,
-          "valueSize": 12
-        }
-      },
-      "transformations": [
-        {
-          "id": "rowsToFields",
-          "options": {
-            "mappings": [
-              {
-                "fieldName": "Caption",
-                "handlerKey": "field.name"
-              },
-              {
-                "fieldName": "Findings",
-                "handlerKey": "field.value"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 9,
-      "title": "Analytical limitations by category",
-      "type": "bargauge",
-      "description": "Counts recorded binding, validation, and join comparison limitations. These describe what the analysis could establish.",
-      "gridPos": {
-        "x": 16,
-        "y": 4,
-        "w": 8,
-        "h": 6
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "WITH bins AS (SELECT Category, Findings FROM dbo.MonitoringDistribution WHERE Population='Limitations')\nSELECT CONCAT(Category,N' · ',Findings) AS Caption, Findings FROM bins\nUNION ALL SELECT CASE WHEN (BindingLimits + ValidationLimits + JoinLimits) IS NULL THEN 'Awaiting assessment' ELSE 'None recorded' END, (BindingLimits + ValidationLimits + JoinLimits) FROM dbo.MonitoringOverview WHERE NOT EXISTS (SELECT 1 FROM bins)\nORDER BY Findings DESC, Caption",
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#72859A"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": true,
-        "namePlacement": "top",
-        "textMode": "name",
-        "sizing": "manual",
-        "minVizHeight": 17,
-        "maxVizHeight": 24,
-        "valueMode": "hidden",
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "text": {
-          "titleSize": 12,
-          "valueSize": 12
-        }
-      },
-      "transformations": [
-        {
-          "id": "rowsToFields",
-          "options": {
-            "mappings": [
-              {
-                "fieldName": "Caption",
-                "handlerKey": "field.name"
-              },
-              {
-                "fieldName": "Findings",
-                "handlerKey": "field.value"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 8,
-      "title": "Assessment coverage",
-      "type": "stat",
-      "description": "Counts unique candidate definitions and individual analytical limitations. Generated and unmeasurable candidates exclude pattern reviews and pending promotion. One transformation can contribute several limitations.",
-      "gridPos": {
-        "x": 0,
-        "y": 10,
-        "w": 10,
-        "h": 4
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "SELECT Generated AS [Generated checks], CannotGenerate AS [Could not generate], BindingLimits AS [Binding limitations], ValidationLimits AS [Validation limitations] FROM dbo.MonitoringOverview",
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#334C68"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "vertical",
-        "textMode": "value_and_name",
-        "wideLayout": false,
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "text": {
-          "titleSize": 11,
-          "valueSize": 24
-        }
-      }
-    },
-    {
-      "id": 6,
-      "title": "Measurement outcomes",
-      "type": "barchart",
-      "description": "Each executed measurement contributes to one outcome. Unavailable means it completed without usable result evidence.",
-      "gridPos": {
-        "x": 10,
-        "y": 10,
-        "w": 8,
-        "h": 4
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "SELECT LatestMeasurementUtc AS [time], n.Amount AS value, CONCAT(n.Label,N' · ',n.Amount) AS metric\nFROM dbo.MonitoringOverview CROSS APPLY (VALUES (1,N'No suspect rows',ClearResults), (2,N'Suspect rows',Suspect), (3,N'Errors',Errors), (4,N'Unavailable',Unavailable)) n(Ordinal,Label,Amount)\nWHERE Executed IS NOT NULL AND (n.Ordinal <= 2 OR n.Amount > 0) ORDER BY [time], n.Ordinal",
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#72859A"
-          },
-          "custom": {
-            "axisPlacement": "hidden",
-            "fillOpacity": 86,
-            "lineWidth": 0
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^No suspect rows ·/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#347758"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Suspect rows ·/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#A85F16"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Errors ·/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#BD4149"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "orientation": "horizontal",
-        "stacking": "normal",
-        "groupWidth": 0.8,
-        "barWidth": 0.65,
-        "showValue": "never",
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 7,
-      "title": "Review of suspect results",
-      "type": "stat",
-      "description": "Review decisions on measurements with suspect rows. MetaDQ records dismissals. A positive confirmation decision is currently unavailable.",
-      "gridPos": {
-        "x": 18,
-        "y": 10,
-        "w": 6,
-        "h": 4
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "SELECT AwaitingReview AS [Awaiting review], Dismissed AS [Dismissed] FROM dbo.MonitoringOverview",
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#334C68"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Awaiting review"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "value": null,
-                      "color": "#334C68"
-                    },
-                    {
-                      "value": 1,
-                      "color": "#A85F16"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "orientation": "vertical",
-        "textMode": "value_and_name",
-        "wideLayout": false,
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "text": {
-          "valueSize": 23,
-          "titleSize": 12
-        }
-      }
-    },
-    {
-      "id": 10,
-      "type": "row",
-      "title": "Last 30 days · compare findings with analytical reach",
-      "collapsed": false,
-      "panels": [],
-      "gridPos": {
-        "x": 0,
-        "y": 14,
-        "w": 24,
-        "h": 1
-      }
-    },
-    {
       "id": 11,
-      "title": "Structural findings",
+      "title": "Share with findings · last 30 days",
       "type": "timeseries",
-      "description": "Per assessment and source. Compare counts with the number assessed in Analytical reach; a wider assessment can uncover more findings.",
+      "description": "Red shows the percentage of assessed transformations with a contract violation. Amber shows the percentage of executed measurements with suspect rows. Each point belongs to one source and one assessment or finished whole-source run. A zero denominator produces a gap.",
       "gridPos": {
         "x": 0,
-        "y": 15,
-        "w": 8,
+        "y": 3,
+        "w": 24,
         "h": 5
       },
       "datasource": {
@@ -870,14 +286,14 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "WITH snapshots AS (\n    SELECT *, CASE WHEN MIN(SourceDatabaseName) OVER ()=MAX(SourceDatabaseName) OVER () THEN N'' ELSE CONCAT(N' · ',SourceDatabaseName) END AS SourceLabel\n    FROM dbo.MonitoringAssessment WHERE $__timeFilter(RegisteredAtUtc)\n)\nSELECT v.RegisteredAtUtc AS [time], s.Amount AS value, CONCAT(s.Label, v.SourceLabel) AS metric\nFROM snapshots v CROSS APPLY (VALUES (N'Violations', v.Violations), (N'Affected transforms', v.Affected)) s(Label, Amount)\nORDER BY [time], metric",
-          "format": "time_series"
+          "rawSql": "WITH points AS (\n    SELECT RegisteredAtUtc AS ObservedUtc, SourceDatabaseName, N'Transforms with violations' AS Indicator,\n           100.0 * Affected / NULLIF(Assessed, 0) AS PercentAffected\n    FROM dbo.MonitoringAssessment WHERE $__timeFilter(RegisteredAtUtc)\n    UNION ALL\n    SELECT CompletedAtUtc, SourceDatabaseName, N'Measurements with suspect rows',\n           100.0 * Suspect / NULLIF(Executed, 0)\n    FROM dbo.MonitoringRun WHERE $__timeFilter(CompletedAtUtc)\n)\nSELECT ObservedUtc AS [time], PercentAffected AS value,\n       CASE WHEN MIN(SourceDatabaseName) OVER () = MAX(SourceDatabaseName) OVER () THEN Indicator\n            ELSE CONCAT(Indicator, N' · ', SourceDatabaseName) END AS metric\nFROM points ORDER BY [time], metric",
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "min": 0,
-          "decimals": 0,
+          "decimals": 1,
           "color": {
             "mode": "fixed",
             "fixedColor": "#334C68"
@@ -896,13 +312,15 @@
               "viz": false,
               "legend": false
             }
-          }
+          },
+          "unit": "percent",
+          "displayName": "${__field.labels.metric}"
         },
         "overrides": [
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "/^Violations( · |$)/"
+              "options": "/^Transforms with violations( · |$)/"
             },
             "properties": [
               {
@@ -917,104 +335,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "/^Affected transforms( · |$)/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#526982"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 12,
-      "title": "Measurement outcomes",
-      "type": "timeseries",
-      "description": "Per finished whole-source run. Increased measurement coverage changes the population of results.",
-      "gridPos": {
-        "x": 8,
-        "y": 15,
-        "w": 8,
-        "h": 5
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "WITH snapshots AS (\n    SELECT *, MAX(Unavailable) OVER (PARTITION BY SourceDatabaseName) AS AnyUnavailable, CASE WHEN MIN(SourceDatabaseName) OVER ()=MAX(SourceDatabaseName) OVER () THEN N'' ELSE CONCAT(N' · ',SourceDatabaseName) END AS SourceLabel\n    FROM dbo.MonitoringRun WHERE $__timeFilter(CompletedAtUtc)\n)\nSELECT v.CompletedAtUtc AS [time], s.Amount AS value, CONCAT(s.Label, v.SourceLabel) AS metric\nFROM snapshots v CROSS APPLY (VALUES (N'No suspect rows', v.ClearResults), (N'Suspect rows', v.Suspect), (N'Errors', v.Errors), (N'Unavailable', v.Unavailable)) s(Label, Amount)\nWHERE s.Label<>N'Unavailable' OR v.AnyUnavailable>0\nORDER BY [time], metric",
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#334C68"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1.75,
-            "fillOpacity": 0,
-            "showPoints": "always",
-            "pointSize": 4,
-            "spanNulls": false,
-            "axisSoftMin": 0,
-            "axisBorderShow": false,
-            "hideFrom": {
-              "tooltip": false,
-              "viz": false,
-              "legend": false
-            }
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^No suspect rows( · |$)/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#347758"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Suspect rows( · |$)/"
+              "options": "/^Measurements with suspect rows( · |$)/"
             },
             "properties": [
               {
@@ -1025,36 +346,6 @@
                 }
               }
             ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Errors( · |$)/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#BD4149"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Unavailable( · |$)/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#72859A"
-                }
-              }
-            ]
           }
         ]
       },
@@ -1068,119 +359,18 @@
         "tooltip": {
           "mode": "multi"
         }
-      }
-    },
-    {
-      "id": 13,
-      "title": "Analytical reach",
-      "type": "timeseries",
-      "description": "Transformation and unique candidate counts per assessment. Each source has its own series.",
-      "gridPos": {
-        "x": 16,
-        "y": 15,
-        "w": 8,
-        "h": 5
       },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
+      "transformations": [
         {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "WITH snapshots AS (\n    SELECT *, CASE WHEN MIN(SourceDatabaseName) OVER ()=MAX(SourceDatabaseName) OVER () THEN N'' ELSE CONCAT(N' · ',SourceDatabaseName) END AS SourceLabel\n    FROM dbo.MonitoringAssessment WHERE $__timeFilter(RegisteredAtUtc)\n)\nSELECT v.RegisteredAtUtc AS [time], s.Amount AS value, CONCAT(s.Label, v.SourceLabel) AS metric\nFROM snapshots v CROSS APPLY (VALUES (N'Assessed', v.Assessed), (N'Generated', v.Generated), (N'Could not generate', v.CannotGenerate)) s(Label, Amount)\nORDER BY [time], metric",
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#334C68"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1.75,
-            "fillOpacity": 0,
-            "showPoints": "always",
-            "pointSize": 4,
-            "spanNulls": false,
-            "axisSoftMin": 0,
-            "axisBorderShow": false,
-            "hideFrom": {
-              "tooltip": false,
-              "viz": false,
-              "legend": false
-            }
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "metric"
+            ],
+            "keepFields": false
           }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Assessed( · |$)/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#334C68"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Generated( · |$)/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#72859A"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Could not generate( · |$)/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#95A9BC"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi"
         }
-      }
+      ]
     }
   ]
 }
