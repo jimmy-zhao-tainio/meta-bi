@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Meta.Integration;
 using MetaBi.Tests.Common;
 
@@ -7,6 +8,56 @@ public sealed class ProbeMeshTests
 {
     private static string Toolkit => Path.Combine(CliTestRunner.FindRepositoryRoot(), "scripts", "offline-corpus-probe");
     private static string Starter => Path.Combine(Toolkit, "Probe.MetaMesh");
+
+    [Fact, Trait("Category", "Integration")]
+    public async Task SetupShowsEachPromptBeforeWaitingForItsAnswer()
+    {
+        var root = Directory.CreateTempSubdirectory("meta-probe-prompts-");
+        var site = Path.Combine(root.FullName, "Team probe");
+        var start = new ProcessStartInfo("meta-mesh")
+        {
+            WorkingDirectory = Toolkit,
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        foreach (var argument in new[] { "run", "--workspace", Starter, "--operation", "setup", "--verbose" })
+            start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var errors = process.StandardError.ReadToEndAsync();
+        try
+        {
+            async Task Answer(string prompt, string value)
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                while (await process.StandardOutput.ReadLineAsync(timeout.Token) is { } line)
+                {
+                    if (!line.StartsWith(prompt, StringComparison.Ordinal)) continue;
+                    await process.StandardInput.WriteLineAsync(value);
+                    return;
+                }
+                Assert.Fail($"Setup exited before displaying '{prompt}'.");
+            }
+
+            await Answer("New probe folder (full path)", site);
+            await Answer("Existing probe-settings.ps1 to reuse", Path.Combine(Toolkit, "probe-settings.example.ps1"));
+            process.StandardInput.Close();
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.True(process.ExitCode == 0, await errors);
+            Assert.True(File.Exists(Path.Combine(site, "probe-settings.ps1")));
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+            root.Delete(recursive: true);
+        }
+    }
 
     [Fact]
     public void DataQualityCliExposesOnlyDataQualityCommands()

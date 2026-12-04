@@ -5,7 +5,8 @@ if ([Console]::IsInputRedirected) { [Console]::InputEncoding = New-Object Text.U
 
 function Ask([string]$Prompt, [string]$Default = '') {
     if ($Default) { $Prompt += " [$Default]" }
-    [Console]::Write(('{0}: ' -f $Prompt))
+    # PowerShell pipelines deliver native program output one complete line at a time.
+    [Console]::WriteLine(('{0}:' -f $Prompt))
     $answer = [Console]::ReadLine()
     if ($null -eq $answer) { throw 'Input ended before setup was complete.' }
     if ($answer.Trim()) { return $answer.Trim() }
