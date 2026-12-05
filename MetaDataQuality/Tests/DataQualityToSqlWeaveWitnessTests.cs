@@ -250,9 +250,13 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         Assert.True(supported.SetEquals(links.Select(link => link.JoinPattern)));
         Assert.Single(model.RowsetJoinComparisonList, row => row.JoinPatternOccurrence.TransformScriptName == "Dim_Salesperson"
             && row.SecondInputName == "person");
-        var pendingGrain = model.OutputDuplicateRiskList.Select(r => r.DataQualityCandidate).ToHashSet();
-        Assert.Equal(68, pendingGrain.Count);
-        Assert.True(pendingGrain.SetEquals(model.DataQualityCandidateList.Where(row => row.Status == CandidateStatuses.NonExecutable)));
+        var pendingRankedChecks = model.ForcedUniquenessList.Select(row => row.DataQualityCandidate)
+            .Concat(model.NonDeterministicRowSelectionList.Select(row => row.DataQualityCandidate)).ToHashSet();
+        Assert.Equal(30, pendingRankedChecks.Count);
+        Assert.True(pendingRankedChecks.SetEquals(model.DataQualityCandidateList.Where(CandidateStatuses.IsPending)));
+        Assert.Equal(promoted.Count + pendingRankedChecks.Count, model.DataQualityCandidateList.Count);
+        Assert.Empty(model.OutputDuplicateRiskList);
+        Assert.Empty(model.ImpliedOutputDuplicateRiskList);
 
         var root = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         try

@@ -330,7 +330,8 @@ CREATE OR ALTER VIEW dbo.CurrentFindings AS
         f.Explanation, f.TransformScriptId, f.ObservationId COLLATE Latin1_General_100_BIN2,
         f.AssessmentId,NULL,NULL,NULL
     FROM dbo.ConformanceFindings f JOIN dbo.CheckSource s
-        ON s.SourceDatabaseName=f.SourceDatabaseName AND s.AssessmentId=f.AssessmentId;
+        ON s.SourceDatabaseName=f.SourceDatabaseName AND s.AssessmentId=f.AssessmentId
+    WHERE f.FindingClass=N''Target contract violation'';
 ';
 GO
 
@@ -362,9 +363,12 @@ WITH checks AS (
     SELECT s.SourceDatabaseName,
            CASE WHEN GROUPING(buckets.Section)=1 THEN ''Sources'' ELSE buckets.Section END AS Population,
            CASE WHEN GROUPING(buckets.Section)=1 THEN s.SourceDatabaseName ELSE names.Label END AS Label,
-           CASE WHEN COUNT_BIG(f.Findings)>0 OR MAX(s.HasAssessment)=1 OR MAX(q.HasValidResult)=1
-                     OR MAX(emptyRun.RunId) IS NOT NULL
-                THEN COALESCE(SUM(f.Findings),0) END AS FindingCount,
+           CASE WHEN (GROUPING(buckets.Section)=1 OR buckets.Section<>N''Limitations'')
+                     AND (COUNT_BIG(CASE WHEN f.Population<>N''Limitations'' THEN 1 END)>0
+                          OR MAX(s.HasAssessment)=1 OR MAX(q.HasValidResult)=1 OR MAX(emptyRun.RunId) IS NOT NULL)
+                THEN SUM(CASE WHEN f.Population<>N''Limitations'' THEN f.Findings ELSE 0 END) END AS FindingCount,
+           CASE WHEN GROUPING(buckets.Section)=0 AND buckets.Section=N''Limitations''
+                THEN SUM(f.Findings) END AS CoverageCount,
            SUM(CASE WHEN f.Population=''Structural'' THEN f.Findings ELSE 0 END) AS ContractCount,
            SUM(CASE WHEN f.FindingClass=''Binding limitation'' THEN f.Findings ELSE 0 END) AS BindingCount,
            SUM(CASE WHEN f.FindingClass=''Binding limitation'' THEN 0 WHEN f.Population=''Limitations'' THEN f.Findings ELSE 0 END) AS OtherLimitCount,
@@ -421,11 +425,12 @@ SELECT c.TotalFindings, COALESCE(c.ContractFindings,0) AS ContractFindings,
        COALESCE(c.SourcesWithoutMeasurement,0) AS SourcesWithoutMeasurement,
        COALESCE(c.BindingFindings+c.OtherLimits,0) AS Limitations,
        COALESCE(c.SourceCount,0) AS SourceCount, c.Population, c.Label, c.FindingCount, c.OpenCount, c.DismissedCount,
-       100.0*c.FindingCount / NULLIF(MAX(c.FindingCount) OVER (PARTITION BY c.Population),0) AS CategoryPercent,
+       100.0*COALESCE(c.FindingCount,c.CoverageCount)
+           / NULLIF(MAX(COALESCE(c.FindingCount,c.CoverageCount)) OVER (PARTITION BY c.Population),0) AS CategoryPercent,
        c.SourceDatabaseName,c.ContractCount,c.BindingCount,c.OtherLimitCount,c.MissingRun,
-       ROW_NUMBER() OVER (PARTITION BY c.Population,c.SourceDatabaseName ORDER BY c.FindingCount DESC,c.Label) AS SourceCategoryRow, h.Meaning,
+       ROW_NUMBER() OVER (PARTITION BY c.Population,c.SourceDatabaseName ORDER BY COALESCE(c.FindingCount,c.CoverageCount) DESC,c.Label) AS SourceCategoryRow, h.Meaning,
        COALESCE(c.ExecutionErrors,0) AS ExecutionErrors,COALESCE(c.UnknownChecks,0) AS UnknownChecks,
-       COALESCE(c.UnavailableChecks,0) AS UnavailableChecks,c.ErrorCount,c.UnknownCount,c.UnavailableCount
+       COALESCE(c.UnavailableChecks,0) AS UnavailableChecks,c.ErrorCount,c.UnknownCount,c.UnavailableCount,c.CoverageCount
 FROM (VALUES(1)) emptyScope(n) LEFT JOIN counts c ON 1=1
 LEFT JOIN dbo.FindingTypeHelp h ON h.Label=c.Label AND c.Population<>''Sources''
 );
@@ -585,12 +590,12 @@ BEGIN
         ORDER BY status.sortOrder,status.[Source];
 
         SELECT SourceDatabaseName AS [Source],CASE Population WHEN N''Structural'' THEN N''Target contract violations''
-                    WHEN N''Limitations'' THEN N''Binding and analysis limitations'' ELSE Population END AS [Section],
-            Label AS [Category], FindingCount AS [Findings],
+                    WHEN N''Limitations'' THEN N''Coverage diagnostics'' ELSE Population END AS [Section],
+            Label AS [Category], COALESCE(FindingCount,CoverageCount) AS [Count],
             CASE WHEN Population=N''Check findings'' THEN OpenCount END AS [Awaiting review],
             CASE WHEN Population=N''Check findings'' THEN DismissedCount END AS [Marked no issue]
         FROM #summary WHERE Population<>N''Sources''
-        ORDER BY SourceDatabaseName, CASE Population WHEN N''Check findings'' THEN 1 WHEN N''Structural'' THEN 2 ELSE 3 END, FindingCount DESC, Label;
+        ORDER BY SourceDatabaseName, CASE Population WHEN N''Check findings'' THEN 1 WHEN N''Structural'' THEN 2 ELSE 3 END, [Count] DESC, Label;
     END
     ELSE
         SELECT @Transform AS [Transformation filter],COALESCE([Source],@SourceDatabaseName) AS [Source],

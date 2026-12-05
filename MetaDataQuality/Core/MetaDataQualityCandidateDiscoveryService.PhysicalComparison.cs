@@ -264,10 +264,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 && IsConjunctionOfEqualities(second.BooleanExpression.Id, visited);
         }
 
-        private bool IsSimpleLiteral(string scalarExpressionId)
-            => primaryExpressionByScalarExpressionId.TryGetValue(scalarExpressionId, out var primaryExpression)
-                && literalByPrimaryExpressionId.ContainsKey(primaryExpression.Id);
-
         private static bool IsSupportedIdentifier(string value)
             => value.Length is > 0 and <= 128 && !string.IsNullOrWhiteSpace(value);
     }

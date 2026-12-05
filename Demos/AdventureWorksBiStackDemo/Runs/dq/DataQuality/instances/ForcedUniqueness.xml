@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataQuality>
+  <ForcedUniquenessList>
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:13/FunctionCall:49" DataQualityCandidateId="ForcedUniqueness/TransformScript:13/FunctionCall:49" RowReductionId="TransformScript:13/FunctionCall:49" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:13/FunctionCall:50" DataQualityCandidateId="ForcedUniqueness/TransformScript:13/FunctionCall:50" RowReductionId="TransformScript:13/FunctionCall:50" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:13/FunctionCall:51" DataQualityCandidateId="ForcedUniqueness/TransformScript:13/FunctionCall:51" RowReductionId="TransformScript:13/FunctionCall:51" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:14/FunctionCall:54" DataQualityCandidateId="ForcedUniqueness/TransformScript:14/FunctionCall:54" RowReductionId="TransformScript:14/FunctionCall:54" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:14/FunctionCall:55" DataQualityCandidateId="ForcedUniqueness/TransformScript:14/FunctionCall:55" RowReductionId="TransformScript:14/FunctionCall:55" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:14/FunctionCall:56" DataQualityCandidateId="ForcedUniqueness/TransformScript:14/FunctionCall:56" RowReductionId="TransformScript:14/FunctionCall:56" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:15/FunctionCall:59" DataQualityCandidateId="ForcedUniqueness/TransformScript:15/FunctionCall:59" RowReductionId="TransformScript:15/FunctionCall:59" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:15/FunctionCall:60" DataQualityCandidateId="ForcedUniqueness/TransformScript:15/FunctionCall:60" RowReductionId="TransformScript:15/FunctionCall:60" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:15/FunctionCall:61" DataQualityCandidateId="ForcedUniqueness/TransformScript:15/FunctionCall:61" RowReductionId="TransformScript:15/FunctionCall:61" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:16/FunctionCall:65" DataQualityCandidateId="ForcedUniqueness/TransformScript:16/FunctionCall:65" RowReductionId="TransformScript:16/FunctionCall:65" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:17/FunctionCall:69" DataQualityCandidateId="ForcedUniqueness/TransformScript:17/FunctionCall:69" RowReductionId="TransformScript:17/FunctionCall:69" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:18/FunctionCall:72" DataQualityCandidateId="ForcedUniqueness/TransformScript:18/FunctionCall:72" RowReductionId="TransformScript:18/FunctionCall:72" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:19/FunctionCall:75" DataQualityCandidateId="ForcedUniqueness/TransformScript:19/FunctionCall:75" RowReductionId="TransformScript:19/FunctionCall:75" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:19/FunctionCall:76" DataQualityCandidateId="ForcedUniqueness/TransformScript:19/FunctionCall:76" RowReductionId="TransformScript:19/FunctionCall:76" />
+    <ForcedUniqueness Id="ForcedUniqueness/TransformScript:20/FunctionCall:79" DataQualityCandidateId="ForcedUniqueness/TransformScript:20/FunctionCall:79" RowReductionId="TransformScript:20/FunctionCall:79" />
+  </ForcedUniquenessList>
+</MetaDataQuality>

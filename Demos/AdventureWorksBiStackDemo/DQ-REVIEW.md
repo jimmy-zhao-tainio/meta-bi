@@ -26,8 +26,9 @@ match and none matched twice. These are different questions about the same join.
 
 The detail sample identifies the bound columns and values used for each input row.
 SQL Server formats binary values as Base64 and escapes XML-sensitive text characters in
-these display labels. Matching uses the native column types. The other 68 candidates
-concern output duplicates and require a declared output population and key.
+these display labels. Matching uses the native column types. An output-duplicate
+check requires a declared output population and uniqueness key. The 30 ranked-row
+candidates remain pending while the demo promotes the 170 join checks.
 
 ## Earlier deployment
 
@@ -46,23 +47,15 @@ shows how to inspect it and open the detail query for a check.
 
 The mesh's `create-data-quality` operation runs
 `meta-data-quality from-transform-workspace` over BusinessToWarehouse and its
-Binding workspace. `MetaDataQualityCandidateDiscoveryService` uses Binding only
-to select validated script IDs. It extracts modeled join syntax and materializes
-candidates, then adds corpus-level inference. Binding supplies no DQ acceptance
-decision, relationship cardinality or target-grain contract.
+Binding workspace. Discovery uses Binding to select validated scripts and
+resolve the populations at each join. Replayable comparisons supply evidence for
+join checks. A blocked comparison records a coverage diagnostic at its join.
 
-`MetaDataQualityCandidateDiscoveryService.Materialization.cs` explicitly records
-these assumptions: relationship direction needs correction, multiplicity is not
-inferable from syntax alone, optionality needs business intent, and candidate
-keys need confirmation. The current model has no explicit relationship-direction,
-required/optional or output-grain acceptance contract.
-
-The mesh then promotes **all** candidates. `MetaDataQualityPromotionService`
-only changes status; it does not resolve those assumptions.
+The mesh promotes orphan, multiplicity, and outer-join checks for this demo.
 `DataQualityToSqlConverter` executes the sanctioned
 `MetaConvert/Weaves/DataQualityToSql` weave to create MetaSql view definitions,
-then emits deployment SQL. The demo deploys 167 detail views with one result
-summary per check. The dashboard reads the saved outcomes.
+then emits deployment SQL. The dashboard reads the saved results.
+
 The former verification SQL treated any nonempty investigation view as a
 failure. That zero-findings guard has been replaced by reporting the observed
 results, consistent with the review contract. These are not 45 Pipeline failures
@@ -77,7 +70,7 @@ sqlcmd -S . -E -C -d AdventureWorksAnalytics -b -W -s '|' `
   -i Demos/AdventureWorksBiStackDemo/Verification/investigate-dq.sql
 ```
 
-The current result is 45 nonempty checks out of 167:
+That earlier deployment returned 45 nonempty checks out of 167.
 
 | Candidate family | Nonempty checks | What the generated queries actually measure |
 | --- | ---: | --- |

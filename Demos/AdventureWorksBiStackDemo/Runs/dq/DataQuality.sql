@@ -1500,7 +1500,8 @@ CREATE OR ALTER VIEW dbo.CurrentFindings AS
         f.Explanation, f.TransformScriptId, f.ObservationId COLLATE Latin1_General_100_BIN2,
         f.AssessmentId,NULL,NULL,NULL
     FROM dbo.ConformanceFindings f JOIN dbo.CheckSource s
-        ON s.SourceDatabaseName=f.SourceDatabaseName AND s.AssessmentId=f.AssessmentId;
+        ON s.SourceDatabaseName=f.SourceDatabaseName AND s.AssessmentId=f.AssessmentId
+    WHERE f.FindingClass=N''Target contract violation'';
 ';
 GO
 
@@ -1532,9 +1533,12 @@ WITH checks AS (
     SELECT s.SourceDatabaseName,
            CASE WHEN GROUPING(buckets.Section)=1 THEN ''Sources'' ELSE buckets.Section END AS Population,
            CASE WHEN GROUPING(buckets.Section)=1 THEN s.SourceDatabaseName ELSE names.Label END AS Label,
-           CASE WHEN COUNT_BIG(f.Findings)>0 OR MAX(s.HasAssessment)=1 OR MAX(q.HasValidResult)=1
-                     OR MAX(emptyRun.RunId) IS NOT NULL
-                THEN COALESCE(SUM(f.Findings),0) END AS FindingCount,
+           CASE WHEN (GROUPING(buckets.Section)=1 OR buckets.Section<>N''Limitations'')
+                     AND (COUNT_BIG(CASE WHEN f.Population<>N''Limitations'' THEN 1 END)>0
+                          OR MAX(s.HasAssessment)=1 OR MAX(q.HasValidResult)=1 OR MAX(emptyRun.RunId) IS NOT NULL)
+                THEN SUM(CASE WHEN f.Population<>N''Limitations'' THEN f.Findings ELSE 0 END) END AS FindingCount,
+           CASE WHEN GROUPING(buckets.Section)=0 AND buckets.Section=N''Limitations''
+                THEN SUM(f.Findings) END AS CoverageCount,
            SUM(CASE WHEN f.Population=''Structural'' THEN f.Findings ELSE 0 END) AS ContractCount,
            SUM(CASE WHEN f.FindingClass=''Binding limitation'' THEN f.Findings ELSE 0 END) AS BindingCount,
            SUM(CASE WHEN f.FindingClass=''Binding limitation'' THEN 0 WHEN f.Population=''Limitations'' THEN f.Findings ELSE 0 END) AS OtherLimitCount,
@@ -1591,11 +1595,12 @@ SELECT c.TotalFindings, COALESCE(c.ContractFindings,0) AS ContractFindings,
        COALESCE(c.SourcesWithoutMeasurement,0) AS SourcesWithoutMeasurement,
        COALESCE(c.BindingFindings+c.OtherLimits,0) AS Limitations,
        COALESCE(c.SourceCount,0) AS SourceCount, c.Population, c.Label, c.FindingCount, c.OpenCount, c.DismissedCount,
-       100.0*c.FindingCount / NULLIF(MAX(c.FindingCount) OVER (PARTITION BY c.Population),0) AS CategoryPercent,
+       100.0*COALESCE(c.FindingCount,c.CoverageCount)
+           / NULLIF(MAX(COALESCE(c.FindingCount,c.CoverageCount)) OVER (PARTITION BY c.Population),0) AS CategoryPercent,
        c.SourceDatabaseName,c.ContractCount,c.BindingCount,c.OtherLimitCount,c.MissingRun,
-       ROW_NUMBER() OVER (PARTITION BY c.Population,c.SourceDatabaseName ORDER BY c.FindingCount DESC,c.Label) AS SourceCategoryRow, h.Meaning,
+       ROW_NUMBER() OVER (PARTITION BY c.Population,c.SourceDatabaseName ORDER BY COALESCE(c.FindingCount,c.CoverageCount) DESC,c.Label) AS SourceCategoryRow, h.Meaning,
        COALESCE(c.ExecutionErrors,0) AS ExecutionErrors,COALESCE(c.UnknownChecks,0) AS UnknownChecks,
-       COALESCE(c.UnavailableChecks,0) AS UnavailableChecks,c.ErrorCount,c.UnknownCount,c.UnavailableCount
+       COALESCE(c.UnavailableChecks,0) AS UnavailableChecks,c.ErrorCount,c.UnknownCount,c.UnavailableCount,c.CoverageCount
 FROM (VALUES(1)) emptyScope(n) LEFT JOIN counts c ON 1=1
 LEFT JOIN dbo.FindingTypeHelp h ON h.Label=c.Label AND c.Population<>''Sources''
 );
@@ -1755,12 +1760,12 @@ BEGIN
         ORDER BY status.sortOrder,status.[Source];
 
         SELECT SourceDatabaseName AS [Source],CASE Population WHEN N''Structural'' THEN N''Target contract violations''
-                    WHEN N''Limitations'' THEN N''Binding and analysis limitations'' ELSE Population END AS [Section],
-            Label AS [Category], FindingCount AS [Findings],
+                    WHEN N''Limitations'' THEN N''Coverage diagnostics'' ELSE Population END AS [Section],
+            Label AS [Category], COALESCE(FindingCount,CoverageCount) AS [Count],
             CASE WHEN Population=N''Check findings'' THEN OpenCount END AS [Awaiting review],
             CASE WHEN Population=N''Check findings'' THEN DismissedCount END AS [Marked no issue]
         FROM #summary WHERE Population<>N''Sources''
-        ORDER BY SourceDatabaseName, CASE Population WHEN N''Check findings'' THEN 1 WHEN N''Structural'' THEN 2 ELSE 3 END, FindingCount DESC, Label;
+        ORDER BY SourceDatabaseName, CASE Population WHEN N''Check findings'' THEN 1 WHEN N''Structural'' THEN 2 ELSE 3 END, [Count] DESC, Label;
     END
     ELSE
         SELECT @Transform AS [Transformation filter],COALESCE([Source],@SourceDatabaseName) AS [Source],
@@ -1789,7 +1794,7 @@ IF NOT EXISTS (SELECT 1 FROM [MetaDQ].dbo.CheckSource WITH (XLOCK,HOLDLOCK) WHER
 DELETE FROM [MetaDQ].dbo.CheckTransform WHERE SourceDatabaseName=@source;
 DELETE FROM [MetaDQ].dbo.CheckCatalog WHERE SourceDatabaseName=@source;
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.1.50',N'JoinMultiplicityExplosion:JoinPattern.1',N'r_JoinMultiplicityExplosion.JoinPattern.1.50',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.1.38',N'JoinMultiplicityExplosion:JoinPattern.1',N'r_JoinMultiplicityExplosion.JoinPattern.1.38',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -1799,7 +1804,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS sourc
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.1.50'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.1.38'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customer) -> customerPerson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customer) -> customerPerson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -1843,9 +1848,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS sourc
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.1.50'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.1.50] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.1.50] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.1.38'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.1.38] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.1.38] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -1881,7 +1886,7 @@ LEFT OUTER JOIN latestCustomer AS customerProfile
     ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (customer) row match several customerPerson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.10.34',N'JoinMultiplicityExplosion:JoinPattern.10',N'r_JoinMultiplicityExplosion.JoinPattern.10.34',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.10.26',N'JoinMultiplicityExplosion:JoinPattern.10',N'r_JoinMultiplicityExplosion.JoinPattern.10.26',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -1900,7 +1905,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.10.34'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.10.26'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (addressStateProvince) -> stateProvinceCountryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (addressStateProvince) -> stateProvinceCountryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -1944,9 +1949,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.10.34'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.10.34] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.10.34] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.10.26'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.10.26] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.10.26] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -2104,7 +2109,7 @@ FROM (SELECT [hub].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one hub row match several profile rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.12.6',N'JoinMultiplicityExplosion:JoinPattern.12',N'r_JoinMultiplicityExplosion.JoinPattern.12.6',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.12.5',N'JoinMultiplicityExplosion:JoinPattern.12',N'r_JoinMultiplicityExplosion.JoinPattern.12.5',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -2116,7 +2121,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.12.6'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.12.5'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (hub) -> assignment'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (hub) -> assignment'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -2160,9 +2165,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.12.6'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.12.6] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.12.6] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.12.5'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.12.5] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.12.5] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -2202,7 +2207,7 @@ LEFT OUTER JOIN latestProduct AS profile
     ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (hub) row match several assignment rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.13.10',N'JoinMultiplicityExplosion:JoinPattern.13',N'r_JoinMultiplicityExplosion.JoinPattern.13.10',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.13.8',N'JoinMultiplicityExplosion:JoinPattern.13',N'r_JoinMultiplicityExplosion.JoinPattern.13.8',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -2219,7 +2224,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.13.10'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.13.8'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (assignment) -> subcategoryProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (assignment) -> subcategoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -2263,9 +2268,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.13.10'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.13.10] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.13.10] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.13.8'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.13.8] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.13.8] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -2321,7 +2326,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssign
     ON assignment.[ProductHashKey] = hub.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (assignment) row match several subcategoryProfile rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.14.14',N'JoinMultiplicityExplosion:JoinPattern.14',N'r_JoinMultiplicityExplosion.JoinPattern.14.14',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.14.11',N'JoinMultiplicityExplosion:JoinPattern.14',N'r_JoinMultiplicityExplosion.JoinPattern.14.11',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -2338,7 +2343,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.14.14'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.14.11'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (assignment) -> categoryAssignment'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (assignment) -> categoryAssignment'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -2382,9 +2387,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.14.14'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.14.14] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.14.14] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.14.11'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.14.11] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.14.11] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -2446,7 +2451,7 @@ LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
     ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (assignment) row match several categoryAssignment rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.15.18',N'JoinMultiplicityExplosion:JoinPattern.15',N'r_JoinMultiplicityExplosion.JoinPattern.15.18',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.15.14',N'JoinMultiplicityExplosion:JoinPattern.15',N'r_JoinMultiplicityExplosion.JoinPattern.15.14',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -2468,7 +2473,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryPro
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.15.18'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.15.14'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (categoryAssignment) -> categoryProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (categoryAssignment) -> categoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -2512,9 +2517,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryPro
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.15.18'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.15.18] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.15.18] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.15.14'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.15.14] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.15.14] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -2592,13 +2597,13 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCatego
     ON categoryAssignment.[ProductSubcategoryHashKey] = assignment.[ProductSubcategoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (categoryAssignment) row match several categoryProfile rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.16.236',N'JoinMultiplicityExplosion:JoinPattern.16',N'r_JoinMultiplicityExplosion.JoinPattern.16.236',N'',N'SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.16.169',N'JoinMultiplicityExplosion:JoinPattern.16',N'r_JoinMultiplicityExplosion.JoinPattern.16.169',N'',N'SELECT
     CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView],
     CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue],
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.16.236'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.16.169'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''AdventureWorksBusinessVault.dbo.BH_SalesPerson -> AdventureWorksBusinessVault.dbo.BL_SalesPersonPerson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''AdventureWorksBusinessVault.dbo.BH_SalesPerson -> AdventureWorksBusinessVault.dbo.BL_SalesPersonPerson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -2642,9 +2647,9 @@ VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.16.236',N'JoinMultiplici
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.16.236'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.16.236] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.16.236] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.16.169'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.16.169] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.16.169] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -2692,7 +2697,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b ON a.
 WHERE m.Matches > 1
 ORDER BY MatchesPerInputRow DESC, a.[HashKey], b.[SalesPersonHashKey];',N'Can one BH_SalesPerson row match several rows in BL_SalesPersonPerson?',0);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.17.66',N'JoinMultiplicityExplosion:JoinPattern.17',N'r_JoinMultiplicityExplosion.JoinPattern.17.66',N'WITH latestPerson AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.17.50',N'JoinMultiplicityExplosion:JoinPattern.17',N'r_JoinMultiplicityExplosion.JoinPattern.17.50',N'WITH latestPerson AS (SELECT
     source.[HubHashKey],
     source.[FirstName],
     source.[LastName],
@@ -2703,7 +2708,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.17.66'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.17.50'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salespersonPerson) -> person'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salespersonPerson) -> person'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -2747,9 +2752,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.17.66'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.17.66] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.17.66] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.17.50'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.17.50] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.17.50] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -2787,7 +2792,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS sa
     ON salespersonPerson.[SalesPersonHashKey] = salesperson.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salespersonPerson) row match several person rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.18.70',N'JoinMultiplicityExplosion:JoinPattern.18',N'r_JoinMultiplicityExplosion.JoinPattern.18.70',N'WITH latestSalesTerritory AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.18.53',N'JoinMultiplicityExplosion:JoinPattern.18',N'r_JoinMultiplicityExplosion.JoinPattern.18.53',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
     source.[Name],
     source.[GroupName],
@@ -2798,7 +2803,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.18.70'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.18.53'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''territory -> profile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''territory -> profile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -2842,9 +2847,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.18.70'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.18.70] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.18.70] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.18.53'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.18.53] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.18.53] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -2876,7 +2881,7 @@ FROM (SELECT [territory].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one territory row match several profile rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.19.74',N'JoinMultiplicityExplosion:JoinPattern.19',N'r_JoinMultiplicityExplosion.JoinPattern.19.74',N'WITH latestSalesTerritory AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.19.56',N'JoinMultiplicityExplosion:JoinPattern.19',N'r_JoinMultiplicityExplosion.JoinPattern.19.56',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
     source.[Name],
     source.[GroupName],
@@ -2887,7 +2892,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.19.74'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.19.56'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (territory) -> territoryCountryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (territory) -> territoryCountryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -2931,9 +2936,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.19.74'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.19.74] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.19.74] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.19.56'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.19.56] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.19.56] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -2971,7 +2976,7 @@ LEFT OUTER JOIN latestSalesTerritory AS profile
     ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (territory) row match several territoryCountryRegion rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.2.54',N'JoinMultiplicityExplosion:JoinPattern.2',N'r_JoinMultiplicityExplosion.JoinPattern.2.54',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.2.41',N'JoinMultiplicityExplosion:JoinPattern.2',N'r_JoinMultiplicityExplosion.JoinPattern.2.41',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -2988,7 +2993,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.2.54'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.2.41'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customerPerson) -> personProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customerPerson) -> personProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -3032,9 +3037,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.2.54'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.2.54] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.2.54] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.2.41'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.2.41] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.2.41] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -3090,7 +3095,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS custo
     ON customerPerson.[CustomerHashKey] = customer.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (customerPerson) row match several personProfile rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.20.78',N'JoinMultiplicityExplosion:JoinPattern.20',N'r_JoinMultiplicityExplosion.JoinPattern.20.78',N'WITH latestSalesTerritory AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.20.59',N'JoinMultiplicityExplosion:JoinPattern.20',N'r_JoinMultiplicityExplosion.JoinPattern.20.59',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
     source.[Name],
     source.[GroupName],
@@ -3101,7 +3106,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.20.78'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.20.59'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (territoryCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (territoryCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -3145,9 +3150,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.20.78'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.20.78] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.20.78] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.20.59'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.20.59] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.20.59] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -3191,7 +3196,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryReg
     ON territoryCountryRegion.[SalesTerritoryHashKey] = territory.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (territoryCountryRegion) row match several countryRegion rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.21.152',N'JoinMultiplicityExplosion:JoinPattern.21',N'r_JoinMultiplicityExplosion.JoinPattern.21.152',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.21.111',N'JoinMultiplicityExplosion:JoinPattern.21',N'r_JoinMultiplicityExplosion.JoinPattern.21.111',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -3204,7 +3209,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.21.152'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.21.111'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''salesLine -> lineDetail'' AS nvarchar(512)) AS [Relationship],
     CAST(N''salesLine -> lineDetail'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -3248,9 +3253,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.21.152'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.21.152] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.21.152] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.21.111'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.21.111] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.21.111] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -3286,7 +3291,7 @@ FROM (SELECT [salesLine].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one salesLine row match several lineDetail rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.22.155',N'JoinMultiplicityExplosion:JoinPattern.22',N'r_JoinMultiplicityExplosion.JoinPattern.22.155',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.22.113',N'JoinMultiplicityExplosion:JoinPattern.22',N'r_JoinMultiplicityExplosion.JoinPattern.22.113',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -3299,7 +3304,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.22.155'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.22.113'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesLine) -> salesLineOrder'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesLine) -> salesLineOrder'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -3343,9 +3348,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.22.155'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.22.155] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.22.155] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.22.113'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.22.113] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.22.113] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -3387,7 +3392,7 @@ INNER JOIN latestLine AS lineDetail
     ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesLine) row match several salesLineOrder rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.23.158',N'JoinMultiplicityExplosion:JoinPattern.23',N'r_JoinMultiplicityExplosion.JoinPattern.23.158',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.23.115',N'JoinMultiplicityExplosion:JoinPattern.23',N'r_JoinMultiplicityExplosion.JoinPattern.23.115',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -3400,7 +3405,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.23.158'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.23.115'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesLineOrder) -> salesOrder'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesLineOrder) -> salesOrder'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -3444,9 +3449,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.23.158'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.23.158] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.23.158] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.23.115'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.23.115] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.23.115] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -3494,7 +3499,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS 
     ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesLineOrder) row match several salesOrder rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.24.161',N'JoinMultiplicityExplosion:JoinPattern.24',N'r_JoinMultiplicityExplosion.JoinPattern.24.161',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.24.117',N'JoinMultiplicityExplosion:JoinPattern.24',N'r_JoinMultiplicityExplosion.JoinPattern.24.117',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -3513,7 +3518,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.24.161'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.24.117'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> orderDetail'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> orderDetail'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -3557,9 +3562,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.24.161'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.24.161] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.24.161] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.24.117'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.24.117] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.24.117] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -3625,7 +3630,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
     ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several orderDetail rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.25.164',N'JoinMultiplicityExplosion:JoinPattern.25',N'r_JoinMultiplicityExplosion.JoinPattern.25.164',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.25.119',N'JoinMultiplicityExplosion:JoinPattern.25',N'r_JoinMultiplicityExplosion.JoinPattern.25.119',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -3644,7 +3649,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.25.164'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.25.119'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesLine) -> salesLineProduct'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesLine) -> salesLineProduct'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -3688,9 +3693,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.25.164'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.25.164] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.25.164] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.25.119'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.25.119] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.25.119] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -3762,7 +3767,7 @@ INNER JOIN latestOrder AS orderDetail
     ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesLine) row match several salesLineProduct rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.26.167',N'JoinMultiplicityExplosion:JoinPattern.26',N'r_JoinMultiplicityExplosion.JoinPattern.26.167',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.26.121',N'JoinMultiplicityExplosion:JoinPattern.26',N'r_JoinMultiplicityExplosion.JoinPattern.26.121',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -3781,7 +3786,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.26.167'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.26.121'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesLineProduct) -> businessProduct'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesLineProduct) -> businessProduct'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -3825,9 +3830,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.26.167'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.26.167] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.26.167] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.26.121'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.26.121] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.26.121] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -3905,7 +3910,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS sal
     ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesLineProduct) row match several businessProduct rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.27.170',N'JoinMultiplicityExplosion:JoinPattern.27',N'r_JoinMultiplicityExplosion.JoinPattern.27.170',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.27.123',N'JoinMultiplicityExplosion:JoinPattern.27',N'r_JoinMultiplicityExplosion.JoinPattern.27.123',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -3924,7 +3929,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.27.170'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.27.123'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessProduct) -> product'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessProduct) -> product'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -3968,9 +3973,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.27.170'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.27.170] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.27.170] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.27.123'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.27.123] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.27.123] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -4054,7 +4059,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
     ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessProduct) row match several product rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.28.173',N'JoinMultiplicityExplosion:JoinPattern.28',N'r_JoinMultiplicityExplosion.JoinPattern.28.173',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.28.125',N'JoinMultiplicityExplosion:JoinPattern.28',N'r_JoinMultiplicityExplosion.JoinPattern.28.125',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -4073,7 +4078,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.28.173'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.28.125'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderCustomer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderCustomer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -4117,9 +4122,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.28.173'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.28.173] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.28.173] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.28.125'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.28.125] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.28.125] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -4209,7 +4214,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
     ON product.[ProductID] = businessProduct.[ProductID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderCustomer rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.29.176',N'JoinMultiplicityExplosion:JoinPattern.29',N'r_JoinMultiplicityExplosion.JoinPattern.29.176',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.29.127',N'JoinMultiplicityExplosion:JoinPattern.29',N'r_JoinMultiplicityExplosion.JoinPattern.29.127',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -4228,7 +4233,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.29.176'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.29.127'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderCustomer) -> businessCustomer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderCustomer) -> businessCustomer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -4272,9 +4277,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.29.176'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.29.176] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.29.176] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.29.127'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.29.127] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.29.127] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -4370,7 +4375,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesO
     ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderCustomer) row match several businessCustomer rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.3.58',N'JoinMultiplicityExplosion:JoinPattern.3',N'r_JoinMultiplicityExplosion.JoinPattern.3.58',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.3.44',N'JoinMultiplicityExplosion:JoinPattern.3',N'r_JoinMultiplicityExplosion.JoinPattern.3.44',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -4387,7 +4392,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.3.58'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.3.44'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customer) -> customerStore'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customer) -> customerStore'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -4431,9 +4436,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.3.58'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.3.58] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.3.58] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.3.44'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.3.44] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.3.44] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -4495,7 +4500,7 @@ LEFT OUTER JOIN latestPerson AS personProfile
     ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (customer) row match several customerStore rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.30.179',N'JoinMultiplicityExplosion:JoinPattern.30',N'r_JoinMultiplicityExplosion.JoinPattern.30.179',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.30.129',N'JoinMultiplicityExplosion:JoinPattern.30',N'r_JoinMultiplicityExplosion.JoinPattern.30.129',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -4514,7 +4519,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.30.179'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.30.129'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessCustomer) -> customer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessCustomer) -> customer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -4558,9 +4563,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.30.179'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.30.179] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.30.179] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.30.129'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.30.129] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.30.129] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -4662,7 +4667,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
     ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessCustomer) row match several customer rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.31.182',N'JoinMultiplicityExplosion:JoinPattern.31',N'r_JoinMultiplicityExplosion.JoinPattern.31.182',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.31.131',N'JoinMultiplicityExplosion:JoinPattern.31',N'r_JoinMultiplicityExplosion.JoinPattern.31.131',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -4681,7 +4686,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.31.182'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.31.131'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -4725,9 +4730,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.31.182'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.31.182] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.31.182] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.31.131'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.31.131] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.31.131] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -4835,7 +4840,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
     ON customer.[CustomerID] = businessCustomer.[CustomerID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderSalesperson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.32.186',N'JoinMultiplicityExplosion:JoinPattern.32',N'r_JoinMultiplicityExplosion.JoinPattern.32.186',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.32.134',N'JoinMultiplicityExplosion:JoinPattern.32',N'r_JoinMultiplicityExplosion.JoinPattern.32.134',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -4854,7 +4859,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.32.186'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.32.134'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -4898,9 +4903,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.32.186'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.32.186] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.32.186] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.32.134'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.32.134] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.32.134] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -5014,7 +5019,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
     ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderSalesperson) row match several businessSalesperson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.33.190',N'JoinMultiplicityExplosion:JoinPattern.33',N'r_JoinMultiplicityExplosion.JoinPattern.33.190',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.33.137',N'JoinMultiplicityExplosion:JoinPattern.33',N'r_JoinMultiplicityExplosion.JoinPattern.33.137',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -5033,7 +5038,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.33.190'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.33.137'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -5077,9 +5082,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.33.190'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.33.190] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.33.190] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.33.137'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.33.137] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.33.137] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -5199,7 +5204,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
     ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessSalesperson) row match several salesperson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.34.194',N'JoinMultiplicityExplosion:JoinPattern.34',N'r_JoinMultiplicityExplosion.JoinPattern.34.194',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.34.140',N'JoinMultiplicityExplosion:JoinPattern.34',N'r_JoinMultiplicityExplosion.JoinPattern.34.140',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -5218,7 +5223,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.34.194'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.34.140'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -5262,9 +5267,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.34.194'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.34.194] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.34.194] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.34.140'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.34.140] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.34.140] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -5390,7 +5395,93 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderTerritory rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35.198',N'JoinMultiplicityExplosion:JoinPattern.35',N'r_JoinMultiplicityExplosion.JoinPattern.35.198',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35',N'JoinMultiplicityExplosion:JoinPattern',N'r_JoinMultiplicityExplosion.JoinPattern.35',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)',N'SELECT
+    CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.35'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Find left input rows with more than one matching right input row at this join.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Find left input rows with more than one matching right input row at this join.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Outlier evidence from unknown transforms and unknown occurrences (dominant ratio n/a, outlier ratio n/a). Confidence Low: No additional calibration details.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Low'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(N''Low'' AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(N''No corpus evidence row was found for this candidate.'' AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(N''Confidence Low: no persisted corpus evidence metrics.'' AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.35'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.35] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.35] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView], CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], m.[Matches] AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
+       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
+FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
+FROM (SELECT [customer].[HashKey] AS [k1]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] > 1
+) AS detail',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) SELECT CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView], CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], m.[Matches] AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
+       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
+FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
+FROM (SELECT [customer].[HashKey] AS [k1]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] > 1',NULL,N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT TOP (20) [KeyValues] AS [Join inputs], [SuspectCount] AS [Matches per input row] FROM (
+SELECT CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView], CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], m.[Matches] AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
+       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
+FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
+FROM (SELECT [customer].[HashKey] AS [k1]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one customer row match several customerProfile rows?',1);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35.143',N'JoinMultiplicityExplosion:JoinPattern.35',N'r_JoinMultiplicityExplosion.JoinPattern.35.143',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -5409,7 +5500,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.35.198'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.35.143'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -5453,9 +5544,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.35.198'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.35.198] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.35.198] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.35.143'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.35.143] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.35.143] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -5587,7 +5678,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
     ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderTerritory) row match several businessTerritory rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.36.202',N'JoinMultiplicityExplosion:JoinPattern.36',N'r_JoinMultiplicityExplosion.JoinPattern.36.202',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.36.146',N'JoinMultiplicityExplosion:JoinPattern.36',N'r_JoinMultiplicityExplosion.JoinPattern.36.146',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -5606,7 +5697,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.36.202'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.36.146'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -5650,9 +5741,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.36.202'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.36.202] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.36.202] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.36.146'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.36.146] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.36.146] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -5790,7 +5881,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS busin
     ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessTerritory) row match several territory rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.37.206',N'JoinMultiplicityExplosion:JoinPattern.37',N'r_JoinMultiplicityExplosion.JoinPattern.37.206',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.37.149',N'JoinMultiplicityExplosion:JoinPattern.37',N'r_JoinMultiplicityExplosion.JoinPattern.37.149',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -5809,7 +5900,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.37.206'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.37.149'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderShipToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderShipToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -5853,9 +5944,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.37.206'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.37.206] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.37.206] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.37.149'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.37.149] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.37.149] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -5999,7 +6090,7 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
     ON territory.[TerritoryID] = businessTerritory.[TerritoryID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderShipToAddress rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.38.209',N'JoinMultiplicityExplosion:JoinPattern.38',N'r_JoinMultiplicityExplosion.JoinPattern.38.209',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.38.151',N'JoinMultiplicityExplosion:JoinPattern.38',N'r_JoinMultiplicityExplosion.JoinPattern.38.151',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -6018,7 +6109,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.38.209'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.38.151'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderShipToAddress) -> businessShipToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderShipToAddress) -> businessShipToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -6062,9 +6153,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.38.209'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.38.209] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.38.209] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.38.151'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.38.151] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.38.151] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -6214,7 +6305,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS s
     ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderShipToAddress) row match several businessShipToAddress rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.39.212',N'JoinMultiplicityExplosion:JoinPattern.39',N'r_JoinMultiplicityExplosion.JoinPattern.39.212',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.39.153',N'JoinMultiplicityExplosion:JoinPattern.39',N'r_JoinMultiplicityExplosion.JoinPattern.39.153',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -6233,7 +6324,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.39.212'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.39.153'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessShipToAddress) -> shipToGeography'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessShipToAddress) -> shipToGeography'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -6277,9 +6368,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.39.212'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.39.212] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.39.212] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.39.153'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.39.153] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.39.153] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -6435,7 +6526,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAdd
     ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessShipToAddress) row match several shipToGeography rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.4.62',N'JoinMultiplicityExplosion:JoinPattern.4',N'r_JoinMultiplicityExplosion.JoinPattern.4.62',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.4.47',N'JoinMultiplicityExplosion:JoinPattern.4',N'r_JoinMultiplicityExplosion.JoinPattern.4.47',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -6457,7 +6548,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)',N'
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.4.62'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.4.47'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customerStore) -> storeProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customerStore) -> storeProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -6501,9 +6592,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)',N'
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.4.62'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.4.62] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.4.62] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.4.47'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.4.47] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.4.47] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -6581,7 +6672,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS custom
     ON customerStore.[CustomerHashKey] = customer.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (customerStore) row match several storeProfile rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.40.215',N'JoinMultiplicityExplosion:JoinPattern.40',N'r_JoinMultiplicityExplosion.JoinPattern.40.215',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.40.155',N'JoinMultiplicityExplosion:JoinPattern.40',N'r_JoinMultiplicityExplosion.JoinPattern.40.155',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -6600,7 +6691,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.40.215'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.40.155'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (orderDetail) -> orderDate'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (orderDetail) -> orderDate'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -6644,9 +6735,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.40.215'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.40.215] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.40.215] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.40.155'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.40.155] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.40.155] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -6808,7 +6899,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
     ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (orderDetail) row match several orderDate rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.41.218',N'JoinMultiplicityExplosion:JoinPattern.41',N'r_JoinMultiplicityExplosion.JoinPattern.41.218',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.41.157',N'JoinMultiplicityExplosion:JoinPattern.41',N'r_JoinMultiplicityExplosion.JoinPattern.41.157',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -6827,7 +6918,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.41.218'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.41.157'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (orderDetail) -> channel'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (orderDetail) -> channel'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -6871,9 +6962,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.41.218'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.41.218] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.41.218] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.41.157'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.41.157] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.41.157] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -7050,7 +7141,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
     ON orderDate.[CalendarDate] = CONVERT(date, orderDetail.[OrderDate])) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (orderDetail) row match several channel rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.42.82',N'JoinMultiplicityExplosion:JoinPattern.42',N'r_JoinMultiplicityExplosion.JoinPattern.42.82',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.42.62',N'JoinMultiplicityExplosion:JoinPattern.42',N'r_JoinMultiplicityExplosion.JoinPattern.42.62',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -7068,7 +7159,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.42.82'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.42.62'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''salesOrder -> detail'' AS nvarchar(512)) AS [Relationship],
     CAST(N''salesOrder -> detail'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -7112,9 +7203,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.42.82'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.42.82] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.42.82] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.42.62'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.42.62] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.42.62] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -7160,7 +7251,7 @@ FROM (SELECT [salesOrder].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one salesOrder row match several detail rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.43.85',N'JoinMultiplicityExplosion:JoinPattern.43',N'r_JoinMultiplicityExplosion.JoinPattern.43.85',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.43.64',N'JoinMultiplicityExplosion:JoinPattern.43',N'r_JoinMultiplicityExplosion.JoinPattern.43.64',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -7178,7 +7269,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.43.85'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.43.64'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderCustomer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderCustomer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -7222,9 +7313,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.43.85'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.43.85] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.43.85] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.43.64'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.43.64] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.43.64] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -7276,7 +7367,7 @@ INNER JOIN latestOrder AS detail
     ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderCustomer rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.44.88',N'JoinMultiplicityExplosion:JoinPattern.44',N'r_JoinMultiplicityExplosion.JoinPattern.44.88',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.44.66',N'JoinMultiplicityExplosion:JoinPattern.44',N'r_JoinMultiplicityExplosion.JoinPattern.44.66',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -7294,7 +7385,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.44.88'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.44.66'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderCustomer) -> businessCustomer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderCustomer) -> businessCustomer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -7338,9 +7429,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.44.88'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.44.88] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.44.88] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.44.66'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.44.66] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.44.66] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -7398,7 +7489,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesO
     ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderCustomer) row match several businessCustomer rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.45.91',N'JoinMultiplicityExplosion:JoinPattern.45',N'r_JoinMultiplicityExplosion.JoinPattern.45.91',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.45.68',N'JoinMultiplicityExplosion:JoinPattern.45',N'r_JoinMultiplicityExplosion.JoinPattern.45.68',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -7416,7 +7507,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.45.91'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.45.68'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessCustomer) -> customer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessCustomer) -> customer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -7460,9 +7551,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.45.91'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.45.91] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.45.91] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.45.68'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.45.68] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.45.68] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -7526,93 +7617,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
     ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessCustomer) row match several customer rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.46',N'JoinMultiplicityExplosion:JoinPattern',N'r_JoinMultiplicityExplosion.JoinPattern.46',N'WITH latestCustomer AS (SELECT
-    source.[HubHashKey],
-    source.[AccountNumber],
-    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
-FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)',N'SELECT
-    CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView],
-    CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue],
-    CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
-    CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
-    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.46'' AS nvarchar(256)) AS [CandidateId],
-    CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
-    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [Relationship],
-    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [RelationshipLabel],
-    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
-    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
-    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
-    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
-    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
-    CAST(NULL AS nvarchar(512)) AS [LookupObject],
-    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
-    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
-    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
-    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
-    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
-    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
-    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
-    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
-    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
-    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
-    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
-    CAST(N''Find left input rows with more than one matching right input row at this join.'' AS nvarchar(max)) AS [Explanation],
-    CAST(N''Find left input rows with more than one matching right input row at this join.'' AS nvarchar(max)) AS [FindingExplanation],
-    CAST(N''Outlier evidence from unknown transforms and unknown occurrences (dominant ratio n/a, outlier ratio n/a). Confidence Low: No additional calibration details.'' AS nvarchar(max)) AS [EvidenceSummary],
-    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
-    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
-    CAST(NULL AS bigint) AS [EvidenceTransformCount],
-    CAST(NULL AS bigint) AS [OutlierTransformCount],
-    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
-    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
-    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
-    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
-    CAST(N''Low'' AS nvarchar(16)) AS [EvidenceQuality],
-    CAST(N''Low'' AS nvarchar(16)) AS [ConfidenceBand],
-    CAST(N''No corpus evidence row was found for this candidate.'' AS nvarchar(max)) AS [ConfidenceReason],
-    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
-    CAST(N''Confidence Low: no persisted corpus evidence metrics.'' AS nvarchar(max)) AS [ConfidenceSummary],
-    CAST(NULL AS bigint) AS [DistinctTransformCount],
-    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
-    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
-    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
-    CAST(NULL AS bigint) AS [EffectiveTransformCount],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
-    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.46'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.46] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.46] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
-    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
-    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
-FROM (
-SELECT CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView], CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], m.[Matches] AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
-       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
-FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
-FROM (SELECT [customer].[HashKey] AS [k1]
-FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] > 1
-) AS detail',N'WITH latestCustomer AS (SELECT
-    source.[HubHashKey],
-    source.[AccountNumber],
-    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
-FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) SELECT CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView], CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], m.[Matches] AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
-       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
-FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
-FROM (SELECT [customer].[HashKey] AS [k1]
-FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] > 1',NULL,N'WITH latestCustomer AS (SELECT
-    source.[HubHashKey],
-    source.[AccountNumber],
-    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
-FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
-SELECT TOP (20) [KeyValues] AS [Join inputs], [SuspectCount] AS [Matches per input row] FROM (
-SELECT CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView], CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], m.[Matches] AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
-       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
-FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
-FROM (SELECT [customer].[HashKey] AS [k1]
-FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] > 1
-) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one customer row match several customerProfile rows?',1);
-INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.46.94',N'JoinMultiplicityExplosion:JoinPattern.46',N'r_JoinMultiplicityExplosion.JoinPattern.46.94',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.46.70',N'JoinMultiplicityExplosion:JoinPattern.46',N'r_JoinMultiplicityExplosion.JoinPattern.46.70',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -7630,7 +7635,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.46.94'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.46.70'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -7674,9 +7679,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.46.94'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.46.94] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.46.94] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.46.70'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.46.70] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.46.70] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -7746,7 +7751,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
     ON customer.[CustomerID] = businessCustomer.[CustomerID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderSalesperson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.47.98',N'JoinMultiplicityExplosion:JoinPattern.47',N'r_JoinMultiplicityExplosion.JoinPattern.47.98',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.47.73',N'JoinMultiplicityExplosion:JoinPattern.47',N'r_JoinMultiplicityExplosion.JoinPattern.47.73',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -7764,7 +7769,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.47.98'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.47.73'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -7808,9 +7813,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.47.98'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.47.98] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.47.98] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.47.73'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.47.73] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.47.73] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -7886,7 +7891,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
     ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderSalesperson) row match several businessSalesperson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.48.102',N'JoinMultiplicityExplosion:JoinPattern.48',N'r_JoinMultiplicityExplosion.JoinPattern.48.102',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.48.76',N'JoinMultiplicityExplosion:JoinPattern.48',N'r_JoinMultiplicityExplosion.JoinPattern.48.76',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -7904,7 +7909,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.48.102'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.48.76'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -7948,9 +7953,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.48.102'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.48.102] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.48.102] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.48.76'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.48.76] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.48.76] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -8032,7 +8037,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
     ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessSalesperson) row match several salesperson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.49.106',N'JoinMultiplicityExplosion:JoinPattern.49',N'r_JoinMultiplicityExplosion.JoinPattern.49.106',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.49.79',N'JoinMultiplicityExplosion:JoinPattern.49',N'r_JoinMultiplicityExplosion.JoinPattern.49.79',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -8050,7 +8055,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.49.106'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.49.79'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -8094,9 +8099,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.49.106'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.49.106] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.49.106] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.49.79'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.49.79] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.49.79] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -8184,7 +8189,7 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderTerritory rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.5.38',N'JoinMultiplicityExplosion:JoinPattern.5',N'r_JoinMultiplicityExplosion.JoinPattern.5.38',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.5.29',N'JoinMultiplicityExplosion:JoinPattern.5',N'r_JoinMultiplicityExplosion.JoinPattern.5.29',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -8203,7 +8208,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.5.38'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.5.29'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (stateProvinceCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (stateProvinceCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -8247,9 +8252,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.5.38'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.5.38] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.5.38] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.5.29'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.5.29] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.5.29] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -8321,7 +8326,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegi
     ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (stateProvinceCountryRegion) row match several countryRegion rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.50.110',N'JoinMultiplicityExplosion:JoinPattern.50',N'r_JoinMultiplicityExplosion.JoinPattern.50.110',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.50.82',N'JoinMultiplicityExplosion:JoinPattern.50',N'r_JoinMultiplicityExplosion.JoinPattern.50.82',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -8339,7 +8344,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.50.110'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.50.82'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -8383,9 +8388,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.50.110'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.50.110] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.50.110] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.50.82'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.50.82] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.50.82] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -8479,7 +8484,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
     ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderTerritory) row match several businessTerritory rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.51.114',N'JoinMultiplicityExplosion:JoinPattern.51',N'r_JoinMultiplicityExplosion.JoinPattern.51.114',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.51.85',N'JoinMultiplicityExplosion:JoinPattern.51',N'r_JoinMultiplicityExplosion.JoinPattern.51.85',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -8497,7 +8502,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.51.114'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.51.85'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -8541,9 +8546,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.51.114'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.51.114] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.51.114] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.51.85'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.51.85] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.51.85] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -8643,7 +8648,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS busin
     ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessTerritory) row match several territory rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.52.118',N'JoinMultiplicityExplosion:JoinPattern.52',N'r_JoinMultiplicityExplosion.JoinPattern.52.118',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.52.88',N'JoinMultiplicityExplosion:JoinPattern.52',N'r_JoinMultiplicityExplosion.JoinPattern.52.88',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -8661,7 +8666,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.52.118'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.52.88'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderBillToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderBillToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -8705,9 +8710,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.52.118'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.52.118] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.52.118] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.52.88'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.52.88] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.52.88] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -8813,7 +8818,7 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
     ON territory.[TerritoryID] = businessTerritory.[TerritoryID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderBillToAddress rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.53.121',N'JoinMultiplicityExplosion:JoinPattern.53',N'r_JoinMultiplicityExplosion.JoinPattern.53.121',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.53.90',N'JoinMultiplicityExplosion:JoinPattern.53',N'r_JoinMultiplicityExplosion.JoinPattern.53.90',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -8831,7 +8836,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.53.121'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.53.90'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderBillToAddress) -> businessBillToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderBillToAddress) -> businessBillToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -8875,9 +8880,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.53.121'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.53.121] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.53.121] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.53.90'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.53.90] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.53.90] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -8989,7 +8994,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS s
     ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderBillToAddress) row match several businessBillToAddress rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.54.124',N'JoinMultiplicityExplosion:JoinPattern.54',N'r_JoinMultiplicityExplosion.JoinPattern.54.124',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.54.92',N'JoinMultiplicityExplosion:JoinPattern.54',N'r_JoinMultiplicityExplosion.JoinPattern.54.92',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -9007,7 +9012,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.54.124'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.54.92'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessBillToAddress) -> billToGeography'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessBillToAddress) -> billToGeography'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -9051,9 +9056,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.54.124'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.54.124] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.54.124] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.54.92'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.54.92] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.54.92] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -9171,7 +9176,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAdd
     ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessBillToAddress) row match several billToGeography rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.55.127',N'JoinMultiplicityExplosion:JoinPattern.55',N'r_JoinMultiplicityExplosion.JoinPattern.55.127',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.55.94',N'JoinMultiplicityExplosion:JoinPattern.55',N'r_JoinMultiplicityExplosion.JoinPattern.55.94',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -9189,7 +9194,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.55.127'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.55.94'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderShipToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderShipToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -9233,9 +9238,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.55.127'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.55.127] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.55.127] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.55.94'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.55.94] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.55.94] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -9359,7 +9364,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
     ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderShipToAddress rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.56.130',N'JoinMultiplicityExplosion:JoinPattern.56',N'r_JoinMultiplicityExplosion.JoinPattern.56.130',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.56.96',N'JoinMultiplicityExplosion:JoinPattern.56',N'r_JoinMultiplicityExplosion.JoinPattern.56.96',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -9377,7 +9382,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.56.130'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.56.96'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderShipToAddress) -> businessShipToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderShipToAddress) -> businessShipToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -9421,9 +9426,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.56.130'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.56.130] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.56.130] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.56.96'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.56.96] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.56.96] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -9553,7 +9558,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS s
     ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderShipToAddress) row match several businessShipToAddress rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.57.133',N'JoinMultiplicityExplosion:JoinPattern.57',N'r_JoinMultiplicityExplosion.JoinPattern.57.133',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.57.98',N'JoinMultiplicityExplosion:JoinPattern.57',N'r_JoinMultiplicityExplosion.JoinPattern.57.98',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -9571,7 +9576,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.57.133'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.57.98'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessShipToAddress) -> shipToGeography'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessShipToAddress) -> shipToGeography'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -9615,9 +9620,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.57.133'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.57.133] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.57.133] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.57.98'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.57.98] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.57.98] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -9753,7 +9758,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAdd
     ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessShipToAddress) row match several shipToGeography rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.58.136',N'JoinMultiplicityExplosion:JoinPattern.58',N'r_JoinMultiplicityExplosion.JoinPattern.58.136',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.58.100',N'JoinMultiplicityExplosion:JoinPattern.58',N'r_JoinMultiplicityExplosion.JoinPattern.58.100',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -9771,7 +9776,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.58.136'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.58.100'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> orderDate'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> orderDate'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -9815,9 +9820,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.58.136'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.58.136] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.58.136] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.58.100'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.58.100] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.58.100] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -9959,7 +9964,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
     ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several orderDate rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.59.139',N'JoinMultiplicityExplosion:JoinPattern.59',N'r_JoinMultiplicityExplosion.JoinPattern.59.139',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.59.102',N'JoinMultiplicityExplosion:JoinPattern.59',N'r_JoinMultiplicityExplosion.JoinPattern.59.102',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -9977,7 +9982,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.59.139'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.59.102'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> dueDate'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> dueDate'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -10021,9 +10026,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.59.139'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.59.139] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.59.139] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.59.102'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.59.102] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.59.102] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -10171,7 +10176,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
     ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several dueDate rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.6.42',N'JoinMultiplicityExplosion:JoinPattern.6',N'r_JoinMultiplicityExplosion.JoinPattern.6.42',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.6.32',N'JoinMultiplicityExplosion:JoinPattern.6',N'r_JoinMultiplicityExplosion.JoinPattern.6.32',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -10195,7 +10200,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.6.42'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.6.32'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (countryRegion) -> countryRegionProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (countryRegion) -> countryRegionProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -10239,9 +10244,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.6.42'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.6.42] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.6.42] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.6.32'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.6.32] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.6.32] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -10329,7 +10334,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countr
     ON countryRegion.[HashKey] = stateProvinceCountryRegion.[CountryRegionHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (countryRegion) row match several countryRegionProfile rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.60.142',N'JoinMultiplicityExplosion:JoinPattern.60',N'r_JoinMultiplicityExplosion.JoinPattern.60.142',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.60.104',N'JoinMultiplicityExplosion:JoinPattern.60',N'r_JoinMultiplicityExplosion.JoinPattern.60.104',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -10347,7 +10352,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.60.142'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.60.104'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> shipDate'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> shipDate'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -10391,9 +10396,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.60.142'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.60.142] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.60.142] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.60.104'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.60.104] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.60.104] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -10547,7 +10552,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
     ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several shipDate rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.61.146',N'JoinMultiplicityExplosion:JoinPattern.61',N'r_JoinMultiplicityExplosion.JoinPattern.61.146',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.61.107',N'JoinMultiplicityExplosion:JoinPattern.61',N'r_JoinMultiplicityExplosion.JoinPattern.61.107',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -10565,7 +10570,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.61.146'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.61.107'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> channel'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> channel'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -10609,9 +10614,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.61.146'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.61.146] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.61.146] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.61.107'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.61.107] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.61.107] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -10780,7 +10785,7 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate
     ON shipDate.[CalendarDate] = CONVERT(date, detail.[ShipDate])) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several channel rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.62.149',N'JoinMultiplicityExplosion:JoinPattern.62',N'r_JoinMultiplicityExplosion.JoinPattern.62.149',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.62.109',N'JoinMultiplicityExplosion:JoinPattern.62',N'r_JoinMultiplicityExplosion.JoinPattern.62.109',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -10798,7 +10803,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.62.149'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.62.109'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> orderStatus'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> orderStatus'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -10842,9 +10847,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.62.149'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.62.149] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.62.149] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.62.109'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.62.109] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.62.109] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11019,7 +11024,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel
 END) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several orderStatus rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.63.221',N'JoinMultiplicityExplosion:JoinPattern.63',N'r_JoinMultiplicityExplosion.JoinPattern.63.221',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.63.159',N'JoinMultiplicityExplosion:JoinPattern.63',N'r_JoinMultiplicityExplosion.JoinPattern.63.159',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -11029,7 +11034,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.63.221'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.63.159'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''quota -> quotaDetail'' AS nvarchar(512)) AS [Relationship],
     CAST(N''quota -> quotaDetail'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11073,9 +11078,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.63.221'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.63.221] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.63.221] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.63.159'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.63.159] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.63.159] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11105,7 +11110,7 @@ FROM (SELECT [quota].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one quota row match several quotaDetail rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.64.224',N'JoinMultiplicityExplosion:JoinPattern.64',N'r_JoinMultiplicityExplosion.JoinPattern.64.224',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.64.161',N'JoinMultiplicityExplosion:JoinPattern.64',N'r_JoinMultiplicityExplosion.JoinPattern.64.161',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -11115,7 +11120,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.64.224'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.64.161'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (quota) -> quotaSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (quota) -> quotaSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11159,9 +11164,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.64.224'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.64.224] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.64.224] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.64.161'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.64.161] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.64.161] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11197,7 +11202,7 @@ INNER JOIN latestQuota AS quotaDetail
     ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (quota) row match several quotaSalesperson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.65.227',N'JoinMultiplicityExplosion:JoinPattern.65',N'r_JoinMultiplicityExplosion.JoinPattern.65.227',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.65.163',N'JoinMultiplicityExplosion:JoinPattern.65',N'r_JoinMultiplicityExplosion.JoinPattern.65.163',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -11207,7 +11212,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.65.227'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.65.163'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (quotaSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (quotaSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11251,9 +11256,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.65.227'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.65.227] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.65.227] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.65.163'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.65.163] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.65.163] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11295,7 +11300,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] 
     ON quotaSalesperson.[SalesPersonQuotaHashKey] = quota.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (quotaSalesperson) row match several businessSalesperson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.66.230',N'JoinMultiplicityExplosion:JoinPattern.66',N'r_JoinMultiplicityExplosion.JoinPattern.66.230',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.66.165',N'JoinMultiplicityExplosion:JoinPattern.66',N'r_JoinMultiplicityExplosion.JoinPattern.66.165',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -11305,7 +11310,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.66.230'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.66.165'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11349,9 +11354,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.66.230'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.66.230] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.66.230] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.66.165'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.66.165] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.66.165] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11399,7 +11404,7 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSales
     ON businessSalesperson.[HashKey] = quotaSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessSalesperson) row match several salesperson rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.67.233',N'JoinMultiplicityExplosion:JoinPattern.67',N'r_JoinMultiplicityExplosion.JoinPattern.67.233',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.67.167',N'JoinMultiplicityExplosion:JoinPattern.67',N'r_JoinMultiplicityExplosion.JoinPattern.67.167',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -11409,7 +11414,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.67.233'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.67.167'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (quota) -> quotaPeriod'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (quota) -> quotaPeriod'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11453,9 +11458,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.67.233'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.67.233] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.67.233] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.67.167'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.67.167] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.67.167] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11509,7 +11514,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (quota) row match several quotaPeriod rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.7.22',N'JoinMultiplicityExplosion:JoinPattern.7',N'r_JoinMultiplicityExplosion.JoinPattern.7.22',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.7.17',N'JoinMultiplicityExplosion:JoinPattern.7',N'r_JoinMultiplicityExplosion.JoinPattern.7.17',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -11522,7 +11527,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.7.22'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.7.17'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''address -> addressProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''address -> addressProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11566,9 +11571,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.7.22'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.7.22] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.7.22] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.7.17'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.7.17] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.7.17] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11604,7 +11609,7 @@ FROM (SELECT [address].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one address row match several addressProfile rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.8.26',N'JoinMultiplicityExplosion:JoinPattern.8',N'r_JoinMultiplicityExplosion.JoinPattern.8.26',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.8.20',N'JoinMultiplicityExplosion:JoinPattern.8',N'r_JoinMultiplicityExplosion.JoinPattern.8.20',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -11617,7 +11622,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.8.26'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.8.20'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (address) -> addressStateProvince'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (address) -> addressStateProvince'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11661,9 +11666,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.8.26'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.8.26] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.8.26] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.8.20'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.8.20] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.8.20] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11705,7 +11710,7 @@ LEFT OUTER JOIN latestAddress AS addressProfile
     ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (address) row match several addressStateProvince rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.9.30',N'JoinMultiplicityExplosion:JoinPattern.9',N'r_JoinMultiplicityExplosion.JoinPattern.9.30',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.9.23',N'JoinMultiplicityExplosion:JoinPattern.9',N'r_JoinMultiplicityExplosion.JoinPattern.9.23',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -11724,7 +11729,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(N''Join fanout risk'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Join cardinality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinMultiplicityExplosion.JoinPattern.9.30'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinMultiplicityExplosion.JoinPattern.9.23'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinMultiplicityExplosion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (addressStateProvince) -> stateProvinceProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (addressStateProvince) -> stateProvinceProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11768,9 +11773,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.9.30'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.9.30] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.9.30] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinMultiplicityExplosion.JoinPattern.9.23'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.9.23] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinMultiplicityExplosion.JoinPattern.9.23] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11830,7 +11835,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS
     ON addressStateProvince.[AddressHashKey] = address.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (addressStateProvince) row match several stateProvinceProfile rows?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.1.49',N'JoinOrphan:JoinPattern.1',N'r_JoinOrphan.JoinPattern.1.49',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.1.37',N'JoinOrphan:JoinPattern.1',N'r_JoinOrphan.JoinPattern.1.37',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -11840,7 +11845,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS sourc
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.1.49'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.1.37'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customer) -> customerPerson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customer) -> customerPerson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11884,9 +11889,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS sourc
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.1.49'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.1.49] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.1.49] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.1.37'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.1.37] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.1.37] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -11922,7 +11927,7 @@ FROM (SELECT [customerPerson].[CustomerHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customerPerson row have a match in join input (customer)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.10.33',N'JoinOrphan:JoinPattern.10',N'r_JoinOrphan.JoinPattern.10.33',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.10.25',N'JoinOrphan:JoinPattern.10',N'r_JoinOrphan.JoinPattern.10.25',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -11941,7 +11946,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.10.33'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.10.25'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (addressStateProvince) -> stateProvinceCountryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (addressStateProvince) -> stateProvinceCountryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -11985,9 +11990,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.10.33'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.10.33] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.10.33] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.10.25'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.10.25] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.10.25] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -12145,7 +12150,7 @@ FROM (SELECT [profile].[HubHashKey] AS [k1], [profile].[VersionRank] AS [k2]
 FROM latestProduct AS profile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each profile row have a match in hub?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.12.5',N'JoinOrphan:JoinPattern.12',N'r_JoinOrphan.JoinPattern.12.5',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.12.4',N'JoinOrphan:JoinPattern.12',N'r_JoinOrphan.JoinPattern.12.4',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -12157,7 +12162,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.12.5'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.12.4'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (hub) -> assignment'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (hub) -> assignment'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -12201,9 +12206,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.12.5'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.12.5] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.12.5] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.12.4'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.12.4] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.12.4] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -12243,7 +12248,7 @@ FROM (SELECT [assignment].[ProductHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each assignment row have a match in join input (hub)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.13.9',N'JoinOrphan:JoinPattern.13',N'r_JoinOrphan.JoinPattern.13.9',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.13.7',N'JoinOrphan:JoinPattern.13',N'r_JoinOrphan.JoinPattern.13.7',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -12260,7 +12265,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.13.9'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.13.7'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (assignment) -> subcategoryProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (assignment) -> subcategoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -12304,9 +12309,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.13.9'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.13.9] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.13.9] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.13.7'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.13.7] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.13.7] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -12362,7 +12367,7 @@ FROM (SELECT [subcategoryProfile].[HubHashKey] AS [k1], [subcategoryProfile].[Ve
 FROM latestSubcategory AS subcategoryProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each subcategoryProfile row have a match in join input (assignment)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.14.13',N'JoinOrphan:JoinPattern.14',N'r_JoinOrphan.JoinPattern.14.13',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.14.10',N'JoinOrphan:JoinPattern.14',N'r_JoinOrphan.JoinPattern.14.10',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -12379,7 +12384,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.14.13'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.14.10'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (assignment) -> categoryAssignment'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (assignment) -> categoryAssignment'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -12423,9 +12428,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.14.13'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.14.13] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.14.13] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.14.10'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.14.10] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.14.10] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -12487,7 +12492,7 @@ FROM (SELECT [categoryAssignment].[ProductSubcategoryHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each categoryAssignment row have a match in join input (assignment)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.15.17',N'JoinOrphan:JoinPattern.15',N'r_JoinOrphan.JoinPattern.15.17',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.15.13',N'JoinOrphan:JoinPattern.15',N'r_JoinOrphan.JoinPattern.15.13',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -12509,7 +12514,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryPro
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.15.17'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.15.13'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (categoryAssignment) -> categoryProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (categoryAssignment) -> categoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -12553,9 +12558,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryPro
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.15.17'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.15.17] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.15.17] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.15.13'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.15.13] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.15.13] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -12633,13 +12638,13 @@ FROM (SELECT [categoryProfile].[HubHashKey] AS [k1], [categoryProfile].[VersionR
 FROM latestCategory AS categoryProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each categoryProfile row have a match in join input (categoryAssignment)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.16.235',N'JoinOrphan:JoinPattern.16',N'r_JoinOrphan.JoinPattern.16.235',N'',N'SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.16.168',N'JoinOrphan:JoinPattern.16',N'r_JoinOrphan.JoinPattern.16.168',N'',N'SELECT
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView],
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [Issue],
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.16.235'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.16.168'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''AdventureWorksBusinessVault.dbo.BH_SalesPerson -> AdventureWorksBusinessVault.dbo.BL_SalesPersonPerson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''AdventureWorksBusinessVault.dbo.BH_SalesPerson -> AdventureWorksBusinessVault.dbo.BL_SalesPersonPerson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -12683,9 +12688,9 @@ VALUES (@source,N'JoinOrphan.JoinPattern.16.235',N'JoinOrphan:JoinPattern.16',N'
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.16.235'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.16.235] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.16.235] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.16.168'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.16.168] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.16.168] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -12724,7 +12729,7 @@ RIGHT JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b ON a.
 WHERE a.[HashKey] IS NULL
 ORDER BY b.[SalesPersonHashKey];',N'Should each BL_SalesPersonPerson row have a match in BH_SalesPerson?',0);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.17.65',N'JoinOrphan:JoinPattern.17',N'r_JoinOrphan.JoinPattern.17.65',N'WITH latestPerson AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.17.49',N'JoinOrphan:JoinPattern.17',N'r_JoinOrphan.JoinPattern.17.49',N'WITH latestPerson AS (SELECT
     source.[HubHashKey],
     source.[FirstName],
     source.[LastName],
@@ -12735,7 +12740,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.17.65'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.17.49'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salespersonPerson) -> person'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salespersonPerson) -> person'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -12779,9 +12784,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.17.65'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.17.65] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.17.65] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.17.49'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.17.49] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.17.49] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -12819,7 +12824,7 @@ FROM (SELECT [person].[HubHashKey] AS [k1], [person].[VersionRank] AS [k2]
 FROM latestPerson AS person) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each person row have a match in join input (salespersonPerson)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.18.69',N'JoinOrphan:JoinPattern.18',N'r_JoinOrphan.JoinPattern.18.69',N'WITH latestSalesTerritory AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.18.52',N'JoinOrphan:JoinPattern.18',N'r_JoinOrphan.JoinPattern.18.52',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
     source.[Name],
     source.[GroupName],
@@ -12830,7 +12835,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.18.69'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.18.52'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''territory -> profile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''territory -> profile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -12874,9 +12879,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.18.69'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.18.69] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.18.69] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.18.52'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.18.52] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.18.52] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -12908,7 +12913,7 @@ FROM (SELECT [profile].[HubHashKey] AS [k1], [profile].[VersionRank] AS [k2]
 FROM latestSalesTerritory AS profile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each profile row have a match in territory?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.19.73',N'JoinOrphan:JoinPattern.19',N'r_JoinOrphan.JoinPattern.19.73',N'WITH latestSalesTerritory AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.19.55',N'JoinOrphan:JoinPattern.19',N'r_JoinOrphan.JoinPattern.19.55',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
     source.[Name],
     source.[GroupName],
@@ -12919,7 +12924,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.19.73'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.19.55'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (territory) -> territoryCountryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (territory) -> territoryCountryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -12963,9 +12968,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.19.73'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.19.73] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.19.73] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.19.55'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.19.55] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.19.55] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -13003,7 +13008,7 @@ FROM (SELECT [territoryCountryRegion].[SalesTerritoryHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each territoryCountryRegion row have a match in join input (territory)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.2.53',N'JoinOrphan:JoinPattern.2',N'r_JoinOrphan.JoinPattern.2.53',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.2.40',N'JoinOrphan:JoinPattern.2',N'r_JoinOrphan.JoinPattern.2.40',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -13020,7 +13025,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.2.53'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.2.40'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customerPerson) -> personProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customerPerson) -> personProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -13064,9 +13069,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.2.53'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.2.53] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.2.53] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.2.40'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.2.40] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.2.40] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -13122,7 +13127,7 @@ FROM (SELECT [personProfile].[HubHashKey] AS [k1], [personProfile].[VersionRank]
 FROM latestPerson AS personProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each personProfile row have a match in join input (customerPerson)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.20.77',N'JoinOrphan:JoinPattern.20',N'r_JoinOrphan.JoinPattern.20.77',N'WITH latestSalesTerritory AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.20.58',N'JoinOrphan:JoinPattern.20',N'r_JoinOrphan.JoinPattern.20.58',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
     source.[Name],
     source.[GroupName],
@@ -13133,7 +13138,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.20.77'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.20.58'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (territoryCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (territoryCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -13177,9 +13182,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.20.77'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.20.77] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.20.77] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.20.58'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.20.58] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.20.58] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -13223,7 +13228,7 @@ FROM (SELECT [countryRegion].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each countryRegion row have a match in join input (territoryCountryRegion)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.21.151',N'JoinOrphan:JoinPattern.21',N'r_JoinOrphan.JoinPattern.21.151',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.21.110',N'JoinOrphan:JoinPattern.21',N'r_JoinOrphan.JoinPattern.21.110',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -13236,7 +13241,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.21.151'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.21.110'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''salesLine -> lineDetail'' AS nvarchar(512)) AS [Relationship],
     CAST(N''salesLine -> lineDetail'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -13280,9 +13285,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.21.151'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.21.151] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.21.151] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.21.110'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.21.110] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.21.110] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -13318,7 +13323,7 @@ FROM (SELECT [lineDetail].[HubHashKey] AS [k1], [lineDetail].[VersionRank] AS [k
 FROM latestLine AS lineDetail) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each lineDetail row have a match in salesLine?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.22.154',N'JoinOrphan:JoinPattern.22',N'r_JoinOrphan.JoinPattern.22.154',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.22.112',N'JoinOrphan:JoinPattern.22',N'r_JoinOrphan.JoinPattern.22.112',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -13331,7 +13336,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.22.154'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.22.112'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesLine) -> salesLineOrder'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesLine) -> salesLineOrder'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -13375,9 +13380,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.22.154'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.22.154] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.22.154] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.22.112'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.22.112] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.22.112] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -13419,7 +13424,7 @@ FROM (SELECT [salesLineOrder].[SalesOrderLineHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesLineOrder row have a match in join input (salesLine)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.23.157',N'JoinOrphan:JoinPattern.23',N'r_JoinOrphan.JoinPattern.23.157',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.23.114',N'JoinOrphan:JoinPattern.23',N'r_JoinOrphan.JoinPattern.23.114',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -13432,7 +13437,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.23.157'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.23.114'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesLineOrder) -> salesOrder'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesLineOrder) -> salesOrder'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -13476,9 +13481,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetai
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.23.157'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.23.157] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.23.157] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.23.114'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.23.114] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.23.114] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -13526,7 +13531,7 @@ FROM (SELECT [salesOrder].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrder row have a match in join input (salesLineOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.24.160',N'JoinOrphan:JoinPattern.24',N'r_JoinOrphan.JoinPattern.24.160',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.24.116',N'JoinOrphan:JoinPattern.24',N'r_JoinOrphan.JoinPattern.24.116',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -13545,7 +13550,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.24.160'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.24.116'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> orderDetail'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> orderDetail'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -13589,9 +13594,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.24.160'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.24.160] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.24.160] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.24.116'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.24.116] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.24.116] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -13657,7 +13662,7 @@ FROM (SELECT [orderDetail].[HubHashKey] AS [k1], [orderDetail].[VersionRank] AS 
 FROM latestOrder AS orderDetail) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each orderDetail row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.25.163',N'JoinOrphan:JoinPattern.25',N'r_JoinOrphan.JoinPattern.25.163',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.25.118',N'JoinOrphan:JoinPattern.25',N'r_JoinOrphan.JoinPattern.25.118',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -13676,7 +13681,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.25.163'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.25.118'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesLine) -> salesLineProduct'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesLine) -> salesLineProduct'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -13720,9 +13725,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.25.163'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.25.163] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.25.163] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.25.118'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.25.118] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.25.118] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -13794,7 +13799,7 @@ FROM (SELECT [salesLineProduct].[SalesOrderLineHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesLineProduct row have a match in join input (salesLine)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.26.166',N'JoinOrphan:JoinPattern.26',N'r_JoinOrphan.JoinPattern.26.166',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.26.120',N'JoinOrphan:JoinPattern.26',N'r_JoinOrphan.JoinPattern.26.120',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -13813,7 +13818,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.26.166'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.26.120'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesLineProduct) -> businessProduct'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesLineProduct) -> businessProduct'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -13857,9 +13862,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.26.166'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.26.166] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.26.166] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.26.120'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.26.120] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.26.120] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -13937,7 +13942,7 @@ FROM (SELECT [businessProduct].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessProduct row have a match in join input (salesLineProduct)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.27.169',N'JoinOrphan:JoinPattern.27',N'r_JoinOrphan.JoinPattern.27.169',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.27.122',N'JoinOrphan:JoinPattern.27',N'r_JoinOrphan.JoinPattern.27.122',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -13956,7 +13961,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.27.169'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.27.122'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessProduct) -> product'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessProduct) -> product'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -14000,9 +14005,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.27.169'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.27.169] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.27.169] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.27.122'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.27.122] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.27.122] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -14086,7 +14091,7 @@ FROM (SELECT [product].[ProductID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Product] AS product) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each product row have a match in join input (businessProduct)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.28.172',N'JoinOrphan:JoinPattern.28',N'r_JoinOrphan.JoinPattern.28.172',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.28.124',N'JoinOrphan:JoinPattern.28',N'r_JoinOrphan.JoinPattern.28.124',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -14105,7 +14110,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.28.172'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.28.124'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderCustomer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderCustomer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -14149,9 +14154,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.28.172'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.28.172] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.28.172] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.28.124'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.28.124] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.28.124] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -14241,7 +14246,7 @@ FROM (SELECT [salesOrderCustomer].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderCustomer row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.29.175',N'JoinOrphan:JoinPattern.29',N'r_JoinOrphan.JoinPattern.29.175',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.29.126',N'JoinOrphan:JoinPattern.29',N'r_JoinOrphan.JoinPattern.29.126',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -14260,7 +14265,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.29.175'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.29.126'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderCustomer) -> businessCustomer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderCustomer) -> businessCustomer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -14304,9 +14309,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.29.175'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.29.175] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.29.175] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.29.126'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.29.126] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.29.126] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -14402,7 +14407,7 @@ FROM (SELECT [businessCustomer].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessCustomer row have a match in join input (salesOrderCustomer)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.3.57',N'JoinOrphan:JoinPattern.3',N'r_JoinOrphan.JoinPattern.3.57',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.3.43',N'JoinOrphan:JoinPattern.3',N'r_JoinOrphan.JoinPattern.3.43',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -14419,7 +14424,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.3.57'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.3.43'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customer) -> customerStore'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customer) -> customerStore'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -14463,9 +14468,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.3.57'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.3.57] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.3.57] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.3.43'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.3.43] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.3.43] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -14527,7 +14532,7 @@ FROM (SELECT [customerStore].[CustomerHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customerStore row have a match in join input (customer)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.30.178',N'JoinOrphan:JoinPattern.30',N'r_JoinOrphan.JoinPattern.30.178',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.30.128',N'JoinOrphan:JoinPattern.30',N'r_JoinOrphan.JoinPattern.30.128',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -14546,7 +14551,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.30.178'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.30.128'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessCustomer) -> customer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessCustomer) -> customer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -14590,9 +14595,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.30.178'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.30.178] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.30.178] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.30.128'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.30.128] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.30.128] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -14694,7 +14699,7 @@ FROM (SELECT [customer].[CustomerID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customer row have a match in join input (businessCustomer)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.31.181',N'JoinOrphan:JoinPattern.31',N'r_JoinOrphan.JoinPattern.31.181',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.31.130',N'JoinOrphan:JoinPattern.31',N'r_JoinOrphan.JoinPattern.31.130',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -14713,7 +14718,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.31.181'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.31.130'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -14757,9 +14762,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.31.181'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.31.181] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.31.181] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.31.130'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.31.130] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.31.130] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -14867,7 +14872,7 @@ FROM (SELECT [salesOrderSalesperson].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderSalesperson row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.32.185',N'JoinOrphan:JoinPattern.32',N'r_JoinOrphan.JoinPattern.32.185',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.32.133',N'JoinOrphan:JoinPattern.32',N'r_JoinOrphan.JoinPattern.32.133',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -14886,7 +14891,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.32.185'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.32.133'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -14930,9 +14935,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.32.185'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.32.185] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.32.185] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.32.133'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.32.133] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.32.133] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -15046,7 +15051,7 @@ FROM (SELECT [businessSalesperson].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessSalesperson row have a match in join input (salesOrderSalesperson)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.33.189',N'JoinOrphan:JoinPattern.33',N'r_JoinOrphan.JoinPattern.33.189',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.33.136',N'JoinOrphan:JoinPattern.33',N'r_JoinOrphan.JoinPattern.33.136',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -15065,7 +15070,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.33.189'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.33.136'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -15109,9 +15114,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.33.189'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.33.189] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.33.189] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.33.136'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.33.136] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.33.136] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -15231,7 +15236,93 @@ FROM (SELECT [salesperson].[BusinessEntityID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesperson row have a match in join input (businessSalesperson)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.34.193',N'JoinOrphan:JoinPattern.34',N'r_JoinOrphan.JoinPattern.34.193',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.34',N'JoinOrphan:JoinPattern',N'r_JoinOrphan.JoinPattern.34',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)',N'SELECT
+    CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''JoinOrphan.JoinPattern.34'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Find rows in the right input that have no matching left input at this join.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Find rows in the right input that have no matching left input at this join.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Outlier evidence from unknown transforms and unknown occurrences (dominant ratio n/a, outlier ratio n/a). Confidence Low: No additional calibration details.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Low'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(N''Low'' AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(N''No corpus evidence row was found for this candidate.'' AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(N''Confidence Low: no persisted corpus evidence metrics.'' AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.34'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.34] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.34] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView], CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customerProfile'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customerProfile.HubHashKey='' + CASE WHEN [dq_right].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END + N'', '' + N''customerProfile.VersionRank='' + CASE WHEN [dq_right].[k2] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k2] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
+       (SELECT COUNT_BIG(*) FROM (SELECT [customer].[HashKey] AS [k1]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
+FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
+FROM latestCustomer AS customerProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
+) AS detail',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) SELECT CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView], CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customerProfile'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customerProfile.HubHashKey='' + CASE WHEN [dq_right].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END + N'', '' + N''customerProfile.VersionRank='' + CASE WHEN [dq_right].[k2] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k2] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
+       (SELECT COUNT_BIG(*) FROM (SELECT [customer].[HashKey] AS [k1]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
+FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
+FROM latestCustomer AS customerProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0',NULL,N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT TOP (20) [KeyValues] AS [Join inputs], [SuspectCount] AS [Unmatched rows] FROM (
+SELECT CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView], CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customerProfile'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customerProfile.HubHashKey='' + CASE WHEN [dq_right].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END + N'', '' + N''customerProfile.VersionRank='' + CASE WHEN [dq_right].[k2] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k2] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
+       (SELECT COUNT_BIG(*) FROM (SELECT [customer].[HashKey] AS [k1]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
+FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
+FROM latestCustomer AS customerProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customerProfile row have a match in customer?',1);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
+VALUES (@source,N'JoinOrphan.JoinPattern.34.139',N'JoinOrphan:JoinPattern.34',N'r_JoinOrphan.JoinPattern.34.139',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -15250,7 +15341,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.34.193'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.34.139'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -15294,9 +15385,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.34.193'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.34.193] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.34.193] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.34.139'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.34.139] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.34.139] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -15422,7 +15513,7 @@ FROM (SELECT [salesOrderTerritory].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderTerritory row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.35.197',N'JoinOrphan:JoinPattern.35',N'r_JoinOrphan.JoinPattern.35.197',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.35.142',N'JoinOrphan:JoinPattern.35',N'r_JoinOrphan.JoinPattern.35.142',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -15441,7 +15532,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.35.197'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.35.142'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -15485,9 +15576,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.35.197'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.35.197] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.35.197] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.35.142'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.35.142] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.35.142] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -15619,7 +15710,7 @@ FROM (SELECT [businessTerritory].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessTerritory row have a match in join input (salesOrderTerritory)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.36.201',N'JoinOrphan:JoinPattern.36',N'r_JoinOrphan.JoinPattern.36.201',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.36.145',N'JoinOrphan:JoinPattern.36',N'r_JoinOrphan.JoinPattern.36.145',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -15638,7 +15729,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.36.201'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.36.145'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -15682,9 +15773,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.36.201'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.36.201] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.36.201] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.36.145'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.36.145] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.36.145] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -15822,7 +15913,7 @@ FROM (SELECT [territory].[TerritoryID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each territory row have a match in join input (businessTerritory)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.37.205',N'JoinOrphan:JoinPattern.37',N'r_JoinOrphan.JoinPattern.37.205',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.37.148',N'JoinOrphan:JoinPattern.37',N'r_JoinOrphan.JoinPattern.37.148',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -15841,7 +15932,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.37.205'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.37.148'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderShipToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderShipToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -15885,9 +15976,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.37.205'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.37.205] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.37.205] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.37.148'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.37.148] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.37.148] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -16031,7 +16122,7 @@ FROM (SELECT [salesOrderShipToAddress].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderShipToAddress row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.38.208',N'JoinOrphan:JoinPattern.38',N'r_JoinOrphan.JoinPattern.38.208',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.38.150',N'JoinOrphan:JoinPattern.38',N'r_JoinOrphan.JoinPattern.38.150',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -16050,7 +16141,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.38.208'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.38.150'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderShipToAddress) -> businessShipToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderShipToAddress) -> businessShipToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -16094,9 +16185,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.38.208'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.38.208] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.38.208] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.38.150'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.38.150] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.38.150] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -16246,7 +16337,7 @@ FROM (SELECT [businessShipToAddress].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessShipToAddress row have a match in join input (salesOrderShipToAddress)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.39.211',N'JoinOrphan:JoinPattern.39',N'r_JoinOrphan.JoinPattern.39.211',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.39.152',N'JoinOrphan:JoinPattern.39',N'r_JoinOrphan.JoinPattern.39.152',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -16265,7 +16356,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.39.211'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.39.152'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessShipToAddress) -> shipToGeography'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessShipToAddress) -> shipToGeography'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -16309,9 +16400,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.39.211'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.39.211] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.39.211] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.39.152'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.39.152] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.39.152] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -16467,7 +16558,7 @@ FROM (SELECT [shipToGeography].[AddressID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each shipToGeography row have a match in join input (businessShipToAddress)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.4.61',N'JoinOrphan:JoinPattern.4',N'r_JoinOrphan.JoinPattern.4.61',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.4.46',N'JoinOrphan:JoinPattern.4',N'r_JoinOrphan.JoinPattern.4.46',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -16489,7 +16580,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)',N'
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.4.61'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.4.46'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customerStore) -> storeProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customerStore) -> storeProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -16533,9 +16624,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)',N'
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.4.61'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.4.61] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.4.61] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.4.46'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.4.46] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.4.46] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -16613,7 +16704,7 @@ FROM (SELECT [storeProfile].[HubHashKey] AS [k1], [storeProfile].[VersionRank] A
 FROM latestStore AS storeProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each storeProfile row have a match in join input (customerStore)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.40.214',N'JoinOrphan:JoinPattern.40',N'r_JoinOrphan.JoinPattern.40.214',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.40.154',N'JoinOrphan:JoinPattern.40',N'r_JoinOrphan.JoinPattern.40.154',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -16632,7 +16723,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.40.214'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.40.154'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (orderDetail) -> orderDate'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (orderDetail) -> orderDate'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -16676,9 +16767,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.40.214'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.40.214] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.40.214] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.40.154'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.40.154] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.40.154] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -16840,7 +16931,7 @@ FROM (SELECT [orderDate].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each orderDate row have a match in join input (orderDetail)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.41.217',N'JoinOrphan:JoinPattern.41',N'r_JoinOrphan.JoinPattern.41.217',N'WITH latestLine AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.41.156',N'JoinOrphan:JoinPattern.41',N'r_JoinOrphan.JoinPattern.41.156',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -16859,7 +16950,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.41.217'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.41.156'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (orderDetail) -> channel'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (orderDetail) -> channel'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -16903,9 +16994,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.41.217'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.41.217] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.41.217] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.41.156'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.41.156] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.41.156] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -17082,7 +17173,7 @@ FROM (SELECT [channel].[ChannelCode] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each channel row have a match in join input (orderDetail)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.42.81',N'JoinOrphan:JoinPattern.42',N'r_JoinOrphan.JoinPattern.42.81',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.42.61',N'JoinOrphan:JoinPattern.42',N'r_JoinOrphan.JoinPattern.42.61',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -17100,7 +17191,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.42.81'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.42.61'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''salesOrder -> detail'' AS nvarchar(512)) AS [Relationship],
     CAST(N''salesOrder -> detail'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -17144,9 +17235,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.42.81'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.42.81] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.42.81] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.42.61'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.42.61] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.42.61] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -17192,7 +17283,7 @@ FROM (SELECT [detail].[HubHashKey] AS [k1], [detail].[VersionRank] AS [k2]
 FROM latestOrder AS detail) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each detail row have a match in salesOrder?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.43.84',N'JoinOrphan:JoinPattern.43',N'r_JoinOrphan.JoinPattern.43.84',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.43.63',N'JoinOrphan:JoinPattern.43',N'r_JoinOrphan.JoinPattern.43.63',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -17210,7 +17301,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.43.84'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.43.63'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderCustomer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderCustomer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -17254,9 +17345,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.43.84'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.43.84] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.43.84] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.43.63'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.43.63] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.43.63] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -17308,7 +17399,7 @@ FROM (SELECT [salesOrderCustomer].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderCustomer row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.44.87',N'JoinOrphan:JoinPattern.44',N'r_JoinOrphan.JoinPattern.44.87',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.44.65',N'JoinOrphan:JoinPattern.44',N'r_JoinOrphan.JoinPattern.44.65',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -17326,7 +17417,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.44.87'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.44.65'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderCustomer) -> businessCustomer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderCustomer) -> businessCustomer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -17370,9 +17461,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.44.87'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.44.87] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.44.87] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.44.65'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.44.65] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.44.65] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -17430,93 +17521,7 @@ FROM (SELECT [businessCustomer].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessCustomer row have a match in join input (salesOrderCustomer)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.45',N'JoinOrphan:JoinPattern',N'r_JoinOrphan.JoinPattern.45',N'WITH latestCustomer AS (SELECT
-    source.[HubHashKey],
-    source.[AccountNumber],
-    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
-FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)',N'SELECT
-    CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView],
-    CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [Issue],
-    CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
-    CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
-    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.45'' AS nvarchar(256)) AS [CandidateId],
-    CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
-    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [Relationship],
-    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [RelationshipLabel],
-    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
-    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
-    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
-    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
-    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
-    CAST(NULL AS nvarchar(512)) AS [LookupObject],
-    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
-    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
-    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
-    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
-    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
-    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
-    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
-    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
-    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
-    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
-    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
-    CAST(N''Find rows in the right input that have no matching left input at this join.'' AS nvarchar(max)) AS [Explanation],
-    CAST(N''Find rows in the right input that have no matching left input at this join.'' AS nvarchar(max)) AS [FindingExplanation],
-    CAST(N''Outlier evidence from unknown transforms and unknown occurrences (dominant ratio n/a, outlier ratio n/a). Confidence Low: No additional calibration details.'' AS nvarchar(max)) AS [EvidenceSummary],
-    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
-    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
-    CAST(NULL AS bigint) AS [EvidenceTransformCount],
-    CAST(NULL AS bigint) AS [OutlierTransformCount],
-    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
-    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
-    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
-    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
-    CAST(N''Low'' AS nvarchar(16)) AS [EvidenceQuality],
-    CAST(N''Low'' AS nvarchar(16)) AS [ConfidenceBand],
-    CAST(N''No corpus evidence row was found for this candidate.'' AS nvarchar(max)) AS [ConfidenceReason],
-    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
-    CAST(N''Confidence Low: no persisted corpus evidence metrics.'' AS nvarchar(max)) AS [ConfidenceSummary],
-    CAST(NULL AS bigint) AS [DistinctTransformCount],
-    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
-    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
-    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
-    CAST(NULL AS bigint) AS [EffectiveTransformCount],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
-    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.45'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.45] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.45] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
-    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
-    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
-FROM (
-SELECT CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView], CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customerProfile'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customerProfile.HubHashKey='' + CASE WHEN [dq_right].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END + N'', '' + N''customerProfile.VersionRank='' + CASE WHEN [dq_right].[k2] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k2] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
-       (SELECT COUNT_BIG(*) FROM (SELECT [customer].[HashKey] AS [k1]
-FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
-FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
-FROM latestCustomer AS customerProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
-) AS detail',N'WITH latestCustomer AS (SELECT
-    source.[HubHashKey],
-    source.[AccountNumber],
-    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
-FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) SELECT CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView], CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customerProfile'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customerProfile.HubHashKey='' + CASE WHEN [dq_right].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END + N'', '' + N''customerProfile.VersionRank='' + CASE WHEN [dq_right].[k2] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k2] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
-       (SELECT COUNT_BIG(*) FROM (SELECT [customer].[HashKey] AS [k1]
-FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
-FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
-FROM latestCustomer AS customerProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0',NULL,N'WITH latestCustomer AS (SELECT
-    source.[HubHashKey],
-    source.[AccountNumber],
-    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
-FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
-SELECT TOP (20) [KeyValues] AS [Join inputs], [SuspectCount] AS [Unmatched rows] FROM (
-SELECT CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView], CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customerProfile'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customerProfile.HubHashKey='' + CASE WHEN [dq_right].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END + N'', '' + N''customerProfile.VersionRank='' + CASE WHEN [dq_right].[k2] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_right].[k2] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
-       (SELECT COUNT_BIG(*) FROM (SELECT [customer].[HashKey] AS [k1]
-FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
-FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
-FROM latestCustomer AS customerProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
-) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customerProfile row have a match in customer?',1);
-INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.45.90',N'JoinOrphan:JoinPattern.45',N'r_JoinOrphan.JoinPattern.45.90',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.45.67',N'JoinOrphan:JoinPattern.45',N'r_JoinOrphan.JoinPattern.45.67',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -17534,7 +17539,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.45.90'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.45.67'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessCustomer) -> customer'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessCustomer) -> customer'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -17578,9 +17583,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.45.90'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.45.90] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.45.90] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.45.67'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.45.67] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.45.67] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -17644,7 +17649,7 @@ FROM (SELECT [customer].[CustomerID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customer row have a match in join input (businessCustomer)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.46.93',N'JoinOrphan:JoinPattern.46',N'r_JoinOrphan.JoinPattern.46.93',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.46.69',N'JoinOrphan:JoinPattern.46',N'r_JoinOrphan.JoinPattern.46.69',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -17662,7 +17667,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.46.93'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.46.69'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -17706,9 +17711,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.46.93'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.46.93] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.46.93] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.46.69'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.46.69] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.46.69] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -17778,7 +17783,7 @@ FROM (SELECT [salesOrderSalesperson].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderSalesperson row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.47.97',N'JoinOrphan:JoinPattern.47',N'r_JoinOrphan.JoinPattern.47.97',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.47.72',N'JoinOrphan:JoinPattern.47',N'r_JoinOrphan.JoinPattern.47.72',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -17796,7 +17801,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.47.97'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.47.72'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -17840,9 +17845,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.47.97'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.47.97] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.47.97] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.47.72'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.47.72] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.47.72] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -17918,7 +17923,7 @@ FROM (SELECT [businessSalesperson].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessSalesperson row have a match in join input (salesOrderSalesperson)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.48.101',N'JoinOrphan:JoinPattern.48',N'r_JoinOrphan.JoinPattern.48.101',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.48.75',N'JoinOrphan:JoinPattern.48',N'r_JoinOrphan.JoinPattern.48.75',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -17936,7 +17941,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.48.101'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.48.75'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -17980,9 +17985,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.48.101'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.48.101] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.48.101] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.48.75'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.48.75] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.48.75] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -18064,7 +18069,7 @@ FROM (SELECT [salesperson].[BusinessEntityID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesperson row have a match in join input (businessSalesperson)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.49.105',N'JoinOrphan:JoinPattern.49',N'r_JoinOrphan.JoinPattern.49.105',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.49.78',N'JoinOrphan:JoinPattern.49',N'r_JoinOrphan.JoinPattern.49.78',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -18082,7 +18087,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.49.105'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.49.78'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -18126,9 +18131,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.49.105'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.49.105] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.49.105] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.49.78'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.49.78] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.49.78] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -18216,7 +18221,7 @@ FROM (SELECT [salesOrderTerritory].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderTerritory row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.5.37',N'JoinOrphan:JoinPattern.5',N'r_JoinOrphan.JoinPattern.5.37',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.5.28',N'JoinOrphan:JoinPattern.5',N'r_JoinOrphan.JoinPattern.5.28',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -18235,7 +18240,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.5.37'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.5.28'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (stateProvinceCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (stateProvinceCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -18279,9 +18284,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.5.37'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.5.37] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.5.37] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.5.28'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.5.28] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.5.28] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -18353,7 +18358,7 @@ FROM (SELECT [countryRegion].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each countryRegion row have a match in join input (stateProvinceCountryRegion)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.50.109',N'JoinOrphan:JoinPattern.50',N'r_JoinOrphan.JoinPattern.50.109',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.50.81',N'JoinOrphan:JoinPattern.50',N'r_JoinOrphan.JoinPattern.50.81',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -18371,7 +18376,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.50.109'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.50.81'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -18415,9 +18420,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.50.109'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.50.109] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.50.109] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.50.81'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.50.81] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.50.81] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -18511,7 +18516,7 @@ FROM (SELECT [businessTerritory].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessTerritory row have a match in join input (salesOrderTerritory)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.51.113',N'JoinOrphan:JoinPattern.51',N'r_JoinOrphan.JoinPattern.51.113',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.51.84',N'JoinOrphan:JoinPattern.51',N'r_JoinOrphan.JoinPattern.51.84',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -18529,7 +18534,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.51.113'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.51.84'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -18573,9 +18578,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.51.113'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.51.113] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.51.113] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.51.84'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.51.84] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.51.84] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -18675,7 +18680,7 @@ FROM (SELECT [territory].[TerritoryID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each territory row have a match in join input (businessTerritory)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.52.117',N'JoinOrphan:JoinPattern.52',N'r_JoinOrphan.JoinPattern.52.117',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.52.87',N'JoinOrphan:JoinPattern.52',N'r_JoinOrphan.JoinPattern.52.87',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -18693,7 +18698,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.52.117'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.52.87'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderBillToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderBillToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -18737,9 +18742,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.52.117'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.52.117] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.52.117] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.52.87'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.52.87] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.52.87] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -18845,7 +18850,7 @@ FROM (SELECT [salesOrderBillToAddress].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderBillToAddress row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.53.120',N'JoinOrphan:JoinPattern.53',N'r_JoinOrphan.JoinPattern.53.120',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.53.89',N'JoinOrphan:JoinPattern.53',N'r_JoinOrphan.JoinPattern.53.89',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -18863,7 +18868,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.53.120'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.53.89'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderBillToAddress) -> businessBillToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderBillToAddress) -> businessBillToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -18907,9 +18912,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.53.120'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.53.120] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.53.120] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.53.89'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.53.89] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.53.89] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -19021,7 +19026,7 @@ FROM (SELECT [businessBillToAddress].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessBillToAddress row have a match in join input (salesOrderBillToAddress)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.54.123',N'JoinOrphan:JoinPattern.54',N'r_JoinOrphan.JoinPattern.54.123',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.54.91',N'JoinOrphan:JoinPattern.54',N'r_JoinOrphan.JoinPattern.54.91',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -19039,7 +19044,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.54.123'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.54.91'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessBillToAddress) -> billToGeography'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessBillToAddress) -> billToGeography'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -19083,9 +19088,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.54.123'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.54.123] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.54.123] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.54.91'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.54.91] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.54.91] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -19203,7 +19208,7 @@ FROM (SELECT [billToGeography].[AddressID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each billToGeography row have a match in join input (businessBillToAddress)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.55.126',N'JoinOrphan:JoinPattern.55',N'r_JoinOrphan.JoinPattern.55.126',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.55.93',N'JoinOrphan:JoinPattern.55',N'r_JoinOrphan.JoinPattern.55.93',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -19221,7 +19226,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.55.126'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.55.93'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderShipToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderShipToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -19265,9 +19270,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.55.126'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.55.126] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.55.126] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.55.93'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.55.93] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.55.93] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -19391,7 +19396,7 @@ FROM (SELECT [salesOrderShipToAddress].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderShipToAddress row have a match in join input (salesOrder)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.56.129',N'JoinOrphan:JoinPattern.56',N'r_JoinOrphan.JoinPattern.56.129',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.56.95',N'JoinOrphan:JoinPattern.56',N'r_JoinOrphan.JoinPattern.56.95',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -19409,7 +19414,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.56.129'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.56.95'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderShipToAddress) -> businessShipToAddress'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderShipToAddress) -> businessShipToAddress'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -19453,9 +19458,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.56.129'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.56.129] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.56.129] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.56.95'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.56.95] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.56.95] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -19585,7 +19590,7 @@ FROM (SELECT [businessShipToAddress].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessShipToAddress row have a match in join input (salesOrderShipToAddress)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.57.132',N'JoinOrphan:JoinPattern.57',N'r_JoinOrphan.JoinPattern.57.132',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.57.97',N'JoinOrphan:JoinPattern.57',N'r_JoinOrphan.JoinPattern.57.97',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -19603,7 +19608,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.57.132'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.57.97'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessShipToAddress) -> shipToGeography'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessShipToAddress) -> shipToGeography'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -19647,9 +19652,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.57.132'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.57.132] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.57.132] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.57.97'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.57.97] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.57.97] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -19785,7 +19790,7 @@ FROM (SELECT [shipToGeography].[AddressID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each shipToGeography row have a match in join input (businessShipToAddress)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.58.135',N'JoinOrphan:JoinPattern.58',N'r_JoinOrphan.JoinPattern.58.135',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.58.99',N'JoinOrphan:JoinPattern.58',N'r_JoinOrphan.JoinPattern.58.99',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -19803,7 +19808,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.58.135'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.58.99'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> orderDate'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> orderDate'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -19847,9 +19852,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.58.135'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.58.135] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.58.135] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.58.99'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.58.99] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.58.99] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -19991,7 +19996,7 @@ FROM (SELECT [orderDate].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each orderDate row have a match in join input (detail)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.59.138',N'JoinOrphan:JoinPattern.59',N'r_JoinOrphan.JoinPattern.59.138',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.59.101',N'JoinOrphan:JoinPattern.59',N'r_JoinOrphan.JoinPattern.59.101',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -20009,7 +20014,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.59.138'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.59.101'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> dueDate'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> dueDate'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -20053,9 +20058,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.59.138'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.59.138] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.59.138] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.59.101'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.59.101] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.59.101] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -20203,7 +20208,7 @@ FROM (SELECT [dueDate].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each dueDate row have a match in join input (detail)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.6.41',N'JoinOrphan:JoinPattern.6',N'r_JoinOrphan.JoinPattern.6.41',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.6.31',N'JoinOrphan:JoinPattern.6',N'r_JoinOrphan.JoinPattern.6.31',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -20227,7 +20232,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.6.41'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.6.31'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (countryRegion) -> countryRegionProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (countryRegion) -> countryRegionProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -20271,9 +20276,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.6.41'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.6.41] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.6.41] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.6.31'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.6.31] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.6.31] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -20361,7 +20366,7 @@ FROM (SELECT [countryRegionProfile].[HubHashKey] AS [k1], [countryRegionProfile]
 FROM latestCountryRegion AS countryRegionProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each countryRegionProfile row have a match in join input (countryRegion)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.60.141',N'JoinOrphan:JoinPattern.60',N'r_JoinOrphan.JoinPattern.60.141',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.60.103',N'JoinOrphan:JoinPattern.60',N'r_JoinOrphan.JoinPattern.60.103',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -20379,7 +20384,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.60.141'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.60.103'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> shipDate'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> shipDate'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -20423,9 +20428,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.60.141'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.60.141] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.60.141] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.60.103'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.60.103] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.60.103] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -20579,7 +20584,7 @@ FROM (SELECT [shipDate].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each shipDate row have a match in join input (detail)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.61.145',N'JoinOrphan:JoinPattern.61',N'r_JoinOrphan.JoinPattern.61.145',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.61.106',N'JoinOrphan:JoinPattern.61',N'r_JoinOrphan.JoinPattern.61.106',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -20597,7 +20602,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.61.145'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.61.106'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> channel'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> channel'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -20641,9 +20646,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.61.145'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.61.145] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.61.145] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.61.106'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.61.106] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.61.106] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -20812,7 +20817,7 @@ FROM (SELECT [channel].[ChannelCode] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each channel row have a match in join input (detail)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.62.148',N'JoinOrphan:JoinPattern.62',N'r_JoinOrphan.JoinPattern.62.148',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.62.108',N'JoinOrphan:JoinPattern.62',N'r_JoinOrphan.JoinPattern.62.108',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -20830,7 +20835,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.62.148'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.62.108'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> orderStatus'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> orderStatus'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -20874,9 +20879,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.62.148'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.62.148] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.62.148] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.62.108'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.62.108] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.62.108] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21051,7 +21056,7 @@ FROM (SELECT [orderStatus].[StatusCode] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_OrderStatus] AS orderStatus) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each orderStatus row have a match in join input (detail)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.63.220',N'JoinOrphan:JoinPattern.63',N'r_JoinOrphan.JoinPattern.63.220',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.63.158',N'JoinOrphan:JoinPattern.63',N'r_JoinOrphan.JoinPattern.63.158',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -21061,7 +21066,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.63.220'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.63.158'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''quota -> quotaDetail'' AS nvarchar(512)) AS [Relationship],
     CAST(N''quota -> quotaDetail'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -21105,9 +21110,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.63.220'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.63.220] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.63.220] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.63.158'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.63.158] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.63.158] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21137,7 +21142,7 @@ FROM (SELECT [quotaDetail].[HubHashKey] AS [k1], [quotaDetail].[VersionRank] AS 
 FROM latestQuota AS quotaDetail) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each quotaDetail row have a match in quota?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.64.223',N'JoinOrphan:JoinPattern.64',N'r_JoinOrphan.JoinPattern.64.223',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.64.160',N'JoinOrphan:JoinPattern.64',N'r_JoinOrphan.JoinPattern.64.160',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -21147,7 +21152,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.64.223'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.64.160'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (quota) -> quotaSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (quota) -> quotaSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -21191,9 +21196,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.64.223'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.64.223] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.64.223] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.64.160'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.64.160] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.64.160] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21229,7 +21234,7 @@ FROM (SELECT [quotaSalesperson].[SalesPersonQuotaHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each quotaSalesperson row have a match in join input (quota)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.65.226',N'JoinOrphan:JoinPattern.65',N'r_JoinOrphan.JoinPattern.65.226',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.65.162',N'JoinOrphan:JoinPattern.65',N'r_JoinOrphan.JoinPattern.65.162',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -21239,7 +21244,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.65.226'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.65.162'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (quotaSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (quotaSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -21283,9 +21288,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.65.226'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.65.226] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.65.226] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.65.162'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.65.162] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.65.162] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21327,7 +21332,7 @@ FROM (SELECT [businessSalesperson].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessSalesperson row have a match in join input (quotaSalesperson)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.66.229',N'JoinOrphan:JoinPattern.66',N'r_JoinOrphan.JoinPattern.66.229',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.66.164',N'JoinOrphan:JoinPattern.66',N'r_JoinOrphan.JoinPattern.66.164',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -21337,7 +21342,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.66.229'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.66.164'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -21381,9 +21386,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.66.229'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.66.229] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.66.229] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.66.164'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.66.164] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.66.164] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21431,7 +21436,7 @@ FROM (SELECT [salesperson].[BusinessEntityID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesperson row have a match in join input (businessSalesperson)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.67.232',N'JoinOrphan:JoinPattern.67',N'r_JoinOrphan.JoinPattern.67.232',N'WITH latestQuota AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.67.166',N'JoinOrphan:JoinPattern.67',N'r_JoinOrphan.JoinPattern.67.166',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
     source.[SalesQuota],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -21441,7 +21446,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.67.232'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.67.166'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (quota) -> quotaPeriod'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (quota) -> quotaPeriod'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -21485,9 +21490,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaP
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.67.232'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.67.232] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.67.232] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.67.166'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.67.166] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.67.166] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21541,7 +21546,7 @@ FROM (SELECT [quotaPeriod].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS quotaPeriod) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each quotaPeriod row have a match in join input (quota)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.7.21',N'JoinOrphan:JoinPattern.7',N'r_JoinOrphan.JoinPattern.7.21',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.7.16',N'JoinOrphan:JoinPattern.7',N'r_JoinOrphan.JoinPattern.7.16',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -21554,7 +21559,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.7.21'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.7.16'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''address -> addressProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''address -> addressProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -21598,9 +21603,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.7.21'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.7.21] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.7.21] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.7.16'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.7.16] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.7.16] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21636,7 +21641,7 @@ FROM (SELECT [addressProfile].[HubHashKey] AS [k1], [addressProfile].[VersionRan
 FROM latestAddress AS addressProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each addressProfile row have a match in address?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.8.25',N'JoinOrphan:JoinPattern.8',N'r_JoinOrphan.JoinPattern.8.25',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.8.19',N'JoinOrphan:JoinPattern.8',N'r_JoinOrphan.JoinPattern.8.19',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -21649,7 +21654,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.8.25'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.8.19'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (address) -> addressStateProvince'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (address) -> addressStateProvince'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -21693,9 +21698,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.8.25'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.8.25] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.8.25] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.8.19'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.8.19] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.8.19] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21737,7 +21742,7 @@ FROM (SELECT [addressStateProvince].[AddressHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each addressStateProvince row have a match in join input (address)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'JoinOrphan.JoinPattern.9.29',N'JoinOrphan:JoinPattern.9',N'r_JoinOrphan.JoinPattern.9.29',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'JoinOrphan.JoinPattern.9.22',N'JoinOrphan:JoinPattern.9',N'r_JoinOrphan.JoinPattern.9.22',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -21756,7 +21761,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Referential integrity'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''JoinOrphan.JoinPattern.9.29'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''JoinOrphan.JoinPattern.9.22'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''JoinOrphan'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (addressStateProvince) -> stateProvinceProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (addressStateProvince) -> stateProvinceProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -21800,9 +21805,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_JoinOrphan.JoinPattern.9.29'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.9.29] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.9.29] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_JoinOrphan.JoinPattern.9.22'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.9.22] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_JoinOrphan.JoinPattern.9.22] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21862,7 +21867,7 @@ FROM (SELECT [stateProvinceProfile].[HubHashKey] AS [k1], [stateProvinceProfile]
 FROM latestStateProvince AS stateProvinceProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each stateProvinceProfile row have a match in join input (addressStateProvince)?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.1.51',N'OuterJoinNullExpansion:JoinPattern.1',N'r_OuterJoinNullExpansion.JoinPattern.1.51',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.1.39',N'OuterJoinNullExpansion:JoinPattern.1',N'r_OuterJoinNullExpansion.JoinPattern.1.39',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -21872,7 +21877,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS sourc
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.1.51'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.1.39'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customer) -> customerPerson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customer) -> customerPerson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -21916,9 +21921,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS sourc
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.1.51'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.1.51] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.1.51] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.1.39'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.1.39] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.1.39] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -21954,7 +21959,7 @@ LEFT OUTER JOIN latestCustomer AS customerProfile
     ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (customer) row have a match in customerPerson?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.10.35',N'OuterJoinNullExpansion:JoinPattern.10',N'r_OuterJoinNullExpansion.JoinPattern.10.35',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.10.27',N'OuterJoinNullExpansion:JoinPattern.10',N'r_OuterJoinNullExpansion.JoinPattern.10.27',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -21973,7 +21978,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.10.35'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.10.27'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (addressStateProvince) -> stateProvinceCountryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (addressStateProvince) -> stateProvinceCountryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -22017,9 +22022,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.10.35'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.10.35] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.10.35] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.10.27'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.10.27] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.10.27] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -22177,7 +22182,7 @@ FROM (SELECT [hub].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each hub row have a match in profile?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.12.7',N'OuterJoinNullExpansion:JoinPattern.12',N'r_OuterJoinNullExpansion.JoinPattern.12.7',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.12.6',N'OuterJoinNullExpansion:JoinPattern.12',N'r_OuterJoinNullExpansion.JoinPattern.12.6',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -22189,7 +22194,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.12.7'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.12.6'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (hub) -> assignment'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (hub) -> assignment'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -22233,9 +22238,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.12.7'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.12.7] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.12.7] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.12.6'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.12.6] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.12.6] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -22275,7 +22280,7 @@ LEFT OUTER JOIN latestProduct AS profile
     ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (hub) row have a match in assignment?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.13.11',N'OuterJoinNullExpansion:JoinPattern.13',N'r_OuterJoinNullExpansion.JoinPattern.13.11',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.13.9',N'OuterJoinNullExpansion:JoinPattern.13',N'r_OuterJoinNullExpansion.JoinPattern.13.9',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -22292,7 +22297,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.13.11'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.13.9'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (assignment) -> subcategoryProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (assignment) -> subcategoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -22336,9 +22341,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.13.11'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.13.11] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.13.11] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.13.9'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.13.9] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.13.9] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -22394,7 +22399,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssign
     ON assignment.[ProductHashKey] = hub.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (assignment) row have a match in subcategoryProfile?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.14.15',N'OuterJoinNullExpansion:JoinPattern.14',N'r_OuterJoinNullExpansion.JoinPattern.14.15',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.14.12',N'OuterJoinNullExpansion:JoinPattern.14',N'r_OuterJoinNullExpansion.JoinPattern.14.12',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -22411,7 +22416,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.14.15'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.14.12'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (assignment) -> categoryAssignment'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (assignment) -> categoryAssignment'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -22455,9 +22460,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcateg
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.14.15'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.14.15] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.14.15] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.14.12'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.14.12] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.14.12] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -22519,7 +22524,7 @@ LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
     ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (assignment) row have a match in categoryAssignment?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.15.19',N'OuterJoinNullExpansion:JoinPattern.15',N'r_OuterJoinNullExpansion.JoinPattern.15.19',N'WITH latestProduct AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.15.15',N'OuterJoinNullExpansion:JoinPattern.15',N'r_OuterJoinNullExpansion.JoinPattern.15.15',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
     source.[ProductNumber],
     source.[Name],
@@ -22541,7 +22546,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryPro
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.15.19'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.15.15'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (categoryAssignment) -> categoryProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (categoryAssignment) -> categoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -22585,9 +22590,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryPro
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.15.19'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.15.19] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.15.19] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.15.15'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.15.15] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.15.15] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -22665,13 +22670,13 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCatego
     ON categoryAssignment.[ProductSubcategoryHashKey] = assignment.[ProductSubcategoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (categoryAssignment) row have a match in categoryProfile?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.16.237',N'OuterJoinNullExpansion:JoinPattern.16',N'r_OuterJoinNullExpansion.JoinPattern.16.237',N'',N'SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.16.170',N'OuterJoinNullExpansion:JoinPattern.16',N'r_OuterJoinNullExpansion.JoinPattern.16.170',N'',N'SELECT
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView],
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [Issue],
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.16.237'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.16.170'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''AdventureWorksBusinessVault.dbo.BH_SalesPerson -> AdventureWorksBusinessVault.dbo.BL_SalesPersonPerson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''AdventureWorksBusinessVault.dbo.BH_SalesPerson -> AdventureWorksBusinessVault.dbo.BL_SalesPersonPerson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -22715,9 +22720,9 @@ VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.16.237',N'OuterJoinNullExpa
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.16.237'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.16.237] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.16.237] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.16.170'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.16.170] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.16.170] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -22756,7 +22761,7 @@ LEFT JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b ON a.[
 WHERE b.[SalesPersonHashKey] IS NULL
 ORDER BY a.[HashKey];',N'Should each BH_SalesPerson row have a match in BL_SalesPersonPerson?',0);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.17.67',N'OuterJoinNullExpansion:JoinPattern.17',N'r_OuterJoinNullExpansion.JoinPattern.17.67',N'WITH latestPerson AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.17.51',N'OuterJoinNullExpansion:JoinPattern.17',N'r_OuterJoinNullExpansion.JoinPattern.17.51',N'WITH latestPerson AS (SELECT
     source.[HubHashKey],
     source.[FirstName],
     source.[LastName],
@@ -22767,7 +22772,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.17.67'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.17.51'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salespersonPerson) -> person'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salespersonPerson) -> person'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -22811,9 +22816,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.17.67'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.17.67] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.17.67] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.17.51'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.17.51] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.17.51] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -22851,7 +22856,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS sa
     ON salespersonPerson.[SalesPersonHashKey] = salesperson.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salespersonPerson) row have a match in person?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.18.71',N'OuterJoinNullExpansion:JoinPattern.18',N'r_OuterJoinNullExpansion.JoinPattern.18.71',N'WITH latestSalesTerritory AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.18.54',N'OuterJoinNullExpansion:JoinPattern.18',N'r_OuterJoinNullExpansion.JoinPattern.18.54',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
     source.[Name],
     source.[GroupName],
@@ -22862,7 +22867,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.18.71'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.18.54'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''territory -> profile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''territory -> profile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -22906,9 +22911,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.18.71'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.18.71] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.18.71] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.18.54'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.18.54] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.18.54] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -22940,7 +22945,7 @@ FROM (SELECT [territory].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each territory row have a match in profile?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.19.75',N'OuterJoinNullExpansion:JoinPattern.19',N'r_OuterJoinNullExpansion.JoinPattern.19.75',N'WITH latestSalesTerritory AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.19.57',N'OuterJoinNullExpansion:JoinPattern.19',N'r_OuterJoinNullExpansion.JoinPattern.19.57',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
     source.[Name],
     source.[GroupName],
@@ -22951,7 +22956,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.19.75'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.19.57'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (territory) -> territoryCountryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (territory) -> territoryCountryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -22995,9 +23000,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.19.75'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.19.75] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.19.75] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.19.57'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.19.57] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.19.57] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -23035,7 +23040,7 @@ LEFT OUTER JOIN latestSalesTerritory AS profile
     ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (territory) row have a match in territoryCountryRegion?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.2.55',N'OuterJoinNullExpansion:JoinPattern.2',N'r_OuterJoinNullExpansion.JoinPattern.2.55',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.2.42',N'OuterJoinNullExpansion:JoinPattern.2',N'r_OuterJoinNullExpansion.JoinPattern.2.42',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -23052,7 +23057,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.2.55'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.2.42'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customerPerson) -> personProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customerPerson) -> personProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -23096,9 +23101,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.2.55'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.2.55] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.2.55] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.2.42'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.2.42] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.2.42] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -23154,7 +23159,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS custo
     ON customerPerson.[CustomerHashKey] = customer.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (customerPerson) row have a match in personProfile?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.20.79',N'OuterJoinNullExpansion:JoinPattern.20',N'r_OuterJoinNullExpansion.JoinPattern.20.79',N'WITH latestSalesTerritory AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.20.60',N'OuterJoinNullExpansion:JoinPattern.20',N'r_OuterJoinNullExpansion.JoinPattern.20.60',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
     source.[Name],
     source.[GroupName],
@@ -23165,7 +23170,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.20.79'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.20.60'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (territoryCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (territoryCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -23209,9 +23214,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfi
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.20.79'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.20.79] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.20.79] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.20.60'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.20.60] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.20.60] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -23255,7 +23260,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryReg
     ON territoryCountryRegion.[SalesTerritoryHashKey] = territory.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (territoryCountryRegion) row have a match in countryRegion?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.3.59',N'OuterJoinNullExpansion:JoinPattern.3',N'r_OuterJoinNullExpansion.JoinPattern.3.59',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.3.45',N'OuterJoinNullExpansion:JoinPattern.3',N'r_OuterJoinNullExpansion.JoinPattern.3.45',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -23272,7 +23277,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.3.59'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.3.45'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customer) -> customerStore'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customer) -> customerStore'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -23316,9 +23321,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)',
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.3.59'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.3.59] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.3.59] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.3.45'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.3.45] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.3.45] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -23380,7 +23385,7 @@ LEFT OUTER JOIN latestPerson AS personProfile
     ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (customer) row have a match in customerStore?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.31.183',N'OuterJoinNullExpansion:JoinPattern.31',N'r_OuterJoinNullExpansion.JoinPattern.31.183',N'WITH latestLine AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.31.132',N'OuterJoinNullExpansion:JoinPattern.31',N'r_OuterJoinNullExpansion.JoinPattern.31.132',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -23399,7 +23404,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.31.183'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.31.132'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -23443,9 +23448,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.31.183'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.31.183] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.31.183] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.31.132'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.31.132] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.31.132] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -23553,7 +23558,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
     ON customer.[CustomerID] = businessCustomer.[CustomerID]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrder) row have a match in salesOrderSalesperson?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.32.187',N'OuterJoinNullExpansion:JoinPattern.32',N'r_OuterJoinNullExpansion.JoinPattern.32.187',N'WITH latestLine AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.32.135',N'OuterJoinNullExpansion:JoinPattern.32',N'r_OuterJoinNullExpansion.JoinPattern.32.135',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -23572,7 +23577,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.32.187'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.32.135'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -23616,9 +23621,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.32.187'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.32.187] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.32.187] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.32.135'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.32.135] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.32.135] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -23732,7 +23737,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
     ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrderSalesperson) row have a match in businessSalesperson?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.33.191',N'OuterJoinNullExpansion:JoinPattern.33',N'r_OuterJoinNullExpansion.JoinPattern.33.191',N'WITH latestLine AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.33.138',N'OuterJoinNullExpansion:JoinPattern.33',N'r_OuterJoinNullExpansion.JoinPattern.33.138',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -23751,7 +23756,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.33.191'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.33.138'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -23795,9 +23800,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.33.191'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.33.191] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.33.191] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.33.138'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.33.138] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.33.138] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -23917,7 +23922,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
     ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (businessSalesperson) row have a match in salesperson?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.34.195',N'OuterJoinNullExpansion:JoinPattern.34',N'r_OuterJoinNullExpansion.JoinPattern.34.195',N'WITH latestLine AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.34.141',N'OuterJoinNullExpansion:JoinPattern.34',N'r_OuterJoinNullExpansion.JoinPattern.34.141',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -23936,7 +23941,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.34.195'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.34.141'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -23980,9 +23985,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.34.195'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.34.195] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.34.195] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.34.141'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.34.141] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.34.141] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -24108,7 +24113,7 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrder) row have a match in salesOrderTerritory?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.35.199',N'OuterJoinNullExpansion:JoinPattern.35',N'r_OuterJoinNullExpansion.JoinPattern.35.199',N'WITH latestLine AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.35.144',N'OuterJoinNullExpansion:JoinPattern.35',N'r_OuterJoinNullExpansion.JoinPattern.35.144',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -24127,7 +24132,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.35.199'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.35.144'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -24171,9 +24176,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.35.199'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.35.199] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.35.199] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.35.144'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.35.144] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.35.144] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -24305,7 +24310,93 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
     ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrderTerritory) row have a match in businessTerritory?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36.203',N'OuterJoinNullExpansion:JoinPattern.36',N'r_OuterJoinNullExpansion.JoinPattern.36.203',N'WITH latestLine AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36',N'OuterJoinNullExpansion:JoinPattern',N'r_OuterJoinNullExpansion.JoinPattern.36',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)',N'SELECT
+    CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.36'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Find preserved rows for which this outer join supplies NULLs on the other side.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Find preserved rows for which this outer join supplies NULLs on the other side.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Outlier evidence from unknown transforms and unknown occurrences (dominant ratio n/a, outlier ratio n/a). Confidence Low: No additional calibration details.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Low'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(N''Low'' AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(N''No corpus evidence row was found for this candidate.'' AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(N''Confidence Low: no persisted corpus evidence metrics.'' AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.36'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.36] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.36] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView], CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
+       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
+FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
+FROM (SELECT [customer].[HashKey] AS [k1]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] = 0
+) AS detail',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) SELECT CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView], CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
+       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
+FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
+FROM (SELECT [customer].[HashKey] AS [k1]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] = 0',NULL,N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT TOP (20) [KeyValues] AS [Join inputs], [SuspectCount] AS [Unmatched rows] FROM (
+SELECT CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView], CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
+       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
+FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
+FROM (SELECT [customer].[HashKey] AS [k1]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] = 0
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customer row have a match in customerProfile?',1);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36.147',N'OuterJoinNullExpansion:JoinPattern.36',N'r_OuterJoinNullExpansion.JoinPattern.36.147',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
     source.[OrderQuantity],
     source.[UnitPrice],
@@ -24324,7 +24415,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.36.203'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.36.147'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -24368,9 +24459,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.36.203'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.36.203] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.36.203] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.36.147'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.36.147] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.36.147] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -24508,7 +24599,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS busin
     ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (businessTerritory) row have a match in territory?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.4.63',N'OuterJoinNullExpansion:JoinPattern.4',N'r_OuterJoinNullExpansion.JoinPattern.4.63',N'WITH latestCustomer AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.4.48',N'OuterJoinNullExpansion:JoinPattern.4',N'r_OuterJoinNullExpansion.JoinPattern.4.48',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
     ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
@@ -24530,7 +24621,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)',N'
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.4.63'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.4.48'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (customerStore) -> storeProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (customerStore) -> storeProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -24574,9 +24665,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)',N'
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.4.63'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.4.63] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.4.63] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.4.48'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.4.48] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.4.48] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -24654,7 +24745,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS custom
     ON customerStore.[CustomerHashKey] = customer.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (customerStore) row have a match in storeProfile?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.46.95',N'OuterJoinNullExpansion:JoinPattern.46',N'r_OuterJoinNullExpansion.JoinPattern.46.95',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.46.71',N'OuterJoinNullExpansion:JoinPattern.46',N'r_OuterJoinNullExpansion.JoinPattern.46.71',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -24672,7 +24763,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.46.95'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.46.71'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -24716,9 +24807,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.46.95'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.46.95] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.46.95] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.46.71'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.46.71] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.46.71] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -24788,93 +24879,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
     ON customer.[CustomerID] = businessCustomer.[CustomerID]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrder) row have a match in salesOrderSalesperson?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.47',N'OuterJoinNullExpansion:JoinPattern',N'r_OuterJoinNullExpansion.JoinPattern.47',N'WITH latestCustomer AS (SELECT
-    source.[HubHashKey],
-    source.[AccountNumber],
-    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
-FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)',N'SELECT
-    CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView],
-    CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [Issue],
-    CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
-    CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
-    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.47'' AS nvarchar(256)) AS [CandidateId],
-    CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
-    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [Relationship],
-    CAST(N''customer -> customerProfile'' AS nvarchar(512)) AS [RelationshipLabel],
-    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
-    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
-    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
-    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
-    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
-    CAST(NULL AS nvarchar(512)) AS [LookupObject],
-    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
-    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
-    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
-    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
-    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
-    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
-    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
-    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
-    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
-    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
-    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
-    CAST(N''Find preserved rows for which this outer join supplies NULLs on the other side.'' AS nvarchar(max)) AS [Explanation],
-    CAST(N''Find preserved rows for which this outer join supplies NULLs on the other side.'' AS nvarchar(max)) AS [FindingExplanation],
-    CAST(N''Outlier evidence from unknown transforms and unknown occurrences (dominant ratio n/a, outlier ratio n/a). Confidence Low: No additional calibration details.'' AS nvarchar(max)) AS [EvidenceSummary],
-    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
-    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
-    CAST(NULL AS bigint) AS [EvidenceTransformCount],
-    CAST(NULL AS bigint) AS [OutlierTransformCount],
-    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
-    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
-    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
-    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
-    CAST(N''Low'' AS nvarchar(16)) AS [EvidenceQuality],
-    CAST(N''Low'' AS nvarchar(16)) AS [ConfidenceBand],
-    CAST(N''No corpus evidence row was found for this candidate.'' AS nvarchar(max)) AS [ConfidenceReason],
-    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
-    CAST(N''Confidence Low: no persisted corpus evidence metrics.'' AS nvarchar(max)) AS [ConfidenceSummary],
-    CAST(NULL AS bigint) AS [DistinctTransformCount],
-    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
-    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
-    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
-    CAST(NULL AS bigint) AS [EffectiveTransformCount],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
-    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.47'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.47] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.47] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
-    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
-    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
-FROM (
-SELECT CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView], CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
-       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
-FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
-FROM (SELECT [customer].[HashKey] AS [k1]
-FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] = 0
-) AS detail',N'WITH latestCustomer AS (SELECT
-    source.[HubHashKey],
-    source.[AccountNumber],
-    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
-FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) SELECT CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView], CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
-       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
-FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
-FROM (SELECT [customer].[HashKey] AS [k1]
-FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] = 0',NULL,N'WITH latestCustomer AS (SELECT
-    source.[HubHashKey],
-    source.[AccountNumber],
-    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
-FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
-SELECT TOP (20) [KeyValues] AS [Join inputs], [SuspectCount] AS [Unmatched rows] FROM (
-SELECT CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView], CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [Issue], N''customer -> customerProfile'' AS [Relationship], N''Dim_Customer'' AS [TransformViews], N''customer'' AS [SuspectSide], m.[KeyValues], CAST(1 AS bigint) AS [SuspectCount] FROM (SELECT N''customer.HashKey='' + CASE WHEN [dq_left].[k1] IS NULL THEN N''<NULL>'' ELSE (SELECT [dq_left].[k1] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS [KeyValues],
-       (SELECT COUNT_BIG(*) FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
-FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1] AND [dq_right].[k2] = 1) AS [Matches]
-FROM (SELECT [customer].[HashKey] AS [k1]
-FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] = 0
-) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customer row have a match in customerProfile?',1);
-INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.47.99',N'OuterJoinNullExpansion:JoinPattern.47',N'r_OuterJoinNullExpansion.JoinPattern.47.99',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.47.74',N'OuterJoinNullExpansion:JoinPattern.47',N'r_OuterJoinNullExpansion.JoinPattern.47.74',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -24892,7 +24897,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.47.99'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.47.74'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderSalesperson) -> businessSalesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -24936,9 +24941,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.47.99'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.47.99] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.47.99] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.47.74'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.47.74] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.47.74] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -25014,7 +25019,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
     ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrderSalesperson) row have a match in businessSalesperson?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.48.103',N'OuterJoinNullExpansion:JoinPattern.48',N'r_OuterJoinNullExpansion.JoinPattern.48.103',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.48.77',N'OuterJoinNullExpansion:JoinPattern.48',N'r_OuterJoinNullExpansion.JoinPattern.48.77',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -25032,7 +25037,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.48.103'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.48.77'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessSalesperson) -> salesperson'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -25076,9 +25081,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.48.103'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.48.103] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.48.103] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.48.77'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.48.77] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.48.77] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -25160,7 +25165,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
     ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (businessSalesperson) row have a match in salesperson?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.49.107',N'OuterJoinNullExpansion:JoinPattern.49',N'r_OuterJoinNullExpansion.JoinPattern.49.107',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.49.80',N'OuterJoinNullExpansion:JoinPattern.49',N'r_OuterJoinNullExpansion.JoinPattern.49.80',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -25178,7 +25183,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.49.107'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.49.80'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrder) -> salesOrderTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -25222,9 +25227,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.49.107'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.49.107] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.49.107] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.49.80'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.49.80] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.49.80] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -25312,7 +25317,7 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrder) row have a match in salesOrderTerritory?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.5.39',N'OuterJoinNullExpansion:JoinPattern.5',N'r_OuterJoinNullExpansion.JoinPattern.5.39',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.5.30',N'OuterJoinNullExpansion:JoinPattern.5',N'r_OuterJoinNullExpansion.JoinPattern.5.30',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -25331,7 +25336,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.5.39'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.5.30'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (stateProvinceCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (stateProvinceCountryRegion) -> countryRegion'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -25375,9 +25380,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.5.39'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.5.39] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.5.39] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.5.30'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.5.30] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.5.30] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -25449,7 +25454,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegi
     ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (stateProvinceCountryRegion) row have a match in countryRegion?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.50.111',N'OuterJoinNullExpansion:JoinPattern.50',N'r_OuterJoinNullExpansion.JoinPattern.50.111',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.50.83',N'OuterJoinNullExpansion:JoinPattern.50',N'r_OuterJoinNullExpansion.JoinPattern.50.83',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -25467,7 +25472,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.50.111'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.50.83'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (salesOrderTerritory) -> businessTerritory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -25511,9 +25516,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.50.111'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.50.111] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.50.111] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.50.83'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.50.83] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.50.83] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -25607,7 +25612,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
     ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrderTerritory) row have a match in businessTerritory?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.51.115',N'OuterJoinNullExpansion:JoinPattern.51',N'r_OuterJoinNullExpansion.JoinPattern.51.115',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.51.86',N'OuterJoinNullExpansion:JoinPattern.51',N'r_OuterJoinNullExpansion.JoinPattern.51.86',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -25625,7 +25630,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.51.115'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.51.86'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (businessTerritory) -> territory'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -25669,9 +25674,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.51.115'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.51.115] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.51.115] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.51.86'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.51.86] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.51.86] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -25771,7 +25776,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS busin
     ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (businessTerritory) row have a match in territory?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.6.43',N'OuterJoinNullExpansion:JoinPattern.6',N'r_OuterJoinNullExpansion.JoinPattern.6.43',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.6.33',N'OuterJoinNullExpansion:JoinPattern.6',N'r_OuterJoinNullExpansion.JoinPattern.6.33',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -25795,7 +25800,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.6.43'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.6.33'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (countryRegion) -> countryRegionProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (countryRegion) -> countryRegionProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -25839,9 +25844,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.6.43'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.6.43] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.6.43] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.6.33'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.6.33] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.6.33] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -25929,7 +25934,7 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countr
     ON countryRegion.[HashKey] = stateProvinceCountryRegion.[CountryRegionHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (countryRegion) row have a match in countryRegionProfile?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.60.143',N'OuterJoinNullExpansion:JoinPattern.60',N'r_OuterJoinNullExpansion.JoinPattern.60.143',N'WITH latestOrder AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.60.105',N'OuterJoinNullExpansion:JoinPattern.60',N'r_OuterJoinNullExpansion.JoinPattern.60.105',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
     source.[OrderDate],
     source.[DueDate],
@@ -25947,7 +25952,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.60.143'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.60.105'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (detail) -> shipDate'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (detail) -> shipDate'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -25991,9 +25996,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS so
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.60.143'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.60.143] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.60.143] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.60.105'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.60.105] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.60.105] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -26147,7 +26152,7 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
     ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (detail) row have a match in shipDate?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.23',N'OuterJoinNullExpansion:JoinPattern.7',N'r_OuterJoinNullExpansion.JoinPattern.7.23',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.18',N'OuterJoinNullExpansion:JoinPattern.7',N'r_OuterJoinNullExpansion.JoinPattern.7.18',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -26160,7 +26165,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.7.23'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.7.18'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''address -> addressProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''address -> addressProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -26204,9 +26209,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.7.23'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.7.23] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.7.23] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.7.18'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.7.18] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.7.18] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -26242,7 +26247,7 @@ FROM (SELECT [address].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each address row have a match in addressProfile?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.27',N'OuterJoinNullExpansion:JoinPattern.8',N'r_OuterJoinNullExpansion.JoinPattern.8.27',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.21',N'OuterJoinNullExpansion:JoinPattern.8',N'r_OuterJoinNullExpansion.JoinPattern.8.21',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -26255,7 +26260,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.8.27'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.8.21'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (address) -> addressStateProvince'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (address) -> addressStateProvince'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -26299,9 +26304,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.8.27'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.8.27] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.8.27] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.8.21'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.8.21] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.8.21] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -26343,7 +26348,7 @@ LEFT OUTER JOIN latestAddress AS addressProfile
     ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (address) row have a match in addressStateProvince?',1);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)
-VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.31',N'OuterJoinNullExpansion:JoinPattern.9',N'r_OuterJoinNullExpansion.JoinPattern.9.31',N'WITH latestAddress AS (SELECT
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.24',N'OuterJoinNullExpansion:JoinPattern.9',N'r_OuterJoinNullExpansion.JoinPattern.9.24',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
     source.[AddressLine1],
     source.[AddressLine2],
@@ -26362,7 +26367,7 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [FindingTitle],
     CAST(N''Optionality'' AS nvarchar(128)) AS [FindingCategory],
     CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
-    CAST(N''OuterJoinNullExpansion.JoinPattern.9.31'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''OuterJoinNullExpansion.JoinPattern.9.24'' AS nvarchar(256)) AS [CandidateId],
     CAST(N''OuterJoinNullExpansion'' AS nvarchar(128)) AS [CandidateKind],
     CAST(N''join input (addressStateProvince) -> stateProvinceProfile'' AS nvarchar(512)) AS [Relationship],
     CAST(N''join input (addressStateProvince) -> stateProvinceProfile'' AS nvarchar(512)) AS [RelationshipLabel],
@@ -26406,9 +26411,9 @@ FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile
     CAST(NULL AS bigint) AS [EffectiveTransformCount],
     CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
     CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
-    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.9.31'' AS nvarchar(512)) AS [GeneratedView],
-    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.9.31] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
-    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.9.31] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N''dq.v_OuterJoinNullExpansion.JoinPattern.9.24'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.9.24] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_OuterJoinNullExpansion.JoinPattern.9.24] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
     CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
     CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
 FROM (
@@ -26467,177 +26472,177 @@ LEFT OUTER JOIN latestAddress AS addressProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
     ON addressStateProvince.[AddressHashKey] = address.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (addressStateProvince) row have a match in stateProvinceProfile?',1);
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.1.50',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.10.34',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.1.38',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.10.26',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.11.2',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.12.6',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.13.10',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.14.14',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.15.18',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.16.236',N'TransformScript:16',N'Dim_Salesperson');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.17.66',N'TransformScript:16',N'Dim_Salesperson');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.18.70',N'TransformScript:17',N'Dim_SalesTerritory');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.19.74',N'TransformScript:17',N'Dim_SalesTerritory');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.2.54',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.20.78',N'TransformScript:17',N'Dim_SalesTerritory');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.21.152',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.22.155',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.23.158',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.24.161',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.25.164',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.26.167',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.27.170',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.28.173',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.29.176',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.3.58',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.30.179',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.31.182',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.32.186',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.33.190',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.34.194',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35.198',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.36.202',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.37.206',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.38.209',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.39.212',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.4.62',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.40.215',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.41.218',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.42.82',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.43.85',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.44.88',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.45.91',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.46',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.46.94',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.47.98',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.48.102',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.49.106',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.5.38',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.50.110',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.51.114',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.52.118',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.53.121',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.54.124',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.55.127',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.56.130',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.57.133',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.58.136',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.59.139',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.6.42',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.60.142',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.61.146',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.62.149',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.63.221',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.64.224',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.65.227',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.66.230',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.67.233',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.7.22',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.8.26',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.9.30',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.1.49',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.10.33',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.12.5',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.13.8',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.14.11',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.15.14',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.16.169',N'TransformScript:16',N'Dim_Salesperson');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.17.50',N'TransformScript:16',N'Dim_Salesperson');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.18.53',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.19.56',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.2.41',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.20.59',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.21.111',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.22.113',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.23.115',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.24.117',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.25.119',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.26.121',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.27.123',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.28.125',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.29.127',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.3.44',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.30.129',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.31.131',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.32.134',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.33.137',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.34.140',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35.143',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.36.146',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.37.149',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.38.151',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.39.153',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.4.47',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.40.155',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.41.157',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.42.62',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.43.64',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.44.66',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.45.68',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.46.70',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.47.73',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.48.76',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.49.79',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.5.29',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.50.82',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.51.85',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.52.88',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.53.90',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.54.92',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.55.94',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.56.96',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.57.98',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.58.100',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.59.102',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.6.32',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.60.104',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.61.107',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.62.109',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.63.159',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.64.161',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.65.163',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.66.165',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.67.167',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.7.17',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.8.20',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.9.23',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.1.37',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.10.25',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.11.1',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.12.5',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.13.9',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.14.13',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.15.17',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.16.235',N'TransformScript:16',N'Dim_Salesperson');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.17.65',N'TransformScript:16',N'Dim_Salesperson');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.18.69',N'TransformScript:17',N'Dim_SalesTerritory');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.19.73',N'TransformScript:17',N'Dim_SalesTerritory');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.2.53',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.20.77',N'TransformScript:17',N'Dim_SalesTerritory');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.21.151',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.22.154',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.23.157',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.24.160',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.25.163',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.26.166',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.27.169',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.28.172',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.29.175',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.3.57',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.30.178',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.31.181',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.32.185',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.33.189',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.34.193',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.35.197',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.36.201',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.37.205',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.38.208',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.39.211',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.4.61',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.40.214',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.41.217',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.42.81',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.43.84',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.44.87',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.45',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.45.90',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.46.93',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.47.97',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.48.101',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.49.105',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.5.37',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.50.109',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.51.113',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.52.117',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.53.120',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.54.123',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.55.126',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.56.129',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.57.132',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.58.135',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.59.138',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.6.41',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.60.141',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.61.145',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.62.148',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.63.220',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.64.223',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.65.226',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.66.229',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.67.232',N'TransformScript:20',N'Fact_SalespersonQuota');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.7.21',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.8.25',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.9.29',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.1.51',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.10.35',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.12.4',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.13.7',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.14.10',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.15.13',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.16.168',N'TransformScript:16',N'Dim_Salesperson');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.17.49',N'TransformScript:16',N'Dim_Salesperson');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.18.52',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.19.55',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.2.40',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.20.58',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.21.110',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.22.112',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.23.114',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.24.116',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.25.118',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.26.120',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.27.122',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.28.124',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.29.126',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.3.43',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.30.128',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.31.130',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.32.133',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.33.136',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.34',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.34.139',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.35.142',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.36.145',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.37.148',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.38.150',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.39.152',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.4.46',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.40.154',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.41.156',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.42.61',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.43.63',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.44.65',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.45.67',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.46.69',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.47.72',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.48.75',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.49.78',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.5.28',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.50.81',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.51.84',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.52.87',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.53.89',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.54.91',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.55.93',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.56.95',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.57.97',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.58.99',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.59.101',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.6.31',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.60.103',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.61.106',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.62.108',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.63.158',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.64.160',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.65.162',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.66.164',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.67.166',N'TransformScript:20',N'Fact_SalespersonQuota');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.7.16',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.8.19',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.9.22',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.1.39',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.10.27',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.11.3',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.12.7',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.13.11',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.14.15',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.15.19',N'TransformScript:13',N'Dim_Product');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.16.237',N'TransformScript:16',N'Dim_Salesperson');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.17.67',N'TransformScript:16',N'Dim_Salesperson');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.18.71',N'TransformScript:17',N'Dim_SalesTerritory');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.19.75',N'TransformScript:17',N'Dim_SalesTerritory');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.2.55',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.20.79',N'TransformScript:17',N'Dim_SalesTerritory');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.3.59',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.31.183',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.32.187',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.33.191',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.34.195',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.35.199',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36.203',N'TransformScript:19',N'Fact_SalesLine');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.4.63',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.46.95',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.47',N'TransformScript:15',N'Dim_Customer');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.47.99',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.48.103',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.49.107',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.5.39',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.50.111',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.51.115',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.6.43',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.60.143',N'TransformScript:18',N'Fact_SalesOrder');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.23',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.27',N'TransformScript:14',N'Dim_Geography');
-INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.31',N'TransformScript:14',N'Dim_Geography');
-DECLARE @assessment bigint, @pack binary(32)=0x0E8BAC25BDE2AF78CFCD7D3C6FA94AC5EB512C831DE9C09A1D7E70AF752F6357;
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.12.6',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.13.9',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.14.12',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.15.15',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.16.170',N'TransformScript:16',N'Dim_Salesperson');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.17.51',N'TransformScript:16',N'Dim_Salesperson');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.18.54',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.19.57',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.2.42',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.20.60',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.3.45',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.31.132',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.32.135',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.33.138',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.34.141',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.35.144',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36.147',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.4.48',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.46.71',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.47.74',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.48.77',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.49.80',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.5.30',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.50.83',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.51.86',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.6.33',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.60.105',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.18',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.21',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.24',N'TransformScript:14',N'Dim_Geography');
+DECLARE @assessment bigint, @pack binary(32)=0x5B2CE75ABBF7474CDDE2CB96CC5F0165712A732C54455223BE32AAA4F2B23A53;
 SELECT @assessment=AssessmentId FROM [MetaDQ].dbo.Assessment WHERE SourceDatabaseName=@source AND PackHash=@pack;
 IF @assessment IS NULL
 BEGIN
@@ -26651,482 +26656,406 @@ INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScript
 INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,6,N'TransformScript:18',N'Fact_SalesOrder',NULL);
 INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,7,N'TransformScript:19',N'Fact_SalesLine',NULL);
 INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,8,N'TransformScript:20',N'Fact_SalespersonQuota',NULL);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,1,N'JoinMultiplicityExplosion.JoinPattern.1.50',N'JoinMultiplicityExplosion:JoinPattern.1',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,1,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,2,N'JoinMultiplicityExplosion.JoinPattern.10.34',N'JoinMultiplicityExplosion:JoinPattern.10',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,2,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,3,N'JoinMultiplicityExplosion.JoinPattern.11.2',N'JoinMultiplicityExplosion:JoinPattern.11',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,1,N'ForcedUniqueness/TransformScript:13/FunctionCall:49',N'ForcedUniqueness:Dim_Product:FunctionCall:49',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,1,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,2,N'ForcedUniqueness/TransformScript:13/FunctionCall:50',N'ForcedUniqueness:Dim_Product:FunctionCall:50',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,2,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,3,N'ForcedUniqueness/TransformScript:13/FunctionCall:51',N'ForcedUniqueness:Dim_Product:FunctionCall:51',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,3,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,4,N'JoinMultiplicityExplosion.JoinPattern.12.6',N'JoinMultiplicityExplosion:JoinPattern.12',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,4,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,5,N'JoinMultiplicityExplosion.JoinPattern.13.10',N'JoinMultiplicityExplosion:JoinPattern.13',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,5,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,6,N'JoinMultiplicityExplosion.JoinPattern.14.14',N'JoinMultiplicityExplosion:JoinPattern.14',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,6,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,7,N'JoinMultiplicityExplosion.JoinPattern.15.18',N'JoinMultiplicityExplosion:JoinPattern.15',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,7,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,8,N'JoinMultiplicityExplosion.JoinPattern.16.236',N'JoinMultiplicityExplosion:JoinPattern.16',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,8,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,9,N'JoinMultiplicityExplosion.JoinPattern.17.66',N'JoinMultiplicityExplosion:JoinPattern.17',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,9,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,10,N'JoinMultiplicityExplosion.JoinPattern.18.70',N'JoinMultiplicityExplosion:JoinPattern.18',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,10,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,11,N'JoinMultiplicityExplosion.JoinPattern.19.74',N'JoinMultiplicityExplosion:JoinPattern.19',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,4,N'ForcedUniqueness/TransformScript:14/FunctionCall:54',N'ForcedUniqueness:Dim_Geography:FunctionCall:54',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,4,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,5,N'ForcedUniqueness/TransformScript:14/FunctionCall:55',N'ForcedUniqueness:Dim_Geography:FunctionCall:55',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,5,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,6,N'ForcedUniqueness/TransformScript:14/FunctionCall:56',N'ForcedUniqueness:Dim_Geography:FunctionCall:56',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,6,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,7,N'ForcedUniqueness/TransformScript:15/FunctionCall:59',N'ForcedUniqueness:Dim_Customer:FunctionCall:59',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,7,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,8,N'ForcedUniqueness/TransformScript:15/FunctionCall:60',N'ForcedUniqueness:Dim_Customer:FunctionCall:60',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,8,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,9,N'ForcedUniqueness/TransformScript:15/FunctionCall:61',N'ForcedUniqueness:Dim_Customer:FunctionCall:61',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,9,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,10,N'ForcedUniqueness/TransformScript:16/FunctionCall:65',N'ForcedUniqueness:Dim_Salesperson:FunctionCall:65',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,10,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,11,N'ForcedUniqueness/TransformScript:17/FunctionCall:69',N'ForcedUniqueness:Dim_SalesTerritory:FunctionCall:69',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,11,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,12,N'JoinMultiplicityExplosion.JoinPattern.2.54',N'JoinMultiplicityExplosion:JoinPattern.2',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,12,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,13,N'JoinMultiplicityExplosion.JoinPattern.20.78',N'JoinMultiplicityExplosion:JoinPattern.20',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,13,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,14,N'JoinMultiplicityExplosion.JoinPattern.21.152',N'JoinMultiplicityExplosion:JoinPattern.21',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,12,N'ForcedUniqueness/TransformScript:18/FunctionCall:72',N'ForcedUniqueness:Fact_SalesOrder:FunctionCall:72',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,12,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,13,N'ForcedUniqueness/TransformScript:19/FunctionCall:75',N'ForcedUniqueness:Fact_SalesLine:FunctionCall:75',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,13,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,14,N'ForcedUniqueness/TransformScript:19/FunctionCall:76',N'ForcedUniqueness:Fact_SalesLine:FunctionCall:76',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,14,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,15,N'JoinMultiplicityExplosion.JoinPattern.22.155',N'JoinMultiplicityExplosion:JoinPattern.22',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,15,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,16,N'JoinMultiplicityExplosion.JoinPattern.23.158',N'JoinMultiplicityExplosion:JoinPattern.23',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,16,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,17,N'JoinMultiplicityExplosion.JoinPattern.24.161',N'JoinMultiplicityExplosion:JoinPattern.24',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,17,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,18,N'JoinMultiplicityExplosion.JoinPattern.25.164',N'JoinMultiplicityExplosion:JoinPattern.25',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,18,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,19,N'JoinMultiplicityExplosion.JoinPattern.26.167',N'JoinMultiplicityExplosion:JoinPattern.26',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,19,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,20,N'JoinMultiplicityExplosion.JoinPattern.27.170',N'JoinMultiplicityExplosion:JoinPattern.27',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,20,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,21,N'JoinMultiplicityExplosion.JoinPattern.28.173',N'JoinMultiplicityExplosion:JoinPattern.28',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,21,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,22,N'JoinMultiplicityExplosion.JoinPattern.29.176',N'JoinMultiplicityExplosion:JoinPattern.29',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,22,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,23,N'JoinMultiplicityExplosion.JoinPattern.3.58',N'JoinMultiplicityExplosion:JoinPattern.3',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,23,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,24,N'JoinMultiplicityExplosion.JoinPattern.30.179',N'JoinMultiplicityExplosion:JoinPattern.30',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,24,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,25,N'JoinMultiplicityExplosion.JoinPattern.31.182',N'JoinMultiplicityExplosion:JoinPattern.31',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,25,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,26,N'JoinMultiplicityExplosion.JoinPattern.32.186',N'JoinMultiplicityExplosion:JoinPattern.32',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,26,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,27,N'JoinMultiplicityExplosion.JoinPattern.33.190',N'JoinMultiplicityExplosion:JoinPattern.33',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,27,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,28,N'JoinMultiplicityExplosion.JoinPattern.34.194',N'JoinMultiplicityExplosion:JoinPattern.34',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,28,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,29,N'JoinMultiplicityExplosion.JoinPattern.35.198',N'JoinMultiplicityExplosion:JoinPattern.35',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,15,N'ForcedUniqueness/TransformScript:20/FunctionCall:79',N'ForcedUniqueness:Fact_SalespersonQuota:FunctionCall:79',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,15,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,16,N'JoinMultiplicityExplosion.JoinPattern.1.38',N'JoinMultiplicityExplosion:JoinPattern.1',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,16,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,17,N'JoinMultiplicityExplosion.JoinPattern.10.26',N'JoinMultiplicityExplosion:JoinPattern.10',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,17,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,18,N'JoinMultiplicityExplosion.JoinPattern.11.2',N'JoinMultiplicityExplosion:JoinPattern.11',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,18,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,19,N'JoinMultiplicityExplosion.JoinPattern.12.5',N'JoinMultiplicityExplosion:JoinPattern.12',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,19,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,20,N'JoinMultiplicityExplosion.JoinPattern.13.8',N'JoinMultiplicityExplosion:JoinPattern.13',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,20,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,21,N'JoinMultiplicityExplosion.JoinPattern.14.11',N'JoinMultiplicityExplosion:JoinPattern.14',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,21,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,22,N'JoinMultiplicityExplosion.JoinPattern.15.14',N'JoinMultiplicityExplosion:JoinPattern.15',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,22,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,23,N'JoinMultiplicityExplosion.JoinPattern.16.169',N'JoinMultiplicityExplosion:JoinPattern.16',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,23,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,24,N'JoinMultiplicityExplosion.JoinPattern.17.50',N'JoinMultiplicityExplosion:JoinPattern.17',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,24,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,25,N'JoinMultiplicityExplosion.JoinPattern.18.53',N'JoinMultiplicityExplosion:JoinPattern.18',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,25,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,26,N'JoinMultiplicityExplosion.JoinPattern.19.56',N'JoinMultiplicityExplosion:JoinPattern.19',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,26,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,27,N'JoinMultiplicityExplosion.JoinPattern.2.41',N'JoinMultiplicityExplosion:JoinPattern.2',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,27,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,28,N'JoinMultiplicityExplosion.JoinPattern.20.59',N'JoinMultiplicityExplosion:JoinPattern.20',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,28,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,29,N'JoinMultiplicityExplosion.JoinPattern.21.111',N'JoinMultiplicityExplosion:JoinPattern.21',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,29,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,30,N'JoinMultiplicityExplosion.JoinPattern.36.202',N'JoinMultiplicityExplosion:JoinPattern.36',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,30,N'JoinMultiplicityExplosion.JoinPattern.22.113',N'JoinMultiplicityExplosion:JoinPattern.22',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,30,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,31,N'JoinMultiplicityExplosion.JoinPattern.37.206',N'JoinMultiplicityExplosion:JoinPattern.37',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,31,N'JoinMultiplicityExplosion.JoinPattern.23.115',N'JoinMultiplicityExplosion:JoinPattern.23',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,31,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,32,N'JoinMultiplicityExplosion.JoinPattern.38.209',N'JoinMultiplicityExplosion:JoinPattern.38',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,32,N'JoinMultiplicityExplosion.JoinPattern.24.117',N'JoinMultiplicityExplosion:JoinPattern.24',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,32,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,33,N'JoinMultiplicityExplosion.JoinPattern.39.212',N'JoinMultiplicityExplosion:JoinPattern.39',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,33,N'JoinMultiplicityExplosion.JoinPattern.25.119',N'JoinMultiplicityExplosion:JoinPattern.25',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,33,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,34,N'JoinMultiplicityExplosion.JoinPattern.4.62',N'JoinMultiplicityExplosion:JoinPattern.4',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,34,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,35,N'JoinMultiplicityExplosion.JoinPattern.40.215',N'JoinMultiplicityExplosion:JoinPattern.40',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,34,N'JoinMultiplicityExplosion.JoinPattern.26.121',N'JoinMultiplicityExplosion:JoinPattern.26',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,34,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,35,N'JoinMultiplicityExplosion.JoinPattern.27.123',N'JoinMultiplicityExplosion:JoinPattern.27',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,35,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,36,N'JoinMultiplicityExplosion.JoinPattern.41.218',N'JoinMultiplicityExplosion:JoinPattern.41',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,36,N'JoinMultiplicityExplosion.JoinPattern.28.125',N'JoinMultiplicityExplosion:JoinPattern.28',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,36,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,37,N'JoinMultiplicityExplosion.JoinPattern.42.82',N'JoinMultiplicityExplosion:JoinPattern.42',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,37,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,38,N'JoinMultiplicityExplosion.JoinPattern.43.85',N'JoinMultiplicityExplosion:JoinPattern.43',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,38,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,39,N'JoinMultiplicityExplosion.JoinPattern.44.88',N'JoinMultiplicityExplosion:JoinPattern.44',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,39,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,40,N'JoinMultiplicityExplosion.JoinPattern.45.91',N'JoinMultiplicityExplosion:JoinPattern.45',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,40,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,41,N'JoinMultiplicityExplosion.JoinPattern.46',N'JoinMultiplicityExplosion:JoinPattern',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,41,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,42,N'JoinMultiplicityExplosion.JoinPattern.46.94',N'JoinMultiplicityExplosion:JoinPattern.46',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,42,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,43,N'JoinMultiplicityExplosion.JoinPattern.47.98',N'JoinMultiplicityExplosion:JoinPattern.47',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,43,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,44,N'JoinMultiplicityExplosion.JoinPattern.48.102',N'JoinMultiplicityExplosion:JoinPattern.48',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,44,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,45,N'JoinMultiplicityExplosion.JoinPattern.49.106',N'JoinMultiplicityExplosion:JoinPattern.49',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,45,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,46,N'JoinMultiplicityExplosion.JoinPattern.5.38',N'JoinMultiplicityExplosion:JoinPattern.5',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,46,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,47,N'JoinMultiplicityExplosion.JoinPattern.50.110',N'JoinMultiplicityExplosion:JoinPattern.50',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,47,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,48,N'JoinMultiplicityExplosion.JoinPattern.51.114',N'JoinMultiplicityExplosion:JoinPattern.51',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,48,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,49,N'JoinMultiplicityExplosion.JoinPattern.52.118',N'JoinMultiplicityExplosion:JoinPattern.52',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,49,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,50,N'JoinMultiplicityExplosion.JoinPattern.53.121',N'JoinMultiplicityExplosion:JoinPattern.53',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,50,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,51,N'JoinMultiplicityExplosion.JoinPattern.54.124',N'JoinMultiplicityExplosion:JoinPattern.54',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,51,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,52,N'JoinMultiplicityExplosion.JoinPattern.55.127',N'JoinMultiplicityExplosion:JoinPattern.55',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,52,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,53,N'JoinMultiplicityExplosion.JoinPattern.56.130',N'JoinMultiplicityExplosion:JoinPattern.56',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,37,N'JoinMultiplicityExplosion.JoinPattern.29.127',N'JoinMultiplicityExplosion:JoinPattern.29',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,37,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,38,N'JoinMultiplicityExplosion.JoinPattern.3.44',N'JoinMultiplicityExplosion:JoinPattern.3',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,38,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,39,N'JoinMultiplicityExplosion.JoinPattern.30.129',N'JoinMultiplicityExplosion:JoinPattern.30',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,39,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,40,N'JoinMultiplicityExplosion.JoinPattern.31.131',N'JoinMultiplicityExplosion:JoinPattern.31',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,40,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,41,N'JoinMultiplicityExplosion.JoinPattern.32.134',N'JoinMultiplicityExplosion:JoinPattern.32',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,41,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,42,N'JoinMultiplicityExplosion.JoinPattern.33.137',N'JoinMultiplicityExplosion:JoinPattern.33',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,42,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,43,N'JoinMultiplicityExplosion.JoinPattern.34.140',N'JoinMultiplicityExplosion:JoinPattern.34',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,43,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,44,N'JoinMultiplicityExplosion.JoinPattern.35',N'JoinMultiplicityExplosion:JoinPattern',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,44,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,45,N'JoinMultiplicityExplosion.JoinPattern.35.143',N'JoinMultiplicityExplosion:JoinPattern.35',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,45,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,46,N'JoinMultiplicityExplosion.JoinPattern.36.146',N'JoinMultiplicityExplosion:JoinPattern.36',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,46,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,47,N'JoinMultiplicityExplosion.JoinPattern.37.149',N'JoinMultiplicityExplosion:JoinPattern.37',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,47,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,48,N'JoinMultiplicityExplosion.JoinPattern.38.151',N'JoinMultiplicityExplosion:JoinPattern.38',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,48,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,49,N'JoinMultiplicityExplosion.JoinPattern.39.153',N'JoinMultiplicityExplosion:JoinPattern.39',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,49,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,50,N'JoinMultiplicityExplosion.JoinPattern.4.47',N'JoinMultiplicityExplosion:JoinPattern.4',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,50,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,51,N'JoinMultiplicityExplosion.JoinPattern.40.155',N'JoinMultiplicityExplosion:JoinPattern.40',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,51,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,52,N'JoinMultiplicityExplosion.JoinPattern.41.157',N'JoinMultiplicityExplosion:JoinPattern.41',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,52,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,53,N'JoinMultiplicityExplosion.JoinPattern.42.62',N'JoinMultiplicityExplosion:JoinPattern.42',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,53,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,54,N'JoinMultiplicityExplosion.JoinPattern.57.133',N'JoinMultiplicityExplosion:JoinPattern.57',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,54,N'JoinMultiplicityExplosion.JoinPattern.43.64',N'JoinMultiplicityExplosion:JoinPattern.43',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,54,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,55,N'JoinMultiplicityExplosion.JoinPattern.58.136',N'JoinMultiplicityExplosion:JoinPattern.58',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,55,N'JoinMultiplicityExplosion.JoinPattern.44.66',N'JoinMultiplicityExplosion:JoinPattern.44',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,55,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,56,N'JoinMultiplicityExplosion.JoinPattern.59.139',N'JoinMultiplicityExplosion:JoinPattern.59',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,56,N'JoinMultiplicityExplosion.JoinPattern.45.68',N'JoinMultiplicityExplosion:JoinPattern.45',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,56,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,57,N'JoinMultiplicityExplosion.JoinPattern.6.42',N'JoinMultiplicityExplosion:JoinPattern.6',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,57,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,58,N'JoinMultiplicityExplosion.JoinPattern.60.142',N'JoinMultiplicityExplosion:JoinPattern.60',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,57,N'JoinMultiplicityExplosion.JoinPattern.46.70',N'JoinMultiplicityExplosion:JoinPattern.46',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,57,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,58,N'JoinMultiplicityExplosion.JoinPattern.47.73',N'JoinMultiplicityExplosion:JoinPattern.47',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,58,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,59,N'JoinMultiplicityExplosion.JoinPattern.61.146',N'JoinMultiplicityExplosion:JoinPattern.61',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,59,N'JoinMultiplicityExplosion.JoinPattern.48.76',N'JoinMultiplicityExplosion:JoinPattern.48',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,59,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,60,N'JoinMultiplicityExplosion.JoinPattern.62.149',N'JoinMultiplicityExplosion:JoinPattern.62',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,60,N'JoinMultiplicityExplosion.JoinPattern.49.79',N'JoinMultiplicityExplosion:JoinPattern.49',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,60,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,61,N'JoinMultiplicityExplosion.JoinPattern.63.221',N'JoinMultiplicityExplosion:JoinPattern.63',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,61,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,62,N'JoinMultiplicityExplosion.JoinPattern.64.224',N'JoinMultiplicityExplosion:JoinPattern.64',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,62,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,63,N'JoinMultiplicityExplosion.JoinPattern.65.227',N'JoinMultiplicityExplosion:JoinPattern.65',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,63,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,64,N'JoinMultiplicityExplosion.JoinPattern.66.230',N'JoinMultiplicityExplosion:JoinPattern.66',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,64,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,65,N'JoinMultiplicityExplosion.JoinPattern.67.233',N'JoinMultiplicityExplosion:JoinPattern.67',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,65,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,66,N'JoinMultiplicityExplosion.JoinPattern.7.22',N'JoinMultiplicityExplosion:JoinPattern.7',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,66,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,67,N'JoinMultiplicityExplosion.JoinPattern.8.26',N'JoinMultiplicityExplosion:JoinPattern.8',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,67,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,68,N'JoinMultiplicityExplosion.JoinPattern.9.30',N'JoinMultiplicityExplosion:JoinPattern.9',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,68,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,69,N'JoinOrphan.JoinPattern.1.49',N'JoinOrphan:JoinPattern.1',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,69,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,70,N'JoinOrphan.JoinPattern.10.33',N'JoinOrphan:JoinPattern.10',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,70,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,71,N'JoinOrphan.JoinPattern.11.1',N'JoinOrphan:JoinPattern.11',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,71,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,72,N'JoinOrphan.JoinPattern.12.5',N'JoinOrphan:JoinPattern.12',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,72,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,73,N'JoinOrphan.JoinPattern.13.9',N'JoinOrphan:JoinPattern.13',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,73,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,74,N'JoinOrphan.JoinPattern.14.13',N'JoinOrphan:JoinPattern.14',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,74,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,75,N'JoinOrphan.JoinPattern.15.17',N'JoinOrphan:JoinPattern.15',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,75,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,76,N'JoinOrphan.JoinPattern.16.235',N'JoinOrphan:JoinPattern.16',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,76,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,77,N'JoinOrphan.JoinPattern.17.65',N'JoinOrphan:JoinPattern.17',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,77,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,78,N'JoinOrphan.JoinPattern.18.69',N'JoinOrphan:JoinPattern.18',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,78,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,79,N'JoinOrphan.JoinPattern.19.73',N'JoinOrphan:JoinPattern.19',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,79,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,80,N'JoinOrphan.JoinPattern.2.53',N'JoinOrphan:JoinPattern.2',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,80,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,81,N'JoinOrphan.JoinPattern.20.77',N'JoinOrphan:JoinPattern.20',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,81,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,82,N'JoinOrphan.JoinPattern.21.151',N'JoinOrphan:JoinPattern.21',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,82,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,83,N'JoinOrphan.JoinPattern.22.154',N'JoinOrphan:JoinPattern.22',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,83,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,84,N'JoinOrphan.JoinPattern.23.157',N'JoinOrphan:JoinPattern.23',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,84,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,85,N'JoinOrphan.JoinPattern.24.160',N'JoinOrphan:JoinPattern.24',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,85,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,86,N'JoinOrphan.JoinPattern.25.163',N'JoinOrphan:JoinPattern.25',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,86,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,87,N'JoinOrphan.JoinPattern.26.166',N'JoinOrphan:JoinPattern.26',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,87,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,88,N'JoinOrphan.JoinPattern.27.169',N'JoinOrphan:JoinPattern.27',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,88,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,89,N'JoinOrphan.JoinPattern.28.172',N'JoinOrphan:JoinPattern.28',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,89,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,90,N'JoinOrphan.JoinPattern.29.175',N'JoinOrphan:JoinPattern.29',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,90,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,91,N'JoinOrphan.JoinPattern.3.57',N'JoinOrphan:JoinPattern.3',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,91,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,92,N'JoinOrphan.JoinPattern.30.178',N'JoinOrphan:JoinPattern.30',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,92,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,93,N'JoinOrphan.JoinPattern.31.181',N'JoinOrphan:JoinPattern.31',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,93,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,94,N'JoinOrphan.JoinPattern.32.185',N'JoinOrphan:JoinPattern.32',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,94,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,95,N'JoinOrphan.JoinPattern.33.189',N'JoinOrphan:JoinPattern.33',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,95,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,96,N'JoinOrphan.JoinPattern.34.193',N'JoinOrphan:JoinPattern.34',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,96,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,97,N'JoinOrphan.JoinPattern.35.197',N'JoinOrphan:JoinPattern.35',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,61,N'JoinMultiplicityExplosion.JoinPattern.5.29',N'JoinMultiplicityExplosion:JoinPattern.5',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,61,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,62,N'JoinMultiplicityExplosion.JoinPattern.50.82',N'JoinMultiplicityExplosion:JoinPattern.50',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,62,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,63,N'JoinMultiplicityExplosion.JoinPattern.51.85',N'JoinMultiplicityExplosion:JoinPattern.51',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,63,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,64,N'JoinMultiplicityExplosion.JoinPattern.52.88',N'JoinMultiplicityExplosion:JoinPattern.52',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,64,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,65,N'JoinMultiplicityExplosion.JoinPattern.53.90',N'JoinMultiplicityExplosion:JoinPattern.53',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,65,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,66,N'JoinMultiplicityExplosion.JoinPattern.54.92',N'JoinMultiplicityExplosion:JoinPattern.54',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,66,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,67,N'JoinMultiplicityExplosion.JoinPattern.55.94',N'JoinMultiplicityExplosion:JoinPattern.55',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,67,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,68,N'JoinMultiplicityExplosion.JoinPattern.56.96',N'JoinMultiplicityExplosion:JoinPattern.56',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,68,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,69,N'JoinMultiplicityExplosion.JoinPattern.57.98',N'JoinMultiplicityExplosion:JoinPattern.57',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,69,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,70,N'JoinMultiplicityExplosion.JoinPattern.58.100',N'JoinMultiplicityExplosion:JoinPattern.58',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,70,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,71,N'JoinMultiplicityExplosion.JoinPattern.59.102',N'JoinMultiplicityExplosion:JoinPattern.59',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,71,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,72,N'JoinMultiplicityExplosion.JoinPattern.6.32',N'JoinMultiplicityExplosion:JoinPattern.6',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,72,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,73,N'JoinMultiplicityExplosion.JoinPattern.60.104',N'JoinMultiplicityExplosion:JoinPattern.60',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,73,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,74,N'JoinMultiplicityExplosion.JoinPattern.61.107',N'JoinMultiplicityExplosion:JoinPattern.61',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,74,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,75,N'JoinMultiplicityExplosion.JoinPattern.62.109',N'JoinMultiplicityExplosion:JoinPattern.62',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,75,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,76,N'JoinMultiplicityExplosion.JoinPattern.63.159',N'JoinMultiplicityExplosion:JoinPattern.63',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,76,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,77,N'JoinMultiplicityExplosion.JoinPattern.64.161',N'JoinMultiplicityExplosion:JoinPattern.64',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,77,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,78,N'JoinMultiplicityExplosion.JoinPattern.65.163',N'JoinMultiplicityExplosion:JoinPattern.65',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,78,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,79,N'JoinMultiplicityExplosion.JoinPattern.66.165',N'JoinMultiplicityExplosion:JoinPattern.66',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,79,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,80,N'JoinMultiplicityExplosion.JoinPattern.67.167',N'JoinMultiplicityExplosion:JoinPattern.67',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,80,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,81,N'JoinMultiplicityExplosion.JoinPattern.7.17',N'JoinMultiplicityExplosion:JoinPattern.7',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,81,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,82,N'JoinMultiplicityExplosion.JoinPattern.8.20',N'JoinMultiplicityExplosion:JoinPattern.8',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,82,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,83,N'JoinMultiplicityExplosion.JoinPattern.9.23',N'JoinMultiplicityExplosion:JoinPattern.9',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,83,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,84,N'JoinOrphan.JoinPattern.1.37',N'JoinOrphan:JoinPattern.1',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,84,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,85,N'JoinOrphan.JoinPattern.10.25',N'JoinOrphan:JoinPattern.10',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,85,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,86,N'JoinOrphan.JoinPattern.11.1',N'JoinOrphan:JoinPattern.11',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,86,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,87,N'JoinOrphan.JoinPattern.12.4',N'JoinOrphan:JoinPattern.12',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,87,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,88,N'JoinOrphan.JoinPattern.13.7',N'JoinOrphan:JoinPattern.13',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,88,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,89,N'JoinOrphan.JoinPattern.14.10',N'JoinOrphan:JoinPattern.14',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,89,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,90,N'JoinOrphan.JoinPattern.15.13',N'JoinOrphan:JoinPattern.15',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,90,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,91,N'JoinOrphan.JoinPattern.16.168',N'JoinOrphan:JoinPattern.16',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,91,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,92,N'JoinOrphan.JoinPattern.17.49',N'JoinOrphan:JoinPattern.17',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,92,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,93,N'JoinOrphan.JoinPattern.18.52',N'JoinOrphan:JoinPattern.18',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,93,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,94,N'JoinOrphan.JoinPattern.19.55',N'JoinOrphan:JoinPattern.19',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,94,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,95,N'JoinOrphan.JoinPattern.2.40',N'JoinOrphan:JoinPattern.2',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,95,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,96,N'JoinOrphan.JoinPattern.20.58',N'JoinOrphan:JoinPattern.20',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,96,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,97,N'JoinOrphan.JoinPattern.21.110',N'JoinOrphan:JoinPattern.21',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,97,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,98,N'JoinOrphan.JoinPattern.36.201',N'JoinOrphan:JoinPattern.36',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,98,N'JoinOrphan.JoinPattern.22.112',N'JoinOrphan:JoinPattern.22',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,98,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,99,N'JoinOrphan.JoinPattern.37.205',N'JoinOrphan:JoinPattern.37',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,99,N'JoinOrphan.JoinPattern.23.114',N'JoinOrphan:JoinPattern.23',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,99,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,100,N'JoinOrphan.JoinPattern.38.208',N'JoinOrphan:JoinPattern.38',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,100,N'JoinOrphan.JoinPattern.24.116',N'JoinOrphan:JoinPattern.24',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,100,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,101,N'JoinOrphan.JoinPattern.39.211',N'JoinOrphan:JoinPattern.39',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,101,N'JoinOrphan.JoinPattern.25.118',N'JoinOrphan:JoinPattern.25',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,101,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,102,N'JoinOrphan.JoinPattern.4.61',N'JoinOrphan:JoinPattern.4',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,102,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,103,N'JoinOrphan.JoinPattern.40.214',N'JoinOrphan:JoinPattern.40',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,102,N'JoinOrphan.JoinPattern.26.120',N'JoinOrphan:JoinPattern.26',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,102,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,103,N'JoinOrphan.JoinPattern.27.122',N'JoinOrphan:JoinPattern.27',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,103,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,104,N'JoinOrphan.JoinPattern.41.217',N'JoinOrphan:JoinPattern.41',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,104,N'JoinOrphan.JoinPattern.28.124',N'JoinOrphan:JoinPattern.28',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,104,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,105,N'JoinOrphan.JoinPattern.42.81',N'JoinOrphan:JoinPattern.42',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,105,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,106,N'JoinOrphan.JoinPattern.43.84',N'JoinOrphan:JoinPattern.43',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,106,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,107,N'JoinOrphan.JoinPattern.44.87',N'JoinOrphan:JoinPattern.44',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,107,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,108,N'JoinOrphan.JoinPattern.45',N'JoinOrphan:JoinPattern',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,108,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,109,N'JoinOrphan.JoinPattern.45.90',N'JoinOrphan:JoinPattern.45',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,109,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,110,N'JoinOrphan.JoinPattern.46.93',N'JoinOrphan:JoinPattern.46',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,110,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,111,N'JoinOrphan.JoinPattern.47.97',N'JoinOrphan:JoinPattern.47',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,111,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,112,N'JoinOrphan.JoinPattern.48.101',N'JoinOrphan:JoinPattern.48',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,112,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,113,N'JoinOrphan.JoinPattern.49.105',N'JoinOrphan:JoinPattern.49',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,113,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,114,N'JoinOrphan.JoinPattern.5.37',N'JoinOrphan:JoinPattern.5',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,114,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,115,N'JoinOrphan.JoinPattern.50.109',N'JoinOrphan:JoinPattern.50',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,115,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,116,N'JoinOrphan.JoinPattern.51.113',N'JoinOrphan:JoinPattern.51',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,116,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,117,N'JoinOrphan.JoinPattern.52.117',N'JoinOrphan:JoinPattern.52',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,117,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,118,N'JoinOrphan.JoinPattern.53.120',N'JoinOrphan:JoinPattern.53',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,118,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,119,N'JoinOrphan.JoinPattern.54.123',N'JoinOrphan:JoinPattern.54',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,119,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,120,N'JoinOrphan.JoinPattern.55.126',N'JoinOrphan:JoinPattern.55',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,120,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,121,N'JoinOrphan.JoinPattern.56.129',N'JoinOrphan:JoinPattern.56',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,105,N'JoinOrphan.JoinPattern.29.126',N'JoinOrphan:JoinPattern.29',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,105,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,106,N'JoinOrphan.JoinPattern.3.43',N'JoinOrphan:JoinPattern.3',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,106,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,107,N'JoinOrphan.JoinPattern.30.128',N'JoinOrphan:JoinPattern.30',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,107,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,108,N'JoinOrphan.JoinPattern.31.130',N'JoinOrphan:JoinPattern.31',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,108,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,109,N'JoinOrphan.JoinPattern.32.133',N'JoinOrphan:JoinPattern.32',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,109,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,110,N'JoinOrphan.JoinPattern.33.136',N'JoinOrphan:JoinPattern.33',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,110,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,111,N'JoinOrphan.JoinPattern.34',N'JoinOrphan:JoinPattern',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,111,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,112,N'JoinOrphan.JoinPattern.34.139',N'JoinOrphan:JoinPattern.34',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,112,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,113,N'JoinOrphan.JoinPattern.35.142',N'JoinOrphan:JoinPattern.35',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,113,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,114,N'JoinOrphan.JoinPattern.36.145',N'JoinOrphan:JoinPattern.36',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,114,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,115,N'JoinOrphan.JoinPattern.37.148',N'JoinOrphan:JoinPattern.37',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,115,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,116,N'JoinOrphan.JoinPattern.38.150',N'JoinOrphan:JoinPattern.38',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,116,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,117,N'JoinOrphan.JoinPattern.39.152',N'JoinOrphan:JoinPattern.39',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,117,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,118,N'JoinOrphan.JoinPattern.4.46',N'JoinOrphan:JoinPattern.4',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,118,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,119,N'JoinOrphan.JoinPattern.40.154',N'JoinOrphan:JoinPattern.40',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,119,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,120,N'JoinOrphan.JoinPattern.41.156',N'JoinOrphan:JoinPattern.41',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,120,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,121,N'JoinOrphan.JoinPattern.42.61',N'JoinOrphan:JoinPattern.42',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,121,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,122,N'JoinOrphan.JoinPattern.57.132',N'JoinOrphan:JoinPattern.57',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,122,N'JoinOrphan.JoinPattern.43.63',N'JoinOrphan:JoinPattern.43',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,122,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,123,N'JoinOrphan.JoinPattern.58.135',N'JoinOrphan:JoinPattern.58',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,123,N'JoinOrphan.JoinPattern.44.65',N'JoinOrphan:JoinPattern.44',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,123,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,124,N'JoinOrphan.JoinPattern.59.138',N'JoinOrphan:JoinPattern.59',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,124,N'JoinOrphan.JoinPattern.45.67',N'JoinOrphan:JoinPattern.45',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,124,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,125,N'JoinOrphan.JoinPattern.6.41',N'JoinOrphan:JoinPattern.6',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,125,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,126,N'JoinOrphan.JoinPattern.60.141',N'JoinOrphan:JoinPattern.60',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,125,N'JoinOrphan.JoinPattern.46.69',N'JoinOrphan:JoinPattern.46',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,125,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,126,N'JoinOrphan.JoinPattern.47.72',N'JoinOrphan:JoinPattern.47',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,126,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,127,N'JoinOrphan.JoinPattern.61.145',N'JoinOrphan:JoinPattern.61',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,127,N'JoinOrphan.JoinPattern.48.75',N'JoinOrphan:JoinPattern.48',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,127,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,128,N'JoinOrphan.JoinPattern.62.148',N'JoinOrphan:JoinPattern.62',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,128,N'JoinOrphan.JoinPattern.49.78',N'JoinOrphan:JoinPattern.49',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,128,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,129,N'JoinOrphan.JoinPattern.63.220',N'JoinOrphan:JoinPattern.63',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,129,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,130,N'JoinOrphan.JoinPattern.64.223',N'JoinOrphan:JoinPattern.64',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,130,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,131,N'JoinOrphan.JoinPattern.65.226',N'JoinOrphan:JoinPattern.65',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,131,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,132,N'JoinOrphan.JoinPattern.66.229',N'JoinOrphan:JoinPattern.66',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,132,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,133,N'JoinOrphan.JoinPattern.67.232',N'JoinOrphan:JoinPattern.67',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,133,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,134,N'JoinOrphan.JoinPattern.7.21',N'JoinOrphan:JoinPattern.7',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,134,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,135,N'JoinOrphan.JoinPattern.8.25',N'JoinOrphan:JoinPattern.8',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,135,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,136,N'JoinOrphan.JoinPattern.9.29',N'JoinOrphan:JoinPattern.9',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,136,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,137,N'OuterJoinNullExpansion.JoinPattern.1.51',N'OuterJoinNullExpansion:JoinPattern.1',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,137,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,138,N'OuterJoinNullExpansion.JoinPattern.10.35',N'OuterJoinNullExpansion:JoinPattern.10',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,138,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,139,N'OuterJoinNullExpansion.JoinPattern.11.3',N'OuterJoinNullExpansion:JoinPattern.11',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,139,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,140,N'OuterJoinNullExpansion.JoinPattern.12.7',N'OuterJoinNullExpansion:JoinPattern.12',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,140,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,141,N'OuterJoinNullExpansion.JoinPattern.13.11',N'OuterJoinNullExpansion:JoinPattern.13',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,141,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,142,N'OuterJoinNullExpansion.JoinPattern.14.15',N'OuterJoinNullExpansion:JoinPattern.14',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,142,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,143,N'OuterJoinNullExpansion.JoinPattern.15.19',N'OuterJoinNullExpansion:JoinPattern.15',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,143,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,144,N'OuterJoinNullExpansion.JoinPattern.16.237',N'OuterJoinNullExpansion:JoinPattern.16',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,144,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,145,N'OuterJoinNullExpansion.JoinPattern.17.67',N'OuterJoinNullExpansion:JoinPattern.17',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,145,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,146,N'OuterJoinNullExpansion.JoinPattern.18.71',N'OuterJoinNullExpansion:JoinPattern.18',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,146,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,147,N'OuterJoinNullExpansion.JoinPattern.19.75',N'OuterJoinNullExpansion:JoinPattern.19',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,147,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,148,N'OuterJoinNullExpansion.JoinPattern.2.55',N'OuterJoinNullExpansion:JoinPattern.2',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,148,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,149,N'OuterJoinNullExpansion.JoinPattern.20.79',N'OuterJoinNullExpansion:JoinPattern.20',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,149,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,150,N'OuterJoinNullExpansion.JoinPattern.3.59',N'OuterJoinNullExpansion:JoinPattern.3',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,150,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,151,N'OuterJoinNullExpansion.JoinPattern.31.183',N'OuterJoinNullExpansion:JoinPattern.31',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,151,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,152,N'OuterJoinNullExpansion.JoinPattern.32.187',N'OuterJoinNullExpansion:JoinPattern.32',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,152,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,153,N'OuterJoinNullExpansion.JoinPattern.33.191',N'OuterJoinNullExpansion:JoinPattern.33',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,153,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,154,N'OuterJoinNullExpansion.JoinPattern.34.195',N'OuterJoinNullExpansion:JoinPattern.34',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,154,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,155,N'OuterJoinNullExpansion.JoinPattern.35.199',N'OuterJoinNullExpansion:JoinPattern.35',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,155,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,156,N'OuterJoinNullExpansion.JoinPattern.36.203',N'OuterJoinNullExpansion:JoinPattern.36',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,156,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,157,N'OuterJoinNullExpansion.JoinPattern.4.63',N'OuterJoinNullExpansion:JoinPattern.4',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,157,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,158,N'OuterJoinNullExpansion.JoinPattern.46.95',N'OuterJoinNullExpansion:JoinPattern.46',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,158,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,159,N'OuterJoinNullExpansion.JoinPattern.47',N'OuterJoinNullExpansion:JoinPattern',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,129,N'JoinOrphan.JoinPattern.5.28',N'JoinOrphan:JoinPattern.5',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,129,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,130,N'JoinOrphan.JoinPattern.50.81',N'JoinOrphan:JoinPattern.50',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,130,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,131,N'JoinOrphan.JoinPattern.51.84',N'JoinOrphan:JoinPattern.51',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,131,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,132,N'JoinOrphan.JoinPattern.52.87',N'JoinOrphan:JoinPattern.52',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,132,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,133,N'JoinOrphan.JoinPattern.53.89',N'JoinOrphan:JoinPattern.53',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,133,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,134,N'JoinOrphan.JoinPattern.54.91',N'JoinOrphan:JoinPattern.54',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,134,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,135,N'JoinOrphan.JoinPattern.55.93',N'JoinOrphan:JoinPattern.55',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,135,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,136,N'JoinOrphan.JoinPattern.56.95',N'JoinOrphan:JoinPattern.56',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,136,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,137,N'JoinOrphan.JoinPattern.57.97',N'JoinOrphan:JoinPattern.57',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,137,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,138,N'JoinOrphan.JoinPattern.58.99',N'JoinOrphan:JoinPattern.58',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,138,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,139,N'JoinOrphan.JoinPattern.59.101',N'JoinOrphan:JoinPattern.59',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,139,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,140,N'JoinOrphan.JoinPattern.6.31',N'JoinOrphan:JoinPattern.6',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,140,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,141,N'JoinOrphan.JoinPattern.60.103',N'JoinOrphan:JoinPattern.60',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,141,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,142,N'JoinOrphan.JoinPattern.61.106',N'JoinOrphan:JoinPattern.61',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,142,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,143,N'JoinOrphan.JoinPattern.62.108',N'JoinOrphan:JoinPattern.62',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,143,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,144,N'JoinOrphan.JoinPattern.63.158',N'JoinOrphan:JoinPattern.63',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,144,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,145,N'JoinOrphan.JoinPattern.64.160',N'JoinOrphan:JoinPattern.64',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,145,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,146,N'JoinOrphan.JoinPattern.65.162',N'JoinOrphan:JoinPattern.65',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,146,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,147,N'JoinOrphan.JoinPattern.66.164',N'JoinOrphan:JoinPattern.66',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,147,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,148,N'JoinOrphan.JoinPattern.67.166',N'JoinOrphan:JoinPattern.67',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,148,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,149,N'JoinOrphan.JoinPattern.7.16',N'JoinOrphan:JoinPattern.7',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,149,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,150,N'JoinOrphan.JoinPattern.8.19',N'JoinOrphan:JoinPattern.8',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,150,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,151,N'JoinOrphan.JoinPattern.9.22',N'JoinOrphan:JoinPattern.9',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,151,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,152,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:49',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:49',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,152,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,153,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:50',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:50',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,153,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,154,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:51',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:51',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,154,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,155,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:54',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:54',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,155,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,156,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:55',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:55',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,156,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,157,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:56',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:56',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,157,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,158,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:59',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:59',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,158,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,159,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:60',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:60',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,159,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,160,N'OuterJoinNullExpansion.JoinPattern.47.99',N'OuterJoinNullExpansion:JoinPattern.47',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,160,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,161,N'OuterJoinNullExpansion.JoinPattern.48.103',N'OuterJoinNullExpansion:JoinPattern.48',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,161,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,162,N'OuterJoinNullExpansion.JoinPattern.49.107',N'OuterJoinNullExpansion:JoinPattern.49',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,162,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,163,N'OuterJoinNullExpansion.JoinPattern.5.39',N'OuterJoinNullExpansion:JoinPattern.5',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,163,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,164,N'OuterJoinNullExpansion.JoinPattern.50.111',N'OuterJoinNullExpansion:JoinPattern.50',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,164,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,165,N'OuterJoinNullExpansion.JoinPattern.51.115',N'OuterJoinNullExpansion:JoinPattern.51',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,165,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,166,N'OuterJoinNullExpansion.JoinPattern.6.43',N'OuterJoinNullExpansion:JoinPattern.6',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,166,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,167,N'OuterJoinNullExpansion.JoinPattern.60.143',N'OuterJoinNullExpansion:JoinPattern.60',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,167,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,168,N'OuterJoinNullExpansion.JoinPattern.7.23',N'OuterJoinNullExpansion:JoinPattern.7',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,160,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:61',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:61',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,160,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,161,N'NonDeterministicRowSelection/TransformScript:16/FunctionCall:65',N'NonDeterministicRowSelection:Dim_Salesperson:FunctionCall:65',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,161,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,162,N'NonDeterministicRowSelection/TransformScript:17/FunctionCall:69',N'NonDeterministicRowSelection:Dim_SalesTerritory:FunctionCall:69',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,162,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,163,N'NonDeterministicRowSelection/TransformScript:18/FunctionCall:72',N'NonDeterministicRowSelection:Fact_SalesOrder:FunctionCall:72',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,163,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,164,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:75',N'NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:75',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,164,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,165,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:76',N'NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:76',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,165,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,166,N'NonDeterministicRowSelection/TransformScript:20/FunctionCall:79',N'NonDeterministicRowSelection:Fact_SalespersonQuota:FunctionCall:79',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,166,8);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,167,N'OuterJoinNullExpansion.JoinPattern.1.39',N'OuterJoinNullExpansion:JoinPattern.1',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,167,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,168,N'OuterJoinNullExpansion.JoinPattern.10.27',N'OuterJoinNullExpansion:JoinPattern.10',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,168,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,169,N'OuterJoinNullExpansion.JoinPattern.8.27',N'OuterJoinNullExpansion:JoinPattern.8',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,169,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,170,N'OuterJoinNullExpansion.JoinPattern.9.31',N'OuterJoinNullExpansion:JoinPattern.9',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,170,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,171,N'OutputDuplicateRisk.JoinPattern.1.52',N'OutputDuplicateRisk:JoinPattern.1',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,171,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,172,N'OutputDuplicateRisk.JoinPattern.10.36',N'OutputDuplicateRisk:JoinPattern.10',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,172,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,173,N'OutputDuplicateRisk.JoinPattern.11.4',N'OutputDuplicateRisk:JoinPattern.11',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,169,N'OuterJoinNullExpansion.JoinPattern.11.3',N'OuterJoinNullExpansion:JoinPattern.11',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,169,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,170,N'OuterJoinNullExpansion.JoinPattern.12.6',N'OuterJoinNullExpansion:JoinPattern.12',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,170,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,171,N'OuterJoinNullExpansion.JoinPattern.13.9',N'OuterJoinNullExpansion:JoinPattern.13',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,171,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,172,N'OuterJoinNullExpansion.JoinPattern.14.12',N'OuterJoinNullExpansion:JoinPattern.14',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,172,1);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,173,N'OuterJoinNullExpansion.JoinPattern.15.15',N'OuterJoinNullExpansion:JoinPattern.15',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,173,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,174,N'OutputDuplicateRisk.JoinPattern.12.8',N'OutputDuplicateRisk:JoinPattern.12',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,174,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,175,N'OutputDuplicateRisk.JoinPattern.13.12',N'OutputDuplicateRisk:JoinPattern.13',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,175,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,176,N'OutputDuplicateRisk.JoinPattern.14.16',N'OutputDuplicateRisk:JoinPattern.14',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,176,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,177,N'OutputDuplicateRisk.JoinPattern.15.20',N'OutputDuplicateRisk:JoinPattern.15',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,177,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,178,N'OutputDuplicateRisk.JoinPattern.16.238',N'OutputDuplicateRisk:JoinPattern.16',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,178,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,179,N'OutputDuplicateRisk.JoinPattern.17.68',N'OutputDuplicateRisk:JoinPattern.17',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,179,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,180,N'OutputDuplicateRisk.JoinPattern.18.72',N'OutputDuplicateRisk:JoinPattern.18',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,180,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,181,N'OutputDuplicateRisk.JoinPattern.19.76',N'OutputDuplicateRisk:JoinPattern.19',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,181,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,182,N'OutputDuplicateRisk.JoinPattern.2.56',N'OutputDuplicateRisk:JoinPattern.2',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,182,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,183,N'OutputDuplicateRisk.JoinPattern.20.80',N'OutputDuplicateRisk:JoinPattern.20',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,183,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,184,N'OutputDuplicateRisk.JoinPattern.21.153',N'OutputDuplicateRisk:JoinPattern.21',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,174,N'OuterJoinNullExpansion.JoinPattern.16.170',N'OuterJoinNullExpansion:JoinPattern.16',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,174,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,175,N'OuterJoinNullExpansion.JoinPattern.17.51',N'OuterJoinNullExpansion:JoinPattern.17',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,175,4);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,176,N'OuterJoinNullExpansion.JoinPattern.18.54',N'OuterJoinNullExpansion:JoinPattern.18',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,176,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,177,N'OuterJoinNullExpansion.JoinPattern.19.57',N'OuterJoinNullExpansion:JoinPattern.19',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,177,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,178,N'OuterJoinNullExpansion.JoinPattern.2.42',N'OuterJoinNullExpansion:JoinPattern.2',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,178,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,179,N'OuterJoinNullExpansion.JoinPattern.20.60',N'OuterJoinNullExpansion:JoinPattern.20',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,179,5);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,180,N'OuterJoinNullExpansion.JoinPattern.3.45',N'OuterJoinNullExpansion:JoinPattern.3',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,180,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,181,N'OuterJoinNullExpansion.JoinPattern.31.132',N'OuterJoinNullExpansion:JoinPattern.31',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,181,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,182,N'OuterJoinNullExpansion.JoinPattern.32.135',N'OuterJoinNullExpansion:JoinPattern.32',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,182,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,183,N'OuterJoinNullExpansion.JoinPattern.33.138',N'OuterJoinNullExpansion:JoinPattern.33',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,183,7);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,184,N'OuterJoinNullExpansion.JoinPattern.34.141',N'OuterJoinNullExpansion:JoinPattern.34',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,184,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,185,N'OutputDuplicateRisk.JoinPattern.22.156',N'OutputDuplicateRisk:JoinPattern.22',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,185,N'OuterJoinNullExpansion.JoinPattern.35.144',N'OuterJoinNullExpansion:JoinPattern.35',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,185,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,186,N'OutputDuplicateRisk.JoinPattern.23.159',N'OutputDuplicateRisk:JoinPattern.23',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,186,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,187,N'OutputDuplicateRisk.JoinPattern.24.162',N'OutputDuplicateRisk:JoinPattern.24',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,186,N'OuterJoinNullExpansion.JoinPattern.36',N'OuterJoinNullExpansion:JoinPattern',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,186,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,187,N'OuterJoinNullExpansion.JoinPattern.36.147',N'OuterJoinNullExpansion:JoinPattern.36',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,187,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,188,N'OutputDuplicateRisk.JoinPattern.25.165',N'OutputDuplicateRisk:JoinPattern.25',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,188,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,189,N'OutputDuplicateRisk.JoinPattern.26.168',N'OutputDuplicateRisk:JoinPattern.26',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,189,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,190,N'OutputDuplicateRisk.JoinPattern.27.171',N'OutputDuplicateRisk:JoinPattern.27',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,190,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,191,N'OutputDuplicateRisk.JoinPattern.28.174',N'OutputDuplicateRisk:JoinPattern.28',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,191,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,192,N'OutputDuplicateRisk.JoinPattern.29.177',N'OutputDuplicateRisk:JoinPattern.29',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,192,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,193,N'OutputDuplicateRisk.JoinPattern.3.60',N'OutputDuplicateRisk:JoinPattern.3',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,193,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,194,N'OutputDuplicateRisk.JoinPattern.30.180',N'OutputDuplicateRisk:JoinPattern.30',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,194,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,195,N'OutputDuplicateRisk.JoinPattern.31.184',N'OutputDuplicateRisk:JoinPattern.31',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,195,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,196,N'OutputDuplicateRisk.JoinPattern.32.188',N'OutputDuplicateRisk:JoinPattern.32',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,196,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,197,N'OutputDuplicateRisk.JoinPattern.33.192',N'OutputDuplicateRisk:JoinPattern.33',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,197,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,198,N'OutputDuplicateRisk.JoinPattern.34.196',N'OutputDuplicateRisk:JoinPattern.34',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,198,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,199,N'OutputDuplicateRisk.JoinPattern.35.200',N'OutputDuplicateRisk:JoinPattern.35',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,199,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,200,N'OutputDuplicateRisk.JoinPattern.36.204',N'OutputDuplicateRisk:JoinPattern.36',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,200,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,201,N'OutputDuplicateRisk.JoinPattern.37.207',N'OutputDuplicateRisk:JoinPattern.37',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,201,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,202,N'OutputDuplicateRisk.JoinPattern.38.210',N'OutputDuplicateRisk:JoinPattern.38',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,202,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,203,N'OutputDuplicateRisk.JoinPattern.39.213',N'OutputDuplicateRisk:JoinPattern.39',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,203,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,204,N'OutputDuplicateRisk.JoinPattern.4.64',N'OutputDuplicateRisk:JoinPattern.4',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,204,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,205,N'OutputDuplicateRisk.JoinPattern.40.216',N'OutputDuplicateRisk:JoinPattern.40',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,205,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,206,N'OutputDuplicateRisk.JoinPattern.41.219',N'OutputDuplicateRisk:JoinPattern.41',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,206,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,207,N'OutputDuplicateRisk.JoinPattern.42.83',N'OutputDuplicateRisk:JoinPattern.42',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,207,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,208,N'OutputDuplicateRisk.JoinPattern.43.86',N'OutputDuplicateRisk:JoinPattern.43',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,208,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,209,N'OutputDuplicateRisk.JoinPattern.44.89',N'OutputDuplicateRisk:JoinPattern.44',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,209,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,210,N'OutputDuplicateRisk.JoinPattern.45.92',N'OutputDuplicateRisk:JoinPattern.45',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,210,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,211,N'OutputDuplicateRisk.JoinPattern.46.96',N'OutputDuplicateRisk:JoinPattern.46',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,211,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,212,N'OutputDuplicateRisk.JoinPattern.47.100',N'OutputDuplicateRisk:JoinPattern.47',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,212,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,213,N'OutputDuplicateRisk.JoinPattern.48',N'OutputDuplicateRisk:JoinPattern',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,213,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,214,N'OutputDuplicateRisk.JoinPattern.48.104',N'OutputDuplicateRisk:JoinPattern.48',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,214,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,215,N'OutputDuplicateRisk.JoinPattern.49.108',N'OutputDuplicateRisk:JoinPattern.49',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,215,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,216,N'OutputDuplicateRisk.JoinPattern.5.40',N'OutputDuplicateRisk:JoinPattern.5',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,216,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,217,N'OutputDuplicateRisk.JoinPattern.50.112',N'OutputDuplicateRisk:JoinPattern.50',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,217,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,218,N'OutputDuplicateRisk.JoinPattern.51.116',N'OutputDuplicateRisk:JoinPattern.51',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,218,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,219,N'OutputDuplicateRisk.JoinPattern.52.119',N'OutputDuplicateRisk:JoinPattern.52',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,219,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,220,N'OutputDuplicateRisk.JoinPattern.53.122',N'OutputDuplicateRisk:JoinPattern.53',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,220,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,221,N'OutputDuplicateRisk.JoinPattern.54.125',N'OutputDuplicateRisk:JoinPattern.54',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,221,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,222,N'OutputDuplicateRisk.JoinPattern.55.128',N'OutputDuplicateRisk:JoinPattern.55',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,222,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,223,N'OutputDuplicateRisk.JoinPattern.56.131',N'OutputDuplicateRisk:JoinPattern.56',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,223,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,224,N'OutputDuplicateRisk.JoinPattern.57.134',N'OutputDuplicateRisk:JoinPattern.57',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,224,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,225,N'OutputDuplicateRisk.JoinPattern.58.137',N'OutputDuplicateRisk:JoinPattern.58',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,225,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,226,N'OutputDuplicateRisk.JoinPattern.59.140',N'OutputDuplicateRisk:JoinPattern.59',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,226,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,227,N'OutputDuplicateRisk.JoinPattern.6.44',N'OutputDuplicateRisk:JoinPattern.6',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,227,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,228,N'OutputDuplicateRisk.JoinPattern.60.144',N'OutputDuplicateRisk:JoinPattern.60',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,228,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,229,N'OutputDuplicateRisk.JoinPattern.61.147',N'OutputDuplicateRisk:JoinPattern.61',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,229,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,230,N'OutputDuplicateRisk.JoinPattern.62.150',N'OutputDuplicateRisk:JoinPattern.62',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,230,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,231,N'OutputDuplicateRisk.JoinPattern.63.222',N'OutputDuplicateRisk:JoinPattern.63',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,231,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,232,N'OutputDuplicateRisk.JoinPattern.64.225',N'OutputDuplicateRisk:JoinPattern.64',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,232,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,233,N'OutputDuplicateRisk.JoinPattern.65.228',N'OutputDuplicateRisk:JoinPattern.65',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,233,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,234,N'OutputDuplicateRisk.JoinPattern.66.231',N'OutputDuplicateRisk:JoinPattern.66',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,234,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,235,N'OutputDuplicateRisk.JoinPattern.67.234',N'OutputDuplicateRisk:JoinPattern.67',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,235,8);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,236,N'OutputDuplicateRisk.JoinPattern.7.24',N'OutputDuplicateRisk:JoinPattern.7',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,236,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,237,N'OutputDuplicateRisk.JoinPattern.8.28',N'OutputDuplicateRisk:JoinPattern.8',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,237,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,238,N'OutputDuplicateRisk.JoinPattern.9.32',N'OutputDuplicateRisk:JoinPattern.9',N'OutputDuplicateRisk',N'Cannot generate',N'Output uniqueness requires a modeled output population and key.',N'A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.',N'Candidate key selection requires user confirmation.');
-INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,238,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,188,N'OuterJoinNullExpansion.JoinPattern.4.48',N'OuterJoinNullExpansion:JoinPattern.4',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,188,3);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,189,N'OuterJoinNullExpansion.JoinPattern.46.71',N'OuterJoinNullExpansion:JoinPattern.46',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,189,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,190,N'OuterJoinNullExpansion.JoinPattern.47.74',N'OuterJoinNullExpansion:JoinPattern.47',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,190,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,191,N'OuterJoinNullExpansion.JoinPattern.48.77',N'OuterJoinNullExpansion:JoinPattern.48',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,191,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,192,N'OuterJoinNullExpansion.JoinPattern.49.80',N'OuterJoinNullExpansion:JoinPattern.49',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,192,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,193,N'OuterJoinNullExpansion.JoinPattern.5.30',N'OuterJoinNullExpansion:JoinPattern.5',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,193,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,194,N'OuterJoinNullExpansion.JoinPattern.50.83',N'OuterJoinNullExpansion:JoinPattern.50',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,194,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,195,N'OuterJoinNullExpansion.JoinPattern.51.86',N'OuterJoinNullExpansion:JoinPattern.51',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,195,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,196,N'OuterJoinNullExpansion.JoinPattern.6.33',N'OuterJoinNullExpansion:JoinPattern.6',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,196,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,197,N'OuterJoinNullExpansion.JoinPattern.60.105',N'OuterJoinNullExpansion:JoinPattern.60',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,197,6);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,198,N'OuterJoinNullExpansion.JoinPattern.7.18',N'OuterJoinNullExpansion:JoinPattern.7',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,198,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,199,N'OuterJoinNullExpansion.JoinPattern.8.21',N'OuterJoinNullExpansion:JoinPattern.8',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,199,2);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) VALUES(@assessment,200,N'OuterJoinNullExpansion.JoinPattern.9.24',N'OuterJoinNullExpansion:JoinPattern.9',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.');
+INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,200,2);
 END;
 UPDATE [MetaDQ].dbo.CheckSource SET AssessmentId=@assessment WHERE SourceDatabaseName=@source;
 COMMIT;

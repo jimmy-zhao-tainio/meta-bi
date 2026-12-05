@@ -136,7 +136,7 @@ public sealed class GrafanaReportingTests
                 CREATE USER DashboardReader WITHOUT LOGIN;
                 """);
             var worklist = ReadDashboard("Example").Tables[2].AsEnumerable().ToArray();
-            Assert.Equal(9, worklist.Length); // Six observations, two placements for one check, one pattern.
+            Assert.Equal(5, worklist.Length); // Two contract violations, two placements for one check, one pattern.
             var transforms = worklist.Select(row => (string)row["Transform"]).ToArray();
             Assert.Equal(transforms.Order(StringComparer.Ordinal), transforms);
             var shared = worklist.Where(row => Equals(row["Finding"], "Missing references")).ToArray();
@@ -178,12 +178,12 @@ public sealed class GrafanaReportingTests
             Assert.Equal(0L, overview["Dismissed"]);
             Assert.Equal(1L, overview["AwaitingReview"]);
             var locations = await Query(locationsSql);
-            Assert.Equal(9, locations.Rows.Count);
+            Assert.Equal(5, locations.Rows.Count);
             Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "AttemptNote", "PlacementNote" },
                 locations.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
             var display = (await Query(monitorSql)).AsEnumerable().ToArray();
             var metrics = display[0];
-            Assert.Equal(8L, metrics["TotalFindings"]);
+            Assert.Equal(4L, metrics["TotalFindings"]);
             Assert.Equal(2L, metrics["ContractFindings"]);
             Assert.Equal(2L, metrics["BindingFindings"]);
             Assert.Equal(2L, metrics["OtherLimits"]);
@@ -199,7 +199,7 @@ public sealed class GrafanaReportingTests
                 ("Limitations", "Unresolved output type", 1, 100m),
                 ("Structural", "Data type", 2, 100m)
             }, display.Where(r => (string)r["Population"] != "Sources").Select(r => ((string)r["Population"], (string)r["Label"],
-                (long)r["FindingCount"], (decimal)r["CategoryPercent"])));
+                (long)(r.IsNull("FindingCount") ? r["CoverageCount"] : r["FindingCount"]), (decimal)r["CategoryPercent"])));
 
             await Exec("""
                 REVERT;
@@ -213,7 +213,7 @@ public sealed class GrafanaReportingTests
                 EXEC dbo.MarkNoIssue @RunId=5,@CheckNo=1,@Reason=N'Expected in transform two';
                 """);
             var reviewed = (await Query(monitorSql)).Rows[0];
-            Assert.Equal(8L, reviewed["TotalFindings"]);
+            Assert.Equal(4L, reviewed["TotalFindings"]);
             Assert.Equal(1L, reviewed["OpenChecks"]);
             Assert.Equal(1L, reviewed["DismissedChecks"]);
             await Exec("UPDATE dbo.CheckSource SET AssessmentId=2 WHERE SourceDatabaseName='Example';");
@@ -235,8 +235,10 @@ public sealed class GrafanaReportingTests
                 INSERT dbo.AssessmentFinding(AssessmentId,FindingNo,TransformNo,ObservationId,FindingClass,Category,SiteId,Explanation)
                     VALUES (3,1,1,'binding','Binding limitation','ColumnQualifierAmbiguous','site','Unresolved qualifier');
                 """);
+            Assert.All(display.Where(r => (string)r["Population"] == "Limitations"), r => Assert.True(r.IsNull("FindingCount")));
             var bindingOnly = Assert.Single((await Query(monitorSql)).AsEnumerable(), r => (string)r["Population"] == "Limitations");
-            Assert.Equal(1L, bindingOnly["TotalFindings"]);
+            Assert.Equal(0L, bindingOnly["TotalFindings"]);
+            Assert.Equal(1L, bindingOnly["CoverageCount"]);
             Assert.Equal(1L, bindingOnly["BindingFindings"]);
             Assert.Equal(0L, bindingOnly["FlaggedChecks"]);
             Assert.Equal(2L, bindingOnly["SourcesWithoutMeasurement"]);
@@ -256,26 +258,24 @@ public sealed class GrafanaReportingTests
                 """);
             var totals = ReadDashboard(resultSets: 4);
             var findings = totals.Tables[3].AsEnumerable().ToArray();
-            Assert.Equal(3, findings.Length);
-            Assert.Equal("Transform one", findings[0]["Transform"]);
-            Assert.Equal("Unresolved qualifier", findings[0]["Evidence"]);
-            Assert.True(findings[0].IsNull("Explain SQL"));
-            Assert.All(findings.Skip(1), r => Assert.StartsWith($"EXEC [{db}].dbo.Explain @CheckNo = 1, @RunId = ", (string)r["Explain SQL"]));
+            Assert.Equal(2, findings.Length);
+            Assert.All(findings, r => Assert.StartsWith($"EXEC [{db}].dbo.Explain @CheckNo = 1, @RunId = ", (string)r["Explain SQL"]));
             var headline = totals.Tables[1].Rows[0];
             Assert.Equal("All sources", headline["Scope"]);
             Assert.True(headline.IsNull("Source"));
-            Assert.Equal(3L, headline["DQ findings"]);
+            Assert.Equal(2L, headline["DQ findings"]);
             Assert.Equal(2L, headline["Checks awaiting review"]);
             Assert.Equal(1L, headline["Binding diagnostics"]);
             var chart = (await Query(monitorSql)).AsEnumerable().ToArray();
             Assert.All(chart, row => Assert.Equal(headline["DQ findings"], row["TotalFindings"]));
-            var categoryCounts = totals.Tables[2].AsEnumerable().ToDictionary(r => ((string)r["Source"], (string)r["Category"]), r => (long)r["Findings"]);
+            var categoryCounts = totals.Tables[2].AsEnumerable().ToDictionary(r => ((string)r["Source"], (string)r["Category"]), r => (long)r["Count"]);
             Assert.Equal(3, categoryCounts.Count);
             Assert.Equal(1L, categoryCounts[("Other", "Ambiguous column qualifier")]);
             Assert.Equal(1L, categoryCounts[("Earlier pack", "Missing references")]);
             Assert.Equal(1L, categoryCounts[("Saved only", "Missing references")]);
             foreach (var row in chart.Where(r => (string)r["Population"] != "Sources"))
-                Assert.Equal(categoryCounts[((string)row["SourceDatabaseName"], (string)row["Label"])], row["FindingCount"]);
+                Assert.Equal(categoryCounts[((string)row["SourceDatabaseName"], (string)row["Label"])],
+                    row.IsNull("FindingCount") ? row["CoverageCount"] : row["FindingCount"]);
             var statuses = totals.Tables[1].AsEnumerable().Skip(1).ToDictionary(r => (string)r["Source"]);
             Assert.Equal(4, statuses.Count);
             Assert.True(statuses["Example"].IsNull("DQ findings"));

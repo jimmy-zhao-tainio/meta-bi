@@ -206,46 +206,35 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         IDictionary<string, DataQualityCandidate> candidateById,
         ref int candidateCounter)
     {
-        var joinPatternIds = new[] { aggregate.Pattern.Id };
-        if (aggregate.HasPotentialRelationship)
+        if (!aggregate.HasReplayableComparison)
         {
-            AddJoinOrphanCandidate(
-                model,
-                aggregate,
-                joinPatternIds,
-                seenCandidateIds,
-                seenCandidateJoinPatternLinkIds,
-                candidateByFingerprint,
-                candidateById,
-                ref candidateCounter);
-
-            AddJoinMultiplicityExplosionCandidate(
-                model,
-                aggregate,
-                joinPatternIds,
-                seenCandidateIds,
-                seenCandidateJoinPatternLinkIds,
-                candidateByFingerprint,
-                candidateById,
-                ref candidateCounter);
+            return;
         }
 
-        if (aggregate.HasPotentialRelationship && aggregate.OuterJoinOccurrenceCount > 0)
+        var joinPatternIds = new[] { aggregate.Pattern.Id };
+        AddJoinOrphanCandidate(
+            model,
+            aggregate,
+            joinPatternIds,
+            seenCandidateIds,
+            seenCandidateJoinPatternLinkIds,
+            candidateByFingerprint,
+            candidateById,
+            ref candidateCounter);
+
+        AddJoinMultiplicityExplosionCandidate(
+            model,
+            aggregate,
+            joinPatternIds,
+            seenCandidateIds,
+            seenCandidateJoinPatternLinkIds,
+            candidateByFingerprint,
+            candidateById,
+            ref candidateCounter);
+
+        if (aggregate.OuterJoinOccurrenceCount > 0)
         {
             AddOuterJoinNullExpansionCandidate(
-                model,
-                aggregate,
-                joinPatternIds,
-                seenCandidateIds,
-                seenCandidateJoinPatternLinkIds,
-                candidateByFingerprint,
-                candidateById,
-                ref candidateCounter);
-        }
-
-        if (aggregate.HasPotentialRelationship && aggregate.HasOccurrenceWithoutDistinctOrGroupBy)
-        {
-            AddOutputDuplicateRiskCandidate(
                 model,
                 aggregate,
                 joinPatternIds,
@@ -367,43 +356,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         });
     }
 
-    private static void AddOutputDuplicateRiskCandidate(
-        MetaDataQualityModel model,
-        JoinPatternAggregate aggregate,
-        IReadOnlyList<string> joinPatternIds,
-        ISet<string> seenCandidateIds,
-        ISet<string> seenCandidateJoinPatternLinkIds,
-        IDictionary<string, string> candidateByFingerprint,
-        IDictionary<string, DataQualityCandidate> candidateById,
-        ref int candidateCounter)
-    {
-        var upsert = AddCandidate(
-            model,
-            aggregate,
-            CandidateKinds.OutputDuplicateRisk,
-            "A join can repeat the key that should identify one output row. For example, the same order number may occur twice in an output that should have one row per order.",
-            "Candidate key selection requires user confirmation.",
-            joinPatternIds,
-            seenCandidateIds,
-            seenCandidateJoinPatternLinkIds,
-            candidateByFingerprint,
-            candidateById,
-            ref candidateCounter);
-        if (!upsert.IsNew)
-        {
-            return;
-        }
-
-        model.OutputDuplicateRiskList.Add(new OutputDuplicateRisk
-        {
-            Id = $"{upsert.Candidate.Id}.OutputDuplicateRisk",
-            DataQualityCandidate = upsert.Candidate,
-            QualifiedJoinCount = aggregate.QualifiedJoinOccurrenceCount.ToString(),
-            HasDistinct = aggregate.AnyOccurrenceHasDistinct ? "true" : "false",
-            HasGroupBy = aggregate.AnyOccurrenceHasGroupBy ? "true" : "false",
-        });
-    }
-
     private static CandidateUpsertResult AddCandidate(
         MetaDataQualityModel model,
         JoinPatternAggregate aggregate,
@@ -434,19 +386,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             seenCandidateIds,
             $"{kind}.{aggregate.Pattern.Id}.{candidateCounter}",
             ref candidateCounter);
-        var nonExecutableReason = kind switch
-        {
-            CandidateKinds.OutputDuplicateRisk => "To check for duplicates, define which output rows to check and which columns should uniquely identify each row.",
-            CandidateKinds.OuterJoinNullExpansion when aggregate.Pattern.QualifiedJoinType != "LeftOuter" =>
-                "The outer join's preserved-side orientation is unsupported by this check.",
-            _ => aggregate.Pattern.UnsupportedReason,
-        };
         var candidate = new DataQualityCandidate
         {
             Id = candidateId,
             Name = $"{kind}:{aggregate.Pattern.Id}",
-            Status = nonExecutableReason is null ? CandidateStatuses.Discovered : CandidateStatuses.NonExecutable,
-            NonExecutableReason = nonExecutableReason,
+            Status = CandidateStatuses.Discovered,
             Rationale = rationale,
             Assumptions = assumptions,
         };
@@ -584,30 +528,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         ISet<string> seenOccurrenceSignalIds,
         ref int occurrenceSignalCounter)
     {
-        var riskSignals = ResolveUnsuppressedRiskSignals(joinEvidence);
-        if (!riskSignals.HasAny)
-        {
-            return;
-        }
-
-        if (riskSignals.JoinMultiplicityExplosion)
+        if (SupportsJoinMultiplicity(joinEvidence))
         {
             AddJoinPatternOccurrenceSignal(
                 model,
                 occurrence,
                 CandidateKinds.JoinMultiplicityExplosion,
                 "Unsuppressed transform-scope row-multiplication risk signal.",
-                seenOccurrenceSignalIds,
-                ref occurrenceSignalCounter);
-        }
-
-        if (riskSignals.OutputDuplicateRisk)
-        {
-            AddJoinPatternOccurrenceSignal(
-                model,
-                occurrence,
-                CandidateKinds.OutputDuplicateRisk,
-                "Unsuppressed transform-scope duplicate-output risk signal.",
                 seenOccurrenceSignalIds,
                 ref occurrenceSignalCounter);
         }
@@ -675,20 +602,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         }
     }
 
-    private static OccurrenceRiskSignals ResolveUnsuppressedRiskSignals(JoinLocationEvidence evidence)
-    {
-        var unsuppressedJoinMultiplicity =
-            evidence.HasPotentialRelationship
-            && (!evidence.IsPhysicalComparison || !evidence.ProjectsRightDetailColumn);
-        var unsuppressedOutputDuplicate =
-            unsuppressedJoinMultiplicity
-            && !evidence.HasGroupBy
-            && !evidence.HasDistinct;
-
-        return new OccurrenceRiskSignals(
-            unsuppressedJoinMultiplicity,
-            unsuppressedOutputDuplicate);
-    }
+    private static bool SupportsJoinMultiplicity(JoinLocationEvidence evidence) =>
+        evidence.HasReplayableComparison && (!evidence.IsPhysicalComparison || !evidence.ProjectsRightDetailColumn);
 
     private static void AddCandidateJoinPatternLinks(
         MetaDataQualityModel model,
@@ -792,83 +707,29 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                || string.Equals(qualifiedJoinType, "FullOuter", StringComparison.OrdinalIgnoreCase);
     }
 
-    private sealed class JoinPatternAggregate
+    private sealed class JoinPatternAggregate(JoinPattern pattern)
     {
-        public JoinPatternAggregate(JoinPattern pattern)
-        {
-            Pattern = pattern;
-            ContainsEqualityPredicate = string.Equals(
-                pattern.ContainsEqualityPredicate,
-                "true",
-                StringComparison.OrdinalIgnoreCase);
-            MaxEqualityPredicateCount = int.TryParse(pattern.EqualityPredicateCount, out var parsed)
-                ? parsed
-                : 0;
-        }
-
-        public JoinPattern Pattern { get; }
-
-        public bool ContainsEqualityPredicate { get; }
-
-        public int QualifiedJoinOccurrenceCount { get; private set; }
+        public JoinPattern Pattern { get; } = pattern;
 
         public int OuterJoinOccurrenceCount { get; private set; }
 
         public int MaxEqualityPredicateCount { get; private set; }
 
-        public bool AnyOccurrenceHasGroupBy { get; private set; }
-
-        public bool AnyOccurrenceHasDistinct { get; private set; }
-
-        public bool HasOccurrenceWithoutDistinctOrGroupBy { get; private set; }
-
         public bool HasOccurrenceWithoutRightDetailProjection { get; private set; }
 
-        public bool HasPotentialRelationship { get; private set; }
+        public bool HasReplayableComparison { get; private set; }
 
         public void RegisterOccurrence(JoinLocationEvidence evidence)
         {
-            QualifiedJoinOccurrenceCount++;
-            if (IsOuterJoin(evidence.QualifiedJoinType))
+            if (evidence.QualifiedJoinType == "LeftOuter")
             {
                 OuterJoinOccurrenceCount++;
             }
 
-            if (evidence.EqualityPredicateCount > MaxEqualityPredicateCount)
-            {
-                MaxEqualityPredicateCount = evidence.EqualityPredicateCount;
-            }
-
-            HasPotentialRelationship |= evidence.HasPotentialRelationship;
-
-            if (evidence.HasGroupBy)
-            {
-                AnyOccurrenceHasGroupBy = true;
-            }
-
-            if (evidence.HasDistinct)
-            {
-                AnyOccurrenceHasDistinct = true;
-            }
-
-            var riskSignals = ResolveUnsuppressedRiskSignals(evidence);
-            if (riskSignals.JoinMultiplicityExplosion)
-            {
-                HasOccurrenceWithoutRightDetailProjection = true;
-            }
-
-            if (riskSignals.OutputDuplicateRisk)
-            {
-                HasOccurrenceWithoutDistinctOrGroupBy = true;
-            }
+            MaxEqualityPredicateCount = Math.Max(MaxEqualityPredicateCount, evidence.EqualityPredicateCount);
+            HasReplayableComparison |= evidence.HasReplayableComparison;
+            HasOccurrenceWithoutRightDetailProjection |= SupportsJoinMultiplicity(evidence);
         }
-    }
-
-    private readonly record struct OccurrenceRiskSignals(
-        bool JoinMultiplicityExplosion,
-        bool OutputDuplicateRisk)
-    {
-        public bool HasAny => JoinMultiplicityExplosion || OutputDuplicateRisk;
     }
 
     private readonly record struct CandidateUpsertResult(

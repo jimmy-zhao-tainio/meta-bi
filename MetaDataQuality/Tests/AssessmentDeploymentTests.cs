@@ -123,8 +123,7 @@ public sealed class AssessmentDeploymentTests
             foreach (var c in quality.DataQualityCandidateList.Where(CandidateStatuses.IsNonExecutable))
                 Assert.All(allCandidates.Where(r => (string)r["CandidateId"] == c.Id), r => Assert.Equal(c.NonExecutableReason,r["Reason"]));
             var focused = await Query($"EXEC [{store}].dbo.Dashboard @Transform=N'binding';");
-            Assert.Equal(1L, Assert.Single(focused.Tables[0].AsEnumerable())["Finding placements"]);
-            Assert.Equal("Binding limitation", Assert.Single(focused.Tables[1].AsEnumerable())["Outcome"]);
+            Assert.Empty(focused.Tables[1].Rows);
             Assert.Equal(1L, Assert.Single(focused.Tables[2].AsEnumerable())["Assessed"]);
             Assert.Equal("Binding failed", Assert.Single(focused.Tables[3].AsEnumerable())["Transformation outcome"]);
             Assert.Equal("Binding limitation", Assert.Single(focused.Tables[9].AsEnumerable())["FindingClass"]);

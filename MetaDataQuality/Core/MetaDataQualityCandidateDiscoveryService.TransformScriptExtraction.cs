@@ -62,7 +62,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private readonly Dictionary<string, QuerySpecificationWhereClauseLink> whereClauseLinkByQuerySpecificationId;
         private readonly Dictionary<string, List<FromClauseTableReferencesItem>> fromClauseItemsByFromClauseId;
         private readonly Dictionary<string, WhereClauseSearchConditionLink> whereClauseSearchConditionByWhereClauseId;
-        private readonly Dictionary<string, QuerySpecificationGroupByClauseLink> groupByLinkByQuerySpecificationId;
         private readonly Dictionary<string, List<QuerySpecificationSelectElementsItem>> selectElementItemsByQuerySpecificationId;
         private readonly Dictionary<string, SelectScalarExpression> selectScalarBySelectElementId;
         private readonly Dictionary<string, SelectScalarExpressionExpressionLink> selectScalarExpressionLinkBySelectScalarId;
@@ -198,7 +197,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             whereClauseLinkByQuerySpecificationId = ToFirstMap(model.QuerySpecificationWhereClauseLinkList, static item => item.QuerySpecification.Id);
             fromClauseItemsByFromClauseId = GroupByKey(model.FromClauseTableReferencesItemList, static item => item.FromClause.Id);
             whereClauseSearchConditionByWhereClauseId = ToFirstMap(model.WhereClauseSearchConditionLinkList, static item => item.WhereClause.Id);
-            groupByLinkByQuerySpecificationId = ToFirstMap(model.QuerySpecificationGroupByClauseLinkList, static item => item.QuerySpecification.Id);
             selectElementItemsByQuerySpecificationId = GroupByKey(model.QuerySpecificationSelectElementsItemList, static item => item.QuerySpecification.Id);
             selectScalarBySelectElementId = ToFirstMap(model.SelectScalarExpressionList, static item => item.SelectElement.Id);
             selectScalarExpressionLinkBySelectScalarId = ToFirstMap(model.SelectScalarExpressionExpressionLinkList, static item => item.SelectScalarExpression.Id);
@@ -1375,15 +1373,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         EqualityPredicates = physicalPredicates ?? equalityPredicates,
                         Rowset = rowset,
                         UnsupportedReason = rowset is null ? unsupportedReason : null,
-                        HasPotentialRelationship = rowset is not null || physicalPredicates is not null || equalityPredicates.Any(predicate =>
-                            !IsSimpleLiteral(predicate.FirstExpressionId) || !IsSimpleLiteral(predicate.SecondExpressionId)),
                         FirstTableReferenceId = firstTableReferenceId,
                         SecondTableReferenceId = secondTableReferenceId,
                         ContainsEqualityPredicate = equalityPredicates.Count > 0,
                         ProjectsRightDetailColumn = projectsRightDetailColumn,
-                        HasGroupBy = groupByLinkByQuerySpecificationId.ContainsKey(querySpecificationId),
-                        HasDistinct = querySpecificationByQueryExpressionId.TryGetValue(queryExpressionId, out var query)
-                            && string.Equals(query.UniqueRowFilter, "Distinct", StringComparison.OrdinalIgnoreCase),
                         ScopePath = scope.Path,
                         CteId = scope.CteId,
                         CteName = scope.CteName,
@@ -2551,7 +2544,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         public string? UnsupportedReason { get; init; }
 
-        public bool HasPotentialRelationship { get; init; }
+        public bool HasReplayableComparison => IsPhysicalComparison || Rowset is not null;
 
         public string FirstTableReferenceId { get; init; } = string.Empty;
 
@@ -2560,10 +2553,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         public bool ContainsEqualityPredicate { get; init; }
 
         public bool ProjectsRightDetailColumn { get; init; }
-
-        public bool HasGroupBy { get; init; }
-
-        public bool HasDistinct { get; init; }
 
         public string ScopePath { get; init; } = string.Empty;
 

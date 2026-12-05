@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataQuality>
+  <RankedRowReductionList>
+    <RankedRowReduction Id="TransformScript:13/FunctionCall:49" RowReductionId="TransformScript:13/FunctionCall:49">
+      <MetaTransformScriptFunctionCallId>FunctionCall:49</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:13/FunctionCall:50" RowReductionId="TransformScript:13/FunctionCall:50">
+      <MetaTransformScriptFunctionCallId>FunctionCall:50</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:13/FunctionCall:51" RowReductionId="TransformScript:13/FunctionCall:51">
+      <MetaTransformScriptFunctionCallId>FunctionCall:51</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:14/FunctionCall:54" RowReductionId="TransformScript:14/FunctionCall:54">
+      <MetaTransformScriptFunctionCallId>FunctionCall:54</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:14/FunctionCall:55" RowReductionId="TransformScript:14/FunctionCall:55">
+      <MetaTransformScriptFunctionCallId>FunctionCall:55</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:14/FunctionCall:56" RowReductionId="TransformScript:14/FunctionCall:56">
+      <MetaTransformScriptFunctionCallId>FunctionCall:56</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:15/FunctionCall:59" RowReductionId="TransformScript:15/FunctionCall:59">
+      <MetaTransformScriptFunctionCallId>FunctionCall:59</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:15/FunctionCall:60" RowReductionId="TransformScript:15/FunctionCall:60">
+      <MetaTransformScriptFunctionCallId>FunctionCall:60</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:15/FunctionCall:61" RowReductionId="TransformScript:15/FunctionCall:61">
+      <MetaTransformScriptFunctionCallId>FunctionCall:61</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:16/FunctionCall:65" RowReductionId="TransformScript:16/FunctionCall:65">
+      <MetaTransformScriptFunctionCallId>FunctionCall:65</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:17/FunctionCall:69" RowReductionId="TransformScript:17/FunctionCall:69">
+      <MetaTransformScriptFunctionCallId>FunctionCall:69</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:18/FunctionCall:72" RowReductionId="TransformScript:18/FunctionCall:72">
+      <MetaTransformScriptFunctionCallId>FunctionCall:72</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:19/FunctionCall:75" RowReductionId="TransformScript:19/FunctionCall:75">
+      <MetaTransformScriptFunctionCallId>FunctionCall:75</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:19/FunctionCall:76" RowReductionId="TransformScript:19/FunctionCall:76">
+      <MetaTransformScriptFunctionCallId>FunctionCall:76</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+    <RankedRowReduction Id="TransformScript:20/FunctionCall:79" RowReductionId="TransformScript:20/FunctionCall:79">
+      <MetaTransformScriptFunctionCallId>FunctionCall:79</MetaTransformScriptFunctionCallId>
+    </RankedRowReduction>
+  </RankedRowReductionList>
+</MetaDataQuality>

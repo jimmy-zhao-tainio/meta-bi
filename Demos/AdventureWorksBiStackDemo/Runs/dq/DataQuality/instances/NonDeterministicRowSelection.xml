@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataQuality>
+  <NonDeterministicRowSelectionList>
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:13/FunctionCall:49" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:13/FunctionCall:49" RowReductionId="TransformScript:13/FunctionCall:49" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:13/FunctionCall:50" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:13/FunctionCall:50" RowReductionId="TransformScript:13/FunctionCall:50" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:13/FunctionCall:51" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:13/FunctionCall:51" RowReductionId="TransformScript:13/FunctionCall:51" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:14/FunctionCall:54" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:14/FunctionCall:54" RowReductionId="TransformScript:14/FunctionCall:54" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:14/FunctionCall:55" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:14/FunctionCall:55" RowReductionId="TransformScript:14/FunctionCall:55" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:14/FunctionCall:56" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:14/FunctionCall:56" RowReductionId="TransformScript:14/FunctionCall:56" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:15/FunctionCall:59" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:15/FunctionCall:59" RowReductionId="TransformScript:15/FunctionCall:59" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:15/FunctionCall:60" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:15/FunctionCall:60" RowReductionId="TransformScript:15/FunctionCall:60" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:15/FunctionCall:61" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:15/FunctionCall:61" RowReductionId="TransformScript:15/FunctionCall:61" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:16/FunctionCall:65" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:16/FunctionCall:65" RowReductionId="TransformScript:16/FunctionCall:65" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:17/FunctionCall:69" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:17/FunctionCall:69" RowReductionId="TransformScript:17/FunctionCall:69" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:18/FunctionCall:72" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:18/FunctionCall:72" RowReductionId="TransformScript:18/FunctionCall:72" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:19/FunctionCall:75" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:19/FunctionCall:75" RowReductionId="TransformScript:19/FunctionCall:75" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:19/FunctionCall:76" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:19/FunctionCall:76" RowReductionId="TransformScript:19/FunctionCall:76" />
+    <NonDeterministicRowSelection Id="NonDeterministicRowSelection/TransformScript:20/FunctionCall:79" DataQualityCandidateId="NonDeterministicRowSelection/TransformScript:20/FunctionCall:79" RowReductionId="TransformScript:20/FunctionCall:79" />
+  </NonDeterministicRowSelectionList>
+</MetaDataQuality>

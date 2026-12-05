@@ -77,8 +77,8 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             var candidates = model.DataQualityCandidateJoinPatternLinkList
                 .Where(link => link.JoinPattern == occurrence.JoinPattern).Select(link => link.DataQualityCandidate).ToHashSet();
             var orphan = Assert.Single(model.JoinOrphanList, row => candidates.Contains(row.DataQualityCandidate)).DataQualityCandidate;
-            Assert.Equal(CandidateStatuses.NonExecutable, Assert.Single(model.OutputDuplicateRiskList,
-                row => candidates.Contains(row.DataQualityCandidate)).DataQualityCandidate.Status);
+            Assert.Empty(model.OutputDuplicateRiskList);
+            Assert.Contains(model.JoinMultiplicityExplosionList, row => candidates.Contains(row.DataQualityCandidate));
             var promotion = new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
             Assert.Equal(1, promotion.TotalPromotedCount);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
@@ -340,19 +340,50 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     [InlineData("SESSION_CONTEXT(N'BatchId')", "the calling session")]
     [InlineData("NEWID()", "a newly generated value")]
     [InlineData("DATEPART(weekday, CONVERT(date, '20260101', 112))", "first day of the week")]
-    public async Task JoinDependingOnExecutionContextExplainsWhySqlWasSkipped(string expression, string reason)
+    public async Task BlockedJoinDeploysOneCoverageDiagnosticAndNoCandidates(string expression, string reason)
     {
-        await WithSqlServerAsync(async (_, root) =>
+        await WithSqlServerAsync(async (connection, root) =>
         {
             var model = await DiscoverAsync(root, $"""
-                SELECT i.RowId FROM dbo.AllowedCodes a
-                JOIN dbo.IncomingCodes i ON a.Code = i.Code AND {expression} IS NOT NULL;
+                SELECT a.Code AS RowId FROM dbo.AllowedCodes a
+                LEFT JOIN dbo.IncomingCodes i ON a.Code = i.Code AND {expression} IS NOT NULL;
                 """);
             Assert.Empty(model.PhysicalJoinComparisonList);
             Assert.Empty(model.RowsetJoinComparisonList);
-            var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
-            Assert.Equal(CandidateStatuses.NonExecutable, orphan.Status);
-            Assert.Contains(reason, orphan.NonExecutableReason);
+            var join = Assert.Single(model.JoinPatternOccurrenceList);
+            Assert.Contains(reason, join.JoinPattern.UnsupportedReason);
+            Assert.Empty(model.DataQualityCandidateList);
+            Assert.Empty(model.DataQualityCandidateJoinPatternLinkList);
+
+            var artifact = Materialize(model, root);
+            Assert.Equal(0, artifact.CandidateViewCount);
+            var store = await InstallCatalogAsync(artifact, connection);
+            await using var verify = new SqlCommand($"""
+                SELECT FindingClass, SiteId, Explanation FROM [{store}].dbo.AssessmentFinding;
+                SELECT (SELECT COUNT(*) FROM [{store}].dbo.AssessmentCandidate),
+                       (SELECT COUNT(*) FROM [{store}].dbo.CheckCatalog);
+                SELECT TotalFindings, OtherLimits, CoverageCount FROM [{store}].dbo.DashboardSummary(NULL) WHERE Population=N'Limitations';
+                SELECT COUNT(*) FROM [{store}].dbo.CurrentFindings;
+                """, connection);
+            await using var reader = await verify.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal("Join comparison limitation", reader.GetString(0));
+            Assert.Equal(join.QualifiedJoinId, reader.GetString(1));
+            Assert.Equal(join.JoinPattern.UnsupportedReason, reader.GetString(2));
+            Assert.False(await reader.ReadAsync());
+            Assert.True(await reader.NextResultAsync());
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal(0, reader.GetInt32(0));
+            Assert.Equal(0, reader.GetInt32(1));
+            Assert.True(await reader.NextResultAsync());
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal(0L, reader.GetInt64(0));
+            Assert.Equal(1L, reader.GetInt64(1));
+            Assert.Equal(1L, reader.GetInt64(2));
+            Assert.False(await reader.ReadAsync());
+            Assert.True(await reader.NextResultAsync());
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal(0, reader.GetInt32(0));
         });
     }
 

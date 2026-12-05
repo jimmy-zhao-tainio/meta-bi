@@ -16,9 +16,6 @@ internal static class CorpusCandidateEmitter
         var joinFanoutSignalOccurrenceIds = BuildSignalOccurrenceIds(
             model,
             CandidateKinds.JoinMultiplicityExplosion);
-        var outputDuplicateSignalOccurrenceIds = BuildSignalOccurrenceIds(
-            model,
-            CandidateKinds.OutputDuplicateRisk);
         var completeFilterScopes = model.CompleteOccurrenceFilterScopeList.Select(row => row.JoinPatternOccurrence.Id).ToHashSet(StringComparer.Ordinal);
         var filterPredicatesByOccurrenceId = BuildFilterPredicatesByOccurrenceId(model);
 
@@ -130,43 +127,23 @@ internal static class CorpusCandidateEmitter
                     && dominantOccurrenceCount >= effectiveOptions.MinDominantPatternOccurrenceCount;
                 if (canInferImpliedRelationship)
                 {
-                    var endpointIssue = ResolveImpliedDirectionIssue(relationship.Row);
-                    var directionCounts = endpointIssue is null
-                        ? CountDirectionalEvidence(dominant.Aggregate.Observations)
-                        : default;
-                    var directionIssue = endpointIssue ?? (directionCounts.SideAToSideBCount == directionCounts.SideBToSideACount
-                        ? "The corpus does not support one lookup orientation over the other."
-                        : null);
-                    AddImpliedForeignKeyCandidate(
-                        model,
-                        relationship.Row,
-                        dominant,
-                        dominantRatio,
-                        directionIssue,
-                        effectiveOptions,
-                        usedIds,
-                        countersByPrefix);
-
-                    var lookupConsistencyRatio = directionCounts.TotalCount == 0
-                        ? 0d
-                        : Math.Max(directionCounts.SideAToSideBCount, directionCounts.SideBToSideACount) / (double)directionCounts.TotalCount;
-                    var canInferUniqueKey =
-                        dominantOccurrenceCount >= effectiveOptions.MinLookupSideOccurrenceCount
-                        && dominant.Aggregate.TransformScriptIds.Count >= effectiveOptions.MinLookupSideTransformCount
-                        && (endpointIssue is not null || lookupConsistencyRatio >= effectiveOptions.MinLookupSideConsistencyRatio)
-                        && dominantOccurrenceCount >= effectiveOptions.MinKeyPartOccurrenceCount;
-                    if (canInferUniqueKey)
+                    var directions = CountDirectionalEvidence(dominant.Aggregate.Observations);
+                    if (HasDistinctEndpoints(relationship.Row) && directions.SideAToSideBCount != directions.SideBToSideACount)
                     {
-                        AddImpliedUniqueKeyCandidate(
-                            model,
-                            relationship.Row,
-                            dominant,
-                            dominantRatio,
-                            1d - lookupConsistencyRatio,
-                            directionIssue,
-                            effectiveOptions,
-                            usedIds,
-                            countersByPrefix);
+                        AddImpliedForeignKeyCandidate(
+                            model, relationship.Row, dominant, dominantRatio, effectiveOptions, usedIds, countersByPrefix);
+
+                        var lookupConsistencyRatio =
+                            Math.Max(directions.SideAToSideBCount, directions.SideBToSideACount) / (double)directions.TotalCount;
+                        if (dominantOccurrenceCount >= effectiveOptions.MinLookupSideOccurrenceCount
+                            && dominant.Aggregate.TransformScriptIds.Count >= effectiveOptions.MinLookupSideTransformCount
+                            && lookupConsistencyRatio >= effectiveOptions.MinLookupSideConsistencyRatio
+                            && dominantOccurrenceCount >= effectiveOptions.MinKeyPartOccurrenceCount)
+                        {
+                            AddImpliedUniqueKeyCandidate(
+                                model, relationship.Row, dominant, dominantRatio, 1d - lookupConsistencyRatio,
+                                effectiveOptions, usedIds, countersByPrefix);
+                        }
                     }
 
                     AddImpliedJoinFanoutRiskCandidateIfQualified(
@@ -175,16 +152,6 @@ internal static class CorpusCandidateEmitter
                         dominant,
                         dominantRatio,
                         joinFanoutSignalOccurrenceIds,
-                        effectiveOptions,
-                        usedIds,
-                        countersByPrefix);
-
-                    AddImpliedOutputDuplicateRiskCandidateIfQualified(
-                        model,
-                        relationship.Row,
-                        dominant,
-                        dominantRatio,
-                        outputDuplicateSignalOccurrenceIds,
                         effectiveOptions,
                         usedIds,
                         countersByPrefix);
@@ -208,17 +175,9 @@ internal static class CorpusCandidateEmitter
             countersByPrefix);
     }
 
-    private static string? ResolveImpliedDirectionIssue(CorpusRelationship relationship)
-    {
-        var first = relationship.CanonicalSideAObjectName;
-        var second = relationship.CanonicalSideBObjectName;
-        if (string.Equals(first, second, StringComparison.Ordinal))
-            return "The two inputs name the same physical object. Corpus evidence does not establish their lookup and referencing roles.";
-
-        return string.Equals(first.Trim(), second.Trim(), StringComparison.OrdinalIgnoreCase)
-            ? "The two physical object names compare equal when case and surrounding whitespace are ignored. SQL materialization cannot distinguish their corpus roles."
-            : null;
-    }
+    private static bool HasDistinctEndpoints(CorpusRelationship relationship) =>
+        !string.Equals(relationship.CanonicalSideAObjectName.Trim(), relationship.CanonicalSideBObjectName.Trim(),
+            StringComparison.OrdinalIgnoreCase);
 
     private static DirectionCounts CountDirectionalEvidence(IReadOnlyList<OccurrenceObservation> observations)
     {
@@ -356,71 +315,6 @@ internal static class CorpusCandidateEmitter
             consensusRatio,
             1d - signalRatio,
             $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' repeatedly maps to row-multiplication risk signals in transform-level analysis. Signaled occurrences: {FormatOccurrenceIdPreview(signalCounts.OccurrenceIds)}.",
-            ResolveDistinctSourceObjectCount(relationship),
-            1,
-            options,
-            usedIds,
-            countersByPrefix);
-    }
-
-    private static void AddImpliedOutputDuplicateRiskCandidateIfQualified(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern dominant,
-        double consensusRatio,
-        IReadOnlySet<string> outputDuplicateSignalOccurrenceIds,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        if (outputDuplicateSignalOccurrenceIds.Count == 0)
-        {
-            return;
-        }
-
-        var signalCounts = CountSignalEvidence(dominant.Aggregate.Observations, outputDuplicateSignalOccurrenceIds);
-        if (signalCounts.OccurrenceCount < options.MinOutputDuplicateSignalOccurrenceCount
-            || signalCounts.TransformCount < options.MinOutputDuplicateSignalTransformCount)
-        {
-            return;
-        }
-
-        var dominantOccurrenceCount = dominant.Aggregate.OccurrenceIds.Count;
-        var signalRatio = dominantOccurrenceCount == 0
-            ? 0d
-            : signalCounts.OccurrenceCount / (double)dominantOccurrenceCount;
-        if (signalRatio < options.MinOutputDuplicateSignalRatio)
-        {
-            return;
-        }
-
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.ImpliedOutputDuplicateRisk,
-            $"ImpliedOutputDuplicateRisk:{relationship.Id}:{dominant.Row.Id}",
-            "High-consensus relationship usage repeatedly carries duplicate-output risk signals.",
-            "Duplicate-output risk can be intentional for detail-grain outputs and should be validated by data owners.",
-            usedIds,
-            countersByPrefix);
-
-        model.ImpliedOutputDuplicateRiskList.Add(new ImpliedOutputDuplicateRisk
-        {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "ImpliedOutputDuplicateRisk"),
-            DataQualityCandidate = candidate,
-            DominantPattern = dominant.Row,
-        });
-
-        AddEvidence(
-            model,
-            candidate,
-            relationship,
-            dominant.Row,
-            "ImpliedOutputDuplicateRiskConsensus",
-            signalCounts.OccurrenceCount,
-            signalCounts.TransformCount,
-            consensusRatio,
-            1d - signalRatio,
-            $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' repeatedly maps to duplicate-output risk signals in transform-level analysis. Signaled occurrences: {FormatOccurrenceIdPreview(signalCounts.OccurrenceIds)}.",
             ResolveDistinctSourceObjectCount(relationship),
             1,
             options,
@@ -1211,7 +1105,6 @@ internal static class CorpusCandidateEmitter
         CorpusRelationship relationship,
         MaterializedPattern dominant,
         double consensusRatio,
-        string? directionIssue,
         CorpusInferenceOptions options,
         ISet<string> usedIds,
         IDictionary<string, int> countersByPrefix)
@@ -1220,13 +1113,10 @@ internal static class CorpusCandidateEmitter
             model,
             CandidateKinds.ImpliedForeignKeyMissingReference,
             $"ImpliedForeignKeyMissingReference:{relationship.Id}:{dominant.Row.Id}",
-            directionIssue is null
-                ? "High-consensus joins suggest a missing-reference check."
-                : "High-consensus joins suggest reviewing the relationship's referencing role.",
-            directionIssue is null ? "Implied FK direction is inferred from dominant directional occurrences and should be validated by domain owners." : null,
+            "High-consensus joins suggest a missing-reference check.",
+            "Implied FK direction is inferred from dominant directional occurrences and should be validated by domain owners.",
             usedIds,
-            countersByPrefix,
-            directionIssue);
+            countersByPrefix);
 
         model.ImpliedForeignKeyMissingReferenceList.Add(new ImpliedForeignKeyMissingReference
         {
@@ -1259,7 +1149,6 @@ internal static class CorpusCandidateEmitter
         MaterializedPattern dominant,
         double consensusRatio,
         double outlierRatio,
-        string? directionIssue,
         CorpusInferenceOptions options,
         ISet<string> usedIds,
         IDictionary<string, int> countersByPrefix)
@@ -1268,13 +1157,10 @@ internal static class CorpusCandidateEmitter
             model,
             CandidateKinds.ImpliedUniqueKeyViolation,
             $"ImpliedUniqueKeyViolation:{relationship.Id}:{dominant.Row.Id}",
-            directionIssue is null
-                ? "High-consensus join behavior suggests a unique-key expectation on the lookup side."
-                : "High-consensus joins suggest reviewing the relationship's lookup role.",
-            directionIssue is null ? "Unique-side inference is based on dominant directional usage and should be validated against business constraints." : null,
+            "High-consensus join behavior suggests a unique-key expectation on the lookup side.",
+            "Unique-side inference is based on dominant directional usage and should be validated against business constraints.",
             usedIds,
-            countersByPrefix,
-            directionIssue);
+            countersByPrefix);
 
         model.ImpliedUniqueKeyViolationList.Add(new ImpliedUniqueKeyViolation
         {
@@ -1292,10 +1178,8 @@ internal static class CorpusCandidateEmitter
             dominant.Aggregate.OccurrenceIds.Count,
             dominant.Aggregate.TransformScriptIds.Count,
             consensusRatio,
-            directionIssue is null ? outlierRatio : 1d - consensusRatio,
-            directionIssue is null
-                ? $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' reached consensus ratio {CorpusInferenceNormalization.FormatRatio(consensusRatio)} with directional outlier ratio {CorpusInferenceNormalization.FormatRatio(outlierRatio)}."
-                : directionIssue,
+            outlierRatio,
+            $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' reached consensus ratio {CorpusInferenceNormalization.FormatRatio(consensusRatio)} with directional outlier ratio {CorpusInferenceNormalization.FormatRatio(outlierRatio)}.",
             ResolveDistinctSourceObjectCount(relationship),
             1,
             options,
@@ -1310,16 +1194,14 @@ internal static class CorpusCandidateEmitter
         string rationale,
         string? assumptions,
         ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix,
-        string? nonExecutableReason = null)
+        IDictionary<string, int> countersByPrefix)
     {
         var id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, $"DataQualityCandidate.{kind}");
         var candidate = new DataQualityCandidate
         {
             Id = id,
             Name = name,
-            Status = nonExecutableReason is null ? CandidateStatuses.Discovered : CandidateStatuses.NonExecutable,
-            NonExecutableReason = nonExecutableReason,
+            Status = CandidateStatuses.Discovered,
             Rationale = rationale,
             Assumptions = assumptions,
         };

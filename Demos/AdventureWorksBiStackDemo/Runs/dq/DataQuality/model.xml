@@ -1,9 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Model name="MetaDataQuality">
   <EntityList>
+    <Entity name="BindingAssessmentSource">
+      <PropertyList>
+        <Property name="BindingAnalysisId" isRequired="false" />
+        <Property name="Workspace" />
+      </PropertyList>
+    </Entity>
     <Entity name="CompleteOccurrenceFilterScope">
       <RelationshipList>
         <Relationship entity="JoinPatternOccurrence" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ConflictingDiscardedValues">
+      <RelationshipList>
+        <Relationship entity="DataQualityCandidate" />
+        <Relationship entity="RowReduction" />
       </RelationshipList>
     </Entity>
     <Entity name="CorpusColumnEquivalence">
@@ -48,6 +60,14 @@
       <RelationshipList>
         <Relationship entity="CorpusRelationshipPattern" />
         <Relationship entity="JoinPatternOccurrence" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="CorrelatedTopRowReduction">
+      <PropertyList>
+        <Property name="MetaTransformScriptTopRowFilterId" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="RowReduction" />
       </RelationshipList>
     </Entity>
     <Entity name="DataQualityCandidate">
@@ -98,6 +118,20 @@
       </PropertyList>
       <RelationshipList>
         <Relationship entity="JoinPatternOccurrence" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ForcedUniqueness">
+      <RelationshipList>
+        <Relationship entity="DataQualityCandidate" />
+        <Relationship entity="RowReduction" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="GroupedExtremaReduction">
+      <PropertyList>
+        <Property name="MetaTransformScriptGroupByClauseId" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="RowReduction" />
       </RelationshipList>
     </Entity>
     <Entity name="ImpliedForeignKeyMissingReference">
@@ -266,6 +300,12 @@
         <Relationship entity="CorpusRelationshipPattern" role="OutlierPattern" />
       </RelationshipList>
     </Entity>
+    <Entity name="NonDeterministicRowSelection">
+      <RelationshipList>
+        <Relationship entity="DataQualityCandidate" />
+        <Relationship entity="RowReduction" />
+      </RelationshipList>
+    </Entity>
     <Entity name="OuterJoinNullExpansion">
       <PropertyList>
         <Property name="OuterJoinCount" />
@@ -288,6 +328,24 @@
       <RelationshipList>
         <Relationship entity="JoinPattern" />
       </RelationshipList>
+    </Entity>
+    <Entity name="RankedRowReduction">
+      <PropertyList>
+        <Property name="MetaTransformScriptFunctionCallId" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="RowReduction" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowReduction">
+      <PropertyList>
+        <Property name="InputName" />
+        <Property name="MetaTransformScriptQuerySpecificationId" />
+        <Property name="MetaTransformScriptTransformScriptId" />
+        <Property name="PopulationQuerySql" />
+        <Property name="TransformScriptName" />
+        <Property name="WithClauseSql" isRequired="false" />
+      </PropertyList>
     </Entity>
     <Entity name="RowsetJoinComparison">
       <PropertyList>

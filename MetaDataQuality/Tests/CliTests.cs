@@ -235,7 +235,8 @@ public sealed class CliTests
             Assert.Contains("Transform scripts scanned: 1/2", generated.Output, StringComparison.Ordinal);
 
             var model = TypedWorkspaceXmlSerializer.Load<MetaDataQualityModel>(qualityWorkspacePath, new global::MetaDataQuality.MetaDataQualityWorkspaceBinding(), searchUpward: false);
-            Assert.NotEmpty(model.DataQualityCandidateList);
+            Assert.Empty(model.DataQualityCandidateList);
+            Assert.False(string.IsNullOrWhiteSpace(Assert.Single(model.JoinPatternList).UnsupportedReason));
             Assert.Contains(model.JoinPatternOccurrenceList, item =>
                 string.Equals(item.TransformScriptName, "dbo.v_customer_orders", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(model.JoinPatternOccurrenceList, item =>
@@ -284,12 +285,12 @@ FROM joined_cte;
                 .DiscoverFromTransformWorkspace(transformWorkspacePath);
 
             Assert.NotEmpty(result.Model.JoinPatternList);
-            Assert.NotEmpty(result.Model.DataQualityCandidateJoinPatternLinkList);
+            Assert.Empty(result.Model.DataQualityCandidateJoinPatternLinkList);
             Assert.NotEmpty(result.Model.JoinPatternOccurrenceBaseTableList);
             Assert.NotEmpty(result.Model.JoinPatternKeyPartList);
             Assert.Empty(result.Model.PhysicalJoinComparisonList);
-            var orphan = Assert.Single(result.Model.JoinOrphanList);
-            Assert.Equal(CandidateStatuses.NonExecutable, orphan.DataQualityCandidate.Status);
+            Assert.Empty(result.Model.DataQualityCandidateList);
+            Assert.False(string.IsNullOrWhiteSpace(Assert.Single(result.Model.JoinPatternList).UnsupportedReason));
             Assert.All(result.Model.JoinPatternKeyPartList, part =>
             {
                 Assert.Null(part.FirstJoinInputObjectName);
@@ -449,7 +450,7 @@ INNER JOIN dbo.[Order] o ON 1 = 1;
     [InlineData("dbo.Customer", "NOT (c.CustomerId = o.CustomerId)")]
     [InlineData("dbo.Customer", "c.CustomerId = o.CustomerId AND o.IsCurrent = 1")]
     [InlineData("Customer", "c.CustomerId = o.CustomerId")]
-    public async Task Discovery_RetainsJoinFindingsWithoutACompletePhysicalComparison(string customerObject, string condition)
+    public async Task Discovery_RetainsJoinEvidenceWithoutACompletePhysicalComparison(string customerObject, string condition)
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var transformWorkspacePath = Path.Combine(rootPath, "transform");
@@ -482,13 +483,9 @@ LEFT OUTER JOIN dbo.[Order] o ON {condition};
                 Assert.Null(part.SecondJoinInputColumnName);
             });
             Assert.Empty(result.Model.JoinPatternKeyPartInputObjectIdentifierPartList);
-            Assert.Single(result.Model.JoinOrphanList);
+            Assert.Empty(result.Model.DataQualityCandidateList);
             Assert.Empty(result.Model.PhysicalJoinComparisonList);
-            Assert.All(result.Model.DataQualityCandidateList, candidate =>
-            {
-                Assert.Equal(CandidateStatuses.NonExecutable, candidate.Status);
-                Assert.False(string.IsNullOrWhiteSpace(candidate.NonExecutableReason));
-            });
+            Assert.False(string.IsNullOrWhiteSpace(Assert.Single(result.Model.JoinPatternList).UnsupportedReason));
         }
         finally
         {

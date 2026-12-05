@@ -133,7 +133,7 @@ grains, source-to-warehouse measures, native Raw product types and exact values,
 deployed Data Quality results, and the latest task-level pipeline evidence.
 The live alignment loaded 31,465 orders, 121,317 lines and 163 quota rows through
 120 successful tasks. The Data Quality pack checks all 68 joins in the 20 warehouse transforms.
-Another 68 candidates need an output key before DQ can test for duplicate output rows.
+The demo promotes 170 join checks. Discovery also finds 30 ranked-row candidates that remain pending. A duplicate-output check requires a declared output population and uniqueness key.
 `verify-stack` executes the deployed review once and reports the total checks,
 checks with findings and per-family finding groups. Findings do not automatically
 fail verification. Missing checks, SQL execution errors and failures in the
@@ -146,7 +146,7 @@ returned rows. All 68 fanout checks found zero input rows with multiple matches.
 Each check evaluates the inputs at the particular join. For example, a person
 profile can legitimately have no corresponding salesperson.
 From the demo directory, run `meta-data-quality inspect --workspace Runs/dq/DataQuality`
-to see the executable checks and the reasons for the remaining candidates. The table below describes the earlier
+to see the promoted and pending checks alongside coverage diagnostics. The table below describes the earlier
 167-check pack for comparison.
 
 | Check family | Checks with findings | Observed situation |

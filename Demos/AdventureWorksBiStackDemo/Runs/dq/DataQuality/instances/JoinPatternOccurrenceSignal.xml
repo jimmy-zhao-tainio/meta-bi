@@ -6,680 +6,340 @@
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:1.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:1">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:2.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:2">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:2.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:2">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:3.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:3">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:3.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:3">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:4.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:4">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:4.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:4">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:5.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:5">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:5.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:13.JoinPatternOccurrence.QualifiedJoin:5">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:10.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:10">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:10.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:10">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:11.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:11">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:11.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:11">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:6.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:6">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:6.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:6">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:7.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:7">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:7.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:7">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:8.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:8">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:8.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:8">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:9.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:9">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:9.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:14.JoinPatternOccurrence.QualifiedJoin:9">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:12.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:12">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:12.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:12">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:13.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:13">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:13.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:13">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:14.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:14">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:14.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:14">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:15.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:15">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:15.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:15">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:16.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:16">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:16.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:15.JoinPatternOccurrence.QualifiedJoin:16">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:16.JoinPatternOccurrence.QualifiedJoin:17.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:16.JoinPatternOccurrence.QualifiedJoin:17">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:16.JoinPatternOccurrence.QualifiedJoin:17.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:16.JoinPatternOccurrence.QualifiedJoin:17">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:16.JoinPatternOccurrence.QualifiedJoin:18.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:16.JoinPatternOccurrence.QualifiedJoin:18">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:16.JoinPatternOccurrence.QualifiedJoin:18.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:16.JoinPatternOccurrence.QualifiedJoin:18">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:19.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:19">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:19.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:19">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:20.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:20">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:20.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:20">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:21.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:21">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:21.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:17.JoinPatternOccurrence.QualifiedJoin:21">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:22.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:22">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:22.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:22">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:23.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:23">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:23.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:23">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:24.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:24">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:24.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:24">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:25.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:25">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:25.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:25">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:26.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:26">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:26.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:26">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:27.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:27">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:27.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:27">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:28.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:28">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:28.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:28">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:29.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:29">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:29.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:29">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:30.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:30">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:30.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:30">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:31.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:31">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:31.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:31">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:32.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:32">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:32.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:32">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:33.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:33">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:33.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:33">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:34.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:34">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:34.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:34">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:35.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:35">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:35.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:35">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:36.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:36">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:36.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:36">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:37.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:37">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:37.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:37">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:38.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:38">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:38.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:38">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:39.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:39">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:39.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:39">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:40.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:40">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:40.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:40">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:41.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:41">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:41.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:41">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:42.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:42">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:42.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:18.JoinPatternOccurrence.QualifiedJoin:42">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:43.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:43">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:43.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:43">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:44.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:44">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:44.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:44">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:45.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:45">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:45.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:45">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:46.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:46">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:46.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:46">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:47.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:47">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:47.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:47">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:48.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:48">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:48.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:48">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:49.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:49">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:49.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:49">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:50.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:50">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:50.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:50">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:51.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:51">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:51.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:51">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:52.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:52">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:52.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:52">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:53.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:53">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:53.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:53">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:54.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:54">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:54.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:54">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:55.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:55">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:55.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:55">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:56.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:56">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:56.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:56">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:57.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:57">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:57.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:57">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:58.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:58">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:58.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:58">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:59.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:59">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:59.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:59">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:60.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:60">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:60.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:60">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:61.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:61">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:61.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:61">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:62.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:62">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:62.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:62">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:63.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:63">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:63.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:19.JoinPatternOccurrence.QualifiedJoin:63">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:64.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:64">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:64.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:64">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:65.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:65">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:65.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:65">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:66.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:66">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:66.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:66">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:67.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:67">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:67.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:67">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
     <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:68.Signal.JoinMultiplicityExplosion" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:68">
       <Explanation>Unsuppressed transform-scope row-multiplication risk signal.</Explanation>
       <SignalKind>JoinMultiplicityExplosion</SignalKind>
       <SourceCandidateKind>JoinMultiplicityExplosion</SourceCandidateKind>
-    </JoinPatternOccurrenceSignal>
-    <JoinPatternOccurrenceSignal Id="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:68.Signal.OutputDuplicateRisk" JoinPatternOccurrenceId="TransformScript:20.JoinPatternOccurrence.QualifiedJoin:68">
-      <Explanation>Unsuppressed transform-scope duplicate-output risk signal.</Explanation>
-      <SignalKind>OutputDuplicateRisk</SignalKind>
-      <SourceCandidateKind>OutputDuplicateRisk</SourceCandidateKind>
     </JoinPatternOccurrenceSignal>
   </JoinPatternOccurrenceSignalList>
 </MetaDataQuality>

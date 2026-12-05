@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataQuality>
+  <RowReductionList>
+    <RowReduction Id="TransformScript:13/FunctionCall:49">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:21</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:13</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Product</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:13/FunctionCall:50">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:22</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:13</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Product</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:13/FunctionCall:51">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:23</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:13</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Product</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:14/FunctionCall:54">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:25</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:14</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Geography</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:14/FunctionCall:55">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:26</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:14</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Geography</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:14/FunctionCall:56">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:27</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:14</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Geography</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:15/FunctionCall:59">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:29</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:15</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Customer</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:15/FunctionCall:60">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:30</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:15</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Customer</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:15/FunctionCall:61">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:31</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:15</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Customer</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:16/FunctionCall:65">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:33</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:16</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_Salesperson</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:17/FunctionCall:69">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:35</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:17</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Dim_SalesTerritory</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:18/FunctionCall:72">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:37</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:18</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Fact_SalesOrder</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:19/FunctionCall:75">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:39</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:19</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Fact_SalesLine</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:19/FunctionCall:76">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:40</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:19</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Fact_SalesLine</TransformScriptName>
+    </RowReduction>
+    <RowReduction Id="TransformScript:20/FunctionCall:79">
+      <InputName>AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile</InputName>
+      <MetaTransformScriptQuerySpecificationId>QuerySpecification:42</MetaTransformScriptQuerySpecificationId>
+      <MetaTransformScriptTransformScriptId>TransformScript:20</MetaTransformScriptTransformScriptId>
+      <PopulationQuerySql>SELECT N'HubHashKey=' + CASE WHEN p.[k0] IS NULL THEN N'&lt;NULL&gt;' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source) AS p GROUP BY p.[k0]</PopulationQuerySql>
+      <TransformScriptName>Fact_SalespersonQuota</TransformScriptName>
+    </RowReduction>
+  </RowReductionList>
+</MetaDataQuality>

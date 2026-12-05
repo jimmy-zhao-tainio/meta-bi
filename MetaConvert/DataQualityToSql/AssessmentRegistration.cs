@@ -48,7 +48,7 @@ public sealed partial class DataQualityToSqlConverter
                 "(AssessmentId,FindingNo,TransformNo,ObservationId,FindingClass,Category,DiagnosticCode,SiteId," +
                 "ScriptEntityId,Explanation) " +
                 $"VALUES(@assessment,{++findingNo},{numbers[occurrence.TransformScriptId]},{EvidenceText(occurrence.Id)}," +
-                $"N'Join comparison limitation',N'Join comparison unavailable',NULL,{EvidenceText(occurrence.JoinPattern.Id)}," +
+                $"N'Join comparison limitation',N'Join comparison unavailable',NULL,{EvidenceText(occurrence.QualifiedJoinId)}," +
                 $"{EvidenceText(occurrence.QualifiedJoinId)},{EvidenceText(occurrence.JoinPattern.UnsupportedReason!)});\n");
 
         var checks = generated.ToDictionary(c => c.Id, StringComparer.Ordinal);

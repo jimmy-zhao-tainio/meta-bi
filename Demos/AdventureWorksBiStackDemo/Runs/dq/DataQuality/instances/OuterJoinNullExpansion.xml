@@ -1,106 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaDataQuality>
   <OuterJoinNullExpansionList>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.1.51.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.1.51">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.1.39.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.1.39">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.10.35.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.10.35">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.10.27.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.10.27">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
     <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.11.3.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.11.3">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.12.7.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.12.7">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.12.6.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.12.6">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.13.11.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.13.11">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.13.9.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.13.9">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.14.15.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.14.15">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.14.12.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.14.12">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.15.19.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.15.19">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.15.15.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.15.15">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.16.237.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.16.237">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.16.170.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.16.170">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.17.67.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.17.67">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.17.51.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.17.51">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.18.71.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.18.71">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.18.54.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.18.54">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.19.75.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.19.75">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.19.57.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.19.57">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.2.55.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.2.55">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.2.42.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.2.42">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.20.79.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.20.79">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.20.60.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.20.60">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.3.59.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.3.59">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.3.45.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.3.45">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.31.183.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.31.183">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.31.132.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.31.132">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.32.187.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.32.187">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.32.135.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.32.135">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.33.191.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.33.191">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.33.138.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.33.138">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.34.195.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.34.195">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.34.141.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.34.141">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.35.199.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.35.199">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.35.144.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.35.144">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.36.203.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.36.203">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.36.147.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.36.147">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.4.63.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.4.63">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.36.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.36">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.46.95.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.46.95">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.4.48.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.4.48">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.47.99.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.47.99">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.46.71.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.46.71">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.47.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.47">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.47.74.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.47.74">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.48.103.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.48.103">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.48.77.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.48.77">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.49.107.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.49.107">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.49.80.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.49.80">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.5.39.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.5.39">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.5.30.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.5.30">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.50.111.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.50.111">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.50.83.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.50.83">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.51.115.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.51.115">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.51.86.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.51.86">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.6.43.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.6.43">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.6.33.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.6.33">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.60.143.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.60.143">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.60.105.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.60.105">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.7.23.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.7.23">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.7.18.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.7.18">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.8.27.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.8.27">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.8.21.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.8.21">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
-    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.9.31.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.9.31">
+    <OuterJoinNullExpansion Id="OuterJoinNullExpansion.JoinPattern.9.24.OuterJoinNullExpansion" DataQualityCandidateId="OuterJoinNullExpansion.JoinPattern.9.24">
       <OuterJoinCount>1</OuterJoinCount>
     </OuterJoinNullExpansion>
   </OuterJoinNullExpansionList>

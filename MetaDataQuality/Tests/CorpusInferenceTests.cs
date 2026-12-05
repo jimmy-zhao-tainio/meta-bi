@@ -140,10 +140,10 @@ public sealed class CorpusInferenceTests
     }
 
     [Theory]
-    [InlineData("dbo.Employee", true, "The two inputs name the same physical object. Corpus evidence does not establish their lookup and referencing roles.")]
-    [InlineData("dbo.employee", true, "The two physical object names compare equal when case and surrounding whitespace are ignored. SQL materialization cannot distinguish their corpus roles.")]
-    [InlineData("OtherDatabase.dbo.Employee", false, "The corpus does not support one lookup orientation over the other.")]
-    public void CorpusInference_RetainsJoinRolesThatCannotBeResolvedAsNonExecutable(string secondObject, bool retainsUniqueFinding, string reason)
+    [InlineData("dbo.Employee")]
+    [InlineData("dbo.employee")]
+    [InlineData("OtherDatabase.dbo.Employee")]
+    public void CorpusInference_PreservesObservationsWithoutSuggestingAnAmbiguousLookup(string secondObject)
     {
         const string firstObject = "dbo.Employee";
         var model = MetaDataQualityModel.CreateEmpty();
@@ -160,25 +160,10 @@ public sealed class CorpusInferenceTests
 
         Assert.Single(model.CorpusRelationshipPatternList);
         Assert.Equal(2, model.PhysicalJoinComparisonList.Count);
-        var foreignKey = Assert.Single(model.ImpliedForeignKeyMissingReferenceList).DataQualityCandidate;
-        Assert.Equal(retainsUniqueFinding ? 1 : 0, model.ImpliedUniqueKeyViolationList.Count);
-        foreach (var candidate in model.ImpliedUniqueKeyViolationList.Select(row => row.DataQualityCandidate).Append(foreignKey))
-        {
-            Assert.Equal(CandidateStatuses.NonExecutable, candidate.Status);
-            Assert.Equal(reason, candidate.NonExecutableReason);
-            Assert.Null(candidate.SqlTemplate);
-        }
-
-        if (retainsUniqueFinding)
-        {
-            var unique = Assert.Single(model.ImpliedUniqueKeyViolationList).DataQualityCandidate;
-            var uniqueEvidence = Assert.Single(model.DataQualityCandidateEvidenceList, row => row.DataQualityCandidate == unique);
-            Assert.Equal(reason, uniqueEvidence.Explanation);
-        }
-
-        var result = new MetaDataQualityPromotionService().Promote(model, [], true, []);
-        Assert.Equal(retainsUniqueFinding ? 2 : 1, result.NonExecutableCount);
-        Assert.Equal(0, result.TotalPromotedCount);
+        Assert.Equal(8, model.CorpusRelationshipPatternOccurrenceLinkList.Count);
+        Assert.Empty(model.ImpliedForeignKeyMissingReferenceList);
+        Assert.Empty(model.ImpliedUniqueKeyViolationList);
+        Assert.Empty(model.DataQualityCandidateList);
     }
 
     [Fact]
@@ -883,7 +868,7 @@ public sealed class CorpusInferenceTests
     }
 
     [Fact]
-    public void CorpusInference_EmitsImpliedFanoutAndOutputDuplicateRisk_WhenDominantPatternCarriesSignals()
+    public void CorpusInference_SuggestsFanoutWithoutInferringOutputUniquenessFromLegacySignals()
     {
         var model = MetaDataQualityModel.CreateEmpty();
         AddJoinPattern(
@@ -911,30 +896,18 @@ public sealed class CorpusInferenceTests
         new MetaDataQualityCorpusInferenceService().Apply(model);
 
         var fanout = Assert.Single(model.ImpliedJoinFanoutRiskList);
-        var outputDuplicate = Assert.Single(model.ImpliedOutputDuplicateRiskList);
+        Assert.Empty(model.ImpliedOutputDuplicateRiskList);
         var fanoutEvidence = model.DataQualityCandidateEvidenceList.Single(
             row => string.Equals(row.DataQualityCandidate.Id, fanout.DataQualityCandidate.Id, StringComparison.Ordinal));
-        var outputDuplicateEvidence = model.DataQualityCandidateEvidenceList.Single(
-            row => string.Equals(row.DataQualityCandidate.Id, outputDuplicate.DataQualityCandidate.Id, StringComparison.Ordinal));
-
         Assert.Equal("ImpliedJoinFanoutRiskConsensus", fanoutEvidence.EvidenceType);
-        Assert.Equal("ImpliedOutputDuplicateRiskConsensus", outputDuplicateEvidence.EvidenceType);
         Assert.Equal("8", fanoutEvidence.OccurrenceCount);
-        Assert.Equal("8", outputDuplicateEvidence.OccurrenceCount);
         Assert.Equal("8", fanoutEvidence.DistinctTransformCount);
-        Assert.Equal("8", outputDuplicateEvidence.DistinctTransformCount);
         Assert.Equal("8", fanoutEvidence.EffectiveTransformCount);
-        Assert.Equal("8", outputDuplicateEvidence.EffectiveTransformCount);
         Assert.Equal("High", fanoutEvidence.ConfidenceBand);
-        Assert.Equal("High", outputDuplicateEvidence.ConfidenceBand);
         Assert.Equal("High", fanoutEvidence.EvidenceQuality);
-        Assert.Equal("High", outputDuplicateEvidence.EvidenceQuality);
         Assert.Contains("Distinct transforms: 8", fanoutEvidence.EvidenceDiversitySummary, StringComparison.Ordinal);
-        Assert.Contains("Distinct transforms: 8", outputDuplicateEvidence.EvidenceDiversitySummary, StringComparison.Ordinal);
         Assert.Equal(1d, ParseRatio(fanoutEvidence.ConsensusRatio), 4);
-        Assert.Equal(1d, ParseRatio(outputDuplicateEvidence.ConsensusRatio), 4);
         Assert.Contains("Occ.CustomerOrder.Dominant.1", fanoutEvidence.Explanation, StringComparison.Ordinal);
-        Assert.Contains("Occ.CustomerOrder.Dominant.1", outputDuplicateEvidence.Explanation, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -986,7 +959,7 @@ public sealed class CorpusInferenceTests
     }
 
     [Fact]
-    public void DataQualityToSql_PromotedImpliedFanoutAndOutputDuplicateRisk_RenderSemanticReviewFindings()
+    public void DataQualityToSql_PromotedImpliedFanout_RendersPatternEvidence()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var workspacePath = Path.Combine(rootPath, "DataQualityWS");
@@ -1019,7 +992,7 @@ public sealed class CorpusInferenceTests
 
             new MetaDataQualityCorpusInferenceService().Apply(model);
             Assert.Single(model.ImpliedJoinFanoutRiskList);
-            Assert.Single(model.ImpliedOutputDuplicateRiskList);
+            Assert.Empty(model.ImpliedOutputDuplicateRiskList);
 
             foreach (var candidate in model.DataQualityCandidateList)
             {
@@ -1028,7 +1001,6 @@ public sealed class CorpusInferenceTests
 
             var promotedIds = model.ImpliedJoinFanoutRiskList
                 .Select(static row => row.DataQualityCandidate.Id)
-                .Concat(model.ImpliedOutputDuplicateRiskList.Select(static row => row.DataQualityCandidate.Id))
                 .ToHashSet(StringComparer.Ordinal);
             foreach (var candidate in model.DataQualityCandidateList.Where(candidate => promotedIds.Contains(candidate.Id)))
             {
@@ -1039,9 +1011,9 @@ public sealed class CorpusInferenceTests
 
             var result = new DataQualityToSqlConverter().Convert(workspacePath, outputPath);
             var sql = File.ReadAllText(outputPath);
-            Assert.True(result.CandidateViewCount >= 2);
+            Assert.Equal(1, result.CandidateViewCount);
             Assert.Contains("Implied join fanout risk (semantic review)", sql, StringComparison.Ordinal);
-            Assert.Contains("Implied output duplicate risk (semantic review)", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("Implied output duplicate risk (semantic review)", sql, StringComparison.Ordinal);
             Assert.Contains("[EvidenceOccurrenceCount]", sql, StringComparison.Ordinal);
             Assert.Contains("[ConfidenceBand]", sql, StringComparison.Ordinal);
             Assert.Contains("[ConfidenceSummary]", sql, StringComparison.Ordinal);
