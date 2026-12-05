@@ -50,7 +50,8 @@ public sealed class GrafanaReportingTests
                     ? new[] { "Source", "Scope", "Source", "Source" }
                     : new[] { "Scope", "Source", "Source" };
                 Assert.Equal(expectedOrder, result.Tables.Cast<DataTable>().Select(t => t.Columns[0].ColumnName));
-                Assert.Equal(new[] { "Source", "Transform", "Finding", "Outcome", "Review decision", "Explain SQL", "Evidence" },
+                Assert.Equal(new[] { "Source", "Transform", "Finding", "Outcome", "Review decision", "Explain SQL", "Evidence",
+                    "Latest attempt note", "Placement note" },
                     result.Tables[resultSets - 1].Columns.Cast<DataColumn>().Select(c => c.ColumnName));
                 return result;
             }
@@ -178,7 +179,8 @@ public sealed class GrafanaReportingTests
             Assert.Equal(1L, overview["AwaitingReview"]);
             var locations = await Query(locationsSql);
             Assert.Equal(9, locations.Rows.Count);
-            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning" }, locations.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
+            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "AttemptNote", "PlacementNote" },
+                locations.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
             var display = (await Query(monitorSql)).AsEnumerable().ToArray();
             var metrics = display[0];
             Assert.Equal(8L, metrics["TotalFindings"]);
@@ -280,8 +282,9 @@ public sealed class GrafanaReportingTests
             Assert.Equal(1L, statuses["Other"]["Binding diagnostics"]);
             Assert.Equal(0L, statuses["Other"]["Checks awaiting review"]);
             var sharedTransform = await Query("EXEC dbo.Dashboard @Transform=N't';");
-            Assert.Equal(new[] { "Earlier pack", "Saved only" }, sharedTransform.AsEnumerable().Select(r => (string)r["Source"]));
-            Assert.All(sharedTransform.AsEnumerable(), r => Assert.Equal(1L, r["Finding placements"]));
+            var identified = Assert.Single(sharedTransform.AsEnumerable());
+            Assert.Equal("Earlier pack", identified["Source"]);
+            Assert.Equal(1L, identified["Finding placements"]);
             var bySource = totals.Tables[0].AsEnumerable().ToDictionary(r => (string)r["Source"]);
             Assert.Equal(4, bySource.Count);
             Assert.True(bySource["Example"].IsNull("DQ findings"));

@@ -252,7 +252,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var failureRun = await RunReview(source, measure);
             var third = await Read(master, dashboard);
             var failure = Assert.Single(failureRun, x => x.Detail.StartsWith("The SQL check failed", StringComparison.Ordinal));
-            Assert.Contains(third, row => row.Investigate == failure.Investigate && row.Detail == "Execution error");
+            Assert.Contains(third, row => row.Investigate == savedClean.Investigate && row.Detail == "No suspect rows");
             Assert.Contains(third, row => row.Check == pattern.Check && row.Detail == "Transform pattern identified");
             var failureExplanation = await Explain(master, failure);
             Assert.Contains("AbsentTestTable", failureExplanation.Notes["SQL error"], StringComparison.Ordinal);
@@ -412,7 +412,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal(expectedPlacements, review.Count);
             Assert.Equal(expectedPlacements, measurementCounts.Values.Sum());
             Assert.Equal(checksNeedingReview, review.Where(r => r.Decision == "Awaiting review").Select(r => r.Check).Distinct().Count());
-            Assert.Equal(checksWithErrors, review.Where(r => r.Outcome is "Execution error" or "Run interrupted").Select(r => r.Check).Distinct().Count());
+            Assert.Equal(checksWithErrors, review.Where(r => r.LatestAttempt is "Execution error" or "Run interrupted").Select(r => r.Check).Distinct().Count());
             foreach (var group in review.GroupBy(r => (r.Outcome!,r.Decision!)))
                 Assert.Equal(group.LongCount(), measurementCounts[group.Key]);
         }
@@ -448,7 +448,8 @@ public sealed class StoredReviewSqlServerIntegrationTests
 
     private static async Task<List<ReviewRow>> ReadRows(SqlDataReader reader, bool showHints = false, bool dashboard = false)
     {
-        string[] columns = dashboard ? ["Source", "Transform", "Check", "Outcome", "Review decision", "Why look", "Last measured UTC", "RunId", "Next step"] : showHints ? ["Transform", "Check", "Why look", "Next step"]
+        string[] columns = dashboard ? ["Source", "Transform", "Check", "Outcome", "Review decision", "Why look", "Last measured UTC", "RunId", "Next step",
+            "Latest attempt", "Latest attempt run", "Latest attempt SQL", "Placement note"] : showHints ? ["Transform", "Check", "Why look", "Next step"]
             : ["Transform", "Check", "Outcome", "Investigate"];
         Assert.Equal(columns, Enumerable.Range(0, reader.FieldCount).Select(reader.GetName));
         var results = new List<ReviewRow>();
@@ -459,7 +460,8 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 reader.GetString(reader.GetOrdinal(showHints ? "Why look" : "Outcome")),
                 reader.GetString(reader.GetOrdinal(showHints ? "Next step" : "Investigate")))
             { Outcome = dashboard ? reader.GetString(reader.GetOrdinal("Outcome")) : null,
-              Decision = dashboard ? reader.GetString(reader.GetOrdinal("Review decision")) : null });
+              Decision = dashboard ? reader.GetString(reader.GetOrdinal("Review decision")) : null,
+              LatestAttempt = dashboard && reader["Latest attempt"] is string attempt ? attempt : null });
         return results;
     }
 
@@ -522,5 +524,6 @@ public sealed class StoredReviewSqlServerIntegrationTests
     {
         public string? Outcome { get; init; }
         public string? Decision { get; init; }
+        public string? LatestAttempt { get; init; }
     }
 }

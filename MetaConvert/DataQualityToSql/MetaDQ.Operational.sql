@@ -487,26 +487,26 @@ SELECT r.*, c.CheckName,
             WHEN r.ReviewedAtUtc IS NOT NULL THEN CONCAT_WS(N'' '', N''Dismissed by reviewer.'', r.ReviewReason COLLATE DATABASE_DEFAULT)
             WHEN r.Outcome = N''Execution error'' THEN N''The SQL check failed. Open the error before relying on it.''
             WHEN r.Outcome = N''Measurement unavailable'' THEN N''The saved check has no measurement or pattern evidence.''
-            WHEN r.Outcome = N''No suspect rows'' THEN N''The last run found no rows for this check.''
-            WHEN r.Outcome = N''Transform pattern identified'' THEN
-                CONCAT_WS(N'' '', N''The transform differs from the common pattern.'', c.CheckHint)
-            WHEN r.Outcome = N''Suspect rows found'' THEN
-                CONCAT_WS(N'' '',
-                    CASE
-                        WHEN r.CandidateKind IN (N''JoinOrphan'', N''OuterJoinNullExpansion'', N''ImpliedForeignKeyMissingReference'') AND r.SuspectRows IS NOT NULL THEN
-                            CONCAT(r.SuspectRows, CASE WHEN r.SuspectRows = 1 THEN N'' row had no match.'' ELSE N'' rows had no match.'' END)
-                        WHEN r.CandidateKind = N''JoinMultiplicityExplosion'' AND c.PerInputRow = 1 THEN
-                            CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' input row matched'' ELSE N'' input rows matched'' END, N'' more than once.'')
-                        WHEN r.CandidateKind IN (N''JoinMultiplicityExplosion'', N''OutputDuplicateRisk'') AND r.SuspectRows IS NOT NULL THEN
-                            CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' shared join key produced '' ELSE N'' shared join keys produced '' END,
-                                   r.SuspectRows, N'' joined rows.'')
-                        WHEN r.CandidateKind = N''ImpliedUniqueKeyViolation'' THEN CONCAT(r.FindingGroups, N'' lookup keys repeated.'')
-                        ELSE N''The last run found evidence to review.''
-                    END, c.CheckHint)
+            WHEN observation.Text IS NOT NULL THEN observation.Text
             ELSE CONCAT_WS(N'' '', N''Not yet checked.'', c.CheckHint)
-        END AS [Why look]
-
-FROM dbo.CheckReview r JOIN dbo.RunCheck c ON c.RunId=r.RunId AND c.CandidateId=r.CandidateId;
+        END AS [Why look], observation.Text AS [Saved observation]
+FROM dbo.CheckReview r JOIN dbo.RunCheck c ON c.RunId=r.RunId AND c.CandidateId=r.CandidateId
+CROSS APPLY (VALUES (CASE r.Outcome
+    WHEN N''No suspect rows'' THEN N''The last run found no rows for this check.''
+    WHEN N''Transform pattern identified'' THEN CONCAT_WS(N'' '', N''The transform differs from the common pattern.'', c.CheckHint)
+    WHEN N''Suspect rows found'' THEN CONCAT_WS(N'' '',
+        CASE
+            WHEN r.CandidateKind IN (N''JoinOrphan'', N''OuterJoinNullExpansion'', N''ImpliedForeignKeyMissingReference'') AND r.SuspectRows IS NOT NULL THEN
+                CONCAT(r.SuspectRows, CASE WHEN r.SuspectRows = 1 THEN N'' row had no match.'' ELSE N'' rows had no match.'' END)
+            WHEN r.CandidateKind = N''JoinMultiplicityExplosion'' AND c.PerInputRow = 1 THEN
+                CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' input row matched'' ELSE N'' input rows matched'' END, N'' more than once.'')
+            WHEN r.CandidateKind IN (N''JoinMultiplicityExplosion'', N''OutputDuplicateRisk'') AND r.SuspectRows IS NOT NULL THEN
+                CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' shared join key produced '' ELSE N'' shared join keys produced '' END,
+                       r.SuspectRows, N'' joined rows.'')
+            WHEN r.CandidateKind = N''ImpliedUniqueKeyViolation'' THEN CONCAT(r.FindingGroups, N'' lookup keys repeated.'')
+            ELSE COALESCE(r.Explanation,N''The last run found evidence to review.'')
+        END, c.CheckHint)
+END)) observation(Text);
 ';
 GO
 
