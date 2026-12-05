@@ -64,8 +64,8 @@ Important semantics:
 - semantic review findings are informational and do not execute row-level source-data suspect-row checks.
 - runtime checks execute against rows in `MetaDataQualityRealDbDemo`.
 
-The saved dashboard `EXEC MetaDQ.dbo.Dashboard;` shows the transform, check and
-outcome. Run the SQL in the **Next step** column for the interpretation and
+The dashboard `EXEC MetaDQ.dbo.Dashboard;` shows the transform, check and
+outcome. Run the SQL in the **Explain SQL** column for the interpretation and
 evidence rows.
 
 Detailed evidence from `MetaDQ.dbo.Findings @RunId = …`:

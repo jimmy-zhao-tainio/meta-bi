@@ -177,7 +177,6 @@ internal sealed class MetaConvertCommandHandlers
                 ("Checks", result.CandidateViewCount.ToString()),
                 ("Dashboard", "EXEC MetaDQ.dbo.Dashboard;"),
                 ("Help", "EXEC MetaDQ.dbo.Dashboard @Help = 1;"),
-                ("Next step", "Use the SQL in a check's Next step column."),
                 ("MetaDQTables", result.OperationalTableCount.ToString()),
                 ("MetaDQProcedures", result.OperationalProcedureCount.ToString()),
                 ("Scripts", result.ScriptCount.ToString()),

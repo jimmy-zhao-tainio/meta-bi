@@ -37,12 +37,12 @@ Workflow:
 - `meta-data-quality promote --all` promotes all generated candidates for SQL output.
 - `meta-convert data-quality-to-sql` writes `DataQualityViews.sql`.
 - `meta-sql execute` registers the generated checks and installs the dashboard in `MetaDQ`.
-- `run-review.sql` explicitly runs every check and fails if a check could not complete. In a SQL editor, use `EXEC MetaDQ.dbo.Dashboard;` to list checks and their last results or `EXEC MetaDQ.dbo.Measure @SourceDatabaseName = N'MetaDataQualityCliIntegration';` to run the full pack.
+- `run-review.sql` explicitly runs every check and fails if a check could not complete. In a SQL editor, use `EXEC MetaDQ.dbo.Dashboard;` to list current findings by transformation or `EXEC MetaDQ.dbo.Measure @SourceDatabaseName = N'MetaDataQualityCliIntegration';` to run the full pack.
 
 What this demo proves:
 - registered check queries read the seeded SQL tables
 - original transform views are present in the demo source database and referenced by DQ output
-- `MetaDQ.dbo.Dashboard` shows the saved check list. Run the SQL in the **Next step** column for the interpretation and evidence rows.
+- `MetaDQ.dbo.Dashboard` shows the findings by transformation. Run the SQL in the **Explain SQL** column for the interpretation and evidence rows.
 - `MetaDQ.dbo.Run` persists each review run and `MetaDQ.dbo.Findings` returns actionable rows
 - `MetaDQ.dbo.RunLog`, `MetaDQ.dbo.RunCheck` and `MetaDQ.dbo.FindingLog` keep run history
 - row-multiplication and duplicate-output checks are suppressed when the transform projects detail-side identifiers such as `OrderId` or `InvoiceId`

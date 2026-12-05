@@ -78,6 +78,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             // dashboard queries as well as queries from the deployment database.
             var dashboard = $"[{logDatabase}].dbo.DashboardChecks";
             var openDashboard = $"EXEC [{logDatabase}].dbo.Dashboard";
+            var diagnosticDashboard = $"EXEC [{logDatabase}].dbo.Diagnostics";
             var measure = $"EXEC [{logDatabase}].dbo.Measure @SourceDatabaseName=N'{sourceDatabase}'";
             var before = await Read(master, dashboard);
             Assert.Equal(4, before.Select(row => row.Check).Distinct().Count());
@@ -87,7 +88,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 Assert.StartsWith($"EXEC [{logDatabase}].dbo.Measure", row.Investigate, StringComparison.Ordinal);
             });
 
-            var scheduled = await RunReview(master, openDashboard, hasSummary: true);
+            var scheduled = await RunReview(master, diagnosticDashboard, hasSummary: true);
             Assert.Equal(before.Count, scheduled.Count);
             Assert.All(scheduled, row => Assert.StartsWith("Not yet checked.", row.Detail, StringComparison.Ordinal));
             var customerCommand = Assert.Single(scheduled, row => row.Transform == "dbo.v_customer_orders").Investigate;
@@ -120,7 +121,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var outerFinding = Assert.Single(firstRun, x => x.Check == "Missing matches in outer joins");
             Assert.Equal("1 row had no match. Should each Order row have a match in Shipment?", outerFinding.Detail);
             Assert.Contains("1 shared join key produced 2 joined rows.", matchFinding.Detail, StringComparison.Ordinal);
-            var catalog = await RunReview(master, openDashboard, hasSummary: true);
+            var catalog = await RunReview(master, diagnosticDashboard, hasSummary: true);
             var listedOuter = Assert.Single(catalog, row => row.Transform == "dbo.v_order_shipments");
             Assert.Equal(outerFinding.Detail, listedOuter.Detail);
             Assert.Equal(outerFinding.Investigate, listedOuter.Investigate);
@@ -160,7 +161,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal("Suspect rows found", Assert.Single(saved, row =>
                 row.Transform == "dbo.v_customer_regions" && row.Investigate == finding.Investigate).Detail);
             Assert.Contains(saved, row => row.Investigate == matchFinding.Investigate);
-            var listedReview = Assert.Single(await RunReview(master, openDashboard, hasSummary: true),
+            var listedReview = Assert.Single(await RunReview(master, diagnosticDashboard, hasSummary: true),
                 row => row.Investigate == scoped.Investigate);
             Assert.Equal("Dismissed by reviewer. Kopplingen saknas avsiktligt.", listedReview.Detail);
             Assert.Equal("Dismissed by reviewer", listedReview.Decision);
@@ -262,7 +263,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal(savedMeasurement, (await Explain(master, clean)).Notes["Measurement query"]);
             Assert.Equal("-", failureExplanation.Notes["Saved result"]);
             Assert.Empty(failureExplanation.Grids);
-            await RunReview(master, openDashboard, hasSummary: true);
+            await RunReview(master, diagnosticDashboard, hasSummary: true);
             // A second source can deploy the very same candidate IDs. Its missing tables
             // produce errors there only. Neither source permits any deployment writes.
             var otherDatabase = "DqOther_" + suffix;
@@ -277,7 +278,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 foreach (var batch in Regex.Split(otherPack, @"(?m)^GO\s*$"))
                     if (!string.IsNullOrWhiteSpace(batch)) await Execute(master, batch);
                 await Execute(master, $"EXEC [{logDatabase}].dbo.Run @SourceDatabaseName=N'{otherDatabase}', @EmitResults=0;");
-                await using (var command = new SqlCommand(openDashboard, master))
+                await using (var command = new SqlCommand(diagnosticDashboard, master))
                 await using (var reader = await command.ExecuteReaderAsync())
                 {
                     var errors = new Dictionary<string, long>();
@@ -342,7 +343,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
                     DELETE FROM [{logDatabase}].dbo.CheckCatalog WHERE SourceDatabaseName=N'{otherDatabase}';
                     DELETE FROM [{logDatabase}].dbo.CheckSource WHERE SourceDatabaseName=N'{otherDatabase}';
                     """);
-                await using var history = new SqlCommand(openDashboard + $" @SourceDatabaseName=N'{otherDatabase}'", master);
+                await using var history = new SqlCommand(diagnosticDashboard + $" @SourceDatabaseName=N'{otherDatabase}'", master);
                 await using var savedResults = await history.ExecuteReaderAsync();
                 Assert.True(await savedResults.ReadAsync());
                 Assert.Equal(otherDatabase, savedResults.GetString(savedResults.GetOrdinal("Source")));
@@ -414,6 +415,14 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal(checksWithErrors, review.Where(r => r.Outcome is "Execution error" or "Run interrupted").Select(r => r.Check).Distinct().Count());
             foreach (var group in review.GroupBy(r => (r.Outcome!,r.Decision!)))
                 Assert.Equal(group.LongCount(), measurementCounts[group.Key]);
+        }
+        if (hasSummary)
+        {
+            foreach (var column in new[] { "TransformScriptId", "ObservationId", "CandidateId", "RunId" })
+            {
+                Assert.True(await reader.NextResultAsync());
+                Assert.True(reader.GetOrdinal(column) >= 0);
+            }
         }
         if (verifyOutputId)
         {

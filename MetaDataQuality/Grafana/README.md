@@ -1,24 +1,36 @@
-# MetaDQ quality monitor
+# MetaDQ
 
-Import [overview.json](overview.json) into Grafana using its built-in Microsoft SQL Server data source. Three panels show current quality and coverage, the latest activity, and a 30-day trend. The monitor refreshes every five minutes.
+[Import the dashboard](overview.json) to display the current assessment and runtime results alongside the locations of current findings. The dashboard refreshes every five minutes.
 
 ## Installation
 
-1. Deploy a current DataQualityToSql pack, or apply [MetaDQ.Reporting.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Reporting.sql) in SSMS to an existing MetaDQ installation with assessment history. The script installs reporting views in MetaDQ.
-2. Map a dedicated read-only identity to a user in MetaDQ. Grant that user access to the three reporting views below. On an upgrade from the investigation dashboards, revoke the earlier reader's direct grants on AssessmentHistory, MeasurementRuns, MeasurementEvidence, CheckReview, ReviewDetails, TransformationCoverage, ConformanceFindings and CandidateCoverage if those were granted solely for Grafana. Preserve permissions used by SSMS operators.
-3. Set the SQL Server data source's default database to **MetaDQ**. Import **overview.json**, select that data source and retain the supplied UID. It updates the previous System overview. Remove the four previous MetaDQ investigation dashboards if installed. [SQL Server data source](https://grafana.com/docs/grafana/latest/datasources/mssql/configure/) · [Dashboard import](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/import-dashboards/)
+1. Deploy a current DataQualityToSql pack, or apply [MetaDQ.Reporting.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Reporting.sql) to an existing MetaDQ installation with assessment history.
+   To pick up changes to discovery rules, regenerate the DQ workspace from the transforms and their binding analysis, generate and deploy its SQL pack, then run `MetaDQ.dbo.Measure` for the source. Grafana reads the active assessment. Importing dashboard JSON or updating reporting views alone leaves that assessment in place.
+2. Use Grafana 13.3 or later with its built-in data-driven Text visualization. In Grafana 13.3 this is a public preview. Enable both feature toggles in the server configuration and restart Grafana. Keep HTML sanitization enabled. [Grafana’s Text visualization release notes](https://grafana.com/whats-new/2026-09-30-build-data-driven-dashboards-with-the-updated-text-visualization/)
 
-```sql
-USE [MetaDQ];
-GRANT SELECT ON OBJECT::dbo.MonitoringOverview     TO [GrafanaReader];
-GRANT SELECT ON OBJECT::dbo.MonitoringAssessment   TO [GrafanaReader];
-GRANT SELECT ON OBJECT::dbo.MonitoringRun          TO [GrafanaReader];
-```
+   ```ini
+   [feature_toggles]
+   enable = grafana.newTextPanel text.newFeatures
+   ```
 
-## Reading the monitor
+3. Configure the built-in Microsoft SQL Server data source with **MetaDQ** as its default database. Grant its dedicated reader SELECT on the summary function and finding locations view (also required when upgrading).
 
-- **Current scope.** Each source contributes its currently registered assessment and its most recently finished whole-source run for that assessment. A scoped rerun or a run still in progress leaves those results in place. A new assessment waits for its own measurements. Registering an identical pack again reuses its original assessment timestamp. The two clocks show the newest contributing UTC timestamps. Partial-source totals are flagged with a fraction. A dash means evidence is unavailable.
-- **Current quality.** Read the three fractions as affected transformations out of all assessed, generated checks out of generated plus unmeasurable candidates, and measurements returning suspect rows out of all executions. Each transformation or check counts once in its population. Execution errors are included in attempts and displayed separately.
-- **History.** The two lines show the percentage of transformations with contract violations and the percentage of measurements returning suspect rows at their respective assessment and run times. Each source has its own series. A zero denominator leaves a gap. Changes in which transformations or checks were covered can also change the rates.
+   ```sql
+   USE [MetaDQ];
+   GRANT SELECT ON OBJECT::dbo.DashboardSummary TO [GrafanaReader];
+   GRANT SELECT ON OBJECT::dbo.MonitoringFindingLocations TO [GrafanaReader];
+   ```
 
-Use `MetaDQ.dbo.Dashboard` and `MetaDQ.dbo.Explain` in SSMS to investigate individual findings, review decisions and saved measurement SQL.
+4. Import `overview.json`, select that data source and retain the supplied UID to replace the previous monitor. Earlier installations may have additional grants on diagnostic or historical views. Review those grants separately for the Grafana identity. [Grafana dashboard import](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/import-dashboards/)
+
+## Populations
+
+Grafana and the default `MetaDQ.dbo.Dashboard` read `dbo.DashboardSummary(NULL)`. Each shows the total, review status and categories. With several databases, each has its own totals, review statuses and category counts. The headline combines them. An empty assessment or completed whole-source run can establish zero findings. A source awaiting both has an unknown total until it has findings to report. Each target contract violation, binding diagnostic, validation limitation and join comparison limitation contributes one observation. Each distinct check with suspect rows or a transform pattern contributes one check finding per assessment. Row counts, check placements, execution errors and generation gaps are separate populations.
+
+Each source contributes its current checks, including sources with saved measurements that predate assessment registration. Registering a new assessment selects its own evidence. A check uses the latest finished run applicable to each of its placements. If any flagged placement awaits review, the check appears once under **awaiting review**. It moves to **marked no issue** when all its current flagged placements have that recorded decision. Assessment findings retain their observed category until a new assessment replaces them. MetaDQ records review decisions for check findings.
+
+The sections below the headline give category counts for check findings, contract violations, and binding and analysis limitations. Bars use the same scale across databases within each section.
+
+In SSMS, run `EXEC MetaDQ.dbo.Dashboard;`. When several sources are present, their totals appear first. The status grid shows the overall total and a row for each database. The category grid identifies the database for every count. The final grid lists findings by transformation. Its **Explain SQL** column opens the saved evidence for each check. Assessment findings carry their evidence in the row. Use `@SourceDatabaseName` to filter by source, or `EXEC MetaDQ.dbo.Diagnostics;` for the full check catalog, assessment details and run status.
+
+The findings table shows a row for each affected placement, grouped visually by its source and transformation through sorting. Select a finding label to expand its explanation.

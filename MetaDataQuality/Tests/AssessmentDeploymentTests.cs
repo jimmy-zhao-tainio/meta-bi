@@ -64,7 +64,7 @@ public sealed class AssessmentDeploymentTests
             var pack = await Generate("first");
             await Deploy(pack);
             await Deploy(pack);
-            var result = await Query($"EXEC [{store}].dbo.Dashboard @Details=1;");
+            var result = await Query($"EXEC [{store}].dbo.Diagnostics;");
             Assert.Equal(10, result.Tables.Count);
             var summary = Assert.Single(result.Tables[0].AsEnumerable());
             Assert.Equal("Available", summary["Binding evidence"]);
@@ -123,9 +123,11 @@ public sealed class AssessmentDeploymentTests
             foreach (var c in quality.DataQualityCandidateList.Where(CandidateStatuses.IsNonExecutable))
                 Assert.All(allCandidates.Where(r => (string)r["CandidateId"] == c.Id), r => Assert.Equal(c.NonExecutableReason,r["Reason"]));
             var focused = await Query($"EXEC [{store}].dbo.Dashboard @Transform=N'binding';");
-            Assert.Equal(1L, Assert.Single(focused.Tables[0].AsEnumerable())["Assessed"]);
-            Assert.Equal("Binding failed", Assert.Single(focused.Tables[1].AsEnumerable())["Transformation outcome"]);
-            Assert.Equal("Binding limitation", Assert.Single(focused.Tables[7].AsEnumerable())["FindingClass"]);
+            Assert.Equal(1L, Assert.Single(focused.Tables[0].AsEnumerable())["Finding placements"]);
+            Assert.Equal("Binding limitation", Assert.Single(focused.Tables[1].AsEnumerable())["Outcome"]);
+            Assert.Equal(1L, Assert.Single(focused.Tables[2].AsEnumerable())["Assessed"]);
+            Assert.Equal("Binding failed", Assert.Single(focused.Tables[3].AsEnumerable())["Transformation outcome"]);
+            Assert.Equal("Binding limitation", Assert.Single(focused.Tables[9].AsEnumerable())["FindingClass"]);
             await Execute($"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{source}',@EmitResults=0;");
             var prior = summary["Assessment"];
             await Deploy(await Generate("second"));
@@ -134,7 +136,7 @@ public sealed class AssessmentDeploymentTests
             Assert.Equal(prior, Assert.Single(history.Tables[1].AsEnumerable())["AssessmentId"]);
             Assert.NotEqual(prior, Assert.Single(history.Tables[2].AsEnumerable())["AssessmentId"]);
             await Deploy(pack);
-            var restored = await Query($"EXEC [{store}].dbo.Dashboard;");
+            var restored = await Query($"EXEC [{store}].dbo.Diagnostics;");
             Assert.Equal(prior, Assert.Single(restored.Tables[0].AsEnumerable())["Assessment"]);
         }
         finally

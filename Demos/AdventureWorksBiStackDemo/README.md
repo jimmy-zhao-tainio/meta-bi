@@ -168,7 +168,7 @@ Inspect the findings on the local SQL Server instance:
 EXEC MetaDQ.dbo.Dashboard @SourceDatabaseName = N'AdventureWorksAnalytics';
 ```
 
-Copy and run the SQL in the **Next step** column for the assessment and
+Copy and run the SQL in the **Explain SQL** column for the assessment and
 evidence. The list comes from the most recent saved run. The runtime evidence
 is labelled with its scope and uses current data. See
 [DQ-REVIEW.md](DQ-REVIEW.md) for the individual findings and supporting probes.

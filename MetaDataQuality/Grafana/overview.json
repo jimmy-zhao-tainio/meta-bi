@@ -10,20 +10,14 @@
     }
   ],
   "uid": "metadq-overview",
-  "title": "MetaDQ · Quality monitor",
-  "description": "Structural quality, runtime measurements and check generation for the current assessments, with a 30-day trend.",
+  "title": "MetaDQ",
   "tags": [
     "MetaDQ"
   ],
   "schemaVersion": 39,
   "version": 1,
-  "timezone": "utc",
   "editable": false,
   "refresh": "5m",
-  "time": {
-    "from": "now-30d",
-    "to": "now"
-  },
   "timepicker": {
     "hidden": true
   },
@@ -34,14 +28,14 @@
   "panels": [
     {
       "id": 1,
-      "title": "MetaDQ · Current quality",
-      "type": "stat",
-      "description": "Affected transformations out of all assessed. Generated checks out of candidates with a generation outcome (generated or unable to generate). Suspect measurements out of all executed attempts. Execution errors remain separate. A dash means results are unavailable.",
+      "title": "",
+      "type": "text",
+      "transparent": true,
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 16,
-        "h": 3
+        "w": 10,
+        "h": 35
       },
       "datasource": {
         "type": "mssql",
@@ -56,222 +50,26 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT m.Indicator, m.Amount, CASE WHEN m.Total IS NOT NULL THEN CONCAT('suffix: of ', m.Total) END AS Unit\nFROM dbo.MonitoringOverview\nCROSS APPLY (VALUES\n    (1, 'Transforms with violations', Affected, Assessed),\n    (2, 'Checks generated', Generated, Generated + CannotGenerate),\n    (3, 'Checks with suspect rows', Suspect, Executed),\n    (4, 'Execution errors', Errors, NULL)\n) m(SortOrder, Indicator, Amount, Total)\nORDER BY m.SortOrder",
+          "rawSql": "SELECT * FROM dbo.DashboardSummary(NULL)\nORDER BY Population, CASE WHEN Population <> 'Sources' THEN SourceDatabaseName END, FindingCount DESC, Label",
           "format": "table"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#334C68"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Transforms with violations"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "value": null,
-                      "color": "#334C68"
-                    },
-                    {
-                      "value": 1,
-                      "color": "#BD4149"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Checks with suspect rows"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "value": null,
-                      "color": "#334C68"
-                    },
-                    {
-                      "value": 1,
-                      "color": "#A85F16"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Execution errors"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "value": null,
-                      "color": "#334C68"
-                    },
-                    {
-                      "value": 1,
-                      "color": "#BD4149"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
       "options": {
-        "orientation": "vertical",
-        "textMode": "value_and_name",
-        "wideLayout": false,
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "/.*/"
-        },
-        "text": {
-          "titleSize": 12,
-          "valueSize": 24
-        }
-      },
-      "transformations": [
-        {
-          "id": "rowsToFields",
-          "options": {
-            "mappings": [
-              {
-                "fieldName": "Indicator",
-                "handlerKey": "field.name"
-              },
-              {
-                "fieldName": "Amount",
-                "handlerKey": "field.value"
-              },
-              {
-                "fieldName": "Unit",
-                "handlerKey": "unit"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 3,
-      "title": "Latest activity · UTC",
-      "type": "stat",
-      "description": "Newest timestamps across current sources. Counts include available sources. A fraction flags partial coverage. A failed whole-source run remains visible. Re-registering an identical assessment retains its registration time.",
-      "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 8,
-        "h": 3
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "SELECT CASE WHEN LatestAssessmentUtc IS NOT NULL THEN CONCAT(CONVERT(char(16),LatestAssessmentUtc,120), CASE WHEN AssessedSources<Sources THEN CONCAT(' · ',AssessedSources,'/',Sources,' assessed') END) END AS [Assessment registered], CASE WHEN LatestMeasurementUtc IS NOT NULL THEN CONCAT(CONVERT(char(16),LatestMeasurementUtc,120), CASE WHEN MeasuredSources<Sources THEN CONCAT(' · ',MeasuredSources,'/',Sources,' sources') END, CASE WHEN FailedRuns>0 THEN ' · run failed' END) END AS [Measurement run finished] FROM dbo.MonitoringOverview",
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#334C68"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "vertical",
-        "textMode": "value_and_name",
-        "wideLayout": false,
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "/.*/"
-        },
-        "text": {
-          "valueSize": 15,
-          "titleSize": 12
-        }
+        "mode": "html",
+        "renderMode": "once",
+        "content": "<div style=\"max-width:696px;margin:0 auto;padding:18px 22px 16px;border:1px solid ${__theme.colors.border.weak};border-radius:12px;background:${__theme.colors.background.primary}\">\n  <div style=\"font-size:14px;font-weight:600;margin-bottom:8px\">MetaDQ</div>\n  {{#with data.[0]}}\n  {{#if (eq TotalFindings null)}}<div style=\"font-size:18px\">Awaiting assessment or measurement</div>\n  {{else}}\n  <div style=\"display:flex;align-items:baseline;gap:9px\"><strong style=\"font-size:42px;font-weight:600;line-height:1.15\">{{TotalFindings}}</strong><span style=\"font-size:19px\">DQ {{#if (eq TotalFindings 1)}}finding{{else}}findings{{/if}}</span></div>\n  {{#if (gt TotalFindings 0)}}\n  <div style=\"display:flex;flex-wrap:wrap;gap:5px 18px;font-size:13px;margin-top:8px\">{{#if (gt OpenChecks 0)}}<span style=\"display:inline-flex;align-items:center;gap:6px;white-space:nowrap\"><span style=\"height:12px;width:12px;border-radius:50%;background:${__theme.colors.warning.main}\"></span><strong>{{OpenChecks}}</strong> awaiting review</span>{{/if}}\n        {{#if (gt ContractFindings 0)}}<span style=\"display:inline-flex;align-items:center;gap:6px;white-space:nowrap\"><span style=\"height:12px;width:12px;border-radius:50%;background:${__theme.colors.error.main}\"></span><strong>{{ContractFindings}}</strong> {{#if (eq ContractFindings 1)}}contract violation{{else}}contract violations{{/if}}</span>{{/if}}\n        {{#if (gt BindingFindings 0)}}<span style=\"display:inline-flex;align-items:center;gap:6px;white-space:nowrap\"><span style=\"height:12px;width:12px;border-radius:50%;background:${__theme.colors.info.main}\"></span><strong>{{BindingFindings}}</strong> {{#if (eq BindingFindings 1)}}binding diagnostic{{else}}binding diagnostics{{/if}}</span>{{/if}}\n        {{#if (gt OtherLimits 0)}}<span style=\"display:inline-flex;align-items:center;gap:6px;white-space:nowrap\"><span style=\"height:12px;width:12px;border-radius:50%;background:${__theme.colors.info.main}\"></span><strong>{{OtherLimits}}</strong> {{#if (eq OtherLimits 1)}}other analysis limit{{else}}other analysis limits{{/if}}</span>{{/if}}\n        {{#if (gt DismissedChecks 0)}}<span style=\"display:inline-flex;align-items:center;gap:6px;white-space:nowrap\"><span style=\"height:12px;width:12px;border-radius:50%;background:${__theme.colors.text.secondary}\"></span><strong>{{DismissedChecks}}</strong> marked no issue</span>{{/if}}</div>\n  {{/if}}\n  {{#if (gt SourcesWithoutMeasurement 0)}}<div style=\"margin-top:8px;font-size:12px;color:${__theme.colors.text.secondary}\">No whole-source run for {{SourcesWithoutMeasurement}} {{#if (eq SourcesWithoutMeasurement 1)}}source{{else}}sources{{/if}}</div>{{/if}}\n  {{/if}}\n  {{/with}}\n  {{#if (gt data.[0].SourceCount 1)}}\n  <div style=\"border-top:1px solid ${__theme.colors.border.weak};margin-top:16px;padding-top:12px\">\n    <div style=\"font-size:14px;font-weight:600\">Findings by source</div>\n    {{#each data}}{{#if (eq Population \"Sources\")}}\n    <div style=\"display:flex;justify-content:space-between;gap:16px;margin-top:6px;font-size:12px\"><span style=\"overflow-wrap:anywhere\">{{Label}}</span><span>{{#if (eq FindingCount null)}}Awaiting results{{else}}{{FindingCount}}{{/if}}</span></div>\n      <div style=\"display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11px;color:${__theme.colors.text.secondary}\">\n        {{#if (gt OpenCount 0)}}<span>{{OpenCount}} awaiting review</span>{{/if}}\n        {{#if (gt ContractCount 0)}}<span>{{ContractCount}} {{#if (eq ContractCount 1)}}contract violation{{else}}contract violations{{/if}}</span>{{/if}}\n        {{#if (gt BindingCount 0)}}<span>{{BindingCount}} {{#if (eq BindingCount 1)}}binding diagnostic{{else}}binding diagnostics{{/if}}</span>{{/if}}\n        {{#if (gt OtherLimitCount 0)}}<span>{{OtherLimitCount}} {{#if (eq OtherLimitCount 1)}}other analysis limit{{else}}other analysis limits{{/if}}</span>{{/if}}\n        {{#if (gt DismissedCount 0)}}<span>{{DismissedCount}} marked no issue</span>{{/if}}\n        {{#if (gt MissingRun 0)}}<span>No whole-source run</span>{{/if}}\n      </div>\n    {{/if}}{{/each}}\n  </div>\n  {{/if}}\n  {{#if (gt data.[0].FlaggedChecks 0)}}\n  <div style=\"border-top:1px solid ${__theme.colors.border.weak};margin-top:16px;padding-top:12px\">\n    <div style=\"font-size:14px;font-weight:600\">Check findings</div>\n    {{#each data}}{{#if (eq Population \"Check findings\")}}\n    {{#if (gt SourceCount 1)}}{{#if (eq SourceCategoryRow 1)}}<div style=\"margin-top:10px;font-size:12px;font-weight:600;overflow-wrap:anywhere;color:${__theme.colors.text.secondary}\">{{SourceDatabaseName}}</div>{{/if}}{{/if}}\n    <div style=\"margin-top:8px\">\n      <div style=\"display:flex;justify-content:space-between;gap:16px;font-size:12px\"><div style=\"overflow-wrap:anywhere\">{{#if Meaning}}<details><summary style=\"padding:3px 0;color:${__theme.colors.text.secondary}\"><span style=\"color:${__theme.colors.text.primary}\">{{Label}}</span></summary><div style=\"max-width:32em;margin:3px 0 4px 12px;padding:7px 10px;border-left:2px solid ${__theme.colors.border.medium};background:${__theme.colors.background.secondary};font-size:12px;font-weight:400\">{{Meaning}}</div></details>{{else}}{{Label}}{{/if}}</div><span>{{FindingCount}}</span></div>\n      {{#if (gt DismissedCount 0)}}<div style=\"font-size:11px;color:${__theme.colors.text.secondary}\">{{OpenCount}} awaiting review &middot; {{DismissedCount}} marked no issue</div>{{/if}}\n      <div style=\"height:8px;margin-top:3px;border-radius:3px;background:${__theme.colors.action.disabledBackground}\"><div style=\"height:8px;width:{{CategoryPercent}}%;border-radius:3px;background:${__theme.colors.warning.main}\"></div></div>\n    </div>\n    {{/if}}{{/each}}\n  </div>\n  {{/if}}\n  {{#if (gt data.[0].ContractFindings 0)}}\n  <div style=\"border-top:1px solid ${__theme.colors.border.weak};margin-top:16px;padding-top:12px\">\n    <div style=\"font-size:14px;font-weight:600\">Target contract violations</div>\n    {{#each data}}{{#if (eq Population \"Structural\")}}\n    {{#if (gt SourceCount 1)}}{{#if (eq SourceCategoryRow 1)}}<div style=\"margin-top:10px;font-size:12px;font-weight:600;overflow-wrap:anywhere;color:${__theme.colors.text.secondary}\">{{SourceDatabaseName}}</div>{{/if}}{{/if}}\n    <div style=\"margin-top:8px\">\n      <div style=\"display:flex;justify-content:space-between;gap:16px;font-size:12px\"><div style=\"overflow-wrap:anywhere\">{{#if Meaning}}<details><summary style=\"padding:3px 0;color:${__theme.colors.text.secondary}\"><span style=\"color:${__theme.colors.text.primary}\">{{Label}}</span></summary><div style=\"max-width:32em;margin:3px 0 4px 12px;padding:7px 10px;border-left:2px solid ${__theme.colors.border.medium};background:${__theme.colors.background.secondary};font-size:12px;font-weight:400\">{{Meaning}}</div></details>{{else}}{{Label}}{{/if}}</div><span>{{FindingCount}}</span></div>\n      <div style=\"height:8px;margin-top:3px;border-radius:3px;background:${__theme.colors.action.disabledBackground}\"><div style=\"height:8px;width:{{CategoryPercent}}%;border-radius:3px;background:${__theme.colors.error.main}\"></div></div>\n    </div>\n    {{/if}}{{/each}}\n  </div>\n  {{/if}}\n  {{#if (gt data.[0].Limitations 0)}}\n  <div style=\"border-top:1px solid ${__theme.colors.border.weak};margin-top:16px;padding-top:12px\">\n    <div style=\"font-size:14px;font-weight:600\">Binding and analysis limitations</div>\n    {{#each data}}{{#if (eq Population \"Limitations\")}}\n    {{#if (gt SourceCount 1)}}{{#if (eq SourceCategoryRow 1)}}<div style=\"margin-top:10px;font-size:12px;font-weight:600;overflow-wrap:anywhere;color:${__theme.colors.text.secondary}\">{{SourceDatabaseName}}</div>{{/if}}{{/if}}\n    <div style=\"margin-top:8px\">\n      <div style=\"display:flex;justify-content:space-between;gap:16px;font-size:12px\"><div style=\"overflow-wrap:anywhere\">{{#if Meaning}}<details><summary style=\"padding:3px 0;color:${__theme.colors.text.secondary}\"><span style=\"color:${__theme.colors.text.primary}\">{{Label}}</span></summary><div style=\"max-width:32em;margin:3px 0 4px 12px;padding:7px 10px;border-left:2px solid ${__theme.colors.border.medium};background:${__theme.colors.background.secondary};font-size:12px;font-weight:400\">{{Meaning}}</div></details>{{else}}{{Label}}{{/if}}</div><span>{{FindingCount}}</span></div>\n      <div style=\"height:8px;margin-top:3px;border-radius:3px;background:${__theme.colors.action.disabledBackground}\"><div style=\"height:8px;width:{{CategoryPercent}}%;border-radius:3px;background:${__theme.colors.info.main}\"></div></div>\n    </div>\n    {{/if}}{{/each}}\n  </div>\n  {{/if}}\n</div>"
       }
     },
     {
-      "id": 11,
-      "title": "Share with findings · last 30 days",
-      "type": "timeseries",
-      "description": "Red shows the percentage of assessed transformations with a contract violation. Amber shows the percentage of executed measurements with suspect rows. Each point belongs to one source and one assessment or finished whole-source run. A zero denominator produces a gap.",
+      "id": 2,
+      "title": "",
+      "type": "text",
+      "transparent": true,
       "gridPos": {
-        "x": 0,
-        "y": 3,
-        "w": 24,
-        "h": 5
+        "x": 10,
+        "y": 0,
+        "w": 14,
+        "h": 35
       },
       "datasource": {
         "type": "mssql",
@@ -286,91 +84,15 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "WITH points AS (\n    SELECT RegisteredAtUtc AS ObservedUtc, SourceDatabaseName, N'Transforms with violations' AS Indicator,\n           100.0 * Affected / NULLIF(Assessed, 0) AS PercentAffected\n    FROM dbo.MonitoringAssessment WHERE $__timeFilter(RegisteredAtUtc)\n    UNION ALL\n    SELECT CompletedAtUtc, SourceDatabaseName, N'Measurements with suspect rows',\n           100.0 * Suspect / NULLIF(Executed, 0)\n    FROM dbo.MonitoringRun WHERE $__timeFilter(CompletedAtUtc)\n)\nSELECT ObservedUtc AS [time], PercentAffected AS value,\n       CASE WHEN MIN(SourceDatabaseName) OVER () = MAX(SourceDatabaseName) OVER () THEN Indicator\n            ELSE CONCAT(Indicator, N' · ', SourceDatabaseName) END AS metric\nFROM points ORDER BY [time], metric",
+          "rawSql": "SELECT [Source], [Transform], Finding, Meaning FROM dbo.MonitoringFindingLocations ORDER BY [Source], [Transform], Finding, Meaning",
           "format": "table"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 1,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#334C68"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1.75,
-            "fillOpacity": 0,
-            "showPoints": "always",
-            "pointSize": 4,
-            "spanNulls": false,
-            "axisSoftMin": 0,
-            "axisBorderShow": false,
-            "hideFrom": {
-              "tooltip": false,
-              "viz": false,
-              "legend": false
-            }
-          },
-          "unit": "percent",
-          "displayName": "${__field.labels.metric}"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Transforms with violations( · |$)/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#BD4149"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^Measurements with suspect rows( · |$)/"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#A85F16"
-                }
-              }
-            ]
-          }
-        ]
-      },
       "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "transformations": [
-        {
-          "id": "partitionByValues",
-          "options": {
-            "fields": [
-              "metric"
-            ],
-            "keepFields": false
-          }
-        }
-      ]
+        "mode": "html",
+        "renderMode": "once",
+        "content": "<div style=\"padding:18px;border:1px solid ${__theme.colors.border.weak};border-radius:12px;background:${__theme.colors.background.primary}\">\n<div style=\"font-size:14px;font-weight:600;margin-bottom:12px\">Findings by transformation</div>\n{{#if data.length}}<table style=\"width:100%;border-collapse:collapse;font-size:12px;text-align:left\"><thead style=\"position:sticky;top:0;background:${__theme.colors.background.primary}\"><tr><th>Source</th><th>Transformation</th><th>Finding</th></tr></thead><tbody>\n{{#each data}}<tr style=\"border-top:1px solid ${__theme.colors.border.weak}\"><td style=\"padding:6px 8px;overflow-wrap:anywhere\">{{Source}}</td><td style=\"padding-right:8px;overflow-wrap:anywhere\">{{#if Transform}}{{Transform}}{{else}}?{{/if}}</td><td>{{#if Meaning}}<details><summary style=\"padding:3px 0;color:${__theme.colors.text.secondary}\"><span style=\"color:${__theme.colors.text.primary}\">{{Finding}}</span></summary><div style=\"max-width:32em;margin:3px 0 4px 12px;padding:7px 10px;border-left:2px solid ${__theme.colors.border.medium};background:${__theme.colors.background.secondary};font-size:12px;font-weight:400\">{{Meaning}}</div></details>{{else}}{{Finding}}{{/if}}</td></tr>{{/each}}\n</tbody></table>{{else}}No current findings.{{/if}}</div>"
+      }
     }
   ]
 }

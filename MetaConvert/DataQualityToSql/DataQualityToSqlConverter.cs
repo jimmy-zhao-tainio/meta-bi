@@ -477,7 +477,7 @@ public sealed partial class DataQualityToSqlConverter
             CandidateViewCount = candidateViewCount,
             DashboardViewCount = 1,
             OperationalTableCount = 12,
-            OperationalProcedureCount = 6,
+            OperationalProcedureCount = 7,
         };
 
     private static string LoadOperationalSql()
