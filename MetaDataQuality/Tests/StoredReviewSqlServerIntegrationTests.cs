@@ -239,6 +239,46 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var ambiguous = Assert.Single(await RunReview(master, diagnosticDashboard, hasSummary: true),
                 row => row.Transform == "dbo.v_customer_orders" && row.Check == finding.Check);
             Assert.Equal("Awaiting review", ambiguous.Decision);
+            rebuiltModel.DataQualityCandidates[rebuiltCheck].Status = CandidateStatuses.Discovered;
+            var reducedWorkspace = Path.Combine(root, "Reduced");
+            var reducedPack = Path.Combine(root, "Reduced.sql");
+            TypedWorkspaceModelMapper.Create(rebuiltModel, MetaDataQualityModels.LoadContract(), new MetaDataQualityWorkspaceBinding(), reducedWorkspace, "xml");
+            Assert.Equal(3, new DataQualityToSqlConverter().Convert(reducedWorkspace, reducedPack).CandidateViewCount);
+            var reduced = (await File.ReadAllTextAsync(reducedPack))
+                .Replace("[MetaDQ]", $"[{logDatabase}]", StringComparison.Ordinal)
+                .Replace("N'MetaDQ'", $"N'{logDatabase}'", StringComparison.Ordinal);
+            foreach (var batch in Regex.Split(reduced, @"(?m)^GO\s*$").Where(b => !string.IsNullOrWhiteSpace(b)))
+                await Execute(source, batch);
+
+            async Task AssertRetiredReviewAbsent()
+            {
+                await using var command = new SqlCommand($"""
+                    SELECT COUNT_BIG(*) FROM [{logDatabase}].dbo.MonitoringFindingLocations
+                    WHERE Finding=N'Missing references' OR ReviewStatus=N'Marked no issue';
+                    SELECT TOP (1) DismissedChecks FROM [{logDatabase}].dbo.DashboardSummary(NULL);
+                    {openDashboard};
+                    """, master);
+                await using var reader = await command.ExecuteReaderAsync();
+                Assert.True(await reader.ReadAsync());
+                Assert.Equal(0L, reader.GetInt64(0));
+                Assert.True(await reader.NextResultAsync());
+                Assert.True(await reader.ReadAsync());
+                Assert.Equal(0L, reader.GetInt64(0));
+                Assert.True(await reader.NextResultAsync());
+                Assert.True(await reader.ReadAsync());
+                Assert.Equal(0L, reader.GetInt64(reader.GetOrdinal("Marked no issue")));
+                Assert.True(await reader.NextResultAsync()); // Categories.
+                Assert.True(await reader.NextResultAsync()); // Findings.
+                var findings = await ReadEvidenceGrid(reader);
+                Assert.DoesNotContain(findings.Rows, row => Equals(row[Array.IndexOf(findings.Columns, "Finding")], finding.Check));
+            }
+
+            await AssertRetiredReviewAbsent();
+            Assert.Equal(3, (await RunReview(source, measure)).Count);
+            await AssertRetiredReviewAbsent();
+            var retiredReview = await Explain(master, scoped);
+            Assert.Equal(reviewed.Notes["Review reason"], retiredReview.Notes["Review reason"]);
+            Assert.Equal(reviewed.Notes["Saved result"], retiredReview.Notes["Saved result"]);
 
             foreach (var batch in Regex.Split(deployment, @"(?m)^GO\s*$").Where(b => !string.IsNullOrWhiteSpace(b)))
                 await Execute(source, batch);
