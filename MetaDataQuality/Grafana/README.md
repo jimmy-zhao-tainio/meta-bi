@@ -4,7 +4,7 @@
 
 ## Installation
 
-1. Deploy a current DataQualityToSql pack, or apply [MetaDQ.Operational.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Operational.sql) followed by [MetaDQ.Reporting.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Reporting.sql) to an existing MetaDQ installation.
+1. Deploy a current DataQualityToSql pack, or apply [MetaDQ.Operational.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Operational.sql), [MetaDQ.Explain.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Explain.sql), then [MetaDQ.Reporting.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Reporting.sql) to an existing MetaDQ installation.
    To pick up changes to discovery rules, regenerate the DQ workspace from the transforms and their binding analysis, generate and deploy its SQL pack, then run `MetaDQ.dbo.Measure` for the source. Grafana reads the active assessment. Importing dashboard JSON or updating reporting views alone leaves that assessment in place.
 2. Use Grafana 13.3 or later with its built-in data-driven Text visualization. In Grafana 13.3 this is a public preview. Enable both feature toggles in the server configuration and restart Grafana. Keep HTML sanitization enabled. [Grafana’s Text visualization release notes](https://grafana.com/whats-new/2026-09-30-build-data-driven-dashboards-with-the-updated-text-visualization/)
 
@@ -28,6 +28,10 @@
 Grafana and the default `MetaDQ.dbo.Dashboard` read `dbo.DashboardSummary(NULL)`. Both show finding counts, review status and measurement coverage. With several databases, each has its own totals, statuses and category counts. The headline combines them. Each target contract violation and each distinct check with suspect rows or a transform pattern contributes one finding per assessment. Binding, validation and join comparison limitations appear as coverage diagnostics with their own counts. The coverage counts identify checks with execution errors or unavailable measurements on the latest attempt and checks that still lack a valid result.
 
 Each placement uses its last valid result from a finished run within the same assessment. An execution error leaves that result and its review decision in place. A later clean result clears the finding. For sources with saved runs and no active registration, a scoped run applies to its recorded transformation. Whole-source runs use placement information from their saved assessment where available. Rows with unidentified placements carry a note. If any flagged placement awaits review, the check appears once under **awaiting review**. It moves to **marked no issue** when all its current flagged placements have that recorded decision.
+
+A review decision applies to a check definition at one transformation placement. A subsequent measurement updates its evidence and keeps the decision. An unchanged definition can keep its review when a new assessment assigns new IDs, provided both assessments identify the same transformation unambiguously within the source. When an older review lacks a definition fingerprint, MetaDQ can use the exact saved check SQL, result mode, and kind to establish the match. A changed definition starts awaiting review if it has a finding. A clean measurement clears the current finding and keeps its review available if the finding returns.
+
+Use **Explain SQL** to inspect the latest observation and follow **Original review evidence** back to the reviewed measurement and reason. Applying the reporting SQL preserves saved decisions. Deploy a regenerated check pack to capture definition fingerprints for new runs.
 
 The sections below the headline give category counts for check findings, contract violations, and coverage diagnostics. Bars use the same scale across databases within each section.
 

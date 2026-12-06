@@ -67,6 +67,52 @@ public sealed class CurrentReportingSqlServerIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task NightlyMeasurementKeepsPlacementReviewAndUsesNewEvidence()
+    {
+        await Register("orders", "t1", "Orders", 5);
+        await Execute($"""
+            INSERT dbo.CheckTransform VALUES (N'{database}',N'orders',N't2',N'Other orders');
+            """);
+        await Measure("t1");
+        await Execute("EXEC dbo.MarkNoIssue @RunId=1,@CheckNo=1,@Reason=N'Expected in Orders';");
+
+        await Execute("UPDATE dbo.TestMeasurement SET TotalSuspectCount=17;");
+        await Measure();
+        var ssms = (await Query("EXEC dbo.Dashboard")).Tables[2].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
+        Assert.Equal("Dismissed by reviewer", ssms["Orders"]["Review decision"]);
+        Assert.Equal("Awaiting review", ssms["Other orders"]["Review decision"]);
+        Assert.Equal("17 rows had no match.", ssms["Orders"]["Evidence"]);
+        var grafana = (await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
+        Assert.Equal(ssms["Orders"]["Evidence"], grafana["Orders"]["Evidence"]);
+        Assert.Equal("Marked no issue", grafana["Orders"]["ReviewStatus"]);
+        Assert.Equal("Awaiting review", grafana["Other orders"]["ReviewStatus"]);
+        Assert.Equal("Expected in Orders", grafana["Orders"]["ReviewReason"]);
+        var notes = (await Query((string)ssms["Orders"]["Explain SQL"])).Tables[0].AsEnumerable()
+            .ToDictionary(row => (string)row["Topic"], row => row["WhatToKnow"]);
+        Assert.Equal(grafana["Orders"]["ReviewReason"], notes["Review reason"]);
+        Assert.Equal($"EXEC [{database}].dbo.Explain @CheckNo = 1, @RunId = 1;", notes["Original review evidence"]);
+        var history = Assert.Single((await Query("SELECT * FROM dbo.MeasurementEvidence WHERE RunId=1")).Tables[0].AsEnumerable());
+        Assert.Equal("Expected in Orders", history["ReviewReason"]);
+        Assert.Equal(1L, (await Query("SELECT COUNT_BIG(*) FROM dbo.FindingReview")).Tables[0].Rows[0][0]);
+        await Execute("UPDATE dbo.TestMeasurement SET FindingGroupCount=0,TotalSuspectCount=0;");
+        await Measure();
+        Assert.Empty((await Query(GrafanaPanel(1).Sql)).Tables[0].Rows);
+
+        await Execute("UPDATE dbo.TestMeasurement SET FindingGroupCount=1,TotalSuspectCount=7;");
+        await Measure();
+        var returned = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable(),
+            row => (string)row["Transform"] == "Orders");
+        Assert.Equal("7 rows had no match.", returned["Evidence"]);
+        Assert.Equal("Marked no issue", returned["ReviewStatus"]);
+
+        await Execute("UPDATE dbo.CheckCatalog SET DetailSql=N'SELECT TotalSuspectCount FROM dbo.TestMeasurement WHERE TotalSuspectCount>1';");
+        await Measure();
+        var revised = (await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable();
+        Assert.All(revised, row => Assert.Equal("Awaiting review", row["ReviewStatus"]));
+        Assert.Equal(1L, (await Query("SELECT COUNT_BIG(*) FROM dbo.FindingReview")).Tables[0].Rows[0][0]);
+    }
+
+    [Fact]
     public async Task SavedHistoryUsesRecordedScopeAndReportsUnidentifiedPlacements()
     {
         await Register("shared", "t1", "Transform A", 5);
@@ -126,7 +172,7 @@ public sealed class CurrentReportingSqlServerIntegrationTests : IAsyncLifetime
         Assert.Equal("17 rows had no match.", findings["Invoices"]["Evidence"]);
         Assert.Equal(findings["Orders"]["Meaning"], findings["Invoices"]["Meaning"]);
         Assert.StartsWith("A row on the checked side", (string)findings["Orders"]["Meaning"], StringComparison.Ordinal);
-        Assert.Matches(@"<details>.*\{\{Meaning\}\}.*\{\{Evidence\}\}.*</details>", panel.Content);
+        Assert.Matches(@"(?s)<details>.*\{\{Meaning\}\}.*\{\{Evidence\}\}.*</details>", panel.Content);
     }
 
     public async Task InitializeAsync()
@@ -161,7 +207,7 @@ public sealed class CurrentReportingSqlServerIntegrationTests : IAsyncLifetime
 
     private Task Register(string candidate, string transformId, string transform, int rows) => Execute($"""
         INSERT dbo.CheckCatalog(SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,PerInputRow)
-        VALUES (N'{database}',N'{candidate}',N'{candidate}',N'r',N'',N'SELECT * FROM dbo.TestMeasurement',N'',0);
+        VALUES (N'{database}',N'{candidate}',N'{candidate}',N'r',N'',N'SELECT * FROM dbo.TestMeasurement',N'SELECT TotalSuspectCount FROM dbo.TestMeasurement',0);
         INSERT dbo.CheckTransform VALUES (N'{database}',N'{candidate}',N'{transformId}',N'{transform}');
         INSERT dbo.TestMeasurement(RunId,CandidateId,CandidateKind,FindingGroupCount,TotalSuspectCount,OutputMode,
             DQView,Issue,Relationship,TransformViews,GeneratedView,RecommendedAction,FindingTitle,CapturedAtUtc)

@@ -346,6 +346,11 @@ IF COL_LENGTH(N''dbo.RunCheck'', N''DetailSql'') IS NULL
 IF COL_LENGTH(N''dbo.RunCheck'', N''MeasurementSql'') IS NULL
     ALTER TABLE dbo.RunCheck ADD MeasurementSql nvarchar(max) NULL;
 
+IF COL_LENGTH(N''dbo.CheckCatalog'', N''ReviewDefinitionHash'') IS NULL
+    ALTER TABLE dbo.CheckCatalog ADD ReviewDefinitionHash binary(32) NULL;
+IF COL_LENGTH(N''dbo.RunCheck'', N''ReviewDefinitionHash'') IS NULL
+    ALTER TABLE dbo.RunCheck ADD ReviewDefinitionHash binary(32) NULL;
+
 IF OBJECT_ID(N''dbo.FindingReview'', N''U'') IS NULL
 BEGIN
     CREATE TABLE [dbo].[FindingReview]
@@ -359,6 +364,10 @@ BEGIN
         CONSTRAINT [FK_dbo_FindingReview_RunCheck] FOREIGN KEY ([RunId], [CandidateId]) REFERENCES [dbo].[RunCheck] ([RunId], [CandidateId])
     );
 END;
+
+IF COL_LENGTH(N''dbo.FindingReview'', N''Disposition'') IS NULL
+    ALTER TABLE dbo.FindingReview ADD Disposition nvarchar(40) NOT NULL
+        CONSTRAINT DF_FindingReview_Disposition DEFAULT (N''Dismissed by reviewer'');
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N''dbo.FindingLog'') AND name = N''IX_dbo_FindingLog_RunId_CandidateId'')
     CREATE INDEX [IX_dbo_FindingLog_RunId_CandidateId] ON [dbo].[FindingLog] ([RunId], [CandidateId]);
@@ -403,6 +412,8 @@ BEGIN
         FOREIGN KEY(AssessmentId,CandidateNo) REFERENCES dbo.AssessmentCandidate,
         FOREIGN KEY(AssessmentId,TransformNo) REFERENCES dbo.AssessmentTransform);
 END;
+IF COL_LENGTH(N''dbo.AssessmentCandidate'',N''ReviewDefinitionHash'') IS NULL
+    ALTER TABLE dbo.AssessmentCandidate ADD ReviewDefinitionHash binary(32) NULL;
 IF COL_LENGTH(N''dbo.CheckSource'',N''AssessmentId'') IS NULL
     ALTER TABLE dbo.CheckSource ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
 IF COL_LENGTH(N''dbo.RunLog'',N''AssessmentId'') IS NULL
@@ -440,7 +451,7 @@ SELECT r.[RunId], r.[SourceDatabaseName], r.AssessmentId, r.[Status] AS [RunStat
             ELSE f.[FindingTitle]
        END AS [FindingTitle],
        result.Outcome,
-       CASE WHEN review.ReviewedAtUtc IS NOT NULL THEN N''Dismissed by reviewer''
+       CASE WHEN review.ReviewedAtUtc IS NOT NULL THEN review.Disposition
             WHEN result.Outcome IN (N''Transform pattern identified'',N''Suspect rows found'') THEN N''Awaiting review''
             ELSE N''Not applicable'' END AS ReviewDisposition,
        f.[CheckedRelationship], f.[Transforms], f.[FindingGroups], f.[SuspectRows],
@@ -484,7 +495,7 @@ EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.ReviewDetails AS
 SELECT r.*, c.CheckName,
         CASE
-            WHEN r.ReviewedAtUtc IS NOT NULL THEN CONCAT_WS(N'' '', N''Dismissed by reviewer.'', r.ReviewReason COLLATE DATABASE_DEFAULT)
+            WHEN r.ReviewedAtUtc IS NOT NULL THEN CONCAT_WS(N'' '', CONCAT(r.ReviewDisposition,N''.''), r.ReviewReason COLLATE DATABASE_DEFAULT)
             WHEN r.Outcome = N''Execution error'' THEN N''The SQL check failed. Open the error before relying on it.''
             WHEN r.Outcome = N''Measurement unavailable'' THEN N''The saved check has no measurement or pattern evidence.''
             WHEN observation.Text IS NOT NULL THEN observation.Text
@@ -507,6 +518,70 @@ CROSS APPLY (VALUES (CASE r.Outcome
             ELSE COALESCE(r.Explanation,N''The last run found evidence to review.'')
         END, c.CheckHint)
 END)) observation(Text);
+';
+GO
+
+-- An explicit review remains linked to its original measurement. Resolve it for
+-- a later observation only when the check definition and placement agree.
+EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER FUNCTION dbo.ApplicableFindingReview(
+    @RunId bigint, @CandidateId nvarchar(256), @TransformScriptId nvarchar(512), @TransformName nvarchar(512))
+RETURNS TABLE AS RETURN (
+    SELECT TOP (1) review.RunId, review.ReviewedAtUtc, review.ReviewedBy, review.Reason,
+           review.Disposition,
+           originalResult.CheckNo
+    FROM dbo.RunLog measured
+    JOIN dbo.RunCheck currentCheck ON currentCheck.RunId=measured.RunId
+    JOIN dbo.RunLog original ON original.SourceDatabaseName=measured.SourceDatabaseName
+    JOIN dbo.FindingReview review ON review.RunId=original.RunId
+    JOIN dbo.RunCheck reviewedCheck ON reviewedCheck.RunId=review.RunId AND reviewedCheck.CandidateId=review.CandidateId
+    JOIN dbo.CheckReview originalResult ON originalResult.RunId=review.RunId AND originalResult.CandidateId=review.CandidateId
+    WHERE measured.RunId=@RunId AND currentCheck.CandidateId COLLATE Latin1_General_100_BIN2=@CandidateId COLLATE Latin1_General_100_BIN2
+      AND @TransformScriptId IS NOT NULL AND @TransformName IS NOT NULL
+      AND original.TransformScriptId IS NOT NULL
+      AND (
+          ((measured.AssessmentId=original.AssessmentId OR (measured.AssessmentId IS NULL AND original.AssessmentId IS NULL))
+           AND original.TransformScriptId=@TransformScriptId COLLATE Latin1_General_100_BIN2)
+          OR
+          (measured.AssessmentId<>original.AssessmentId
+           AND original.TransformName COLLATE Latin1_General_100_BIN2=@TransformName COLLATE Latin1_General_100_BIN2
+           AND EXISTS (
+               SELECT 1 FROM dbo.CandidateCoverage p
+               WHERE p.AssessmentId=measured.AssessmentId AND p.CandidateId=currentCheck.CandidateId COLLATE Latin1_General_100_BIN2
+                 AND p.TransformScriptId=@TransformScriptId COLLATE Latin1_General_100_BIN2
+                 AND p.[Transform]=@TransformName COLLATE Latin1_General_100_BIN2)
+           AND EXISTS (
+               SELECT 1 FROM dbo.CandidateCoverage p
+               WHERE p.AssessmentId=original.AssessmentId AND p.CandidateId=review.CandidateId COLLATE Latin1_General_100_BIN2
+                 AND p.TransformScriptId=original.TransformScriptId COLLATE Latin1_General_100_BIN2
+                 AND p.[Transform]=@TransformName COLLATE Latin1_General_100_BIN2)
+           AND NOT EXISTS (
+               SELECT 1 FROM dbo.AssessmentTransform t
+               WHERE t.[Transform]=@TransformName COLLATE Latin1_General_100_BIN2
+                 AND ((t.AssessmentId=measured.AssessmentId AND t.TransformScriptId<>@TransformScriptId COLLATE Latin1_General_100_BIN2)
+                   OR (t.AssessmentId=original.AssessmentId AND t.TransformScriptId<>original.TransformScriptId COLLATE Latin1_General_100_BIN2))))
+      )
+      AND (
+          currentCheck.ReviewDefinitionHash=reviewedCheck.ReviewDefinitionHash
+          OR ((currentCheck.ReviewDefinitionHash IS NULL OR reviewedCheck.ReviewDefinitionHash IS NULL)
+              AND DATALENGTH(currentCheck.DetailSql)>0
+              AND CONVERT(varbinary(max),currentCheck.DetailSql)=CONVERT(varbinary(max),reviewedCheck.DetailSql)
+              AND currentCheck.PerInputRow=reviewedCheck.PerInputRow
+              AND EXISTS (
+                  SELECT 1 FROM dbo.FindingLog evidence
+                  WHERE evidence.RunId=measured.RunId AND evidence.CandidateId=currentCheck.CandidateId
+                    AND evidence.CandidateKind=originalResult.CandidateKind AND evidence.OutputMode=originalResult.OutputMode))
+      )
+      AND NOT EXISTS (
+          SELECT 1 FROM dbo.AssessmentCandidate c
+          JOIN dbo.AssessmentPlacement p ON p.AssessmentId=c.AssessmentId AND p.CandidateNo=c.CandidateNo
+          JOIN dbo.AssessmentTransform t ON t.AssessmentId=p.AssessmentId AND t.TransformNo=p.TransformNo
+          WHERE (c.AssessmentId=measured.AssessmentId AND t.TransformScriptId=@TransformScriptId COLLATE Latin1_General_100_BIN2
+                 AND c.ReviewDefinitionHash=currentCheck.ReviewDefinitionHash AND c.CandidateId<>currentCheck.CandidateId COLLATE Latin1_General_100_BIN2)
+             OR (c.AssessmentId=original.AssessmentId AND t.TransformScriptId=original.TransformScriptId COLLATE Latin1_General_100_BIN2
+                 AND c.ReviewDefinitionHash=reviewedCheck.ReviewDefinitionHash AND c.CandidateId<>review.CandidateId COLLATE Latin1_General_100_BIN2))
+    ORDER BY review.ReviewedAtUtc DESC, review.RunId DESC, review.CandidateId
+);
 ';
 GO
 
@@ -540,7 +615,7 @@ BEGIN
         IF @@ROWCOUNT=0
             THROW 51000, N''No checks have been registered for this source in MetaDQ.'', 1;
         DECLARE @transformName nvarchar(512);
-        IF @Transform IS NOT NULL AND @TransformScriptId IS NOT NULL
+        IF @Transform IS NOT NULL AND @TransformScriptId IS NOT NULL AND @TransformName IS NOT NULL
             THROW 51000, N''Supply either the transform name or the script ID.'', 1;
         SET @Transform = COALESCE(@Transform, @TransformScriptId);
         IF @Transform IS NOT NULL
@@ -576,8 +651,8 @@ BEGIN
     [RuntimeCountStatus], [ReviewQuery], [TransformViewQuery], [SupportingTransformQuery]
 FROM ('';
 
-        INSERT dbo.RunCheck (RunId,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint,MeasurementSql)
-        SELECT @runIdLocal,c.CandidateId,c.SummaryView,c.DetailSql,c.MatchProbe,c.EvidenceQuery,c.PerInputRow,c.CheckName,c.CheckHint,
+        INSERT dbo.RunCheck (RunId,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint,ReviewDefinitionHash,MeasurementSql)
+        SELECT @runIdLocal,c.CandidateId,c.SummaryView,c.DetailSql,c.MatchProbe,c.EvidenceQuery,c.PerInputRow,c.CheckName,c.CheckHint,c.ReviewDefinitionHash,
                @context + c.WithClause + NCHAR(10) + @projection + NCHAR(10) + c.SummaryBody + NCHAR(10)
                + N'') AS result WHERE [CandidateId] = N'' + CHAR(39) + REPLACE(c.CandidateId,CHAR(39),CHAR(39)+CHAR(39)) + CHAR(39) + N'';''
         FROM dbo.CheckCatalog c

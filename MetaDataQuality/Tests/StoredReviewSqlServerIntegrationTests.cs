@@ -175,8 +175,73 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var rerun = Assert.Single(await RunReview(source, measure + ", @Transform = N'dbo.v_customer_orders';"));
             Assert.Equal(finding.Detail, rerun.Detail);
             Assert.NotEqual(scoped.Investigate, rerun.Investigate);
-            Assert.True((await Explain(master, rerun)).Notes.ContainsKey("Dismiss finding"));
+            var rerunExplanation = await Explain(master, rerun);
+            Assert.False(rerunExplanation.Notes.ContainsKey("Dismiss finding"));
+            Assert.Equal(reviewed.Notes["Review"], rerunExplanation.Notes["Review"]);
+            Assert.Equal(reviewed.Notes["Review reason"], rerunExplanation.Notes["Review reason"]);
+            Assert.Equal(scoped.Investigate, rerunExplanation.Notes["Original review evidence"]);
             Assert.Equal(reviewed.Notes["Review"], (await Explain(master, scoped)).Notes["Review"]);
+
+            // Regenerate the pack with the same check definition and placement but
+            // the identifiers a fresh discovery/import can assign.
+            var rebuiltWorkspace = Path.Combine(root, "Rebuilt");
+            var rebuiltPack = Path.Combine(root, "Rebuilt.sql");
+            const string rebuiltCheck = "JoinOrphan.JoinPattern.CustomerOrder.42";
+            const string rebuiltPattern = "MinorityJoinPattern.CustomerOrder.42";
+            async Task<byte[]> DefinitionHash(string candidate)
+            {
+                await using var command = new SqlCommand($"""
+                    SELECT ReviewDefinitionHash FROM [{logDatabase}].dbo.CheckCatalog
+                    WHERE SourceDatabaseName=N'{sourceDatabase}' AND CandidateId=N'{candidate}';
+                    """, master);
+                return Assert.IsType<byte[]>(await command.ExecuteScalarAsync());
+            }
+            var patternHash = await DefinitionHash(analysisCheck);
+            var rebuiltModel = new MetaDataQualityWorkspaceBinding().Read(await TypedWorkspaceModelMapper.LoadStateAsync(workspace));
+            rebuiltModel.DataQualityCandidates[runtimeCheck].Id = rebuiltCheck;
+            rebuiltModel.DataQualityCandidates[analysisCheck].Id = rebuiltPattern;
+            rebuiltModel.MinorityJoinPatternList.Single().OutlierPattern.OccurrenceCount = "2";
+            foreach (var occurrence in rebuiltModel.JoinPatternOccurrenceList.Where(o => o.TransformScriptName == "dbo.v_customer_orders"))
+                occurrence.TransformScriptId = "TransformScript:42";
+            TypedWorkspaceModelMapper.Create(rebuiltModel, MetaDataQualityModels.LoadContract(), new MetaDataQualityWorkspaceBinding(), rebuiltWorkspace, "xml");
+            new DataQualityToSqlConverter().Convert(rebuiltWorkspace, rebuiltPack);
+            var rebuilt = (await File.ReadAllTextAsync(rebuiltPack))
+                .Replace("[MetaDQ]", $"[{logDatabase}]", StringComparison.Ordinal)
+                .Replace("N'MetaDQ'", $"N'{logDatabase}'", StringComparison.Ordinal);
+            foreach (var batch in Regex.Split(rebuilt, @"(?m)^GO\s*$").Where(b => !string.IsNullOrWhiteSpace(b)))
+                await Execute(source, batch);
+            Assert.Equal(patternHash, await DefinitionHash(rebuiltPattern));
+            Assert.All(await Read(master, dashboard), row => Assert.Equal("Not run", row.Detail));
+            await RunReview(source, measure);
+            var reassessed = await RunReview(master, diagnosticDashboard, hasSummary: true);
+            var samePlacement = Assert.Single(reassessed, row => row.Transform == "dbo.v_customer_orders" && row.Check == finding.Check);
+            Assert.Equal("Dismissed by reviewer", samePlacement.Decision);
+            var reassessedDetails = await Explain(master, samePlacement);
+            Assert.Equal("Kopplingen saknas avsiktligt.", reassessedDetails.Notes["Review reason"]);
+            Assert.Equal(scoped.Investigate, reassessedDetails.Notes["Original review evidence"]);
+            Assert.Equal("Awaiting review", Assert.Single(reassessed, row => row.Transform == "dbo.v_customer_regions" && row.Check == finding.Check).Decision);
+            // A pre-upgrade review can follow its recorded placement when the exact
+            // saved check definition agrees with the rebuilt check.
+            await Execute(master, $"""
+                UPDATE c SET ReviewDefinitionHash=NULL
+                FROM [{logDatabase}].dbo.RunCheck c
+                JOIN [{logDatabase}].dbo.FindingReview r ON r.RunId=c.RunId AND r.CandidateId=c.CandidateId;
+                """);
+            var legacyPlacement = Assert.Single(await RunReview(master, diagnosticDashboard, hasSummary: true),
+                row => row.Transform == "dbo.v_customer_orders" && row.Check == finding.Check);
+            Assert.Equal("Dismissed by reviewer", legacyPlacement.Decision);
+            Assert.Equal(scoped.Investigate, (await Explain(master, legacyPlacement)).Notes["Original review evidence"]);
+            await Execute(master, $"""
+                INSERT [{logDatabase}].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform])
+                SELECT AssessmentId,1000,N'ambiguous',N'dbo.v_customer_orders'
+                FROM [{logDatabase}].dbo.CheckSource WHERE SourceDatabaseName=N'{sourceDatabase}';
+                """);
+            var ambiguous = Assert.Single(await RunReview(master, diagnosticDashboard, hasSummary: true),
+                row => row.Transform == "dbo.v_customer_orders" && row.Check == finding.Check);
+            Assert.Equal("Awaiting review", ambiguous.Decision);
+
+            foreach (var batch in Regex.Split(deployment, @"(?m)^GO\s*$").Where(b => !string.IsNullOrWhiteSpace(b)))
+                await Execute(source, batch);
 
             var patternExplanation = await Explain(master, pattern);
             var patternMeasurement = await Replay(master, patternExplanation.Notes["Measurement query"]);

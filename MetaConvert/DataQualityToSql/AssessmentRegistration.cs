@@ -63,11 +63,11 @@ public sealed partial class DataQualityToSqlConverter
                 : CandidateStatuses.IsPending(candidate) ? "Awaiting promotion" : "No SQL produced";
             sql.Append(
                 "INSERT [MetaDQ].dbo.AssessmentCandidate" +
-                "(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions) " +
+                "(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) " +
                 $"VALUES(@assessment,{candidateNo},{EvidenceText(candidate.Id)},{EvidenceText(candidate.Name)}," +
                 $"{EvidenceText(kinds.GetValueOrDefault(candidate.Id))},{EvidenceText(status)}," +
                 $"{EvidenceText(candidate.NonExecutableReason)},{EvidenceText(candidate.Rationale)}," +
-                $"{EvidenceText(candidate.Assumptions)});\n");
+                $"{EvidenceText(candidate.Assumptions)},{SqlHash(check?.ReviewDefinitionHash)});\n");
             foreach (var t in placement[candidate.Id])
                 sql.Append(
                     "INSERT [MetaDQ].dbo.AssessmentPlacement" +

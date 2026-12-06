@@ -179,7 +179,7 @@ public sealed class GrafanaReportingTests
             Assert.Equal(1L, overview["AwaitingReview"]);
             var locations = await Query(locationsSql);
             Assert.Equal(5, locations.Rows.Count);
-            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "AttemptNote", "PlacementNote" },
+            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "AttemptNote", "PlacementNote", "ReviewStatus", "ReviewReason" },
                 locations.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
             var display = (await Query(monitorSql)).AsEnumerable().ToArray();
             var metrics = display[0];

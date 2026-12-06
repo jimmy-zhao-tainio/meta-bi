@@ -12,7 +12,8 @@ GO
 EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER PROCEDURE [dbo].[Explain]
     @CheckNo bigint,
-    @RunId bigint = NULL
+    @RunId bigint = NULL,
+    @TransformScriptId nvarchar(512) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -26,7 +27,9 @@ BEGIN
             @MeasurementSql nvarchar(max), @DetailSql nvarchar(max), @Error nvarchar(max),
             @Probe nvarchar(max), @EvidenceQuery nvarchar(max), @ShowSample bit = 0,
             @CandidateId nvarchar(256), @Groups bigint, @Rows bigint, @PerInputRow bit,
-            @ScopedTransform nvarchar(512), @ReviewedBy sysname, @ReviewReason nvarchar(1000);
+            @ScopedTransform nvarchar(512), @PlacementId nvarchar(512), @PlacementName nvarchar(512), @AssessmentId bigint,
+            @ReviewedBy sysname, @ReviewReason nvarchar(1000), @ReviewDisposition nvarchar(40),
+            @ReviewRunId bigint, @ReviewCheckNo bigint;
 
     SELECT @Kind = r.[CandidateKind], @Mode = r.[OutputMode], @Outcome = r.[Outcome],
            @Title = COALESCE(r.[FindingTitle], c.[CheckName], r.[CandidateId]),
@@ -35,6 +38,7 @@ BEGIN
            @EvidenceQuery = c.EvidenceQuery, @CandidateId = r.CandidateId,
            @Groups = r.[FindingGroups], @Rows = r.[SuspectRows], @PerInputRow = c.[PerInputRow],
            @ScopedTransform = r.[TransformName], @ReviewedBy = r.[ReviewedBy], @ReviewReason = r.[ReviewReason],
+           @ReviewDisposition = r.[ReviewDisposition], @AssessmentId = r.AssessmentId,
            @Error = CASE WHEN r.[Outcome] = N''Execution error'' THEN r.[Explanation] END
     FROM [MetaDQ].[dbo].[CheckReview] AS r
     JOIN dbo.RunCheck AS c ON c.RunId=r.RunId AND c.CandidateId=r.CandidateId
@@ -42,6 +46,28 @@ BEGIN
 
     IF @Outcome IS NULL
         THROW 51000, N''Check not found for this run and database. Copy the command from MetaDQ.dbo.Dashboard.'', 1;
+
+    IF @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'')
+    BEGIN
+        SELECT @PlacementId=TransformScriptId, @PlacementName=TransformName FROM dbo.RunLog WHERE RunId=@RunId;
+        IF @PlacementId IS NULL AND @ScopedTransform IS NULL AND @TransformScriptId IS NOT NULL
+        BEGIN
+            SET @PlacementId=@TransformScriptId;
+            SELECT @PlacementName=p.[Transform] FROM dbo.CandidateCoverage p
+            WHERE p.AssessmentId=@AssessmentId AND p.CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2
+              AND p.TransformScriptId=@PlacementId COLLATE Latin1_General_100_BIN2;
+            IF @PlacementName IS NULL
+                SELECT @PlacementName=t.[Transform] FROM dbo.CheckTransform t
+                JOIN dbo.CheckSource s ON s.SourceDatabaseName=t.SourceDatabaseName
+                WHERE t.SourceDatabaseName=@SourceDatabase
+                  AND (s.AssessmentId=@AssessmentId OR (s.AssessmentId IS NULL AND @AssessmentId IS NULL))
+                  AND t.CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2
+                  AND t.TransformScriptId=@PlacementId COLLATE Latin1_General_100_BIN2;
+        END;
+        SELECT @ReviewedBy=d.ReviewedBy, @ReviewReason=d.Reason, @ReviewDisposition=d.Disposition,
+               @ReviewRunId=d.RunId, @ReviewCheckNo=d.CheckNo
+        FROM dbo.ApplicableFindingReview(@RunId,@CandidateId,@PlacementId,@PlacementName) d;
+    END;
 
     DECLARE @Observed nvarchar(max), @Decision nvarchar(max), @Current nvarchar(max), @EvidenceError nvarchar(max);
     DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;
@@ -160,9 +186,9 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (7, N''SQL error'', @Error),
         (8, N''Match check error'', @EvidenceError),
         (9, N''Measurement query'', @MeasurementSql),
-        (10, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(N''Dismissed by reviewer ('', @ReviewedBy, N'')'') END),
+        (10, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(@ReviewDisposition, N'' ('', @ReviewedBy, N'')'') END),
         (11, N''Review reason'', @ReviewReason),
-        (12, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @Outcome IN (N''Suspect rows found'',N''Transform pattern identified'')
+        (12, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'',N''Transform pattern identified'')
             THEN N''To record a decision for a single transform, run MetaDQ.dbo.Measure with its source and @Transform, then open its evidence.'' END),
         (13, N''Dismiss finding'', CASE WHEN @ScopedTransform IS NOT NULL AND @ReviewedBy IS NULL
                                       AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'') THEN
@@ -173,7 +199,9 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (16, N''Evidence query'', @EvidenceQuery),
         (17, N''Match probe query'', CASE WHEN @Probe IS NOT NULL THEN
             CONVERT(nvarchar(max),N''DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;'') + NCHAR(10) + @Probe
-            + NCHAR(10) + N'';SELECT @Matched AS Matched, @Repeated AS Repeated, @Maximum AS MaximumMatches;'' END)
+            + NCHAR(10) + N'';SELECT @Matched AS Matched, @Repeated AS Repeated, @Maximum AS MaximumMatches;'' END),
+        (18, N''Original review evidence'', CASE WHEN @ReviewRunId<>@RunId THEN
+            CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '', @ReviewCheckNo, N'', @RunId = '', @ReviewRunId, N'';'') END)
     ) AS notes([Position], [Topic], [WhatToKnow])
     WHERE NULLIF([WhatToKnow], N'''') IS NOT NULL
     ORDER BY [Position];
@@ -226,7 +254,7 @@ BEGIN
         WHERE [RunId] = @RunId AND [CandidateId] = @CandidateId
     );
 
-    SELECT N''Dismissed by reviewer'' AS [Review], [ReviewedBy], [Reason]
+    SELECT [Disposition] AS [Review], [ReviewedBy], [Reason]
     FROM [MetaDQ].[dbo].[FindingReview]
     WHERE [RunId] = @RunId AND [CandidateId] = @CandidateId;
 END;

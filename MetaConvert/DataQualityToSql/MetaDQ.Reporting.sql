@@ -58,9 +58,10 @@ SELECT a.SourceDatabaseName,a.TransformScriptId,
        COALESCE(a.[Transform],r.Transforms COLLATE Latin1_General_100_BIN2) AS [Transform],
        COALESCE(r.FindingTitle,r.CheckName,a.CheckName,latest.CheckName,a.CandidateId COLLATE DATABASE_DEFAULT) AS [Check],a.CandidateId,
        COALESCE(r.Outcome,CASE WHEN a.RunId IS NULL THEN N''Not run'' ELSE N''Unknown'' END) AS Outcome,
-       COALESCE(r.ReviewDisposition,N''Not applicable'') AS ReviewDisposition,
+       COALESCE(review.Disposition,r.ReviewDisposition,N''Not applicable'') AS ReviewDisposition,
        a.AssessmentId,r.RunId,
-       COALESCE(r.[Why look],CASE WHEN a.RunId IS NOT NULL THEN N''No valid result has been saved.''
+       COALESCE(CASE WHEN review.RunId IS NOT NULL THEN CONCAT_WS(N'' '', CONCAT(review.Disposition,N''.''), review.Reason) END,
+           r.[Why look],CASE WHEN a.RunId IS NOT NULL THEN N''No valid result has been saved.''
                                  ELSE CONCAT_WS(N'' '',N''Not yet checked.'',a.CheckHint) END) AS [Why look],r.CheckedAtUtc,
        COALESCE(commands.ResultSql,commands.AttemptSql,
                 CONCAT(N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName = N'',QUOTENAME(a.SourceDatabaseName,CHAR(39)),
@@ -68,12 +69,20 @@ SELECT a.SourceDatabaseName,a.TransformScriptId,
                         REPLACE(a.TransformScriptId COLLATE DATABASE_DEFAULT,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39) END,N'';'')) AS [Next step],
        a.Outcome AS LatestAttemptOutcome,a.RunId AS LatestAttemptRunId,
        commands.AttemptSql AS LatestAttemptSql,r.[Saved observation] AS Evidence,
-       CASE WHEN a.PlacementUnknown=1 THEN N''The saved history does not identify this transformation placement.'' END AS PlacementNote
+       CASE WHEN a.PlacementUnknown=1 THEN N''The saved history does not identify this transformation placement.'' END AS PlacementNote,
+       CASE WHEN review.RunId IS NULL THEN r.ReviewReason ELSE review.Reason END AS ReviewReason
 FROM results a
 LEFT JOIN dbo.ReviewDetails r ON r.RunId=a.ResultRunId AND r.CandidateId COLLATE Latin1_General_100_BIN2=a.CandidateId
 LEFT JOIN dbo.RunCheck latest ON latest.RunId=a.RunId AND latest.CandidateId COLLATE Latin1_General_100_BIN2=a.CandidateId
+OUTER APPLY (
+    SELECT d.* FROM dbo.ApplicableFindingReview(r.RunId, a.CandidateId, a.TransformScriptId, a.[Transform]) d
+    WHERE r.Outcome IN (N''Suspect rows found'', N''Transform pattern identified'')
+) review
 CROSS APPLY (VALUES (
-    CASE WHEN r.CheckNo IS NOT NULL THEN CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') END,
+    CASE WHEN r.CheckNo IS NOT NULL THEN CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,
+        CASE WHEN r.TransformName IS NULL AND review.RunId IS NOT NULL
+             THEN N'', @TransformScriptId = N''+CHAR(39)+
+                  REPLACE(a.TransformScriptId COLLATE DATABASE_DEFAULT,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39) END,N'';'') END,
     CASE WHEN a.CheckNo IS NOT NULL THEN CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',a.CheckNo,N'', @RunId = '',a.RunId,N'';'') END
 )) commands(ResultSql,AttemptSql)
 WHERE a.AttemptRank=1
@@ -320,7 +329,7 @@ CREATE OR ALTER VIEW dbo.CurrentFindings AS
     SELECT c.[Transform], c.SourceDatabaseName AS [Source], c.[Check] AS Finding,
         c.Outcome, c.ReviewDisposition AS [Review decision], c.[Next step] AS [Explain SQL],
         c.Evidence, c.TransformScriptId, c.CandidateId AS FindingId,
-        c.AssessmentId, c.RunId, c.PlacementNote,
+        c.AssessmentId, c.RunId, c.PlacementNote, c.ReviewReason,
         CASE WHEN c.LatestAttemptRunId<>c.RunId
              THEN CONCAT(N''Latest attempt: '',c.LatestAttemptOutcome,N'' (run '',c.LatestAttemptRunId,
                          N''). Showing the saved result from run '',c.RunId,N''.'') END AS AttemptNote
@@ -328,7 +337,7 @@ CREATE OR ALTER VIEW dbo.CurrentFindings AS
     UNION ALL
     SELECT f.[Transform], f.SourceDatabaseName, f.Category, f.FindingClass, NULL, NULL,
         f.Explanation, f.TransformScriptId, f.ObservationId COLLATE Latin1_General_100_BIN2,
-        f.AssessmentId,NULL,NULL,NULL
+        f.AssessmentId,NULL,NULL,NULL,NULL
     FROM dbo.ConformanceFindings f JOIN dbo.CheckSource s
         ON s.SourceDatabaseName=f.SourceDatabaseName AND s.AssessmentId=f.AssessmentId
     WHERE f.FindingClass=N''Target contract violation'';
@@ -337,7 +346,9 @@ GO
 
 EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.MonitoringFindingLocations AS
-SELECT f.[Source], f.[Transform], display.Label AS Finding, h.Meaning, f.Evidence, f.AttemptNote, f.PlacementNote
+SELECT f.[Source], f.[Transform], display.Label AS Finding, h.Meaning, f.Evidence, f.AttemptNote, f.PlacementNote,
+       CASE f.[Review decision] WHEN N''Dismissed by reviewer'' THEN N''Marked no issue''
+            ELSE COALESCE(f.[Review decision], N''Contract violation'') END AS ReviewStatus, f.ReviewReason
 FROM dbo.CurrentFindings f
 CROSS APPLY (VALUES (CASE f.Finding WHEN N''Missing referenced rows'' THEN N''Missing references'' ELSE f.Finding END)) display(Label)
 LEFT JOIN dbo.FindingTypeHelp h ON h.Label=display.Label;

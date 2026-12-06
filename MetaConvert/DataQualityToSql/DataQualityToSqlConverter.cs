@@ -61,7 +61,7 @@ public sealed partial class DataQualityToSqlConverter
         }
 
         var candidateById = source.DataQualityCandidateList.ToDictionary(candidate => candidate.Id, StringComparer.Ordinal);
-        var checks = BuildChecks(source, candidateViews, summaryViews, candidateById);
+        var checks = IncludeReviewDefinitionHashes(source, BuildChecks(source, candidateViews, summaryViews, candidateById));
         var generated = checks.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         var scope = BuildTransformScope(source);
         var transforms = scope.Where(t => generated.Contains(t.CandidateId)).ToArray();
@@ -130,7 +130,7 @@ public sealed partial class DataQualityToSqlConverter
     public const string DeploymentMarker = "/* MetaDQ central deployment v2 */";
 
     private sealed record RegisteredCheck(string Id, string Name, string SummaryView, string WithClause,
-        string SummaryBody, string DetailSql, string? MatchProbe, string? Evidence, string? Hint, bool PerInputRow);
+        string SummaryBody, string DetailSql, string? MatchProbe, string? Evidence, string? Hint, bool PerInputRow, string? ReviewDefinitionHash = null);
 
     private static RegisteredCheck[] BuildChecks(MetaDataQualityModel source, View[] views,
         Dictionary<string, View> summaries, Dictionary<string, DataQualityCandidate> candidates)
@@ -203,8 +203,8 @@ public sealed partial class DataQualityToSqlConverter
         var definitions = new StringBuilder();
         foreach (var c in checks)
         {
-            definitions.Append("INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow)\n");
-            definitions.Append($"VALUES (@source,{SqlString(c.Id)},{SqlString(c.Name)},{SqlString(c.SummaryView)},{SqlString(c.WithClause)},{SqlString(c.SummaryBody)},{SqlString(c.DetailSql)},{SqlStringOrNull(c.MatchProbe)},{SqlStringOrNull(c.Evidence)},{SqlStringOrNull(c.Hint)},{(c.PerInputRow ? 1 : 0)});\n");
+            definitions.Append("INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)\n");
+            definitions.Append($"VALUES (@source,{SqlString(c.Id)},{SqlString(c.Name)},{SqlString(c.SummaryView)},{SqlString(c.WithClause)},{SqlString(c.SummaryBody)},{SqlString(c.DetailSql)},{SqlStringOrNull(c.MatchProbe)},{SqlStringOrNull(c.Evidence)},{SqlStringOrNull(c.Hint)},{(c.PerInputRow ? 1 : 0)},{SqlHash(c.ReviewDefinitionHash)});\n");
         }
         sql.Append(definitions);
         foreach (var t in transforms)
