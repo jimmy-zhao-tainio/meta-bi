@@ -1660,8 +1660,10 @@ WITH checks AS (
            SUM(CASE WHEN f.Population=''Marked no issue'' THEN f.Findings ELSE 0 END) AS DismissedCount,
            CONVERT(bigint, CASE WHEN COUNT_BIG(s.RunId)=0 THEN 1 ELSE 0 END) AS MissingRun,
            COALESCE(MAX(q.ErrorCount),0) AS ErrorCount,COALESCE(MAX(q.UnknownCount),0) AS UnknownCount,
-           COALESCE(MAX(q.UnavailableCount),0) AS UnavailableCount
+           COALESCE(MAX(q.UnavailableCount),0) AS UnavailableCount,
+           MAX(assessment.AssessedTransforms) AS AssessedTransforms
     FROM dbo.MonitoringScope s LEFT JOIN dbo.SourceFindingDistribution f ON f.SourceDatabaseName=s.SourceDatabaseName
+    LEFT JOIN dbo.AssessmentHistory assessment ON assessment.AssessmentId=s.AssessmentId
     LEFT JOIN coverage q ON q.SourceDatabaseName=s.SourceDatabaseName
     LEFT JOIN dbo.RunLog emptyRun ON emptyRun.RunId=s.RunId AND emptyRun.Status=N''Completed''
         AND NOT EXISTS (SELECT 1 FROM dbo.RunCheck k WHERE k.RunId=emptyRun.RunId)
@@ -1699,7 +1701,9 @@ WITH checks AS (
            SUM(CASE WHEN Population=''Sources'' THEN MissingRun END) OVER () AS SourcesWithoutMeasurement,
            SUM(CASE WHEN Population=''Sources'' THEN ErrorCount END) OVER () AS ExecutionErrors,
            SUM(CASE WHEN Population=''Sources'' THEN UnknownCount END) OVER () AS UnknownChecks,
-           SUM(CASE WHEN Population=''Sources'' THEN UnavailableCount END) OVER () AS UnavailableChecks
+           SUM(CASE WHEN Population=''Sources'' THEN UnavailableCount END) OVER () AS UnavailableChecks,
+           SUM(CASE WHEN Population=''Sources'' THEN AssessedTransforms END) OVER () AS TotalAssessedTransforms,
+           COUNT_BIG(CASE WHEN Population=''Sources'' AND AssessedTransforms IS NULL THEN 1 END) OVER () AS SourcesWithoutTransformCount
     FROM categories
 )
 SELECT c.TotalFindings, COALESCE(c.ContractFindings,0) AS ContractFindings,
@@ -1714,7 +1718,8 @@ SELECT c.TotalFindings, COALESCE(c.ContractFindings,0) AS ContractFindings,
        c.SourceDatabaseName,c.ContractCount,c.BindingCount,c.OtherLimitCount,c.MissingRun,
        ROW_NUMBER() OVER (PARTITION BY c.Population,c.SourceDatabaseName ORDER BY COALESCE(c.FindingCount,c.CoverageCount) DESC,c.Label) AS SourceCategoryRow, h.Meaning,
        COALESCE(c.ExecutionErrors,0) AS ExecutionErrors,COALESCE(c.UnknownChecks,0) AS UnknownChecks,
-       COALESCE(c.UnavailableChecks,0) AS UnavailableChecks,c.ErrorCount,c.UnknownCount,c.UnavailableCount,c.CoverageCount
+       COALESCE(c.UnavailableChecks,0) AS UnavailableChecks,c.ErrorCount,c.UnknownCount,c.UnavailableCount,c.CoverageCount,
+       c.AssessedTransforms,c.TotalAssessedTransforms,COALESCE(c.SourcesWithoutTransformCount,0) AS SourcesWithoutTransformCount
 FROM (VALUES(1)) emptyScope(n) LEFT JOIN counts c ON 1=1
 LEFT JOIN dbo.FindingTypeHelp h ON h.Label=c.Label AND c.Population<>''Sources''
 );
@@ -1852,14 +1857,17 @@ BEGIN
             SELECT Label AS [Source],FindingCount AS [DQ findings] FROM #summary
             WHERE Population=N''Sources'' ORDER BY FindingCount DESC, Label;
 
-        SELECT status.Scope,status.[Source],status.[DQ findings],status.[Checks awaiting review],
+        SELECT status.Scope,status.[Source],status.[DQ findings],status.[Transformations assessed],
+            status.[Sources with unknown transform total],status.[Checks awaiting review],
             status.[Contract violations],status.[Binding diagnostics],status.[Other analysis limits],
             status.[Marked no issue],status.[Sources without a whole-source run],status.[Checks with execution errors],
             status.[Checks with unknown results],status.[Checks with unavailable measurements]
         FROM (
             SELECT TOP (1) 0 AS sortOrder,
                 CASE WHEN @SourceDatabaseName IS NULL THEN N''All sources'' ELSE N''Database'' END AS Scope,
-                @SourceDatabaseName AS [Source],TotalFindings AS [DQ findings],OpenChecks AS [Checks awaiting review],
+                @SourceDatabaseName AS [Source],TotalFindings AS [DQ findings],
+                TotalAssessedTransforms AS [Transformations assessed],SourcesWithoutTransformCount AS [Sources with unknown transform total],
+                OpenChecks AS [Checks awaiting review],
                 ContractFindings AS [Contract violations],BindingFindings AS [Binding diagnostics],
                 OtherLimits AS [Other analysis limits],DismissedChecks AS [Marked no issue],
                 SourcesWithoutMeasurement AS [Sources without a whole-source run],
@@ -1867,7 +1875,9 @@ BEGIN
                 UnavailableChecks AS [Checks with unavailable measurements]
             FROM #summary WHERE SourceCount<>1
             UNION ALL
-            SELECT 1,N''Database'',SourceDatabaseName,FindingCount,OpenCount,ContractCount,BindingCount,
+            SELECT 1,N''Database'',SourceDatabaseName,FindingCount,AssessedTransforms,
+                CONVERT(bigint,CASE WHEN AssessedTransforms IS NULL THEN 1 ELSE 0 END),
+                OpenCount,ContractCount,BindingCount,
                 OtherLimitCount,DismissedCount,MissingRun,ErrorCount,UnknownCount,UnavailableCount
             FROM #summary WHERE Population=N''Sources''
         ) status

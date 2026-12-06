@@ -74,6 +74,8 @@ public sealed class GrafanaReportingTests
             Assert.True(empty.IsNull("Executed"));
             var emptyDisplay = Assert.Single((await Query(monitorSql)).AsEnumerable());
             Assert.True(emptyDisplay.IsNull("TotalFindings"));
+            Assert.True(emptyDisplay.IsNull("TotalAssessedTransforms"));
+            Assert.Equal(0L, emptyDisplay["SourcesWithoutTransformCount"]);
             Assert.False(emptyDisplay.Table.Columns.Contains("UnsupportedPercent"));
             Assert.True(emptyDisplay.IsNull("Label"));
 
@@ -135,7 +137,11 @@ public sealed class GrafanaReportingTests
                 EXEC dbo.MarkNoIssue @RunId=3,@CheckNo=1,@Reason=N'Expected in transform one';
                 CREATE USER DashboardReader WITHOUT LOGIN;
                 """);
-            var worklist = ReadDashboard("Example").Tables[2].AsEnumerable().ToArray();
+            var scopedAssessment = ReadDashboard("Example");
+            var scopedTotals = Assert.Single(scopedAssessment.Tables[0].AsEnumerable());
+            Assert.Equal(3L, scopedTotals["Transformations assessed"]);
+            Assert.Equal(0L, scopedTotals["Sources with unknown transform total"]);
+            var worklist = scopedAssessment.Tables[2].AsEnumerable().ToArray();
             Assert.Equal(5, worklist.Length); // Two contract violations, two placements for one check, one pattern.
             var transforms = worklist.Select(row => (string)row["Transform"]).ToArray();
             Assert.Equal(transforms.Order(StringComparer.Ordinal), transforms);
@@ -183,6 +189,8 @@ public sealed class GrafanaReportingTests
                 locations.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
             var display = (await Query(monitorSql)).AsEnumerable().ToArray();
             var metrics = display[0];
+            Assert.Equal(4L, metrics["TotalAssessedTransforms"]);
+            Assert.Equal(0L, metrics["SourcesWithoutTransformCount"]);
             Assert.Equal(4L, metrics["TotalFindings"]);
             Assert.Equal(2L, metrics["ContractFindings"]);
             Assert.Equal(2L, metrics["BindingFindings"]);
@@ -225,6 +233,11 @@ public sealed class GrafanaReportingTests
             Assert.Equal(0L, awaiting["Affected"]);
             var unmeasured = (await Query(monitorSql)).Rows[0];
             Assert.Equal(0L, unmeasured["TotalFindings"]);
+            Assert.Equal(1L, unmeasured["TotalAssessedTransforms"]);
+            Assert.Equal(1L, unmeasured["SourcesWithoutTransformCount"]);
+            var scopedWithoutCount = Assert.Single(ReadDashboard("Example").Tables[0].AsEnumerable());
+            Assert.True(scopedWithoutCount.IsNull("Transformations assessed"));
+            Assert.Equal(1L, scopedWithoutCount["Sources with unknown transform total"]);
             Assert.Equal("Sources", unmeasured["Population"]);
             Assert.Equal(2L, unmeasured["SourcesWithoutMeasurement"]);
             await Exec("INSERT dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,GenerationOutcome) VALUES (3,1,'c','C','Generated measurement')");
