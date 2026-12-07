@@ -5,18 +5,18 @@ param(
     [hashtable]$SqlConnections
 )
 
-. (Join-Path $PSScriptRoot "0-probe-common.ps1")
+. (Join-Path $PSScriptRoot "0-data-quality-common.ps1")
 
 $rootFull = [System.IO.Path]::GetFullPath($Root)
 if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
-$settings = Get-ProbeSettings -RootFull $rootFull
+$settings = Get-DataQualitySettings -RootFull $rootFull
 if ($null -eq $SqlConnections) {
     $SqlConnections = $settings.SqlConnections
 }
-$rawInputs = Get-ProbeRawInputs
-$databases = @(Get-ProbeTransformDatabases)
+$rawInputs = Get-DataQualityRawInputs
+$databases = @(Get-DataQualityTransformDatabases)
 
 # Windows PowerShell ships System.Data.SqlClient; no SMO, SQLPS or internet
 # dependency is needed. This is a catalog-only read, never a deployment.
@@ -38,7 +38,7 @@ WHERE o.is_ms_shipped = 0
 ORDER BY s.name, o.name, o.object_id;
 '@
 
-function ConvertTo-ProbeModuleDefinition {
+function ConvertTo-DataQualityModuleDefinition {
     param([string]$Definition, [string]$SchemaName, [string]$ObjectName, [string]$ObjectType)
 
     # SQL Server retains the old name in sys.sql_modules after sp_rename.
@@ -68,7 +68,7 @@ try {
     foreach ($database in $databases) {
         $connectionString = $SqlConnections[$database]
         if ([string]::IsNullOrWhiteSpace($connectionString)) {
-            throw "Missing SQL connection for $database. Configure probe-settings.ps1."
+            throw "Missing SQL connection for $database. Configure data-quality-settings.ps1."
         }
         $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder -ArgumentList $connectionString
         if ([string]::IsNullOrWhiteSpace($builder.InitialCatalog)) {
@@ -106,7 +106,7 @@ try {
                 if ($reader.IsDBNull(3)) {
                     throw "Definition unavailable for $database [$schema].[$name] (encrypted or inaccessible)."
                 }
-                $definition = ConvertTo-ProbeModuleDefinition -Definition ($reader.GetString(3)) -SchemaName $schema -ObjectName $name -ObjectType $kind
+                $definition = ConvertTo-DataQualityModuleDefinition -Definition ($reader.GetString(3)) -SchemaName $schema -ObjectName $name -ObjectType $kind
                 $ansi = if ($reader.GetBoolean(4)) { "ON" } else { "OFF" }
                 $quoted = if ($reader.GetBoolean(5)) { "ON" } else { "OFF" }
                 $writer.WriteLine("SET ANSI_NULLS $ansi")
@@ -119,10 +119,10 @@ try {
                 $counts[$kind]++
             }
             $total = $counts.V + $counts.FN + $counts.IF + $counts.TF
-            if ($total -eq 0 -and -not (Test-ProbeOptionalTransformDatabase -Database $database)) {
+            if ($total -eq 0 -and -not (Test-DataQualityOptionalTransformDatabase -Database $database)) {
                 throw "Required transform database $database contains no visible SQL views/functions. Existing exports were not replaced."
             }
-            Write-ProbeLine ("Sync {0}: {1} views, {2} inline TVFs, {3} scalar functions, {4} multistatement TVFs." -f $database, $counts.V, $counts.IF, $counts.FN, $counts.TF)
+            Write-DataQualityLine ("Sync {0}: {1} views, {2} inline TVFs, {3} scalar functions, {4} multistatement TVFs." -f $database, $counts.V, $counts.IF, $counts.FN, $counts.TF)
         } finally {
             if ($null -ne $reader) { $reader.Dispose() }
             if ($null -ne $writer) { $writer.Dispose() }
@@ -142,7 +142,7 @@ try {
             [System.IO.File]::Move($source, $destination)
         }
     }
-    Write-ProbeLine "SQL object synchronization completed. Run step 1 to rebuild split files."
+    Write-DataQualityLine "SQL object synchronization completed. Run step 1 to rebuild split files."
 } finally {
     Remove-Item -LiteralPath $stage -Recurse -Force
 }

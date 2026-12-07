@@ -1,6 +1,6 @@
-# Offline Corpus Probe
+# Data Quality Application
 
-Generic, offline corpus tooling around the Meta-BI CLIs. Configure any number of SQL Server systems; no particular warehouse topology, database names, target naming convention or audit columns are assumed.
+Standalone MetaDQ application tooling for SQL Server. Configure any number of SQL Server systems; no particular warehouse topology, database names, target naming convention or audit columns are assumed.
 
 ## Run through MetaMesh
 
@@ -8,20 +8,20 @@ Start setup with the installed release's `bin` on PATH. Keep `--verbose` so Mesh
 
 ```powershell
 $bin = Split-Path (Get-Command meta-mesh.exe -CommandType Application).Source
-meta-mesh run --workspace "$bin\offline-corpus-probe\Probe.MetaMesh" --operation setup --verbose
+meta-mesh run --workspace "$bin\DataQuality\DataQuality.MetaMesh" --operation setup --verbose
 ```
 
-Choose a new application folder. Supply an existing trusted `probe-settings.ps1` that uses `ConnectionEnv`, or configure the systems interactively. Setup writes the Mesh workspace, settings and a repository ignore file. The workspace calls `meta-dq-probe.ps1` from the installed release. Keep the application folder outside the installation directory. See the [release instructions](../../docs/releases/RELEASES.md) to create its repository.
+Choose a new application folder. Supply an existing trusted `data-quality-settings.ps1` that uses `ConnectionEnv`, or configure the systems interactively. Setup writes the Mesh workspace, settings and a repository ignore file. The workspace calls `meta-dq.ps1` from the installed release. Keep the application folder outside the installation directory. See the [release instructions](../../docs/releases/RELEASES.md) to create its repository.
 
 ```powershell
-$mesh = 'C:\DQ\Sales\Probe.MetaMesh'
+$mesh = 'C:\DQ\Sales\DataQuality.MetaMesh'
 meta-mesh run --workspace $mesh --operation import --verbose
 meta-mesh run --workspace $mesh --operation inspect --verbose
 meta-mesh run --workspace $mesh --operation deploy --verbose
 meta-mesh run --workspace $mesh --operation run --verbose
 ```
 
-`import` runs `sync` → `split` → `import-transforms` → `extract-schemas` → `bind` → `generate`. Each is also an independent Mesh operation. For example, after fixing a binding configuration, run `bind` and `generate` again. The operations call the numbered probe implementations below and use their exit codes, clean-import requirement, workspaces and reports. `status` shows configured systems, available outputs and the latest phase report. Use `meta-mesh operations --workspace $mesh` to list the operations.
+`import` runs `sync` → `split` → `import-transforms` → `extract-schemas` → `bind` → `generate`. Each is also an independent Mesh operation. For example, after fixing a binding configuration, run `bind` and `generate` again. The operations call the numbered application phase scripts below and use their exit codes, clean-import requirement, workspaces and reports. `status` shows configured systems, available outputs and the latest phase report. Use `meta-mesh operations --workspace $mesh` to list the operations.
 
 Review the generated SQL before running `deploy`. Use `run` to measure the deployed checks against current data. The source connections supply read access. Deployment registers the checks in MetaDQ on the same SQL Server. Measurement writes run history there. In SSMS, open the dashboard with
 
@@ -54,9 +54,9 @@ Open a measured check using its `dbo.Explain` command from the dashboard. **Meas
 
 Runs made before SQL capture report that their measurement definition is unavailable. Some older runs contain only references to views. Explain lists those references separately. Their definitions may have changed since the run.
 
-**Upgrading an existing probe.** Refresh the probe tools and run `generate` and `deploy` to register the assessment from the retained Binding and DQ workspaces. Then run `run` for current measurements. Historical runs from packs that predate assessment registration retain their original evidence and have a NULL assessment ID. A workspace without a referenced binding analysis shows **Unavailable** and NULL structural totals. A changed or missing referenced analysis stops generation. A pack that fails before deployment reports its error through the probe and leaves the previous registration in place. An assessment registered with zero findings shows zero.
+**Upgrading an existing application.** Refresh the installed application tooling and run `generate` and `deploy` to register the assessment from the retained Binding and DQ workspaces. Then run `run` for current measurements. Historical runs from packs that predate assessment registration retain their original evidence and have a NULL assessment ID. A workspace without a referenced binding analysis shows **Unavailable** and NULL structural totals. A changed or missing referenced analysis stops generation. A pack that fails before deployment reports its error through the application and leaves the previous registration in place. An assessment registered with zero findings shows zero.
 
-When upgrading an existing site, refresh the probe tools and its Mesh scripts, preserve `probe-settings.ps1` and the imported workspaces, then run `generate` and `deploy`. The deployment rejects older generated packs that install source objects. Existing source objects stay under the source owner's control.
+When upgrading an existing site, refresh the installed tooling and the application's Mesh workspace, preserve `data-quality-settings.ps1` and the imported workspaces, then run `generate` and `deploy`. The deployment rejects older generated packs that install source objects. Existing source objects stay under the source owner's control.
 
 Guided setup records the database name you supplied. Existing settings can keep a logical system name and use the database in the connection string. Rerunning a phase refreshes its working outputs in this site. Use setup with the same settings and a new site folder to retain an earlier complete corpus.
 
@@ -65,7 +65,7 @@ Guided setup records the database name you supplied. Existing settings can keep 
 Copy the example to a local settings file:
 
 ```powershell
-Copy-Item .\probe-settings.example.ps1 .\probe-settings.ps1
+Copy-Item .\data-quality-settings.example.ps1 .\data-quality-settings.ps1
 ```
 
 Edit the Systems dictionary. Each key identifies a local workspace and export. Use a unique key beginning with a letter, followed by letters, digits, underscores or hyphens; generated-workspace names and Windows device names are reserved.
@@ -85,7 +85,7 @@ Edit the Systems dictionary. Each key identifies a local workspace and export. U
 | IgnoreTargetColumnsIfPresent | Optional target column names ignored during binding for this system only | Empty |
 | GenerateDataQuality | Discover and generate checks for this system; requires ImportTransforms | false |
 
-All configured systems participate in schema extraction. SourceSystems are explicit references, not an ordered pipeline or inferred transitive dependency. A schema-only system can be referenced by any transform system. At least one system must import transforms. All SystemName values must be unique. For a single-database probe, configure a single system and omit SourceSystems.
+All configured systems participate in schema extraction. SourceSystems are explicit references, not an ordered pipeline or inferred transitive dependency. A schema-only system can be referenced by any transform system. At least one system must import transforms. All SystemName values must be unique. For a single-database application, configure a single system and omit SourceSystems.
 
 TargetMappings are evaluated against the schema-qualified view base name (without the file extension or corpus system prefix), in order. Patterns use case-insensitive, culture-invariant .NET regular expressions; only the first matching rule is applied. Replacement uses .NET capture syntax such as `$1` or `${1}_Live`. Use single-quoted PowerShell strings to preserve the dollar signs. Unmatched views and functions are targetless. The corpus import adds its configured system prefix after mapping. Existing TargetViewSuffix settings continue to strip the suffix when no TargetMappings setting is supplied.
 
@@ -103,8 +103,8 @@ Changing target mappings requires reimporting transforms (step 2) and rebinding 
 The example uses environment variables so connection strings need not be written to disk. Set them in the shell before running:
 
 ```powershell
-$env:PROBE_REFERENCE_SQL = "Server=.;Database=ReferenceDb;Integrated Security=true;Encrypt=true"
-$env:PROBE_SALES_SQL = "Server=.;Database=SalesDb;Integrated Security=true;Encrypt=true"
+$env:DQ_REFERENCE_SQL = "Server=.;Database=ReferenceDb;Integrated Security=true;Encrypt=true"
+$env:DQ_SALES_SQL = "Server=.;Database=SalesDb;Integrated Security=true;Encrypt=true"
 ```
 
 Use your SQL Server's actual connection settings and certificate configuration. Database-level VIEW DEFINITION is required for synchronization. Connection strings are needed only for database operations. Do not commit the local settings or SQL exports.
@@ -128,7 +128,7 @@ For direct script use, set PATH to the product bin and run from this toolkit dir
 
 Run the numbered scripts in order, stopping at the first nonzero exit code. Review the generated SQL before explicitly running .\6-step-deploy-data-quality.ps1. Deployment creates or updates the shared MetaDQ database.
 
-Alternatively run .\run-probe.ps1 -SyncSqlObjects -RunSchemaExtract -RunBinding -RunDQ. Deployment remains opt-in via -RunDQDeploy. The wrapper and numbered scripts use the same local configuration. Without -SyncSqlObjects, provide manual exports named <key>-Views.txt for the configured transform systems.
+Alternatively run .\run-data-quality.ps1 -SyncSqlObjects -RunSchemaExtract -RunBinding -RunDQ. Deployment remains opt-in via -RunDQDeploy. The wrapper and numbered scripts use the same local configuration. Without -SyncSqlObjects, provide manual exports named <key>-Views.txt for the configured transform systems.
 
 ## Phases and outputs
 
@@ -144,6 +144,6 @@ Step 5 can also generate checks for transforms that reduce rows to one per key. 
 
 The checks measure the input to the reduction. It can be a bound table, derived table, or CTE. Referenced CTEs are replayed in declaration order, preserving their joins, filters, projections and duplicate rows. A ranking window can also read a join directly. Correlated lookups apply the driving table's filter. Window keys and deterministic ordering terms must be exposed columns. Inputs that need external session state or recursive CTE execution are outside this coverage. Inspection identifies the transform and operation for each detected site.
 
-Steps 1–6 create local TestRuns/<timestamp>_<step> reports with CLI logs, import TSVs and summaries; inspect the binding partial reports before relying on DQ coverage. The splitter self-test is available as .\test-splitter.ps1; the configuration self-test is .\test-probe-settings.ps1. Neither requires SQL Server.
+Steps 1–6 create local TestRuns/<timestamp>_<step> reports with CLI logs, import TSVs and summaries; inspect the binding partial reports before relying on DQ coverage. The splitter self-test is available as .\test-splitter.ps1; the configuration self-test is .\test-data-quality-settings.ps1. Neither requires SQL Server.
 
 Keep the local settings, raw exports, generated directories, SQL output and test-run logs private. The folder's .gitignore allows only public tooling and synthetic fixtures.

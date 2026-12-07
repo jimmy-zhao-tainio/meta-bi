@@ -16,7 +16,7 @@ $fixture = Join-Path ([IO.Path]::GetTempPath()) ('meta-release-test-' + [guid]::
 $install = Join-Path $fixture 'Installed Meta'
 $bin = Join-Path $install 'bin'
 $app = Join-Path $fixture "DQ team's application"
-$mesh = Join-Path $app 'Probe.MetaMesh'
+$mesh = Join-Path $app 'DataQuality.MetaMesh'
 $metaStage = Join-Path $fixture 'meta-release'
 $biStage = Join-Path $fixture 'meta-bi-release'
 $git = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue
@@ -47,7 +47,7 @@ $overrides = @{
     DOTNET_HOST_PATH = $null
     NUGET_PACKAGES = (Join-Path $fixture 'empty-cache')
     META_BIN_PATH = $null
-    META_PROBE_INSTALLED_BIN = $null
+    META_DQ_INSTALLED_BIN = $null
     META_RELEASE_TEST_SQL = $null
 }
 $database = 'MetaReleaseTest_' + [guid]::NewGuid().ToString('N')
@@ -109,7 +109,7 @@ FROM dbo.Item AS i INNER JOIN dbo.Reference AS r ON i.RefId = r.RefId;
         Invoke-InstalledCommand "$bin\meta.exe" @('status', '--workspace', "$bin\MetaMesh")
         if (!(Test-Path -LiteralPath "$bin\Grafana\overview.json" -PathType Leaf)) { throw 'Missing Grafana dashboard.' }
 
-        $config = Join-Path $fixture 'probe-settings.ps1'
+        $config = Join-Path $fixture 'data-quality-settings.ps1'
         @'
 @{ Systems = @{ Fixture = @{
     SystemName = '__DATABASE__'
@@ -119,21 +119,21 @@ FROM dbo.Item AS i INNER JOIN dbo.Reference AS r ON i.RefId = r.RefId;
     GenerateDataQuality = $true
 } } }
 '@.Replace('__DATABASE__', $database) | Set-Content -LiteralPath $config -Encoding UTF8
-        & "$bin\offline-corpus-probe\Probe.MetaMesh\setup.ps1" -ApplicationDirectory $app -SettingsPath $config
+        & "$bin\DataQuality\DataQuality.MetaMesh\setup.ps1" -ApplicationDirectory $app -SettingsPath $config
         if (Get-ChildItem -LiteralPath $app -Recurse -File | Where-Object Extension -In '.cmd', '.exe' |
             Select-Object -First 1) {
             throw 'Application setup copied product scripts.'
         }
-        if (Get-ChildItem -LiteralPath $app -Recurse -File -Filter '*.ps1' | Where-Object Name -NE 'probe-settings.ps1') {
+        if (Get-ChildItem -LiteralPath $app -Recurse -File -Filter '*.ps1' | Where-Object Name -NE 'data-quality-settings.ps1') {
             throw 'Application setup copied product scripts.'
         }
-        $configHash = (Get-FileHash -LiteralPath "$app\probe-settings.ps1").Hash
+        $configHash = (Get-FileHash -LiteralPath "$app\data-quality-settings.ps1").Hash
         $workspaceHash = (Get-FileHash -LiteralPath "$mesh\instances\OperationStep.xml").Hash
         Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', 'status', '--verbose')
 
         Copy-Item -Path "$metaStage\payload\meta\bin\*" -Destination $bin -Force -Recurse
         Copy-Item -Path "$biStage\payload\meta-bi\bin\*" -Destination $bin -Force -Recurse
-        if ((Get-FileHash -LiteralPath "$app\probe-settings.ps1").Hash -ne $configHash -or
+        if ((Get-FileHash -LiteralPath "$app\data-quality-settings.ps1").Hash -ne $configHash -or
             (Get-FileHash -LiteralPath "$mesh\instances\OperationStep.xml").Hash -ne $workspaceHash) {
             throw 'Refreshing the product payload modified the application.'
         }

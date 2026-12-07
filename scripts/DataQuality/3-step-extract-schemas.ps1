@@ -3,28 +3,28 @@ param(
     [string]$RunName = "3-schema"
 )
 
-. (Join-Path $PSScriptRoot "0-probe-common.ps1")
+. (Join-Path $PSScriptRoot "0-data-quality-common.ps1")
 
 $rootFull = [System.IO.Path]::GetFullPath($Root)
 if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
 
-$settings = Get-ProbeSettings -RootFull $rootFull
-$databases = @(Get-ProbeSchemaDatabases)
-$context = New-ProbeRunContext -RootFull $rootFull -RunName $RunName
+$settings = Get-DataQualitySettings -RootFull $rootFull
+$databases = @(Get-DataQualitySchemaDatabases)
+$context = New-DataQualityRunContext -RootFull $rootFull -RunName $RunName
 $startTime = [DateTime]::Now
 $logIndex = 1
 $finalStatus = "STEP 3 PASSED: schema extraction completed cleanly"
 $exitCode = 0
 
-Write-ProbeLine "Step 3/6: extracting SQL Server schemas."
-Write-ProbeLine "Root: $rootFull"
+Write-DataQualityLine "Step 3/6: extracting SQL Server schemas."
+Write-DataQualityLine "Root: $rootFull"
 
 try {
-    Assert-ProbeSystemNames -SystemNames $settings.SystemNames -Reason "Step 3 schema extraction"
-    Assert-ProbeSqlConnections -SqlConnections $settings.SqlConnections
-    Initialize-ProbeToolPath -Settings $settings
+    Assert-DataQualitySystemNames -SystemNames $settings.SystemNames -Reason "Step 3 schema extraction"
+    Assert-DataQualitySqlConnections -SqlConnections $settings.SqlConnections
+    Initialize-DataQualityToolPath -Settings $settings
 
     Remove-GeneratedPath -RootFull $rootFull -RelativePath "SchemaWS"
 
@@ -47,7 +47,7 @@ try {
     $exitCode = 1
     Write-Host $finalStatus
 } finally {
-    Complete-ProbeStepRun -Context $context -StartTime $startTime -RootFull $rootFull -Databases $databases -FinalStatus $finalStatus
+    Complete-DataQualityStepRun -Context $context -StartTime $startTime -RootFull $rootFull -Databases $databases -FinalStatus $finalStatus
 }
 
 exit $exitCode

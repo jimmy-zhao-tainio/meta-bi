@@ -3,28 +3,28 @@ param(
     [string]$RunName = "6-dq-deploy"
 )
 
-. (Join-Path $PSScriptRoot "0-probe-common.ps1")
+. (Join-Path $PSScriptRoot "0-data-quality-common.ps1")
 
 $rootFull = [System.IO.Path]::GetFullPath($Root)
 if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
 
-$settings = Get-ProbeSettings -RootFull $rootFull
-$databases = @(Get-ProbeSchemaDatabases)
-$context = New-ProbeRunContext -RootFull $rootFull -RunName $RunName
+$settings = Get-DataQualitySettings -RootFull $rootFull
+$databases = @(Get-DataQualitySchemaDatabases)
+$context = New-DataQualityRunContext -RootFull $rootFull -RunName $RunName
 $startTime = [DateTime]::Now
 $logIndex = 1
 $finalStatus = "STEP 6 PASSED: DataQuality SQL deployed cleanly"
 $exitCode = 0
 
-Write-ProbeLine "Step 6/6: deploying DataQuality SQL and MetaDQ operational database."
-Write-ProbeLine "Root: $rootFull"
-Write-ProbeLine ("DQ deploy timeout seconds: {0}" -f $settings.DqDeployTimeoutSeconds)
+Write-DataQualityLine "Step 6/6: deploying DataQuality SQL and MetaDQ operational database."
+Write-DataQualityLine "Root: $rootFull"
+Write-DataQualityLine ("DQ deploy timeout seconds: {0}" -f $settings.DqDeployTimeoutSeconds)
 
 try {
-    Assert-ProbeDqDeploySqlConnections -SqlConnections $settings.SqlConnections
-    Initialize-ProbeToolPath -Settings $settings
+    Assert-DataQualityDeploymentConnections -SqlConnections $settings.SqlConnections
+    Initialize-DataQualityToolPath -Settings $settings
 
     Invoke-StepDeployDataQuality `
         -RunDqDeployEffective $true `
@@ -45,7 +45,7 @@ try {
     $exitCode = 1
     Write-Host $finalStatus
 } finally {
-    Complete-ProbeStepRun -Context $context -StartTime $startTime -RootFull $rootFull -Databases $databases -FinalStatus $finalStatus
+    Complete-DataQualityStepRun -Context $context -StartTime $startTime -RootFull $rootFull -Databases $databases -FinalStatus $finalStatus
 }
 
 exit $exitCode

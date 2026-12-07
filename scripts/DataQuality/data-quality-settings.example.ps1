@@ -7,12 +7,12 @@
     Systems = [ordered]@{
         Reference = @{
             SystemName = "ReferenceDb"
-            ConnectionEnv = "PROBE_REFERENCE_SQL"
+            ConnectionEnv = "DQ_REFERENCE_SQL"
             ImportTransforms = $false
         }
         Sales = @{
             SystemName = "SalesDb"
-            ConnectionEnv = "PROBE_SALES_SQL"
+            ConnectionEnv = "DQ_SALES_SQL"
             DefaultSchema = "dbo"
 
             # The executing system is always included as a source.

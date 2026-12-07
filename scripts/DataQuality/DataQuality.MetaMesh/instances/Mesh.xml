@@ -3,7 +3,7 @@
   <MeshList>
     <Mesh Id="mesh:default">
       <Description>Import and bind a SQL Server transform corpus, then generate, deploy and measure its data quality checks.</Description>
-      <Name>Data quality probe</Name>
+      <Name>Data quality application</Name>
       <RootPath>..</RootPath>
     </Mesh>
   </MeshList>

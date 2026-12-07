@@ -1,0 +1,10 @@
+/*
+!/.gitignore
+!/README.md
+!/data-quality-settings.ps1
+!/DataQuality.MetaMesh/
+/DataQuality.MetaMesh/*
+!/DataQuality.MetaMesh/workspace.meta
+!/DataQuality.MetaMesh/model.xml
+!/DataQuality.MetaMesh/instances/
+!/Rules/

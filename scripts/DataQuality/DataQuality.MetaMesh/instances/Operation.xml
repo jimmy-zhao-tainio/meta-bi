@@ -2,7 +2,7 @@
 <MetaMesh>
   <OperationList>
     <Operation Id="operation:setup" MeshId="mesh:default">
-      <Description>Create a configured probe folder or reuse an existing settings file.</Description>
+      <Description>Create a configured application folder or reuse an existing settings file.</Description>
       <Name>setup</Name>
     </Operation>
     <Operation Id="operation:sync" MeshId="mesh:default">

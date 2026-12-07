@@ -4,37 +4,37 @@
     <OperationStep Id="step:setup:setup" OperationId="operation:setup">
       <Name>setup</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'setup'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'setup'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:sync:sync" OperationId="operation:sync">
       <Name>sync</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'sync'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'sync'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:split:split" OperationId="operation:split">
       <Name>split</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'split'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'split'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:import-transforms:import-transforms" OperationId="operation:import-transforms">
       <Name>import-transforms</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'import-transforms'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'import-transforms'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:extract-schemas:extract-schemas" OperationId="operation:extract-schemas">
       <Name>extract-schemas</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'extract-schemas'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'extract-schemas'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:bind:bind" OperationId="operation:bind">
       <Name>bind</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'bind'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'bind'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:generate:generate" OperationId="operation:generate">
       <Name>generate</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'generate'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'generate'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:import:sync" OperationId="operation:import">
       <Name>sync</Name>
@@ -69,27 +69,27 @@
     <OperationStep Id="step:inspect:inspect" OperationId="operation:inspect">
       <Name>inspect</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'inspect'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'inspect'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:deploy:verify-targets" OperationId="operation:deploy">
       <Name>verify-targets</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'verify-targets'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'verify-targets'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:deploy:deploy" OperationId="operation:deploy" PreviousStepId="step:deploy:verify-targets">
       <Name>deploy</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'deploy'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'deploy'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:run:run" OperationId="operation:run">
       <Name>run</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'run'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'run'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
     <OperationStep Id="step:status:status" OperationId="operation:status">
       <Name>status</Name>
       <Executable>powershell.exe</Executable>
-      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq-probe.ps1 -CommandType ExternalScript).Source 'status'; exit $LASTEXITCODE"</Arguments>
+      <Arguments>-NoLogo -NoProfile -Command "$ErrorActionPreference = 'Stop'; &amp; (Get-Command meta-dq.ps1 -CommandType ExternalScript).Source 'status'; exit $LASTEXITCODE"</Arguments>
     </OperationStep>
   </OperationStepList>
 </MetaMesh>

@@ -13,7 +13,7 @@ param(
     [string]$RunName
 )
 
-. (Join-Path $PSScriptRoot "0-probe-common.ps1")
+. (Join-Path $PSScriptRoot "0-data-quality-common.ps1")
 
 $skipSplitEffective = [bool]$SkipSplit
 $noCleanEffective = [bool]$NoClean
@@ -42,13 +42,13 @@ $rootFull = [System.IO.Path]::GetFullPath($Root)
 if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
-$settings = Get-ProbeSettings -RootFull $rootFull
+$settings = Get-DataQualitySettings -RootFull $rootFull
 if ($MetaBinPath) { $settings.MetaBinPath = $MetaBinPath }
-Initialize-ProbeToolPath -Settings $settings
+Initialize-DataQualityToolPath -Settings $settings
 if ($DqDeployTimeoutSeconds -lt 0) { $DqDeployTimeoutSeconds = $settings.DqDeployTimeoutSeconds }
 
-$databases = @(Get-ProbeDatabases)
-$rawInputs = Get-ProbeRawInputs
+$databases = @(Get-DataQualityDatabases)
+$rawInputs = Get-DataQualityRawInputs
 $systemNames = $settings.SystemNames
 $defaultSchemaNames = $settings.DefaultSchemaNames
 $sqlConnections = $settings.SqlConnections
@@ -56,12 +56,12 @@ $sqlConnections = $settings.SqlConnections
 try {
     if ($noCleanEffective) { throw "NoClean is no longer supported for output workspace creation. Use the numbered steps to reuse completed workspaces." }
     if ($SyncSqlObjects -and $skipSplitEffective) { throw "SyncSqlObjects cannot be combined with SkipSplit." }
-    Assert-ProbeSystemNames -SystemNames $systemNames -Reason "The probe"
+    Assert-DataQualitySystemNames -SystemNames $systemNames -Reason "The application"
     if ($runSchemaExtractEffective) {
-        Assert-ProbeSqlConnections -SqlConnections $sqlConnections
+        Assert-DataQualitySqlConnections -SqlConnections $sqlConnections
     }
     if ($runDqDeployEffective) {
-        Assert-ProbeDqDeploySqlConnections -SqlConnections $sqlConnections
+        Assert-DataQualityDeploymentConnections -SqlConnections $sqlConnections
     }
 } catch {
     Write-Host $_.Exception.Message
@@ -99,13 +99,13 @@ $workspaceResults = New-Object System.Collections.ArrayList
 $requiredCorpusFailures = @()
 $phaseFailureRecords = New-Object System.Collections.ArrayList
 $executableReports = New-Object System.Collections.ArrayList
-$finalStatus = "PROBE PASSED CLEAN"
+$finalStatus = "DATA QUALITY PASSED CLEAN"
 $exitCode = 0
 
-Write-ProbeLine "Offline corpus probe starting."
-Write-ProbeLine "Root: $rootFull"
-Write-ProbeLine "Run folder: $runPath"
-Write-ProbeLine ("Options: SkipSplit={0}; NoClean={1}; RunSchemaExtract={2}; RunBinding={3}; RunDQ={4}; RunDQDeploy={5}; AllowDqWithImportFailures={6}; DqDeployTimeoutSeconds={7}" -f $skipSplitEffective, $noCleanEffective, $runSchemaExtractEffective, $runBindingEffective, $runDqEffective, $runDqDeployEffective, $allowDqWithImportFailuresEffective, $DqDeployTimeoutSeconds)
+Write-DataQualityLine "Data quality application starting."
+Write-DataQualityLine "Root: $rootFull"
+Write-DataQualityLine "Run folder: $runPath"
+Write-DataQualityLine ("Options: SkipSplit={0}; NoClean={1}; RunSchemaExtract={2}; RunBinding={3}; RunDQ={4}; RunDQDeploy={5}; AllowDqWithImportFailures={6}; DqDeployTimeoutSeconds={7}" -f $skipSplitEffective, $noCleanEffective, $runSchemaExtractEffective, $runBindingEffective, $runDqEffective, $runDqDeployEffective, $allowDqWithImportFailuresEffective, $DqDeployTimeoutSeconds)
 
 try {
     if ($SyncSqlObjects) {
@@ -121,19 +121,19 @@ try {
         -LogIndex ([ref]$logIndex)
 
     if (-not $noCleanEffective) {
-        Write-ProbeLine "Cleaning generated workspaces for enabled phases."
+        Write-DataQualityLine "Cleaning generated workspaces for enabled phases."
         Remove-GeneratedPath -RootFull $rootFull -RelativePath "TransformWS"
         if ($runSchemaExtractEffective) { Remove-GeneratedPath -RootFull $rootFull -RelativePath "SchemaWS" }
         if ($runBindingEffective) { Remove-GeneratedPath -RootFull $rootFull -RelativePath "BindingWS" }
         if ($runDqEffective) {
             Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityWS"
             Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews.sql"
-            foreach ($database in (Get-ProbeDqDatabases)) {
+            foreach ($database in (Get-DataQualityDatabases)) {
                 Remove-GeneratedPath -RootFull $rootFull -RelativePath "DataQualityViews-$database.sql"
             }
         }
     } else {
-        Write-ProbeLine "Clean skipped."
+        Write-DataQualityLine "Clean skipped."
     }
 
     $importResult = Invoke-StepImportTransformWorkspaces `
@@ -192,7 +192,7 @@ try {
         -ExitCode ([ref]$exitCode)
 
     if ($runDqDeployEffective -and ($phaseFailureRecords.Count -gt 0 -or $failureRecords.Count -gt 0 -or $exitCode -ne 0)) {
-        throw "Deployment blocked because an earlier probe phase failed."
+        throw "Deployment blocked because an earlier application phase failed."
     }
     Invoke-StepDeployDataQuality `
         -RunDqDeployEffective $runDqDeployEffective `
@@ -205,26 +205,26 @@ try {
         -LogIndex ([ref]$logIndex)
 
     if ($workspaceResults.Count -gt 0 -and (@($workspaceResults | Where-Object { $_.Created }).Count -eq 0)) {
-        $finalStatus = "PROBE FAILED: no workspace could be created"
+        $finalStatus = "DATA QUALITY FAILED: no workspace could be created"
         $exitCode = 10
-    } elseif ($finalStatus -eq "PROBE PASSED CLEAN") {
+    } elseif ($finalStatus -eq "DATA QUALITY PASSED CLEAN") {
         if ($failureRecords.Count -gt 0) {
-            $finalStatus = "PROBE PASSED WITH FAILURES"
+            $finalStatus = "DATA QUALITY PASSED WITH FAILURES"
         }
 
         if ($phaseFailureRecords.Count -gt 0) {
-            $finalStatus = "PROBE PASSED WITH FAILURES"
+            $finalStatus = "DATA QUALITY PASSED WITH FAILURES"
             $exitCode = 30
         }
     }
 } catch {
-    $finalStatus = "PROBE FAILED: $($_.Exception.Message)"
+    $finalStatus = "DATA QUALITY FAILED: $($_.Exception.Message)"
     $exitCode = 1
     Add-Content -LiteralPath $summaryPath -Value $finalStatus -Encoding UTF8
     Write-Error $_
 } finally {
     $endTime = [DateTime]::Now
-    Write-ProbeSummary `
+    Write-DataQualitySummary `
         -StartTime $startTime `
         -EndTime $endTime `
         -RootFull $rootFull `
@@ -239,7 +239,7 @@ try {
         -FinalStatus $finalStatus
 
     Write-Host ""
-    Write-Host "Probe reports written to $runPath"
+    Write-Host "Application reports written to $runPath"
     Write-Host "Final status: $finalStatus"
 }
 

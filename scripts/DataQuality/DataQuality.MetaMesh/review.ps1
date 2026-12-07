@@ -2,14 +2,14 @@ param(
     [Parameter(Mandatory)][ValidateSet('Status','Inspect','VerifyTargets','Measure')][string]$Action,
     [string] $Root = (Split-Path -Parent $PSScriptRoot)
 )
-. (Join-Path (Split-Path -Parent $PSScriptRoot) '0-probe-common.ps1')
-$settings = Get-ProbeSettings -RootFull $root
-$targets = @(Get-ProbeDqDatabases)
+. (Join-Path (Split-Path -Parent $PSScriptRoot) '0-data-quality-common.ps1')
+$settings = Get-DataQualitySettings -RootFull $root
+$targets = @(Get-DataQualityDatabases)
 
 if ($Action -eq 'Status') {
-    Write-Host "Probe: $root"
-    foreach ($key in Get-ProbeSchemaDatabases) {
-        $db = Get-ProbeSystemConfig $key
+    Write-Host "Application: $root"
+    foreach ($key in Get-DataQualitySchemaDatabases) {
+        $db = Get-DataQualitySystemConfig $key
         $role = if ($db.GenerateDataQuality) { 'check' } elseif ($db.ImportTransforms) { 'import' } else { 'reference' }
         Write-Host ("{0} ({1})  {2}  sources: {3}" -f $key, $db.SystemName, $role, ($db.SourceSystems -join ', '))
         foreach ($kind in @('TransformWS', 'SchemaWS', 'BindingWS', 'DataQualityWS')) {
@@ -32,12 +32,12 @@ if ($Action -eq 'Status') {
 }
 
 if (!$targets.Count) { Write-Host 'No systems have GenerateDataQuality enabled.'; return }
-Initialize-ProbeToolPath -Settings $settings
+Initialize-DataQualityToolPath -Settings $settings
 if ($Action -eq 'Inspect') {
     $dq = Resolve-Executable -Name 'meta-data-quality'
     foreach ($key in $targets) {
         $checks = Join-Path $root "DataQualityWS\$key"
-        if ((Test-ProbeOptionalTransformDatabase $key) -and !(Test-Path -LiteralPath "$checks\workspace.meta")) { continue }
+        if ((Test-DataQualityOptionalTransformDatabase $key) -and !(Test-Path -LiteralPath "$checks\workspace.meta")) { continue }
         Write-Host "Inspecting $checks"
         & $dq inspect --workspace $checks --show-cases
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -46,19 +46,19 @@ if ($Action -eq 'Inspect') {
 }
 
 # Check the read context for each source before measurement.
-Assert-ProbeDqDeploySqlConnections $settings.SqlConnections
-$storeConnection = Get-ProbeDqStoreConnection $settings.SqlConnections
+Assert-DataQualityDeploymentConnections $settings.SqlConnections
+$storeConnection = Get-DataQualityStoreConnection $settings.SqlConnections
 if ($Action -eq 'Measure') {
-    [Environment]::SetEnvironmentVariable('META_PROBE_DQ_STORE', $storeConnection, 'Process')
+    [Environment]::SetEnvironmentVariable('META_DQ_STORE', $storeConnection, 'Process')
     $sql = Resolve-Executable -Name 'meta-sql'
     foreach ($key in $targets) {
-        if ((Test-ProbeOptionalTransformDatabase $key) -and !(Test-Path -LiteralPath (Join-Path $root "DataQualityViews-$key.sql"))) {
+        if ((Test-DataQualityOptionalTransformDatabase $key) -and !(Test-Path -LiteralPath (Join-Path $root "DataQualityViews-$key.sql"))) {
             Write-Host "Skipping $key (optional, no generated checks)."
             continue
         }
         Write-Host "Measuring $($settings.SystemNames[$key])"
         $sourceName = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($settings.SqlConnections[$key]).InitialCatalog.Replace("'", "''")
-        & $sql execute --connection-env META_PROBE_DQ_STORE --query "EXEC [MetaDQ].dbo.Measure @SourceDatabaseName=N'$sourceName';" --timeout-seconds 0
+        & $sql execute --connection-env META_DQ_STORE --query "EXEC [MetaDQ].dbo.Measure @SourceDatabaseName=N'$sourceName';" --timeout-seconds 0
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     }
     Write-Host "Open saved results in SQL Server with EXEC MetaDQ.dbo.Dashboard;"

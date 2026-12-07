@@ -3,27 +3,27 @@ param(
     [string]$RunName = "4-binding"
 )
 
-. (Join-Path $PSScriptRoot "0-probe-common.ps1")
+. (Join-Path $PSScriptRoot "0-data-quality-common.ps1")
 
 $rootFull = [System.IO.Path]::GetFullPath($Root)
 if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
     throw "Root folder not found: $rootFull"
 }
 
-$settings = Get-ProbeSettings -RootFull $rootFull
-$databases = @(Get-ProbeDatabases)
-$context = New-ProbeRunContext -RootFull $rootFull -RunName $RunName
+$settings = Get-DataQualitySettings -RootFull $rootFull
+$databases = @(Get-DataQualityDatabases)
+$context = New-DataQualityRunContext -RootFull $rootFull -RunName $RunName
 $startTime = [DateTime]::Now
 $logIndex = 1
 $finalStatus = "STEP 4 PASSED: binding completed cleanly"
 $exitCode = 0
 
-Write-ProbeLine "Step 4/6: binding TransformScript workspaces."
-Write-ProbeLine "Root: $rootFull"
+Write-DataQualityLine "Step 4/6: binding TransformScript workspaces."
+Write-DataQualityLine "Root: $rootFull"
 
 try {
-    Assert-ProbeSystemNames -SystemNames $settings.SystemNames -Reason "Step 4 binding"
-    Initialize-ProbeToolPath -Settings $settings
+    Assert-DataQualitySystemNames -SystemNames $settings.SystemNames -Reason "Step 4 binding"
+    Initialize-DataQualityToolPath -Settings $settings
 
     Remove-GeneratedPath -RootFull $rootFull -RelativePath "BindingWS"
 
@@ -47,7 +47,7 @@ try {
     $exitCode = 1
     Write-Host $finalStatus
 } finally {
-    Complete-ProbeStepRun -Context $context -StartTime $startTime -RootFull $rootFull -Databases $databases -FinalStatus $finalStatus
+    Complete-DataQualityStepRun -Context $context -StartTime $startTime -RootFull $rootFull -Databases $databases -FinalStatus $finalStatus
 }
 
 exit $exitCode

@@ -2,7 +2,7 @@
 param([string] $ApplicationDirectory, [string] $SettingsPath)
 
 $root = Split-Path -Parent $PSScriptRoot
-. (Join-Path $root '0-probe-common.ps1')
+. (Join-Path $root '0-data-quality-common.ps1')
 if ([Console]::IsInputRedirected) { [Console]::InputEncoding = New-Object Text.UTF8Encoding($false) }
 
 function Ask([string]$Prompt, [string]$Default = '') {
@@ -27,7 +27,7 @@ function New-Settings([string]$Path) {
         $defaultKey = if ($name -match '\A[A-Za-z][A-Za-z0-9_-]*\z') { $name } else { 'System' + ($systems.Count + 1) }
         $key = Ask 'Local system key (used for folders and reports)' $defaultKey
         if ($systems.Contains($key)) { throw "Duplicate system key '$key'." }
-        $variable = Ask "Connection variable for $name" ('PROBE_' + $key.ToUpperInvariant().Replace('-', '_') + '_SQL')
+        $variable = Ask "Connection variable for $name" ('DQ_' + $key.ToUpperInvariant().Replace('-', '_') + '_SQL')
         if ($variable -notmatch '\A[A-Za-z_][A-Za-z0-9_]*\z') { throw 'Enter the name of an environment variable.' }
         $role = if (!$systems.Count) { 'check' } else { Ask 'Role (check/reference)' 'reference' }
         if ($role -notin @('check', 'reference')) { throw 'Choose check or reference.' }
@@ -37,7 +37,7 @@ function New-Settings([string]$Path) {
 
     $lines = [Collections.Generic.List[string]]::new()
     $lines.Add('@{ Systems = [ordered]@{')
-    $example = & (Join-Path $root 'probe-settings.example.ps1')
+    $example = & (Join-Path $root 'data-quality-settings.example.ps1')
     foreach ($key in $systems.Keys) {
         $db = $systems[$key]
         $lines.Add("    $(Literal $key) = @{")
@@ -80,28 +80,28 @@ function New-Settings([string]$Path) {
     [IO.File]::WriteAllLines($Path, $lines, [Text.UTF8Encoding]::new($true))
 }
 
-$answer = if ($ApplicationDirectory) { $ApplicationDirectory } else { Ask 'New probe folder (full path)' }
-if ($answer -notmatch '^(?:[a-zA-Z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)') { throw 'Enter a full path for the new probe folder.' }
+$answer = if ($ApplicationDirectory) { $ApplicationDirectory } else { Ask 'New data-quality application folder (full path)' }
+if ($answer -notmatch '^(?:[a-zA-Z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)') { throw 'Enter a full path for the new application folder.' }
 $site = [IO.Path]::GetFullPath($answer).TrimEnd('\', '/')
 if (Test-Path -LiteralPath $site) { throw "Choose a new folder. '$site' already exists." }
 $settingsFile = if ($SettingsPath) { (Resolve-Path -LiteralPath $SettingsPath).ProviderPath } else {
-    Ask 'Existing probe-settings.ps1 to reuse (Enter for guided setup)'
+    Ask 'Existing data-quality-settings.ps1 to reuse (Enter for guided setup)'
 }
 $stage = "$site.setup-$([Guid]::NewGuid().ToString('N'))"
 try {
     [void][IO.Directory]::CreateDirectory($stage)
-    $workspace = Join-Path $stage 'Probe.MetaMesh'
+    $workspace = Join-Path $stage 'DataQuality.MetaMesh'
     [void][IO.Directory]::CreateDirectory($workspace)
     foreach ($entry in @('workspace.meta', 'model.xml', 'instances')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $entry) -Destination $workspace -Recurse
     }
     [IO.File]::Copy((Join-Path $PSScriptRoot 'application.gitignore'), (Join-Path $stage '.gitignore'))
-    $settingsPath = Join-Path $stage 'probe-settings.ps1'
+    $settingsPath = Join-Path $stage 'data-quality-settings.ps1'
     if ($settingsFile) { [IO.File]::Copy($settingsFile, $settingsPath) } else { New-Settings $settingsPath }
-    $settings = Get-ProbeSettings -RootFull $stage -RequireEnvironmentConnections
+    $settings = Get-DataQualitySettings -RootFull $stage -RequireEnvironmentConnections
     [IO.Directory]::Move($stage, $site)
     Write-Host "Configured $($settings.Systems.Count) system(s) in $site"
-    Write-Host ('meta-mesh run --workspace "{0}\Probe.MetaMesh" --operation import --verbose' -f $site)
+    Write-Host ('meta-mesh run --workspace "{0}\DataQuality.MetaMesh" --operation import --verbose' -f $site)
 } finally {
     if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
 }

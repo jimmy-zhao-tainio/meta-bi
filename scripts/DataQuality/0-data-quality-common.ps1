@@ -1,8 +1,8 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = "Stop"
-$script:ProbeScriptRoot = Split-Path -Parent $PSCommandPath
+$script:DataQualityScriptRoot = Split-Path -Parent $PSCommandPath
 
-function Write-ProbeLine {
+function Write-DataQualityLine {
     param([Parameter(Mandatory = $true)][string]$Message)
 
     Write-Host ("[{0}] {1}" -f ([DateTime]::Now.ToString("HH:mm:ss")), $Message)
@@ -18,7 +18,7 @@ function Format-ElapsedShort {
     return "{0:mm\:ss}" -f $Elapsed
 }
 
-function Format-ProbeOptionalValue {
+function Format-DataQualityOptionalValue {
     param([string]$Value)
 
     if ([string]::IsNullOrWhiteSpace($Value)) {
@@ -357,7 +357,7 @@ function Write-SkipRows {
     }
 }
 
-function Get-ProbeImportTargetSqlIdentifier {
+function Get-DataQualityImportTargetSqlIdentifier {
     param(
         [Parameter(Mandatory = $true)][string]$ObjectKind,
         [Parameter(Mandatory = $true)][string]$BaseName,
@@ -369,7 +369,7 @@ function Get-ProbeImportTargetSqlIdentifier {
         return $null
     }
 
-    $system = Get-ProbeSystemConfig -Database $Database
+    $system = Get-DataQualitySystemConfig -Database $Database
     # Match the schema-qualified view base name before adding a corpus system prefix.
     # Explicit mappings are ordered; only the first matching rule is applied.
     foreach ($mapping in $system.TargetMappings) {
@@ -438,7 +438,7 @@ function Invoke-ImportFiles {
 
     $totalFiles = @($allFileSets | ForEach-Object { $_.Files }).Count
     if ($totalFiles -eq 0) {
-        Write-ProbeLine ("{0} {1}: no View/InlineTvf files found for {2}" -f $Phase, $Database, $WorkspaceRelative)
+        Write-DataQualityLine ("{0} {1}: no View/InlineTvf files found for {2}" -f $Phase, $Database, $WorkspaceRelative)
         return [PSCustomObject]@{
             Workspace = $WorkspaceRelative
             Created = $workspaceCreated
@@ -446,7 +446,7 @@ function Invoke-ImportFiles {
         }
     }
 
-    Write-ProbeLine ("{0} {1}: importing {2} file(s) into {3}" -f $Phase, $Database, $totalFiles, $WorkspaceRelative)
+    Write-DataQualityLine ("{0} {1}: importing {2} file(s) into {3}" -f $Phase, $Database, $totalFiles, $WorkspaceRelative)
 
     $manifestLogFile = New-LogFilePath -LogsPath $LogsPath -Phase $Phase -Database $Database -ObjectKind "bulk" -SourceName "import" -Index $LogIndex
     $manifestPath = [System.IO.Path]::ChangeExtension($manifestLogFile, ".manifest.tsv")
@@ -463,7 +463,7 @@ function Invoke-ImportFiles {
             if ($null -ne $TargetPrefixes -and $TargetPrefixes.ContainsKey($recordDatabase)) {
                 $effectivePrefix = $TargetPrefixes[$recordDatabase]
             }
-            $target = Get-ProbeImportTargetSqlIdentifier -ObjectKind $fileSet.Kind -BaseName $file.BaseName -TargetPrefix $effectivePrefix -Database $recordDatabase
+            $target = Get-DataQualityImportTargetSqlIdentifier -ObjectKind $fileSet.Kind -BaseName $file.BaseName -TargetPrefix $effectivePrefix -Database $recordDatabase
             $manifestTarget = if ($null -eq $target) { "" } else { $target }
 
             Add-TsvRow -Path $manifestPath -Values @($file.FullName, $manifestTarget, $recordDatabase, $fileSet.Kind)
@@ -494,7 +494,7 @@ function Invoke-ImportFiles {
     }
     $arguments += @("--output-xml", $WorkspaceRelative)
 
-    Write-ProbeLine ("{0} {1}: bulk import command starting." -f $Phase, $Database)
+    Write-DataQualityLine ("{0} {1}: bulk import command starting." -f $Phase, $Database)
     $result = Invoke-LoggedCommand -Executable $MetaTransformScript -Arguments $arguments -LogFile $manifestLogFile -WorkingDirectory $RootFull
     $workspaceCreated = Test-Path -LiteralPath $workspaceFull
 
@@ -612,7 +612,7 @@ function Invoke-ImportFiles {
         throw "Import command failed. See $manifestLogFile"
     }
 
-    Write-ProbeLine ("{0} {1}: completed with {2} success(es), {3} failure(s)" -f $Phase, $Database, $successfulImports, ($totalFiles - $successfulImports))
+    Write-DataQualityLine ("{0} {1}: completed with {2} success(es), {3} failure(s)" -f $Phase, $Database, $successfulImports, ($totalFiles - $successfulImports))
 
     return [PSCustomObject]@{
         Workspace = $WorkspaceRelative
@@ -662,7 +662,7 @@ function Invoke-PhaseCommand {
     )
 
     $logFile = New-LogFilePath -LogsPath $LogsPath -Phase $Phase -Database "phase" -ObjectKind "command" -SourceName $Arguments[0] -Index $LogIndex
-    Write-ProbeLine ("{0}: running {1}" -f $Phase, (Format-CommandLine -Executable $Executable -Arguments $Arguments))
+    Write-DataQualityLine ("{0}: running {1}" -f $Phase, (Format-CommandLine -Executable $Executable -Arguments $Arguments))
     $result = Invoke-LoggedCommand -Executable $Executable -Arguments $Arguments -LogFile $logFile -WorkingDirectory $RootFull
     if ($result.ExitCode -ne 0) {
         $null = $PhaseFailureRecords.Add([PSCustomObject]@{
@@ -671,57 +671,57 @@ function Invoke-PhaseCommand {
             Summary = Get-ErrorSummary -Output $result.Output
             LogFile = $logFile
         })
-        Write-ProbeLine ("{0}: failed in {1} - {2}" -f $Phase, (Format-ElapsedShort -Elapsed $result.Elapsed), (Get-ErrorSummary -Output $result.Output))
+        Write-DataQualityLine ("{0}: failed in {1} - {2}" -f $Phase, (Format-ElapsedShort -Elapsed $result.Elapsed), (Get-ErrorSummary -Output $result.Output))
     } else {
-        Write-ProbeLine ("{0}: ok in {1}" -f $Phase, (Format-ElapsedShort -Elapsed $result.Elapsed))
+        Write-DataQualityLine ("{0}: ok in {1}" -f $Phase, (Format-ElapsedShort -Elapsed $result.Elapsed))
     }
 
     return $result
 }
 
 # Each key identifies a local workspace and export, not a predefined database role.
-function Get-ProbeSystemConfig {
+function Get-DataQualitySystemConfig {
     param([Parameter(Mandatory = $true)][string]$Database)
-    return $script:ProbeSystems[$Database]
+    return $script:DataQualitySystems[$Database]
 }
 
-function Get-ProbeTransformDatabases {
-    foreach ($name in $script:ProbeSystems.Keys) {
-        if ($script:ProbeSystems[$name].ImportTransforms) { $name }
+function Get-DataQualityTransformDatabases {
+    foreach ($name in $script:DataQualitySystems.Keys) {
+        if ($script:DataQualitySystems[$name].ImportTransforms) { $name }
     }
 }
 
-function Get-ProbeSchemaDatabases {
-    foreach ($name in $script:ProbeSystems.Keys) { $name }
+function Get-DataQualitySchemaDatabases {
+    foreach ($name in $script:DataQualitySystems.Keys) { $name }
 }
 
-function Get-ProbeDqDatabases {
-    foreach ($name in $script:ProbeSystems.Keys) {
-        if ($script:ProbeSystems[$name].GenerateDataQuality) { $name }
+function Get-DataQualityDatabases {
+    foreach ($name in $script:DataQualitySystems.Keys) {
+        if ($script:DataQualitySystems[$name].GenerateDataQuality) { $name }
     }
 }
 
-function Get-ProbeDatabases {
-    Get-ProbeTransformDatabases
+function Get-DataQualityDatabases {
+    Get-DataQualityTransformDatabases
 }
 
-function Test-ProbeOptionalTransformDatabase {
+function Test-DataQualityOptionalTransformDatabase {
     param([Parameter(Mandatory = $true)][string]$Database)
-    return (Get-ProbeSystemConfig -Database $Database).AllowEmptyTransforms
+    return (Get-DataQualitySystemConfig -Database $Database).AllowEmptyTransforms
 }
 
-function Get-ProbeRawInputs {
+function Get-DataQualityRawInputs {
     $raw = @{}
-    foreach ($name in (Get-ProbeTransformDatabases)) { $raw[$name] = "$name-Views.txt" }
+    foreach ($name in (Get-DataQualityTransformDatabases)) { $raw[$name] = "$name-Views.txt" }
     return $raw
 }
 
-function Get-ProbeConnectionEnvName {
+function Get-DataQualityConnectionEnvName {
     param([Parameter(Mandatory = $true)][string]$Database)
-    return "META_PROBE_SQL_$Database"
+    return "META_DQ_SQL_$Database"
 }
 
-function Get-ProbeSystemNameForTarget {
+function Get-DataQualitySystemNameForTarget {
     param(
         [Parameter(Mandatory = $true)]$SystemNames,
         [Parameter(Mandatory = $true)][string]$Database
@@ -735,44 +735,44 @@ function Get-ProbeSystemNameForTarget {
     return $value
 }
 
-function Assert-ProbeSystemNames {
+function Assert-DataQualitySystemNames {
     param(
         [Parameter(Mandatory = $true)]$SystemNames,
         [Parameter(Mandatory = $true)][string]$Reason
     )
 
     $missing = @()
-    foreach ($database in (Get-ProbeSchemaDatabases)) {
+    foreach ($database in (Get-DataQualitySchemaDatabases)) {
         if ([string]::IsNullOrWhiteSpace($SystemNames[$database])) {
             $missing += $database
         }
     }
 
     if ($missing.Count -gt 0) {
-        throw ("{0} requires explicit database/system names. Set SystemName for each entry in Systems in probe-settings.ps1. Missing: {1}." -f $Reason, ($missing -join ", "))
+        throw ("{0} requires explicit database/system names. Set SystemName for each entry in Systems in data-quality-settings.ps1. Missing: {1}." -f $Reason, ($missing -join ", "))
     }
 }
 
-function Assert-ProbeSqlConnections {
+function Assert-DataQualitySqlConnections {
     param([Parameter(Mandatory = $true)]$SqlConnections)
 
     $missing = @()
-    foreach ($database in (Get-ProbeSchemaDatabases)) {
+    foreach ($database in (Get-DataQualitySchemaDatabases)) {
         if ([string]::IsNullOrWhiteSpace($SqlConnections[$database])) {
             $missing += $database
         }
     }
 
     if ($missing.Count -gt 0) {
-        throw ("Schema extraction requires explicit SQL connection strings. Set ConnectionString or ConnectionEnv for each system in probe-settings.ps1. Missing: {0}." -f ($missing -join ", "))
+        throw ("Schema extraction requires explicit SQL connection strings. Set ConnectionString or ConnectionEnv for each system in data-quality-settings.ps1. Missing: {0}." -f ($missing -join ", "))
     }
 }
 
-function Assert-ProbeDqDeploySqlConnections {
+function Assert-DataQualityDeploymentConnections {
     param([Parameter(Mandatory = $true)]$SqlConnections)
 
     $missing = @()
-    foreach ($database in (Get-ProbeDqDatabases)) {
+    foreach ($database in (Get-DataQualityDatabases)) {
         if ([string]::IsNullOrWhiteSpace($SqlConnections[$database])) {
             $missing += $database
         }
@@ -783,15 +783,15 @@ function Assert-ProbeDqDeploySqlConnections {
     }
 }
 
-function Set-ProbeSqlConnectionEnvironment {
+function Set-DataQualitySqlConnectionEnvironment {
     param([Parameter(Mandatory = $true)]$SqlConnections)
 
-    foreach ($database in (Get-ProbeSchemaDatabases)) {
-        [Environment]::SetEnvironmentVariable((Get-ProbeConnectionEnvName -Database $database), $SqlConnections[$database], "Process")
+    foreach ($database in (Get-DataQualitySchemaDatabases)) {
+        [Environment]::SetEnvironmentVariable((Get-DataQualityConnectionEnvName -Database $database), $SqlConnections[$database], "Process")
     }
 }
 
-function Write-ProbeSummary {
+function Write-DataQualitySummary {
     param(
         [Parameter(Mandatory = $true)][DateTime]$StartTime,
         [Parameter(Mandatory = $true)][DateTime]$EndTime,
@@ -877,19 +877,19 @@ function Write-ProbeSummary {
     $summaryLines | Set-Content -LiteralPath $SummaryPath -Encoding UTF8
 }
 
-function Get-ProbeSettings {
+function Get-DataQualitySettings {
     param([Parameter(Mandatory = $true)][string]$RootFull, [switch]$RequireEnvironmentConnections)
 
-    $settingsPath = Join-Path $RootFull "probe-settings.ps1"
+    $settingsPath = Join-Path $RootFull "data-quality-settings.ps1"
     if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
-        throw "Missing $settingsPath. Copy probe-settings.example.ps1 and configure Systems."
+        throw "Missing $settingsPath. Copy data-quality-settings.example.ps1 and configure Systems."
     }
     $loaded = & $settingsPath
     if ($loaded -isnot [System.Collections.IDictionary] -or -not $loaded.Contains("Systems") -or $loaded.Systems -isnot [System.Collections.IDictionary] -or $loaded.Systems.Count -eq 0) {
-        throw "probe-settings.ps1 must return a hashtable with a nonempty Systems dictionary. See probe-settings.example.ps1."
+        throw "data-quality-settings.ps1 must return a hashtable with a nonempty Systems dictionary. See data-quality-settings.example.ps1."
     }
     foreach ($property in $loaded.Keys) {
-        if ($property -notin @("Systems", "MetaBinPath", "DqDeployTimeoutSeconds")) { throw "Unknown probe setting '$property'." }
+        if ($property -notin @("Systems", "MetaBinPath", "DqDeployTimeoutSeconds")) { throw "Unknown data-quality setting '$property'." }
     }
 
     $systems = [ordered]@{}
@@ -935,7 +935,7 @@ function Get-ProbeSettings {
         }
         if ($connectionString -and $connectionEnv) { throw "Configure either ConnectionString or ConnectionEnv for $name, not both." }
         if ($connectionEnv) {
-            if ($connectionEnv -like "META_PROBE_SQL_*") { throw "The META_PROBE_SQL_ prefix is reserved for internal CLI connections." }
+            if ($connectionEnv -like "META_DQ_SQL_*") { throw "The META_DQ_SQL_ prefix is reserved for internal CLI connections." }
             $connectionString = [Environment]::GetEnvironmentVariable($connectionEnv)
         }
         $sources = @($name)
@@ -1004,7 +1004,7 @@ function Get-ProbeSettings {
         throw "At least one system must import transforms."
     }
 
-    $metaBin = [Environment]::GetEnvironmentVariable("META_PROBE_INSTALLED_BIN")
+    $metaBin = [Environment]::GetEnvironmentVariable("META_DQ_INSTALLED_BIN")
     if (-not $metaBin) { $metaBin = [string]$loaded["MetaBinPath"] }
     if (-not $metaBin) { $metaBin = [Environment]::GetEnvironmentVariable("META_BIN_PATH") }
     $timeout = 120
@@ -1014,7 +1014,7 @@ function Get-ProbeSettings {
         }
     }
 
-    $script:ProbeSystems = $systems
+    $script:DataQualitySystems = $systems
     return [PSCustomObject]@{
         SettingsPath = $settingsPath
         Systems = $systems
@@ -1026,7 +1026,7 @@ function Get-ProbeSettings {
     }
 }
 
-function Initialize-ProbeToolPath {
+function Initialize-DataQualityToolPath {
     param([Parameter(Mandatory = $true)]$Settings)
 
     if ([string]::IsNullOrWhiteSpace($Settings.MetaBinPath)) {
@@ -1041,7 +1041,7 @@ function Initialize-ProbeToolPath {
     $env:PATH = $metaBinFull + [System.IO.Path]::PathSeparator + $env:PATH
 }
 
-function New-ProbeRunContext {
+function New-DataQualityRunContext {
     param(
         [Parameter(Mandatory = $true)][string]$RootFull,
         [string]$RunName
@@ -1086,7 +1086,7 @@ function New-ProbeRunContext {
     }
 }
 
-function Complete-ProbeStepRun {
+function Complete-DataQualityStepRun {
     param(
         [Parameter(Mandatory = $true)]$Context,
         [Parameter(Mandatory = $true)][DateTime]$StartTime,
@@ -1095,7 +1095,7 @@ function Complete-ProbeStepRun {
         [Parameter(Mandatory = $true)][string]$FinalStatus
     )
 
-    Write-ProbeSummary `
+    Write-DataQualitySummary `
         -StartTime $StartTime `
         -EndTime ([DateTime]::Now) `
         -RootFull $RootFull `
@@ -1110,7 +1110,7 @@ function Complete-ProbeStepRun {
         -FinalStatus $FinalStatus
 
     Write-Host ""
-    Write-Host "Probe reports written to $($Context.RunPath)"
+    Write-Host "Application reports written to $($Context.RunPath)"
     Write-Host "Final status: $FinalStatus"
 }
 
@@ -1158,7 +1158,7 @@ function Invoke-StepSplitSqlObjects {
     )
 
     if (-not $SkipSplitEffective) {
-        $splitScript = Join-Path $script:ProbeScriptRoot "split-sql-objects.ps1"
+        $splitScript = Join-Path $script:DataQualityScriptRoot "split-sql-objects.ps1"
         if (-not (Test-Path -LiteralPath $splitScript -PathType Leaf)) {
             throw "Missing required splitter: $splitScript"
         }
@@ -1166,11 +1166,11 @@ function Invoke-StepSplitSqlObjects {
         foreach ($database in $Databases) {
             $inputPath = Join-Path $RootFull $RawInputs[$database]
             if (-not (Test-Path -LiteralPath $inputPath -PathType Leaf)) {
-                if (Test-ProbeOptionalTransformDatabase -Database $database) {
+                if (Test-DataQualityOptionalTransformDatabase -Database $database) {
                     foreach ($generated in @("Views", "Tvf", "Functions", "_Unmatched", "split-manifest.tsv")) {
                         Remove-GeneratedPath -RootFull $RootFull -RelativePath (Join-Path $database $generated)
                     }
-                    Write-ProbeLine ("Split {0}: optional raw input not found; skipping transform split." -f $database)
+                    Write-DataQualityLine ("Split {0}: optional raw input not found; skipping transform split." -f $database)
                     Add-Content -LiteralPath $SplitSummaryPath -Value "[$database] optional raw input not found; transform split skipped." -Encoding UTF8
                     Add-Content -LiteralPath $SplitSummaryPath -Value "" -Encoding UTF8
                     continue
@@ -1181,25 +1181,25 @@ function Invoke-StepSplitSqlObjects {
 
             $logFile = New-LogFilePath -LogsPath $LogsPath -Phase "Split" -Database $database -ObjectKind "raw" -SourceName $RawInputs[$database] -Index $LogIndex
             $arguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $splitScript, "-InputFile", $inputPath, "-OutputPath", (Join-Path $RootFull $database), "-Overwrite")
-            Write-ProbeLine ("Split {0}: {1}" -f $database, $RawInputs[$database])
+            Write-DataQualityLine ("Split {0}: {1}" -f $database, $RawInputs[$database])
             $result = Invoke-LoggedCommand -Executable "powershell" -Arguments $arguments -LogFile $logFile -WorkingDirectory $RootFull
             Add-Content -LiteralPath $SplitSummaryPath -Value "[$database] $($RawInputs[$database]) -> $database" -Encoding UTF8
             Add-Content -LiteralPath $SplitSummaryPath -Value ($result.Output -join [Environment]::NewLine) -Encoding UTF8
             Add-Content -LiteralPath $SplitSummaryPath -Value "" -Encoding UTF8
             if ($result.ExitCode -ne 0) {
-                Write-ProbeLine ("Split {0}: failed in {1}" -f $database, (Format-ElapsedShort -Elapsed $result.Elapsed))
+                Write-DataQualityLine ("Split {0}: failed in {1}" -f $database, (Format-ElapsedShort -Elapsed $result.Elapsed))
                 throw "Split failed for $database. See $logFile"
             }
-            Write-ProbeLine ("Split {0}: ok in {1}" -f $database, (Format-ElapsedShort -Elapsed $result.Elapsed))
+            Write-DataQualityLine ("Split {0}: ok in {1}" -f $database, (Format-ElapsedShort -Elapsed $result.Elapsed))
         }
     } else {
         "Split skipped. Existing split folders are being reused and may be stale." | Set-Content -LiteralPath $SplitSummaryPath -Encoding UTF8
-        Write-ProbeLine "Split skipped. Existing split folders are being reused and may be stale."
+        Write-DataQualityLine "Split skipped. Existing split folders are being reused and may be stale."
         foreach ($database in $Databases) {
             $viewsPath = Join-Path (Join-Path $RootFull $database) "Views"
             if (-not (Test-Path -LiteralPath $viewsPath -PathType Container)) {
-                if (Test-ProbeOptionalTransformDatabase -Database $database) {
-                    Write-ProbeLine ("Split skipped: optional split folder not found for {0}; continuing." -f $database)
+                if (Test-DataQualityOptionalTransformDatabase -Database $database) {
+                    Write-DataQualityLine ("Split skipped: optional split folder not found for {0}; continuing." -f $database)
                     continue
                 }
 
@@ -1227,7 +1227,7 @@ function Invoke-StepImportTransformWorkspaces {
 
     $workspaceResults = New-Object System.Collections.ArrayList
 
-    Write-ProbeLine "Resolving meta-transform-script."
+    Write-DataQualityLine "Resolving meta-transform-script."
     $metaTransformScript = Resolve-Executable -Name "meta-transform-script"
     $null = $ExecutableReports.Add([PSCustomObject]@{
         Name = "meta-transform-script"
@@ -1270,7 +1270,7 @@ function Invoke-StepImportTransformWorkspaces {
 
     $corpusTargetPrefixes = @{}
     foreach ($database in $Databases) {
-        $corpusTargetPrefixes[$database] = "{0}." -f (Get-ProbeSystemNameForTarget -SystemNames $SystemNames -Database $database)
+        $corpusTargetPrefixes[$database] = "{0}." -f (Get-DataQualitySystemNameForTarget -SystemNames $SystemNames -Database $database)
     }
 
     $corpusResult = Invoke-ImportFiles `
@@ -1314,19 +1314,19 @@ function Invoke-StepExtractSchemas {
         return
     }
 
-    Write-ProbeLine "Schema extraction enabled."
-    Assert-ProbeSystemNames -SystemNames $SystemNames -Reason "Schema extraction"
-    Assert-ProbeSqlConnections -SqlConnections $SqlConnections
-    Set-ProbeSqlConnectionEnvironment -SqlConnections $SqlConnections
+    Write-DataQualityLine "Schema extraction enabled."
+    Assert-DataQualitySystemNames -SystemNames $SystemNames -Reason "Schema extraction"
+    Assert-DataQualitySqlConnections -SqlConnections $SqlConnections
+    Set-DataQualitySqlConnectionEnvironment -SqlConnections $SqlConnections
 
     $metaSchema = Resolve-Executable -Name "meta-schema"
     $null = $ExecutableReports.Add([PSCustomObject]@{ Name = "meta-schema"; Path = $metaSchema; Version = Get-ExecutableVersionText -Executable $metaSchema })
 
     $schemaCommands = @(
-        foreach ($database in (Get-ProbeSchemaDatabases)) {
+        foreach ($database in (Get-DataQualitySchemaDatabases)) {
             @{
                 Name = $database
-                Args = @("extract", "sqlserver", "--output-xml", "SchemaWS\$database", "--connection-env", (Get-ProbeConnectionEnvName -Database $database), "--system", $SystemNames[$database], "--all-schemas", "--all-tables")
+                Args = @("extract", "sqlserver", "--output-xml", "SchemaWS\$database", "--connection-env", (Get-DataQualityConnectionEnvName -Database $database), "--system", $SystemNames[$database], "--all-schemas", "--all-tables")
             }
         }
     )
@@ -1352,8 +1352,8 @@ function Invoke-StepBindTransforms {
         return
     }
 
-    Write-ProbeLine "Binding enabled."
-    Assert-ProbeSystemNames -SystemNames $SystemNames -Reason "Binding"
+    Write-DataQualityLine "Binding enabled."
+    Assert-DataQualitySystemNames -SystemNames $SystemNames -Reason "Binding"
 
     $metaTransformBinding = Resolve-Executable -Name "meta-transform-binding"
     $null = $ExecutableReports.Add([PSCustomObject]@{ Name = "meta-transform-binding"; Path = $metaTransformBinding; Version = Get-ExecutableVersionText -Executable $metaTransformBinding })
@@ -1372,14 +1372,14 @@ function Invoke-StepBindTransforms {
         return @($Args + @("--execute-system-default-schema-name", [string]$defaultSchemaName))
     }
 
-    function Add-ProbeBindingModeArgs {
+    function Add-DataQualityBindingModeArgs {
         param(
             [Parameter(Mandatory = $true)][object[]]$Args,
             [Parameter(Mandatory = $true)][string]$Name
         )
 
         $modeArgs = @($Args)
-        $ignoreColumns = @((Get-ProbeSystemConfig -Database $Name).IgnoreTargetColumnsIfPresent)
+        $ignoreColumns = @((Get-DataQualitySystemConfig -Database $Name).IgnoreTargetColumnsIfPresent)
         if ($ignoreColumns.Count -gt 0) {
             $modeArgs += @("--ignore-target-columns-if-present", ($ignoreColumns -join ","))
         }
@@ -1391,8 +1391,8 @@ function Invoke-StepBindTransforms {
     }
 
     $bindingCommands = @(
-        foreach ($database in (Get-ProbeTransformDatabases)) {
-            $system = Get-ProbeSystemConfig -Database $database
+        foreach ($database in (Get-DataQualityTransformDatabases)) {
+            $system = Get-DataQualitySystemConfig -Database $database
             $arguments = @("bind", "--transform-workspace", "TransformWS\$database")
             foreach ($source in $system.SourceSystems) {
                 $arguments += @("--source-schema", "SchemaWS\$source")
@@ -1402,7 +1402,7 @@ function Invoke-StepBindTransforms {
                 Name = $database
                 TransformWorkspace = "TransformWS\$database"
                 Required = -not $system.AllowEmptyTransforms
-                Args = Add-DefaultSchemaArg -Database $database -Args (Add-ProbeBindingModeArgs -Name $database -Args $arguments)
+                Args = Add-DefaultSchemaArg -Database $database -Args (Add-DataQualityBindingModeArgs -Name $database -Args $arguments)
             }
         }
     )
@@ -1411,7 +1411,7 @@ function Invoke-StepBindTransforms {
         $transformWorkspaceFull = [System.IO.Path]::GetFullPath((Join-Path $RootFull $command.TransformWorkspace))
         if (-not (Test-Path -LiteralPath $transformWorkspaceFull -PathType Container)) {
             if (-not $command.Required) {
-                Write-ProbeLine ("Binding {0}: optional TransformScript workspace not found; skipping." -f $command.Name)
+                Write-DataQualityLine ("Binding {0}: optional TransformScript workspace not found; skipping." -f $command.Name)
                 continue
             }
         }
@@ -1460,22 +1460,22 @@ function Invoke-StepRunDataQuality {
         $FinalStatus.Value = "DQ ALLOWED WITH WARNING: failures were present but override was enabled"
     }
 
-    if (@(Get-ProbeDqDatabases).Count -eq 0) { Write-ProbeLine "No systems configured for DataQuality."; return }
-    Write-ProbeLine "DataQuality generation enabled."
+    if (@(Get-DataQualityDatabases).Count -eq 0) { Write-DataQualityLine "No systems configured for DataQuality."; return }
+    Write-DataQualityLine "DataQuality generation enabled."
     $metaDataQuality = Resolve-Executable -Name "meta-data-quality"
     $metaConvert = Resolve-Executable -Name "meta-convert"
     $null = $ExecutableReports.Add([PSCustomObject]@{ Name = "meta-data-quality"; Path = $metaDataQuality; Version = Get-ExecutableVersionText -Executable $metaDataQuality })
     $null = $ExecutableReports.Add([PSCustomObject]@{ Name = "meta-convert"; Path = $metaConvert; Version = Get-ExecutableVersionText -Executable $metaConvert })
 
     $dqRuns = @(
-        foreach ($database in (Get-ProbeDqDatabases)) {
+        foreach ($database in (Get-DataQualityDatabases)) {
             @{
                 Name = $database
                 TransformWorkspace = "TransformWS\$database"
                 BindingWorkspace = "BindingWS\$database"
                 QualityWorkspace = "DataQualityWS\$database"
                 SqlOutput = "DataQualityViews-$database.sql"
-                Required = -not (Test-ProbeOptionalTransformDatabase -Database $database)
+                Required = -not (Test-DataQualityOptionalTransformDatabase -Database $database)
             }
         }
     )
@@ -1485,14 +1485,14 @@ function Invoke-StepRunDataQuality {
         $bindingWorkspaceFull = [System.IO.Path]::GetFullPath((Join-Path $RootFull $run.BindingWorkspace))
         if (-not (Test-Path -LiteralPath $transformWorkspaceFull -PathType Container) -or -not (Test-Path -LiteralPath $bindingWorkspaceFull -PathType Container)) {
             if (-not $run.Required) {
-                Write-ProbeLine ("DataQuality {0}: optional TransformWS/BindingWS pair not found; skipping." -f $run.Name)
+                Write-DataQualityLine ("DataQuality {0}: optional TransformWS/BindingWS pair not found; skipping." -f $run.Name)
                 continue
             }
 
             throw ("DataQuality {0} requires both {1} and {2}. Run steps 2 and 4 first." -f $run.Name, $run.TransformWorkspace, $run.BindingWorkspace)
         }
 
-        $sourceName = (Get-ProbeSystemConfig $run.Name).ExpectedDatabase
+        $sourceName = (Get-DataQualitySystemConfig $run.Name).ExpectedDatabase
         if (!$sourceName -and $SqlConnections[$run.Name]) {
             $sourceName = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($SqlConnections[$run.Name]).InitialCatalog
         }
@@ -1514,15 +1514,15 @@ function Invoke-StepRunDataQuality {
 
 # Resolve one SQL Server instance before installing the shared MetaDQ store.
 # This only reads the identity of each configured source connection.
-function Get-ProbeDqStoreConnection {
+function Get-DataQualityStoreConnection {
     param([Parameter(Mandatory)]$SqlConnections)
     $store = $null
     $serverName = $null
-    foreach ($key in Get-ProbeDqDatabases) {
+    foreach ($key in Get-DataQualityDatabases) {
         $conn = [System.Data.SqlClient.SqlConnection]::new($SqlConnections[$key])
         try {
             $conn.Open()
-            $expected = (Get-ProbeSystemConfig $key).ExpectedDatabase
+            $expected = (Get-DataQualitySystemConfig $key).ExpectedDatabase
             $cmd = $conn.CreateCommand()
             $cmd.CommandText = "SELECT CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')) WHERE DB_ID() > 4 AND DB_ID() <> ISNULL(DB_ID(N'MetaDQ'),0) AND (@expected=N'' OR DB_ID(@expected)=DB_ID());"
             $null = $cmd.Parameters.Add('@expected',[System.Data.SqlDbType]::NVarChar,128)
@@ -1540,10 +1540,10 @@ function Get-ProbeDqStoreConnection {
     return $store.ConnectionString
 }
 
-function Assert-ProbeDqPack {
+function Assert-DataQualityPack {
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$SourceDatabaseName)
     if ((Get-Content -LiteralPath $Path -Encoding UTF8 -TotalCount 1) -cne '/* MetaDQ central deployment v2 */') {
-        throw "Regenerate $Path with step 5 before deployment. This probe requires an assessment-aware MetaDQ pack."
+        throw "Regenerate $Path with step 5 before deployment. The application requires an assessment-aware MetaDQ pack."
     }
     $sourceLiteral = $SourceDatabaseName.Replace("'", "''")
     $binding = "DECLARE @source sysname = DB_NAME(DB_ID(N'$sourceLiteral'));"
@@ -1572,21 +1572,21 @@ function Invoke-StepDeployDataQuality {
         throw "DqDeployTimeoutSeconds must be a non-negative integer."
     }
 
-    if (@(Get-ProbeDqDatabases).Count -eq 0) { Write-ProbeLine "No systems configured for DataQuality."; return }
-    Write-ProbeLine "DataQuality deployment enabled."
-    Write-ProbeLine "Registering each source in MetaDQ. Source connections identify the source on the same SQL Server. All deployment writes target MetaDQ."
-    Assert-ProbeDqDeploySqlConnections -SqlConnections $SqlConnections
-    $storeConnection = Get-ProbeDqStoreConnection $SqlConnections
+    if (@(Get-DataQualityDatabases).Count -eq 0) { Write-DataQualityLine "No systems configured for DataQuality."; return }
+    Write-DataQualityLine "DataQuality deployment enabled."
+    Write-DataQualityLine "Registering each source in MetaDQ. Source connections identify the source on the same SQL Server. All deployment writes target MetaDQ."
+    Assert-DataQualityDeploymentConnections -SqlConnections $SqlConnections
+    $storeConnection = Get-DataQualityStoreConnection $SqlConnections
 
     $metaSql = Resolve-Executable -Name "meta-sql"
     $null = $ExecutableReports.Add([PSCustomObject]@{ Name = "meta-sql"; Path = $metaSql; Version = Get-ExecutableVersionText -Executable $metaSql })
 
     $dqDeployRuns = @(
-        foreach ($database in (Get-ProbeDqDatabases)) {
+        foreach ($database in (Get-DataQualityDatabases)) {
             @{
                 Name = $database
                 SqlOutput = "DataQualityViews-$database.sql"
-                Required = -not (Test-ProbeOptionalTransformDatabase -Database $database)
+                Required = -not (Test-DataQualityOptionalTransformDatabase -Database $database)
             }
         }
     )
@@ -1595,20 +1595,20 @@ function Invoke-StepDeployDataQuality {
         $sqlOutputFull = [System.IO.Path]::GetFullPath((Join-Path $RootFull $run.SqlOutput))
         if (-not (Test-Path -LiteralPath $sqlOutputFull -PathType Leaf)) {
             if (-not $run.Required) {
-                Write-ProbeLine ("DataQuality deploy {0}: optional SQL output not found; skipping." -f $run.Name)
+                Write-DataQualityLine ("DataQuality deploy {0}: optional SQL output not found; skipping." -f $run.Name)
                 continue
             }
 
             throw ("DataQuality deploy {0} requires {1}. Run step 5 first." -f $run.Name, $run.SqlOutput)
         }
 
-        $config = Get-ProbeSystemConfig $run.Name
+        $config = Get-DataQualitySystemConfig $run.Name
         $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($SqlConnections[$run.Name])
         if (!$builder.InitialCatalog -or ($config.ExpectedDatabase -and $config.ExpectedDatabase -ne $builder.InitialCatalog)) {
             throw "Check the source Database/Initial Catalog for $($run.Name) before registering checks."
         }
         $sourceName = if ($config.ExpectedDatabase) { $config.ExpectedDatabase } else { $builder.InitialCatalog }
-        Assert-ProbeDqPack -Path $sqlOutputFull -SourceDatabaseName $sourceName
+        Assert-DataQualityPack -Path $sqlOutputFull -SourceDatabaseName $sourceName
         $run
     }
     if (!$eligible) { return }
@@ -1621,11 +1621,11 @@ function Invoke-StepDeployDataQuality {
         $command.CommandText = "IF DB_ID(N'MetaDQ') IS NULL EXEC(N'CREATE DATABASE [MetaDQ]');"
         $null = $command.ExecuteNonQuery()
     } finally { $connection.Dispose() }
-    [Environment]::SetEnvironmentVariable('META_PROBE_DQ_STORE', $storeConnection, 'Process')
+    [Environment]::SetEnvironmentVariable('META_DQ_STORE', $storeConnection, 'Process')
     foreach ($run in $eligible) {
         $args = @(
             "execute",
-            "--connection-env", "META_PROBE_DQ_STORE",
+            "--connection-env", "META_DQ_STORE",
             "--file", $run.SqlOutput,
             "--timeout-seconds", ([string]$DqDeployTimeoutSeconds),
             "--quiet"

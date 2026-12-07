@@ -9,8 +9,8 @@ $ErrorActionPreference = 'Stop'
 $root = (Get-Location).ProviderPath
 $toolkit = $PSScriptRoot
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'release.xml') -PathType Leaf) {
-    $env:META_PROBE_INSTALLED_BIN = $PSScriptRoot
-    $toolkit = Join-Path $PSScriptRoot 'offline-corpus-probe'
+    $env:META_DQ_INSTALLED_BIN = $PSScriptRoot
+    $toolkit = Join-Path $PSScriptRoot 'DataQuality'
 }
 
 $phases = @{
@@ -28,8 +28,8 @@ $global:LASTEXITCODE = 0
 if ($phases.ContainsKey($Operation)) {
     & (Join-Path $toolkit $phases[$Operation]) -Root $root
 } elseif ($reviews.ContainsKey($Operation)) {
-    & (Join-Path $toolkit 'Probe.MetaMesh\review.ps1') -Action $reviews[$Operation] -Root $root
+    & (Join-Path $toolkit 'DataQuality.MetaMesh\review.ps1') -Action $reviews[$Operation] -Root $root
 } else {
-    & (Join-Path $toolkit 'Probe.MetaMesh\setup.ps1')
+    & (Join-Path $toolkit 'DataQuality.MetaMesh\setup.ps1')
 }
 exit $LASTEXITCODE

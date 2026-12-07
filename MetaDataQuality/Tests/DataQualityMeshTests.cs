@@ -4,16 +4,16 @@ using MetaBi.Tests.Common;
 
 namespace MetaDataQuality.Tests;
 
-public sealed class ProbeMeshTests
+public sealed class DataQualityMeshTests
 {
-    private static string Toolkit => Path.Combine(CliTestRunner.FindRepositoryRoot(), "scripts", "offline-corpus-probe");
-    private static string Starter => Path.Combine(Toolkit, "Probe.MetaMesh");
+    private static string Toolkit => Path.Combine(CliTestRunner.FindRepositoryRoot(), "scripts", "DataQuality");
+    private static string Starter => Path.Combine(Toolkit, "DataQuality.MetaMesh");
 
     [Fact, Trait("Category", "Integration")]
     public async Task SetupShowsEachPromptBeforeWaitingForItsAnswer()
     {
-        var root = Directory.CreateTempSubdirectory("meta-probe-prompts-");
-        var site = Path.Combine(root.FullName, "Team probe");
+        var root = Directory.CreateTempSubdirectory("meta-dq-prompts-");
+        var site = Path.Combine(root.FullName, "Team DQ application");
         var start = new ProcessStartInfo("meta-mesh")
         {
             WorkingDirectory = Toolkit,
@@ -42,14 +42,14 @@ public sealed class ProbeMeshTests
                 Assert.Fail($"Setup exited before displaying '{prompt}'.");
             }
 
-            await Answer("New probe folder (full path)", site);
-            await Answer("Existing probe-settings.ps1 to reuse", Path.Combine(Toolkit, "probe-settings.example.ps1"));
+            await Answer("New data-quality application folder (full path)", site);
+            await Answer("Existing data-quality-settings.ps1 to reuse", Path.Combine(Toolkit, "data-quality-settings.example.ps1"));
             process.StandardInput.Close();
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
             Assert.True(process.ExitCode == 0, await errors);
-            Assert.True(File.Exists(Path.Combine(site, "probe-settings.ps1")));
-            Assert.False(File.Exists(Path.Combine(site, "0-probe-common.ps1")));
-            Assert.False(File.Exists(Path.Combine(site, "Probe.MetaMesh", "setup.ps1")));
+            Assert.True(File.Exists(Path.Combine(site, "data-quality-settings.ps1")));
+            Assert.False(File.Exists(Path.Combine(site, "0-data-quality-common.ps1")));
+            Assert.False(File.Exists(Path.Combine(site, "DataQuality.MetaMesh", "setup.ps1")));
         }
         finally
         {
@@ -97,14 +97,14 @@ public sealed class ProbeMeshTests
     [Fact, Trait("Category", "Integration")]
     public void GuidedSetupCreatesAPortableSiteWithTheSelectedSourcesAndMappingRules()
     {
-        var root = Directory.CreateTempSubdirectory("meta-probe-site-").FullName;
+        var root = Directory.CreateTempSubdirectory("meta-dq-site-").FullName;
         try
         {
-            var site = Path.Combine(root, "Team probe");
+            var site = Path.Combine(root, "Team DQ application");
             var setup = Setup(Starter, [site, "", "Sales Månad's", "Sales", "TEST_SALES", "Reference", "", "TEST_REFERENCE", "reference",
                 "", "warehouse", "Reference", "custom", @"^(dbo\.Summary.+)_LoadView$", "$1", @"^(.+)_LoadView$", "1_Live", ""]);
             Assert.True(setup.ExitCode == 0, setup.Output);
-            var settingsPath = Path.Combine(site, "probe-settings.ps1");
+            var settingsPath = Path.Combine(site, "data-quality-settings.ps1");
             var settings = File.ReadAllText(settingsPath);
             Assert.Contains("SystemName = 'Sales Månad''s'", settings);
             Assert.Contains("ConnectionEnv = 'TEST_SALES'", settings);
@@ -113,7 +113,7 @@ public sealed class ProbeMeshTests
             Assert.Contains(@"Pattern = '^(dbo\.Summary.+)_LoadView$'; Replacement = '$1'", settings);
             Assert.Contains("Replacement = '1_Live'", settings);
             Assert.Contains("ImportTransforms = $false", settings);
-            var mesh = Path.Combine(site, "Probe.MetaMesh");
+            var mesh = Path.Combine(site, "DataQuality.MetaMesh");
             var status = RunMesh(mesh, "status");
             Assert.True(status.ExitCode == 0, status.Output);
             Assert.Contains("sources: Sales, Reference", status.Output);
@@ -121,7 +121,7 @@ public sealed class ProbeMeshTests
             var copy = Path.Combine(root, "Second site");
             var second = Setup(mesh, [copy, settingsPath]);
             Assert.True(second.ExitCode == 0, second.Output);
-            Assert.Equal(File.ReadAllBytes(settingsPath), File.ReadAllBytes(Path.Combine(copy, "probe-settings.ps1")));
+            Assert.Equal(File.ReadAllBytes(settingsPath), File.ReadAllBytes(Path.Combine(copy, "data-quality-settings.ps1")));
             var duplicate = Setup(mesh, [copy]);
             Assert.NotEqual(0, duplicate.ExitCode);
         }
@@ -131,13 +131,13 @@ public sealed class ProbeMeshTests
     [Fact, Trait("Category", "Integration")]
     public void ResumesAtSplitWithAManualExportAndStopsImportIfSyncFails()
     {
-        var root = Directory.CreateTempSubdirectory("meta-probe-phases-").FullName;
+        var root = Directory.CreateTempSubdirectory("meta-dq-phases-").FullName;
         try
         {
-            var site = Path.Combine(root, "Probe");
-            var setup = Setup(Starter, [site, "", "Sales", "", "MESH_PROBE_TEST_" + Guid.NewGuid().ToString("N"), "", "", "none"]);
+            var site = Path.Combine(root, "Application");
+            var setup = Setup(Starter, [site, "", "Sales", "", "MESH_DQ_TEST_" + Guid.NewGuid().ToString("N"), "", "", "none"]);
             Assert.True(setup.ExitCode == 0, setup.Output);
-            var mesh = Path.Combine(site, "Probe.MetaMesh");
+            var mesh = Path.Combine(site, "DataQuality.MetaMesh");
             var failed = RunMesh(mesh, "import");
             Assert.NotEqual(0, failed.ExitCode);
             Assert.False(Directory.Exists(Path.Combine(site, "TestRuns")));

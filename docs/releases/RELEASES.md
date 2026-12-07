@@ -16,7 +16,7 @@ if ($LASTEXITCODE) { throw 'Meta packaging failed.' }
 if ($LASTEXITCODE) { throw 'Meta-BI packaging failed.' }
 ```
 
-The offline build compiles both installers and the product CLIs using the same restore. Run the packagers from those same revisions after the build succeeds. The default commands archive the existing framework-dependent Release outputs with their required workspaces and probe tooling. Meta-BI builds against the selected Meta checkout and records both source commits in `release.xml`.
+The offline build compiles both installers and the product CLIs using the same restore. Run the packagers from those same revisions after the build succeeds. The default commands archive the existing framework-dependent Release outputs with their required workspaces and data-quality application tooling. Meta-BI builds against the selected Meta checkout and records both source commits in `release.xml`.
 
 Distribute the two zips from the same build:
 
@@ -50,20 +50,20 @@ Run on the application authoring machine with the installed `bin` on PATH. Use a
 
 ```powershell
 $bin = Split-Path (Get-Command meta-mesh.exe -CommandType Application).Source
-& "$bin\meta-mesh.exe" run --workspace "$bin\offline-corpus-probe\Probe.MetaMesh" --operation setup --verbose
+& "$bin\meta-mesh.exe" run --workspace "$bin\DataQuality\DataQuality.MetaMesh" --operation setup --verbose
 $app = 'C:\Apps\data-quality' # Folder entered during setup
 git -C $app init
-git -C $app add -- .gitignore probe-settings.ps1 Probe.MetaMesh
+git -C $app add -- .gitignore data-quality-settings.ps1 DataQuality.MetaMesh
 ```
 
-The application repository holds the workspace, settings and optional authored rules. Its ignore rules exclude SQL exports, generated workspaces, packs and logs. Existing probe folders can migrate by reusing their settings in a new application folder. The app folder stays separate from the product installation.
+The application repository holds the workspace, settings and optional authored rules. Its ignore rules exclude SQL exports, generated workspaces, packs and logs. Existing applications can migrate by reusing their settings in a new application folder. The app folder stays separate from the product installation.
 
 ## Run the application
 
-On the server, supply the environment variables named in `probe-settings.ps1` and set the application path.
+On the server, supply the environment variables named in `data-quality-settings.ps1` and set the application path.
 
 ```powershell
-$mesh = 'C:\Apps\data-quality\Probe.MetaMesh'
+$mesh = 'C:\Apps\data-quality\DataQuality.MetaMesh'
 meta-mesh run --workspace $mesh --operation import --verbose
 if ($LASTEXITCODE) { throw 'Import, bind, or generation failed.' }
 meta-mesh run --workspace $mesh --operation inspect --verbose
