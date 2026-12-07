@@ -29,7 +29,7 @@ function Invoke-InstalledCommand {
 
 function Invoke-FixtureSql {
     param([string] $Catalog, [string] $Query)
-    $connectionInfo.InitialCatalog = $Catalog
+    $connectionInfo['Initial Catalog'] = $Catalog
     $connection = [System.Data.SqlClient.SqlConnection]::new($connectionInfo.ConnectionString)
     try {
         $connection.Open()
@@ -158,9 +158,10 @@ FROM dbo.Item AS i INNER JOIN dbo.Reference AS r ON i.RefId = r.RefId;
                 foreach ($operation in @('deploy', 'run')) {
                     Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', $operation, '--verbose')
                 }
+                $checks = Invoke-FixtureSql MetaDQ "SELECT COUNT(*) FROM dbo.RunCheck AS c JOIN dbo.RunLog AS r ON r.RunId = c.RunId WHERE r.SourceDatabaseName = N'$database' AND r.Status = N'Completed' AND c.CompletedAtUtc IS NOT NULL AND c.ErrorMessage IS NULL;"
                 $findings = Invoke-FixtureSql MetaDQ "SELECT COUNT(*) FROM dbo.FindingLog AS f JOIN dbo.RunLog AS r ON r.RunId = f.RunId WHERE r.SourceDatabaseName = N'$database';"
-                if ($findings -ne 1) { throw "Expected one saved finding, observed $findings." }
-                Write-Host "SQL Server measurement saved $findings finding."
+                if ($checks -ne 2 -or $findings -ne 1) { throw "Expected two completed checks and one saved finding. Observed $checks checks and $findings findings." }
+                Write-Host "SQL Server completed $checks checks and saved $findings finding."
             }
         }
         Write-Host 'Offline release verification passed.'

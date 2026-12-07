@@ -28,6 +28,7 @@ $publishSingleFile = if ($SingleFile) { 'true' } else { 'false' }
 $installerPublishSingleFile = 'true'
 $payloadUseAppHost = 'true'
 $includeNativeLibrariesForSelfExtract = if ($SingleFile) { 'true' } else { 'false' }
+$installerIncludeNativeLibraries = if ($SelfContained) { 'true' } else { $includeNativeLibrariesForSelfExtract }
 $metaRepoRoot = if ([string]::IsNullOrWhiteSpace($MetaRepo)) {
     (Resolve-Path (Join-Path $repoRoot '..\meta')).Path
 }
@@ -277,7 +278,7 @@ Write-Host "PublishSingleFile payload: $publishSingleFile"
 Write-Host "PublishReadyToRun: $publishReadyToRun"
 
 Write-Host 'Publishing install-meta-bi.exe...'
-dotnet publish (Join-Path $repoRoot 'MetaInstaller\Installer\MetaBi.Installer.csproj') -c Release -r win-x64 --self-contained $publishSelfContained -p:UseAppHost=true -p:PublishSingleFile=$installerPublishSingleFile -p:IncludeNativeLibrariesForSelfExtract=$includeNativeLibrariesForSelfExtract -p:PublishReadyToRun=$publishReadyToRun -p:UpdateInstallMetaBiPublishDir=false -o $outDir @publishRestoreArgs
+dotnet publish (Join-Path $repoRoot 'MetaInstaller\Installer\MetaBi.Installer.csproj') -c Release -r win-x64 --self-contained $publishSelfContained -p:UseAppHost=true -p:PublishSingleFile=$installerPublishSingleFile -p:IncludeNativeLibrariesForSelfExtract=$installerIncludeNativeLibraries -p:PublishReadyToRun=$publishReadyToRun -p:UpdateInstallMetaBiPublishDir=false -o $outDir @publishRestoreArgs
 if ($LASTEXITCODE -ne 0) {
     throw "Publishing install-meta-bi.exe failed with exit code $LASTEXITCODE."
 }
