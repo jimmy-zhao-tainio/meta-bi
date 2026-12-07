@@ -9,29 +9,21 @@ $ErrorActionPreference = 'Stop'
 
 .\scripts\build-offline.ps1 -PackageDirectory C:\NuGet
 
-..\meta\Meta\Installer\package-offline.ps1 -PackageDirectory C:\NuGet
+..\meta\Meta\Installer\package-offline.ps1
 if ($LASTEXITCODE) { throw 'Meta packaging failed.' }
 
-.\MetaInstaller\Installer\package-offline.ps1 -MetaRepo ..\meta -PackageDirectory C:\NuGet
+.\MetaInstaller\Installer\package-offline.ps1 -MetaRepo ..\meta
 if ($LASTEXITCODE) { throw 'Meta-BI packaging failed.' }
 ```
 
-The packagers restore and publish from the checkouts using `C:\NuGet`. Meta-BI builds against the selected Meta checkout and records both source commits in `release.xml`.
-
-For a clean SDK 9.0.101 installation, stage the third-party dependencies and these `8.0.11` packages in `C:\NuGet`. The default packaging command also restores the Windows x64 runtime packs.
-
-| Purpose | Package IDs |
-| --- | --- |
-| Targeting packs | `Microsoft.NETCore.App.Ref`, `Microsoft.AspNetCore.App.Ref`, `Microsoft.WindowsDesktop.App.Ref` |
-| App host and single-file installer | `Microsoft.NETCore.App.Host.win-x64`, `Microsoft.NET.ILLink.Tasks` |
-| Windows x64 publishing | `Microsoft.NETCore.App.Runtime.win-x64`, `Microsoft.AspNetCore.App.Runtime.win-x64`, `Microsoft.WindowsDesktop.App.Runtime.win-x64` |
+The offline build compiles both installers and the product CLIs using the same restore. Run the packagers from those same revisions after the build succeeds. The default commands archive the existing framework-dependent Release outputs with their required workspaces and probe tooling. Meta-BI builds against the selected Meta checkout and records both source commits in `release.xml`.
 
 Distribute the two zips from the same build:
 
 - `Meta\Installer\bin\publish\meta-offline-win-x64-*-framework-dependent-shared.zip` in the Meta checkout
 - `MetaInstaller\Installer\bin\publish\meta-bi-offline-win-x64-*-framework-dependent-shared.zip` in the Meta-BI checkout
 
-The default needs the .NET 8 x64 Runtime on the target server. To ship the runtime with the tools, add `-SelfContained` to both packaging commands. The corresponding zips end in `self-contained-shared.zip`.
+The default needs the .NET 8 x64 Runtime on the target server.
 
 ## Install or upgrade
 

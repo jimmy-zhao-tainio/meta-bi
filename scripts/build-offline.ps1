@@ -4,10 +4,10 @@
     Build both product trees from copied sources using the installed Windows .NET SDK.
 .DESCRIPTION
     Targets framework-dependent .NET 8 using the VS 2022 toolchain. Restore uses
-    the existing NuGet cache, Visual Studio's offline package folder and optional
-    local package folders. Missing dependencies are reported by NuGet. Git and a
-    package server are unnecessary. This builds product projects, excluding
-    tests, demos and installers. Run the CLIs from their Release output.
+    the existing NuGet cache and the supplied local package folders. Without an
+    explicit folder, it can use Visual Studio's offline package folder. Git and a
+    package server are unnecessary. This builds product projects and both
+    installers, excluding tests and demos. Run the CLIs from their Release output.
 .EXAMPLE
     .\scripts\build-offline.ps1
     Uses sibling meta and meta-bi source trees plus the machine's local packages.
@@ -52,6 +52,10 @@ $meta = @(Get-Products $MetaRoot)
 $bi = @(Get-Products $MetaBiRoot)
 if (-not ($meta.Name -contains 'Meta.Surfaces.CSharp.csproj') -or
     -not ($bi.Name -contains 'MetaSql.Cli.csproj')) { throw 'Check the two source directory paths.' }
+$installers = @(
+    (Join-Path $MetaRoot 'Meta\Installer\Meta.Installer.csproj')
+    (Join-Path $MetaBiRoot 'MetaInstaller\Installer\MetaBi.Installer.csproj')
+)
 $work = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('meta-build-' + [guid]::NewGuid().ToString('N')))
 $previousWorkloadCheck = $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE
 $previousRevocationMode = $env:NUGET_CERT_REVOCATION_MODE
@@ -78,7 +82,7 @@ try {
         '-p:RuntimeIdentifiers=', '-p:NuGetAudit=false', '-m:1', '--nologo')
 
     $sources = @()
-    if (${env:ProgramFiles(x86)}) {
+    if (!$PackageDirectory -and ${env:ProgramFiles(x86)}) {
         $vs = Join-Path ${env:ProgramFiles(x86)} 'Microsoft SDKs\NuGetPackages'
         if (Test-Path -LiteralPath $vs -PathType Container) { $sources += $vs }
     }
@@ -100,11 +104,12 @@ try {
     Write-Host "Restoring from the NuGet cache and local folders: $($sources -join ', ')"
     Invoke-Dotnet new sln --name Products --output $work.FullName --no-update-check
     $solution = (Get-ChildItem -LiteralPath $work.FullName -File -Filter 'Products.sln*').FullName
-    $paths = ($meta + $bi).FullName
+    $paths = ($meta + $bi).FullName + $installers
     Invoke-Dotnet sln $solution add @paths
     Invoke-Dotnet restore $solution --force --no-http-cache --configfile $configPath @options
-    Invoke-Dotnet build $solution -c Release --no-restore @options -p:UpdateMetaPublishDir=false -p:UpdateMetaDocsPublishDir=false -p:UpdateMetaWeavePublishDir=false
-    Write-Host "Built $($meta.Count) Meta projects and $($bi.Count) Meta-BI projects."
+    Invoke-Dotnet build $solution -c Release --no-restore @options -p:UpdateMetaPublishDir=false -p:UpdateMetaDocsPublishDir=false -p:UpdateMetaWeavePublishDir=false `
+        -p:UpdateInstallMetaPublishDir=false -p:UpdateInstallMetaBiPublishDir=false
+    Write-Host "Built $($meta.Count) Meta projects, $($bi.Count) Meta-BI projects, and both installers."
 }
 finally {
     $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = $previousWorkloadCheck

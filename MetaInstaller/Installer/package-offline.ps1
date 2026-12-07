@@ -37,77 +37,6 @@ else {
 }
 . (Join-Path $metaRepoRoot 'Meta\Installer\ReleasePackaging.ps1')
 
-Add-Type -AssemblyName System.IO.Compression
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-
-function Add-ZipFile {
-    param(
-        [Parameter(Mandatory = $true)][System.IO.Compression.ZipArchive] $Archive,
-        [Parameter(Mandatory = $true)][string] $SourcePath,
-        [Parameter(Mandatory = $true)][string] $EntryName
-    )
-
-    $normalizedEntryName = $EntryName.Replace('\', '/')
-    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-        $Archive,
-        $SourcePath,
-        $normalizedEntryName,
-        [System.IO.Compression.CompressionLevel]::Fastest) | Out-Null
-}
-
-function Add-ZipDirectory {
-    param(
-        [Parameter(Mandatory = $true)][System.IO.Compression.ZipArchive] $Archive,
-        [Parameter(Mandatory = $true)][string] $SourceDirectory,
-        [Parameter(Mandatory = $true)][string] $EntryPrefix
-    )
-
-    $root = (Resolve-Path $SourceDirectory).Path.TrimEnd('\', '/')
-    foreach ($file in [System.IO.Directory]::EnumerateFiles($root, '*', [System.IO.SearchOption]::AllDirectories)) {
-        $relativePath = $file.Substring($root.Length).TrimStart('\', '/')
-        Add-ZipFile -Archive $Archive -SourcePath $file -EntryName (Join-Path $EntryPrefix $relativePath)
-    }
-}
-
-function New-OfflineZip {
-    param(
-        [Parameter(Mandatory = $true)][string] $DestinationPath,
-        [Parameter(Mandatory = $true)][string] $InstallerPath,
-        [Parameter(Mandatory = $true)][string] $PayloadPath
-    )
-
-    if (Test-Path -LiteralPath $DestinationPath) {
-        Remove-Item -LiteralPath $DestinationPath -Force
-    }
-
-    $archive = [System.IO.Compression.ZipFile]::Open($DestinationPath, [System.IO.Compression.ZipArchiveMode]::Create)
-    try {
-        Add-ZipFile -Archive $archive -SourcePath $InstallerPath -EntryName (Split-Path $InstallerPath -Leaf)
-        Add-ZipDirectory -Archive $archive -SourceDirectory $PayloadPath -EntryPrefix 'payload'
-    }
-    finally {
-        $archive.Dispose()
-    }
-}
-
-function Remove-DirectoryUnderRoot {
-    param(
-        [Parameter(Mandatory = $true)][string] $Path,
-        [Parameter(Mandatory = $true)][string] $Root
-    )
-
-    $fullPath = [System.IO.Path]::GetFullPath($Path)
-    $fullRoot = [System.IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
-    $rootPrefix = $fullRoot + [System.IO.Path]::DirectorySeparatorChar
-    if (-not $fullPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "Refusing to remove path outside expected root. Path: $fullPath Root: $fullRoot"
-    }
-
-    if (Test-Path -LiteralPath $fullPath) {
-        Remove-Item -LiteralPath $fullPath -Recurse -Force
-    }
-}
-
 function ConvertTo-SafePathSegment {
     param([Parameter(Mandatory = $true)][string] $Value)
 
@@ -201,38 +130,7 @@ function Publish-CliProject {
         throw "Publishing payload failed for '$Project' with exit code $LASTEXITCODE."
     }
 
-    Merge-PublishedDirectory -SourceDirectory $projectPublishDir -DestinationDirectory $payloadDir -SourceDescription $Project
-}
-
-function Merge-PublishedDirectory {
-    param(
-        [Parameter(Mandatory = $true)][string] $SourceDirectory,
-        [Parameter(Mandatory = $true)][string] $DestinationDirectory,
-        [Parameter(Mandatory = $true)][string] $SourceDescription
-    )
-
-    $sourceRoot = (Resolve-Path $SourceDirectory).Path.TrimEnd('\', '/')
-    New-Item -ItemType Directory -Path $DestinationDirectory -Force | Out-Null
-    foreach ($file in [System.IO.Directory]::EnumerateFiles($sourceRoot, '*', [System.IO.SearchOption]::AllDirectories)) {
-        $relativePath = $file.Substring($sourceRoot.Length).TrimStart('\', '/')
-        $targetPath = Join-Path $DestinationDirectory $relativePath
-        $targetDirectory = Split-Path -Parent $targetPath
-        if (-not (Test-Path -LiteralPath $targetDirectory)) {
-            New-Item -ItemType Directory -Path $targetDirectory -Force | Out-Null
-        }
-
-        if (Test-Path -LiteralPath $targetPath -PathType Leaf) {
-            $sourceHash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
-            $targetHash = (Get-FileHash -LiteralPath $targetPath -Algorithm SHA256).Hash
-            if ($sourceHash -ne $targetHash) {
-                throw "Publish collision while merging '$SourceDescription'. File '$relativePath' already exists in the shared payload with different content."
-            }
-
-            continue
-        }
-
-        Copy-Item -LiteralPath $file -Destination $targetPath -Force
-    }
+    Copy-ReleaseFiles -SourceDirectory $projectPublishDir -DestinationDirectory $payloadDir
 }
 
 function Copy-SanctionedWorkspace {
@@ -249,43 +147,54 @@ function Copy-SanctionedWorkspace {
     }
 
     Write-Host "Copying sanctioned workspace: $Target"
-    Copy-Item -LiteralPath $sourceWorkspace -Destination $targetWorkspace -Recurse -Force
+    Copy-ReleaseFiles -SourceDirectory $sourceWorkspace -DestinationDirectory $targetWorkspace
 }
 
-$restoreRoot = [IO.Path]::GetTempPath()
-$restoreDirectory = Join-Path $restoreRoot ('metapkg-' + [guid]::NewGuid().ToString('N').Substring(0,12))
-[void][IO.Directory]::CreateDirectory($restoreDirectory)
-$previousWorkloadCheck = $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE
-$previousRevocationMode = $env:NUGET_CERT_REVOCATION_MODE
-try {
-$env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
-$env:NUGET_CERT_REVOCATION_MODE = 'offline'
 $meta = Get-ReleaseProduct 'meta' $metaRepoRoot
 $bi = Get-ReleaseProduct 'meta-bi' $repoRoot
 if ($meta.Foundation -ne $bi.Foundation) {
     throw "Meta-BI requires foundation $($bi.Foundation). The selected Meta sources declare $($meta.Foundation)."
 }
-$publishRestoreArgs = @(New-ReleaseRestoreArguments $restoreDirectory $PackageDirectory)
-$publishRestoreArgs += "-p:MetaSourceReferencesFile=$(New-ReleaseSourceReferences $restoreDirectory)"
+$installerProject = Join-Path $PSScriptRoot 'MetaBi.Installer.csproj'
 
-Remove-DirectoryUnderRoot -Path $outDir -Root $publishRoot
-Remove-DirectoryUnderRoot -Path $publishStagingRoot -Root $publishRoot
-New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null
-New-Item -ItemType Directory -Path $publishStagingRoot -Force | Out-Null
+if ($ReadyToRun -or $SelfContained -or $SingleFile) {
+    $restoreRoot = [IO.Path]::GetTempPath()
+    $restoreDirectory = Join-Path $restoreRoot ('metapkg-' + [guid]::NewGuid().ToString('N').Substring(0,12))
+    [void][IO.Directory]::CreateDirectory($restoreDirectory)
+    $previousWorkloadCheck = $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE
+    $previousRevocationMode = $env:NUGET_CERT_REVOCATION_MODE
+    try {
+        $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
+        $env:NUGET_CERT_REVOCATION_MODE = 'offline'
+        $publishRestoreArgs = @(New-ReleaseRestoreArguments $restoreDirectory $PackageDirectory)
+        $publishRestoreArgs += "-p:MetaSourceReferencesFile=$(New-ReleaseSourceReferences $restoreDirectory)"
 
-Write-Host "PackageFlavor: $packageFlavor"
-Write-Host "PublishSelfContained: $publishSelfContained"
-Write-Host "PublishSingleFile payload: $publishSingleFile"
-Write-Host "PublishReadyToRun: $publishReadyToRun"
+        Remove-DirectoryUnderRoot -Path $outDir -Root $publishRoot
+        Remove-DirectoryUnderRoot -Path $publishStagingRoot -Root $publishRoot
+        New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null
+        New-Item -ItemType Directory -Path $publishStagingRoot -Force | Out-Null
+        dotnet publish $installerProject -c Release -r win-x64 --self-contained $publishSelfContained -p:UseAppHost=true -p:PublishSingleFile=$installerPublishSingleFile -p:IncludeNativeLibrariesForSelfExtract=$installerIncludeNativeLibraries -p:PublishReadyToRun=$publishReadyToRun -p:UpdateInstallMetaBiPublishDir=false -o $outDir @publishRestoreArgs
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-Write-Host 'Publishing install-meta-bi.exe...'
-dotnet publish (Join-Path $repoRoot 'MetaInstaller\Installer\MetaBi.Installer.csproj') -c Release -r win-x64 --self-contained $publishSelfContained -p:UseAppHost=true -p:PublishSingleFile=$installerPublishSingleFile -p:IncludeNativeLibrariesForSelfExtract=$installerIncludeNativeLibraries -p:PublishReadyToRun=$publishReadyToRun -p:UpdateInstallMetaBiPublishDir=false -o $outDir @publishRestoreArgs
-if ($LASTEXITCODE -ne 0) {
-    throw "Publishing install-meta-bi.exe failed with exit code $LASTEXITCODE."
-}
-
-foreach ($project in $cliProjects) {
-    Publish-CliProject $project
+        foreach ($project in $cliProjects) {
+            Publish-CliProject $project
+        }
+        Get-ChildItem -LiteralPath $outDir -Recurse -Filter '*.pdb' -File | Remove-Item -Force
+    } finally {
+        $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = $previousWorkloadCheck
+        $env:NUGET_CERT_REVOCATION_MODE = $previousRevocationMode
+        Remove-DirectoryUnderRoot -Path $restoreDirectory -Root $restoreRoot
+    }
+} else {
+    $installerOutput = Get-ReleaseBuildOutput $installerProject
+    $cliOutputs = foreach ($project in $cliProjects) {
+        Get-ReleaseBuildOutput (Join-Path $repoRoot $project)
+    }
+    Remove-DirectoryUnderRoot -Path $outDir -Root $publishRoot
+    Copy-ReleaseFiles -SourceDirectory $installerOutput -DestinationDirectory $outDir -BuildOutput
+    foreach ($output in $cliOutputs) {
+        Copy-ReleaseFiles -SourceDirectory $output -DestinationDirectory $payloadDir -BuildOutput
+    }
 }
 
 foreach ($workspace in $workspaces) {
@@ -304,37 +213,6 @@ Copy-Item -LiteralPath (Join-Path $probeSource 'meta-dq-probe.ps1') -Destination
 Copy-Item -LiteralPath (Join-Path $repoRoot 'MetaDataQuality\Grafana') -Destination (Join-Path $payloadDir 'Grafana') -Recurse
 Write-ReleaseManifest -Path (Join-Path $payloadDir 'release.xml') -Flavor $packageFlavor -Products @($meta, $bi)
 
-Write-Host 'Removing debug symbol files (*.pdb) from release payload...'
-Get-ChildItem -LiteralPath $outDir -Recurse -Filter '*.pdb' -File | Remove-Item -Force
-
-Write-Host 'Creating zipped offline package...'
-$items = @(
-    (Join-Path $outDir 'install-meta-bi.exe'),
-    (Join-Path $outDir 'payload')
-)
-foreach ($item in $items) {
-    if (-not (Test-Path -LiteralPath $item)) {
-        throw "Missing release item: $item"
-    }
-}
-New-OfflineZip `
-    -DestinationPath $zipPath `
-    -InstallerPath (Join-Path $outDir 'install-meta-bi.exe') `
-    -PayloadPath (Join-Path $outDir 'payload')
-
-Write-Host ''
-Write-Host 'Offline package ready:'
-Write-Host "  $outDir"
-Write-Host 'Zipped release:'
-Write-Host "  $zipPath"
-Write-Host ''
-Write-Host 'Required layout:'
-Write-Host '  install-meta-bi.exe'
-Write-Host '  payload\meta-bi\bin\...'
+New-ReleaseZip -SourceDirectory $outDir -DestinationPath $zipPath
+Write-Host "Zipped release: $zipPath"
 Write-Host 'Install the matching Meta package to supply meta-mesh and the other Meta CLIs.'
-}
-finally {
-    $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = $previousWorkloadCheck
-    $env:NUGET_CERT_REVOCATION_MODE = $previousRevocationMode
-    Remove-DirectoryUnderRoot -Path $restoreDirectory -Root $restoreRoot
-}
