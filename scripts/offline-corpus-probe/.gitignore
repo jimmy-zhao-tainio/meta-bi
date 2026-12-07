@@ -12,6 +12,7 @@
 !/6-step-deploy-data-quality.ps1
 !/probe-settings.example.ps1
 !/run-probe.ps1
+!/meta-dq-probe.ps1
 !/split-sql-objects.ps1
 !/test-splitter.ps1
 !/test-probe-settings.ps1
@@ -23,6 +24,7 @@
 !/Probe.MetaMesh/setup.ps1
 !/Probe.MetaMesh/review.ps1
 !/Probe.MetaMesh/files.txt
+!/Probe.MetaMesh/application.gitignore
 !/Tests/
 /Tests/*
 !/Tests/sample-objects.sql

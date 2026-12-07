@@ -21,7 +21,8 @@ public static class CliTestRunner
         return RunProcess(startInfo, $"Could not start {cliAssemblyName} CLI process.", timeout ?? DefaultTimeout, null);
     }
 
-    public static (int ExitCode, string Output) RunMeshOperation(string workspace, string operation, string? standardInput = null)
+    public static (int ExitCode, string Output) RunMeshOperation(
+        string workspace, string operation, string? standardInput = null, string? pathPrefix = null)
     {
         var startInfo = new ProcessStartInfo("meta-mesh")
         {
@@ -33,6 +34,8 @@ public static class CliTestRunner
         };
         if (standardInput != null)
             startInfo.StandardInputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        if (pathPrefix != null)
+            startInfo.Environment["PATH"] = pathPrefix + Path.PathSeparator + startInfo.Environment["PATH"];
         foreach (var argument in new[] { "run", "--workspace", workspace, "--operation", operation, "--verbose" })
             startInfo.ArgumentList.Add(argument);
         return RunProcess(startInfo, "Could not start meta-mesh.", DefaultTimeout, standardInput);

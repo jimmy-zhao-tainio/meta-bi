@@ -878,7 +878,7 @@ function Write-ProbeSummary {
 }
 
 function Get-ProbeSettings {
-    param([Parameter(Mandatory = $true)][string]$RootFull)
+    param([Parameter(Mandatory = $true)][string]$RootFull, [switch]$RequireEnvironmentConnections)
 
     $settingsPath = Join-Path $RootFull "probe-settings.ps1"
     if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
@@ -896,7 +896,7 @@ function Get-ProbeSettings {
     $systemNames = @{}
     $defaultSchemas = @{}
     $sqlConnections = @{}
-    $reserved = @("Corpus", "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS", "TestRuns", "Tests")
+    $reserved = @("Corpus", "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS", "TestRuns", "Tests", "Rules")
     $allowed = @("SystemName", "ExpectedDatabase", "ConnectionString", "ConnectionEnv", "DefaultSchema", "ImportTransforms", "AllowEmptyTransforms", "SourceSystems", "TargetViewSuffix", "TargetMappings", "IgnoreTargetColumnsIfPresent", "GenerateDataQuality")
     foreach ($key in $loaded.Systems.Keys) {
         $name = [string]$key
@@ -930,6 +930,9 @@ function Get-ProbeSettings {
         $defaultSchema = if ($entry.Contains("DefaultSchema")) { [string]$entry.DefaultSchema } else { "dbo" }
         $connectionString = [string]$entry["ConnectionString"]
         $connectionEnv = [string]$entry["ConnectionEnv"]
+        if ($RequireEnvironmentConnections -and $entry.Contains("ConnectionString")) {
+            throw "Use ConnectionEnv for $name before copying settings into the application repository."
+        }
         if ($connectionString -and $connectionEnv) { throw "Configure either ConnectionString or ConnectionEnv for $name, not both." }
         if ($connectionEnv) {
             if ($connectionEnv -like "META_PROBE_SQL_*") { throw "The META_PROBE_SQL_ prefix is reserved for internal CLI connections." }
@@ -1001,7 +1004,8 @@ function Get-ProbeSettings {
         throw "At least one system must import transforms."
     }
 
-    $metaBin = [string]$loaded["MetaBinPath"]
+    $metaBin = [Environment]::GetEnvironmentVariable("META_PROBE_INSTALLED_BIN")
+    if (-not $metaBin) { $metaBin = [string]$loaded["MetaBinPath"] }
     if (-not $metaBin) { $metaBin = [Environment]::GetEnvironmentVariable("META_BIN_PATH") }
     $timeout = 120
     if ($loaded.Contains("DqDeployTimeoutSeconds")) {

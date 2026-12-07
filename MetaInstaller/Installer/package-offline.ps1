@@ -2,7 +2,8 @@ param(
     [switch] $ReadyToRun,
     [switch] $SelfContained,
     [switch] $SingleFile,
-    [string] $MetaRepo
+    [string] $MetaRepo,
+    [string[]] $PackageDirectory = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,10 +34,7 @@ $metaRepoRoot = if ([string]::IsNullOrWhiteSpace($MetaRepo)) {
 else {
     (Resolve-Path $MetaRepo).Path
 }
-$localPackageSource = Join-Path $repoRoot 'artifacts\release-meta-packages'
-$localNuGetCache = Join-Path $repoRoot 'artifacts\release-nuget'
-$localNuGetConfig = Join-Path $repoRoot 'artifacts\release-nuget.config'
-$publishRestoreArgs = @()
+. (Join-Path $metaRepoRoot 'Meta\Installer\ReleasePackaging.ps1')
 
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -120,68 +118,27 @@ function ConvertTo-SafePathSegment {
     return $safe.TrimEnd([char[]]@('.', ' '))
 }
 
-function Invoke-Checked {
-    param(
-        [Parameter(Mandatory = $true)][string] $Description,
-        [Parameter(Mandatory = $true)][scriptblock] $Command
-    )
+function New-ReleaseSourceReferences {
+    param([string] $Directory)
 
-    Write-Host $Description
-    & $Command
-    if ($LASTEXITCODE -ne 0) {
-        throw "$Description failed with exit code $LASTEXITCODE."
+    $map = [xml]'<Project><ItemGroup /></Project>'
+    $group = $map.SelectSingleNode('/Project/ItemGroup')
+    foreach ($family in Get-ChildItem -LiteralPath $metaRepoRoot -Directory -Filter 'Meta*') {
+        foreach ($project in Get-ChildItem -LiteralPath $family.FullName -Recurse -File -Filter '*.csproj') {
+            $definition = [xml](Get-Content -LiteralPath $project.FullName -Raw)
+            $id = $definition.SelectSingleNode('/Project/PropertyGroup/PackageId')
+            if (!$id) { continue }
+            $reference = $map.CreateElement('ProjectReference')
+            $reference.SetAttribute('Include', "@(PackageReference->WithMetadataValue('Identity','$($id.InnerText)')->'$($project.FullName.Replace("'","%27"))')")
+            [void]$group.AppendChild($reference)
+            $remove = $map.CreateElement('PackageReference')
+            $remove.SetAttribute('Remove', $id.InnerText)
+            [void]$group.AppendChild($remove)
+        }
     }
-}
-
-function Initialize-ReleaseNuGet {
-    $metaOperationsProject = Join-Path $metaRepoRoot 'Meta\Operations\Meta.Operations.csproj'
-    $metaCoreProject = Join-Path $metaRepoRoot 'Meta\Core\Meta.Core.csproj'
-    $metaAdaptersProject = Join-Path $metaRepoRoot 'Meta\Adapters\Meta.Adapters.csproj'
-    if (-not (Test-Path -LiteralPath $metaOperationsProject)) {
-        throw "Could not find upstream Meta.Operations project at '$metaOperationsProject'. Use -MetaRepo to point at the core meta repository."
-    }
-
-    if (-not (Test-Path -LiteralPath $metaCoreProject)) {
-        throw "Could not find upstream Meta.Core project at '$metaCoreProject'. Use -MetaRepo to point at the core meta repository."
-    }
-
-    if (-not (Test-Path -LiteralPath $metaAdaptersProject)) {
-        throw "Could not find upstream Meta.Adapters project at '$metaAdaptersProject'. Use -MetaRepo to point at the core meta repository."
-    }
-
-    Remove-DirectoryUnderRoot -Path $localPackageSource -Root $repoRoot
-    New-Item -ItemType Directory -Path $localPackageSource -Force | Out-Null
-    New-Item -ItemType Directory -Path $localNuGetCache -Force | Out-Null
-    Remove-DirectoryUnderRoot -Path (Join-Path $localNuGetCache 'meta.core') -Root $localNuGetCache
-    Remove-DirectoryUnderRoot -Path (Join-Path $localNuGetCache 'meta.adapters') -Root $localNuGetCache
-
-    $escapedLocalPackageSource = [System.Security.SecurityElement]::Escape($localPackageSource)
-    $nugetConfigContents = @"
-<?xml version="1.0" encoding="utf-8"?>
-<configuration>
-  <packageSources>
-    <clear />
-    <add key="local-meta" value="$escapedLocalPackageSource" />
-    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-  </packageSources>
-</configuration>
-"@
-    Set-Content -LiteralPath $localNuGetConfig -Value $nugetConfigContents -Encoding UTF8
-
-    Invoke-Checked "Packing local Meta.Operations from: $metaOperationsProject" {
-        dotnet pack $metaOperationsProject -c Release --nologo -o $localPackageSource
-    }
-
-    Invoke-Checked "Packing local Meta.Core from: $metaCoreProject" {
-        dotnet pack $metaCoreProject -c Release --nologo -o $localPackageSource
-    }
-
-    Invoke-Checked "Packing local Meta.Adapters from: $metaAdaptersProject" {
-        dotnet pack $metaAdaptersProject -c Release --nologo -o $localPackageSource
-    }
-
-    $env:NUGET_PACKAGES = $localNuGetCache
-    $script:publishRestoreArgs = @("/p:RestoreConfigFile=$localNuGetConfig")
+    $path = Join-Path $Directory 'source.targets'
+    $map.Save($path)
+    $path
 }
 
 $cliProjects = @(
@@ -294,9 +251,20 @@ function Copy-SanctionedWorkspace {
     Copy-Item -LiteralPath $sourceWorkspace -Destination $targetWorkspace -Recurse -Force
 }
 
-$previousNuGetPackages = $env:NUGET_PACKAGES
+$restoreDirectory = Join-Path $publishRoot ('restore-' + [guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($restoreDirectory)
+$previousWorkloadCheck = $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE
+$previousRevocationMode = $env:NUGET_CERT_REVOCATION_MODE
 try {
-Initialize-ReleaseNuGet
+$env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
+$env:NUGET_CERT_REVOCATION_MODE = 'offline'
+$meta = Get-ReleaseProduct 'meta' $metaRepoRoot
+$bi = Get-ReleaseProduct 'meta-bi' $repoRoot
+if ($meta.Foundation -ne $bi.Foundation) {
+    throw "Meta-BI requires foundation $($bi.Foundation). The selected Meta sources declare $($meta.Foundation)."
+}
+$publishRestoreArgs = @(New-ReleaseRestoreArguments $restoreDirectory $PackageDirectory)
+$publishRestoreArgs += "-p:MetaSourceReferencesFile=$(New-ReleaseSourceReferences $restoreDirectory)"
 
 Remove-DirectoryUnderRoot -Path $outDir -Root $publishRoot
 Remove-DirectoryUnderRoot -Path $publishStagingRoot -Root $publishRoot
@@ -330,12 +298,12 @@ foreach ($entry in Get-Content -LiteralPath (Join-Path $probeSource 'Probe.MetaM
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
     [IO.File]::Copy((Join-Path $probeSource $entry), $target)
 }
+Copy-Item -LiteralPath (Join-Path $probeSource 'meta-dq-probe.ps1') -Destination $payloadDir
+Copy-Item -LiteralPath (Join-Path $repoRoot 'MetaDataQuality\Grafana') -Destination (Join-Path $payloadDir 'Grafana') -Recurse
+Write-ReleaseManifest -Path (Join-Path $payloadDir 'release.xml') -Flavor $packageFlavor -Products @($meta, $bi)
 
 Write-Host 'Removing debug symbol files (*.pdb) from release payload...'
 Get-ChildItem -LiteralPath $outDir -Recurse -Filter '*.pdb' -File | Remove-Item -Force
-
-Write-Host 'Removing old local zip packages...'
-Get-ChildItem -LiteralPath $publishRoot -Filter 'meta-bi-offline-win-x64-*.zip' -File -ErrorAction SilentlyContinue | Remove-Item -Force
 
 Write-Host 'Creating zipped offline package...'
 $items = @(
@@ -361,7 +329,10 @@ Write-Host ''
 Write-Host 'Required layout:'
 Write-Host '  install-meta-bi.exe'
 Write-Host '  payload\meta-bi\bin\...'
+Write-Host 'Install the matching Meta package to supply meta-mesh and the other Meta CLIs.'
 }
 finally {
-    $env:NUGET_PACKAGES = $previousNuGetPackages
+    $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = $previousWorkloadCheck
+    $env:NUGET_CERT_REVOCATION_MODE = $previousRevocationMode
+    Remove-DirectoryUnderRoot -Path $restoreDirectory -Root $publishRoot
 }

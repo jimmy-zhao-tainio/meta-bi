@@ -4,13 +4,14 @@ Generic, offline corpus tooling around the Meta-BI CLIs. Configure any number of
 
 ## Run through MetaMesh
 
-From the repository root, start setup with the Meta and Meta-BI CLIs on your path. Keep `--verbose` so Mesh displays the interactive prompts. The Meta-BI installer payload includes the same workspace under `offline-corpus-probe\Probe.MetaMesh` in its bin directory.
+Start setup with the installed release's `bin` on PATH. Keep `--verbose` so Mesh displays the interactive prompts.
 
 ```powershell
-meta-mesh run --workspace .\scripts\offline-corpus-probe\Probe.MetaMesh --operation setup --verbose
+$bin = Split-Path (Get-Command meta-mesh.exe -CommandType Application).Source
+meta-mesh run --workspace "$bin\offline-corpus-probe\Probe.MetaMesh" --operation setup --verbose
 ```
 
-Choose a new site folder. Supply an existing trusted `probe-settings.ps1` to reuse its settings exactly, or choose checked databases, reference databases, connection-variable names, source systems and ordered target-name regex rules interactively. The default rules come from `probe-settings.example.ps1`. Each site holds its own Mesh workspace and probe tools. An existing probe folder containing these tools and settings can run its Mesh operations directly.
+Choose a new application folder. Supply an existing trusted `probe-settings.ps1` that uses `ConnectionEnv`, or configure the systems interactively. Setup writes the Mesh workspace, settings and a repository ignore file. The workspace calls `meta-dq-probe.ps1` from the installed release. Keep the application folder outside the installation directory. See the [release instructions](../../docs/releases/RELEASES.md) to create its repository.
 
 ```powershell
 $mesh = 'C:\DQ\Sales\Probe.MetaMesh'
@@ -114,7 +115,7 @@ The original fixed database-role settings and command-line role parameters have 
 
 ## Run
 
-Make meta-transform-script, meta-schema, meta-transform-binding, meta-data-quality, meta-convert and meta-sql available on PATH. From this directory in Windows PowerShell:
+For direct script use, set PATH to the product bin and run from this toolkit directory in Windows PowerShell. Use `-Root <application-directory>` to target a separate application folder. For source development, add this toolkit directory to PATH to run its Mesh workspace.
 
 ```powershell
 .\0-step-sync-sql-objects.ps1

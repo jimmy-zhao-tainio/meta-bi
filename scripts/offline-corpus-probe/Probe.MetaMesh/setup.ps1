@@ -1,4 +1,6 @@
 #requires -Version 5.1
+param([string] $ApplicationDirectory, [string] $SettingsPath)
+
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $root '0-probe-common.ps1')
 if ([Console]::IsInputRedirected) { [Console]::InputEncoding = New-Object Text.UTF8Encoding($false) }
@@ -78,22 +80,25 @@ function New-Settings([string]$Path) {
     [IO.File]::WriteAllLines($Path, $lines, [Text.UTF8Encoding]::new($true))
 }
 
-$answer = Ask 'New probe folder (full path)'
+$answer = if ($ApplicationDirectory) { $ApplicationDirectory } else { Ask 'New probe folder (full path)' }
 if ($answer -notmatch '^(?:[a-zA-Z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)') { throw 'Enter a full path for the new probe folder.' }
 $site = [IO.Path]::GetFullPath($answer).TrimEnd('\', '/')
 if (Test-Path -LiteralPath $site) { throw "Choose a new folder. '$site' already exists." }
-$settingsFile = Ask 'Existing probe-settings.ps1 to reuse (Enter for guided setup)'
+$settingsFile = if ($SettingsPath) { (Resolve-Path -LiteralPath $SettingsPath).ProviderPath } else {
+    Ask 'Existing probe-settings.ps1 to reuse (Enter for guided setup)'
+}
 $stage = "$site.setup-$([Guid]::NewGuid().ToString('N'))"
 try {
     [void][IO.Directory]::CreateDirectory($stage)
-    foreach ($entry in Get-Content -LiteralPath (Join-Path $PSScriptRoot 'files.txt')) {
-        $to = Join-Path $stage $entry
-        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
-        [IO.File]::Copy((Join-Path $root $entry), $to)
+    $workspace = Join-Path $stage 'Probe.MetaMesh'
+    [void][IO.Directory]::CreateDirectory($workspace)
+    foreach ($entry in @('workspace.meta', 'model.xml', 'instances')) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $entry) -Destination $workspace -Recurse
     }
+    [IO.File]::Copy((Join-Path $PSScriptRoot 'application.gitignore'), (Join-Path $stage '.gitignore'))
     $settingsPath = Join-Path $stage 'probe-settings.ps1'
     if ($settingsFile) { [IO.File]::Copy($settingsFile, $settingsPath) } else { New-Settings $settingsPath }
-    $settings = Get-ProbeSettings -RootFull $stage
+    $settings = Get-ProbeSettings -RootFull $stage -RequireEnvironmentConnections
     [IO.Directory]::Move($stage, $site)
     Write-Host "Configured $($settings.Systems.Count) system(s) in $site"
     Write-Host ('meta-mesh run --workspace "{0}\Probe.MetaMesh" --operation import --verbose' -f $site)

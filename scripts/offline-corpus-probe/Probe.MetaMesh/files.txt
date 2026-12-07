@@ -8,6 +8,7 @@
 6-step-deploy-data-quality.ps1
 split-sql-objects.ps1
 run-probe.ps1
+Probe.MetaMesh/application.gitignore
 probe-settings.example.ps1
 test-probe-settings.ps1
 test-splitter.ps1

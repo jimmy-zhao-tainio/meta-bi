@@ -1,6 +1,8 @@
-param([Parameter(Mandatory)][ValidateSet('Status','Inspect','VerifyTargets','Measure')][string]$Action)
-$root = Split-Path -Parent $PSScriptRoot
-. (Join-Path $root '0-probe-common.ps1')
+param(
+    [Parameter(Mandatory)][ValidateSet('Status','Inspect','VerifyTargets','Measure')][string]$Action,
+    [string] $Root = (Split-Path -Parent $PSScriptRoot)
+)
+. (Join-Path (Split-Path -Parent $PSScriptRoot) '0-probe-common.ps1')
 $settings = Get-ProbeSettings -RootFull $root
 $targets = @(Get-ProbeDqDatabases)
 

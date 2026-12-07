@@ -1,0 +1,10 @@
+/*
+!/.gitignore
+!/README.md
+!/probe-settings.ps1
+!/Probe.MetaMesh/
+/Probe.MetaMesh/*
+!/Probe.MetaMesh/workspace.meta
+!/Probe.MetaMesh/model.xml
+!/Probe.MetaMesh/instances/
+!/Rules/

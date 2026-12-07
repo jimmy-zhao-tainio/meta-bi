@@ -23,6 +23,7 @@ public sealed class ProbeMeshTests
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
+        start.Environment["PATH"] = Toolkit + Path.PathSeparator + start.Environment["PATH"];
         foreach (var argument in new[] { "run", "--workspace", Starter, "--operation", "setup", "--verbose" })
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
@@ -47,6 +48,8 @@ public sealed class ProbeMeshTests
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
             Assert.True(process.ExitCode == 0, await errors);
             Assert.True(File.Exists(Path.Combine(site, "probe-settings.ps1")));
+            Assert.False(File.Exists(Path.Combine(site, "0-probe-common.ps1")));
+            Assert.False(File.Exists(Path.Combine(site, "Probe.MetaMesh", "setup.ps1")));
         }
         finally
         {
@@ -111,7 +114,7 @@ public sealed class ProbeMeshTests
             Assert.Contains("Replacement = '1_Live'", settings);
             Assert.Contains("ImportTransforms = $false", settings);
             var mesh = Path.Combine(site, "Probe.MetaMesh");
-            var status = CliTestRunner.RunMeshOperation(mesh, "status");
+            var status = RunMesh(mesh, "status");
             Assert.True(status.ExitCode == 0, status.Output);
             Assert.Contains("sources: Sales, Reference", status.Output);
             Assert.Contains("No phase reports yet.", status.Output);
@@ -135,22 +138,25 @@ public sealed class ProbeMeshTests
             var setup = Setup(Starter, [site, "", "Sales", "", "MESH_PROBE_TEST_" + Guid.NewGuid().ToString("N"), "", "", "none"]);
             Assert.True(setup.ExitCode == 0, setup.Output);
             var mesh = Path.Combine(site, "Probe.MetaMesh");
-            var failed = CliTestRunner.RunMeshOperation(mesh, "import");
+            var failed = RunMesh(mesh, "import");
             Assert.NotEqual(0, failed.ExitCode);
             Assert.False(Directory.Exists(Path.Combine(site, "TestRuns")));
             File.Copy(Path.Combine(Toolkit, "Tests", "sample-objects.sql"), Path.Combine(site, "Sales-Views.txt"));
-            var split = CliTestRunner.RunMeshOperation(mesh, "split");
+            var split = RunMesh(mesh, "split");
             Assert.True(split.ExitCode == 0, split.Output);
             Assert.Single(Directory.GetFiles(Path.Combine(site, "Sales", "Views"), "*.sql"));
             Assert.Single(Directory.GetFiles(Path.Combine(site, "Sales", "Tvf"), "*.sql", SearchOption.AllDirectories),
                 f => File.ReadAllText(f).Contains("fnInlineOrders"));
             Assert.True(File.Exists(Path.Combine(site, "Sales", "split-manifest.tsv")));
-            Assert.NotEqual(0, CliTestRunner.RunMeshOperation(mesh, "generate").ExitCode);
+            Assert.NotEqual(0, RunMesh(mesh, "generate").ExitCode);
             Assert.False(File.Exists(Path.Combine(site, "DataQualityViews-Sales.sql")));
         }
         finally { Directory.Delete(root, true); }
     }
 
+    private static (int ExitCode, string Output) RunMesh(string mesh, string operation, string? input = null) =>
+        CliTestRunner.RunMeshOperation(mesh, operation, input, pathPrefix: Toolkit);
+
     private static (int ExitCode, string Output) Setup(string mesh, string[] answers) =>
-        CliTestRunner.RunMeshOperation(mesh, "setup", string.Join(Environment.NewLine, answers) + Environment.NewLine);
+        RunMesh(mesh, "setup", string.Join(Environment.NewLine, answers) + Environment.NewLine);
 }
