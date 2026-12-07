@@ -1,15 +1,37 @@
 # Windows x64 binary release
 
-## Build
+## Build from local sources
 
-Run from the Meta-BI checkout with the paired Meta checkout beside it. Build both packages from the revisions you want to test. Meta-BI builds against the selected Meta sources and records both commits in its release manifest. Restore uses the configured local NuGet folders and the local cache.
+Run from the Meta-BI checkout with the paired Meta checkout beside it. The example uses an offline feed at `C:\NuGet`.
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+
+.\scripts\build-offline.ps1 -PackageDirectory C:\NuGet
+
 ..\meta\Meta\Installer\package-offline.ps1 -PackageDirectory C:\NuGet
+if ($LASTEXITCODE) { throw 'Meta packaging failed.' }
+
 .\MetaInstaller\Installer\package-offline.ps1 -MetaRepo ..\meta -PackageDirectory C:\NuGet
+if ($LASTEXITCODE) { throw 'Meta-BI packaging failed.' }
 ```
 
-Each script prints its zip path under the installer’s `bin\publish` directory. The default needs the .NET 8 x64 Runtime. Add `-SelfContained` to both commands to ship the runtime. Restore then needs the local runtime packs.
+The packagers restore and publish from the checkouts using `C:\NuGet`. Meta-BI builds against the selected Meta checkout and records both source commits in `release.xml`.
+
+For a clean SDK 9.0.101 installation, stage the third-party dependencies and these `8.0.11` packages in `C:\NuGet`. The default packaging command also restores the Windows x64 runtime packs.
+
+| Purpose | Package IDs |
+| --- | --- |
+| Targeting packs | `Microsoft.NETCore.App.Ref`, `Microsoft.AspNetCore.App.Ref`, `Microsoft.WindowsDesktop.App.Ref` |
+| App host and single-file installer | `Microsoft.NETCore.App.Host.win-x64`, `Microsoft.NET.ILLink.Tasks` |
+| Windows x64 publishing | `Microsoft.NETCore.App.Runtime.win-x64`, `Microsoft.AspNetCore.App.Runtime.win-x64`, `Microsoft.WindowsDesktop.App.Runtime.win-x64` |
+
+Distribute the two zips from the same build:
+
+- `Meta\Installer\bin\publish\meta-offline-win-x64-*-framework-dependent-shared.zip` in the Meta checkout
+- `MetaInstaller\Installer\bin\publish\meta-bi-offline-win-x64-*-framework-dependent-shared.zip` in the Meta-BI checkout
+
+The default needs the .NET 8 x64 Runtime on the target server. To ship the runtime with the tools, add `-SelfContained` to both packaging commands. The corresponding zips end in `self-contained-shared.zip`.
 
 ## Install or upgrade
 
