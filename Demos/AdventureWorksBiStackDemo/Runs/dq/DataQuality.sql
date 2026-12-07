@@ -1918,6 +1918,936 @@ IF NOT EXISTS (SELECT 1 FROM [MetaDQ].dbo.CheckSource WITH (XLOCK,HOLDLOCK) WHER
 DELETE FROM [MetaDQ].dbo.CheckTransform WHERE SourceDatabaseName=@source;
 DELETE FROM [MetaDQ].dbo.CheckCatalog WHERE SourceDatabaseName=@source;
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:13/FunctionCall:49',N'ForcedUniqueness:Dim_Product:FunctionCall:49',N'r_ForcedUniqueness/TransformScript:13/FunctionCall:49',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:13/FunctionCall:49'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Product'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:13/FunctionCall:49'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:13/FunctionCall:49] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:13/FunctionCall:49] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x4D90A1E670EBD9DC5F28969668864C66722D6AF7E91E71A28BC5C85AD504DB5D);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:13/FunctionCall:50',N'ForcedUniqueness:Dim_Product:FunctionCall:50',N'r_ForcedUniqueness/TransformScript:13/FunctionCall:50',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:13/FunctionCall:50'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Product'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:13/FunctionCall:50'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:13/FunctionCall:50] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:13/FunctionCall:50] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0xC1E9A7DD70134365A9BDD9E2681D41759FE3DA88076DB34C3BDA0A31B8DDF5B7);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:13/FunctionCall:51',N'ForcedUniqueness:Dim_Product:FunctionCall:51',N'r_ForcedUniqueness/TransformScript:13/FunctionCall:51',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:13/FunctionCall:51'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Product'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:13/FunctionCall:51'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:13/FunctionCall:51] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:13/FunctionCall:51] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0xC74957F2820BA2686C0DD1550F9F678B958F2A9AB1B0F9853BEE12FD0846359D);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:14/FunctionCall:54',N'ForcedUniqueness:Dim_Geography:FunctionCall:54',N'r_ForcedUniqueness/TransformScript:14/FunctionCall:54',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:14/FunctionCall:54'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Geography'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:14/FunctionCall:54'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:14/FunctionCall:54] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:14/FunctionCall:54] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x98D4375884D4726894E9605502F1D7FB7694C047656F33544CC565960C95B167);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:14/FunctionCall:55',N'ForcedUniqueness:Dim_Geography:FunctionCall:55',N'r_ForcedUniqueness/TransformScript:14/FunctionCall:55',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:14/FunctionCall:55'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Geography'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:14/FunctionCall:55'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:14/FunctionCall:55] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:14/FunctionCall:55] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x2715B666F6EF089619C1BCEC4787576B84E8D8489D3902DD25B3BA090EC9C0D6);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:14/FunctionCall:56',N'ForcedUniqueness:Dim_Geography:FunctionCall:56',N'r_ForcedUniqueness/TransformScript:14/FunctionCall:56',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:14/FunctionCall:56'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Geography'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:14/FunctionCall:56'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:14/FunctionCall:56] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:14/FunctionCall:56] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0xD3EBF673F22EFD59F857C5631F403D83D1EF02E53CF25EAE4C0F6E7109F170EF);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:15/FunctionCall:59',N'ForcedUniqueness:Dim_Customer:FunctionCall:59',N'r_ForcedUniqueness/TransformScript:15/FunctionCall:59',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:15/FunctionCall:59'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:15/FunctionCall:59'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:15/FunctionCall:59] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:15/FunctionCall:59] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x36F2D6D6D5D7D6A56CD6737376D5374CDB8F01272E6907D98A51692B3E055CBD);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:15/FunctionCall:60',N'ForcedUniqueness:Dim_Customer:FunctionCall:60',N'r_ForcedUniqueness/TransformScript:15/FunctionCall:60',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:15/FunctionCall:60'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:15/FunctionCall:60'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:15/FunctionCall:60] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:15/FunctionCall:60] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x25F94C27EE35CDE8572AB7A4ABCB2D2EABAE756E719EA6C8C308DC58CB4EF946);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:15/FunctionCall:61',N'ForcedUniqueness:Dim_Customer:FunctionCall:61',N'r_ForcedUniqueness/TransformScript:15/FunctionCall:61',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:15/FunctionCall:61'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:15/FunctionCall:61'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:15/FunctionCall:61] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:15/FunctionCall:61] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0xC54E9E60F49607548D3400962FD90CAF77633CA78127422A3B7363CC22FC99DA);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:16/FunctionCall:65',N'ForcedUniqueness:Dim_Salesperson:FunctionCall:65',N'r_ForcedUniqueness/TransformScript:16/FunctionCall:65',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:16/FunctionCall:65'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Salesperson'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:16/FunctionCall:65'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:16/FunctionCall:65] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:16/FunctionCall:65] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Salesperson'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Salesperson'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Salesperson'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x41782A4E1F9450EB504FEE581126D5B59266A69A837EEE93DA7ABA2641DE7DD6);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:17/FunctionCall:69',N'ForcedUniqueness:Dim_SalesTerritory:FunctionCall:69',N'r_ForcedUniqueness/TransformScript:17/FunctionCall:69',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:17/FunctionCall:69'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_SalesTerritory'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:17/FunctionCall:69'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:17/FunctionCall:69] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:17/FunctionCall:69] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS Relationship, N''Dim_SalesTerritory'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS Relationship, N''Dim_SalesTerritory'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS Relationship, N''Dim_SalesTerritory'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x9285D0B223217821D064F85167BEE0B67B9C48507E57538758F9CE6168105ED2);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:18/FunctionCall:72',N'ForcedUniqueness:Fact_SalesOrder:FunctionCall:72',N'r_ForcedUniqueness/TransformScript:18/FunctionCall:72',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:18/FunctionCall:72'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Fact_SalesOrder'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:18/FunctionCall:72'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:18/FunctionCall:72] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:18/FunctionCall:72] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesOrder'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesOrder'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesOrder'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0xE76526E68567E529A8D47A28184A851C435F20DC37494F2587A0E8F887FD5157);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:19/FunctionCall:75',N'ForcedUniqueness:Fact_SalesLine:FunctionCall:75',N'r_ForcedUniqueness/TransformScript:19/FunctionCall:75',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:19/FunctionCall:75'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Fact_SalesLine'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:19/FunctionCall:75'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:19/FunctionCall:75] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:19/FunctionCall:75] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x4AD55BF6E28D9950538A877DFC38697D65A206E72ECA4F51A4F2299E2A466AF9);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:19/FunctionCall:76',N'ForcedUniqueness:Fact_SalesLine:FunctionCall:76',N'r_ForcedUniqueness/TransformScript:19/FunctionCall:76',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:19/FunctionCall:76'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Fact_SalesLine'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:19/FunctionCall:76'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:19/FunctionCall:76] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:19/FunctionCall:76] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x1CF269F32F34693472A34B7B0E0BC169A46EA72B6E0CA7439AAE8B09BC52361F);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'ForcedUniqueness/TransformScript:20/FunctionCall:79',N'ForcedUniqueness:Fact_SalespersonQuota:FunctionCall:79',N'r_ForcedUniqueness/TransformScript:20/FunctionCall:79',N'',N'SELECT
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Multiple rows per retained key'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''ForcedUniqueness/TransformScript:20/FunctionCall:79'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''ForcedUniqueness'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Fact_SalespersonQuota'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Shows input groups with more than one eligible row before reduction.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_ForcedUniqueness/TransformScript:20/FunctionCall:79'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:20/FunctionCall:79] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_ForcedUniqueness/TransformScript:20/FunctionCall:79] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS Relationship, N''Fact_SalespersonQuota'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail',N'SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS Relationship, N''Fact_SalespersonQuota'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Multiple rows per retained key'' AS DQView, N''Multiple rows per retained key'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS Relationship, N''Fact_SalespersonQuota'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS SuspectSide, g.KeyValues, g.InputRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.InputRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Shows input groups with more than one eligible row before reduction.',0,0x05D4EA8C9F9BDEB5FB2F8292FDC8AF64FEB55A2F77839E9362139369C136C0C3);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.1.38',N'JoinMultiplicityExplosion:JoinPattern.1',N'r_JoinMultiplicityExplosion.JoinPattern.1.38',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
@@ -21991,6 +22921,936 @@ FROM (SELECT [stateProvinceProfile].[HubHashKey] AS [k1], [stateProvinceProfile]
 FROM latestStateProvince AS stateProvinceProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each stateProvinceProfile row have a match in join input (addressStateProvince)?',1,0x69EDCE0B12EF75D4B7FCD841D6B35950F7A31DDD5A14F3A9E4240FB7F79D42EA);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:49',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:49',N'r_NonDeterministicRowSelection/TransformScript:13/FunctionCall:49',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:13/FunctionCall:49'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Product'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:13/FunctionCall:49'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:13/FunctionCall:49] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:13/FunctionCall:49] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Product_ProductProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0xCB594EC6440DCF4CC3F424DBAE08A51AAB4711AA98E23BB3E747893BDF7E02F3);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:50',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:50',N'r_NonDeterministicRowSelection/TransformScript:13/FunctionCall:50',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:13/FunctionCall:50'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Product'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:13/FunctionCall:50'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:13/FunctionCall:50] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:13/FunctionCall:50] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductSubcategory_ProductSubcategoryProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0xBF49972E1C86BB01DB212AE2F4A17BAB4B098421BD911D56035DB3AD6CB1B8A4);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:51',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:51',N'r_NonDeterministicRowSelection/TransformScript:13/FunctionCall:51',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:13/FunctionCall:51'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Product'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:13/FunctionCall:51'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:13/FunctionCall:51] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:13/FunctionCall:51] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS Relationship, N''Dim_Product'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_ProductCategory_ProductCategoryProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0xAAD75F875DDCC560605307C8DA9ECF37BA4F71163F979CB42BF25FC4F8BC2C25);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:54',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:54',N'r_NonDeterministicRowSelection/TransformScript:14/FunctionCall:54',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:14/FunctionCall:54'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Geography'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:14/FunctionCall:54'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:14/FunctionCall:54] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:14/FunctionCall:54] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Address_AddressProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0x9B0C2AB52B9D8E8A3B64A84F43EC9A2D9A58A686025B8A11E1D2C8422D962547);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:55',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:55',N'r_NonDeterministicRowSelection/TransformScript:14/FunctionCall:55',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:14/FunctionCall:55'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Geography'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:14/FunctionCall:55'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:14/FunctionCall:55] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:14/FunctionCall:55] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_StateProvince_StateProvinceProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0x21DBFCF038E8ECED1DA0BC4463866BB5C300BA615CD0B9BB0ED6D993960F501C);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:56',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:56',N'r_NonDeterministicRowSelection/TransformScript:14/FunctionCall:56',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:14/FunctionCall:56'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Geography'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:14/FunctionCall:56'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:14/FunctionCall:56] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:14/FunctionCall:56] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS Relationship, N''Dim_Geography'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_CountryRegion_CountryRegionProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0xF695674A8DCE75A6D7E6FBD099AD094F09923CEE0FDBAF3EE63F978B3DA2AD44);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:59',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:59',N'r_NonDeterministicRowSelection/TransformScript:15/FunctionCall:59',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:15/FunctionCall:59'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:15/FunctionCall:59'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:15/FunctionCall:59] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:15/FunctionCall:59] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Customer_CustomerProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0x5A12F13F816F5B78C5ECAAEBBD77787874E133E3DAE61A2AC2D33B6F70596532);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:60',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:60',N'r_NonDeterministicRowSelection/TransformScript:15/FunctionCall:60',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:15/FunctionCall:60'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:15/FunctionCall:60'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:15/FunctionCall:60] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:15/FunctionCall:60] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0xBD0D999CB212FC569673B075D82CDE9EB3400313D52CDCF89D4BBCB7573E0C50);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:61',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:61',N'r_NonDeterministicRowSelection/TransformScript:15/FunctionCall:61',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:15/FunctionCall:61'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Customer'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:15/FunctionCall:61'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:15/FunctionCall:61] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:15/FunctionCall:61] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS Relationship, N''Dim_Customer'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Store_StoreProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0xCFD225BE64F2EB6042A5E5519F2F8AD46D72E090571C2CC442339FF1234B09D9);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:16/FunctionCall:65',N'NonDeterministicRowSelection:Dim_Salesperson:FunctionCall:65',N'r_NonDeterministicRowSelection/TransformScript:16/FunctionCall:65',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:16/FunctionCall:65'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_Salesperson'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:16/FunctionCall:65'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:16/FunctionCall:65] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:16/FunctionCall:65] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Salesperson'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Salesperson'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS Relationship, N''Dim_Salesperson'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_Person_PersonProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0x7E95AADC0448B152D239D9489760BE926A684489E2258202B58C9FD6F3E080BB);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:17/FunctionCall:69',N'NonDeterministicRowSelection:Dim_SalesTerritory:FunctionCall:69',N'r_NonDeterministicRowSelection/TransformScript:17/FunctionCall:69',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:17/FunctionCall:69'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Dim_SalesTerritory'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:17/FunctionCall:69'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:17/FunctionCall:69] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:17/FunctionCall:69] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS Relationship, N''Dim_SalesTerritory'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS Relationship, N''Dim_SalesTerritory'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS Relationship, N''Dim_SalesTerritory'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesTerritory_SalesTerritoryProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0x1A7596AAB489E440069D3B455D987D6475D98E86A84B7FD256D4E216DB5DDB5D);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:18/FunctionCall:72',N'NonDeterministicRowSelection:Fact_SalesOrder:FunctionCall:72',N'r_NonDeterministicRowSelection/TransformScript:18/FunctionCall:72',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:18/FunctionCall:72'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Fact_SalesOrder'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:18/FunctionCall:72'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:18/FunctionCall:72] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:18/FunctionCall:72] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesOrder'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesOrder'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesOrder'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0xDC02C3E8E118951923FB19498E82A80BA9C94EE3A5F3E365B71CBC918F87D7E5);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:75',N'NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:75',N'r_NonDeterministicRowSelection/TransformScript:19/FunctionCall:75',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:19/FunctionCall:75'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Fact_SalesLine'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:19/FunctionCall:75'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:19/FunctionCall:75] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:19/FunctionCall:75] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrderLine_SalesOrderLineDetail'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0xD4A2D6FBBF5A338BA1F57AA2EB20CACB479BBC2CFB27C1988DFF7447C6A937C1);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:76',N'NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:76',N'r_NonDeterministicRowSelection/TransformScript:19/FunctionCall:76',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:19/FunctionCall:76'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Fact_SalesLine'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:19/FunctionCall:76'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:19/FunctionCall:76] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:19/FunctionCall:76] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS Relationship, N''Fact_SalesLine'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesOrder_SalesOrderHeader'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0xAA28FC7F75B46E9E59C169143C6355E3C159AF0EF5CECDDC0FCC3DC9B2DD454F);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
+VALUES (@source,N'NonDeterministicRowSelection/TransformScript:20/FunctionCall:79',N'NonDeterministicRowSelection:Fact_SalespersonQuota:FunctionCall:79',N'r_NonDeterministicRowSelection/TransformScript:20/FunctionCall:79',N'',N'SELECT
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [Issue],
+    CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [FindingTitle],
+    CAST(N''Row reduction'' AS nvarchar(128)) AS [FindingCategory],
+    CAST(N''RuntimeCheck'' AS nvarchar(64)) AS [OutputMode],
+    CAST(N''NonDeterministicRowSelection/TransformScript:20/FunctionCall:79'' AS nvarchar(256)) AS [CandidateId],
+    CAST(N''NonDeterministicRowSelection'' AS nvarchar(128)) AS [CandidateKind],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS nvarchar(512)) AS [Relationship],
+    CAST(N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS nvarchar(512)) AS [RelationshipLabel],
+    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],
+    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],
+    CAST(NULL AS nvarchar(512)) AS [CheckedObject],
+    CAST(NULL AS nvarchar(512)) AS [SuspectSide],
+    CAST(NULL AS nvarchar(512)) AS [SuspectObject],
+    CAST(NULL AS nvarchar(512)) AS [LookupObject],
+    CAST(NULL AS nvarchar(512)) AS [RelatedObject],
+    CAST(N'''' AS nvarchar(512)) AS [CorpusRelationship],
+    CAST(N'''' AS nvarchar(max)) AS [CorpusRelationshipPattern],
+    CAST(N'''' AS nvarchar(max)) AS [DominantPattern],
+    CAST(N'''' AS nvarchar(max)) AS [OutlierPattern],
+    CAST(N''Fact_SalespersonQuota'' AS nvarchar(max)) AS [TransformViews],
+    CAST(COUNT_BIG(*) AS bigint) AS [RowsReturned],
+    CAST(COUNT_BIG(*) AS bigint) AS [ResultRowCount],
+    CAST(COUNT_BIG(*) AS bigint) AS [FindingGroupCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [TotalSuspectCount],
+    CAST(COALESCE(SUM([SuspectCount]), 0) AS bigint) AS [SuspectRowCount],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [Explanation],
+    CAST(N''Counts keys with more than one possible first row and shows how many rows could win for each key.'' AS nvarchar(max)) AS [FindingExplanation],
+    CAST(N''Observed in the input population of the reduction.'' AS nvarchar(max)) AS [EvidenceSummary],
+    CAST(NULL AS bigint) AS [EvidenceOccurrenceCount],
+    CAST(NULL AS bigint) AS [OutlierOccurrenceCount],
+    CAST(NULL AS bigint) AS [EvidenceTransformCount],
+    CAST(NULL AS bigint) AS [OutlierTransformCount],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [DominantConsensusRatio],
+    CAST(NULL AS decimal(18,6)) AS [EvidenceOutlierRatio],
+    CAST(NULL AS decimal(18,6)) AS [OutlierRatio],
+    CAST(N''Observed'' AS nvarchar(16)) AS [EvidenceQuality],
+    CAST(NULL AS nvarchar(16)) AS [ConfidenceBand],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceReason],
+    CAST(N'''' AS nvarchar(max)) AS [EvidenceDiversitySummary],
+    CAST(NULL AS nvarchar(max)) AS [ConfidenceSummary],
+    CAST(NULL AS bigint) AS [DistinctTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceTransformCount],
+    CAST(NULL AS bigint) AS [DistinctSourceObjectCount],
+    CAST(NULL AS bigint) AS [DistinctRelationshipPatternCount],
+    CAST(NULL AS bigint) AS [EffectiveTransformCount],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''Review returned rows'' ELSE N''No rows returned'' END AS nvarchar(128)) AS [RecommendedAction],
+    CAST(N''Runtime counts'' AS nvarchar(64)) AS [RuntimeCountStatus],
+    CAST(N''dq.v_NonDeterministicRowSelection/TransformScript:20/FunctionCall:79'' AS nvarchar(512)) AS [GeneratedView],
+    CAST(CASE WHEN COUNT_BIG(*) > 0 THEN N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:20/FunctionCall:79] ORDER BY [Relationship], [KeyValues];'' ELSE NULL END AS nvarchar(max)) AS [ReviewQuery],
+    CAST(N''SELECT * FROM [dq].[v_NonDeterministicRowSelection/TransformScript:20/FunctionCall:79] ORDER BY [Relationship], [KeyValues];'' AS nvarchar(max)) AS [DetailQuery],
+    CAST(N'''' AS nvarchar(max)) AS [TransformViewQuery],
+    CAST(N'''' AS nvarchar(max)) AS [SupportingTransformQuery]
+FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS Relationship, N''Fact_SalespersonQuota'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail',N'SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS Relationship, N''Fact_SalespersonQuota'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1',NULL,N'
+SELECT TOP (20) * FROM (
+SELECT N''Ambiguous retained row'' AS DQView, N''Ambiguous retained row'' AS Issue, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS Relationship, N''Fact_SalespersonQuota'' AS TransformViews, N''AdventureWorksBusinessVault.dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile'' AS SuspectSide, g.KeyValues, g.FirstPlaceRows AS SuspectCount FROM (SELECT N''HubHashKey='' + CASE WHEN p.[k0] IS NULL THEN N''<NULL>'' ELSE (SELECT p.[k0] AS [text()] FOR XML PATH(''''), BINARY BASE64) END AS KeyValues, COUNT_BIG(*) AS InputRows, COALESCE(SUM(CONVERT(bigint, CASE WHEN p.[place] = 1 THEN 1 ELSE 0 END)), CONVERT(bigint, 0)) AS FirstPlaceRows, CAST(NULL AS bigint) AS ConflictingRows FROM (SELECT [source].[HubHashKey] AS [k0], RANK() OVER (PARTITION BY [source].[HubHashKey] ORDER BY [source].[LoadTimestamp] DESC, [source].[AuditId] DESC) AS [place] FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source) AS p GROUP BY p.[k0]) AS g WHERE g.FirstPlaceRows > 1
+) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Counts keys with more than one possible first row and shows how many rows could win for each key.',0,0x64EBCCCE21C941322FA740B2E8C036D21E82B3676D5333ABF1C4960E5A5D5CD9);
+INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.1.39',N'OuterJoinNullExpansion:JoinPattern.1',N'r_OuterJoinNullExpansion.JoinPattern.1.39',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
     source.[AccountNumber],
@@ -26596,6 +28456,21 @@ LEFT OUTER JOIN latestAddress AS addressProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
     ON addressStateProvince.[AddressHashKey] = address.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (addressStateProvince) row have a match in stateProvinceProfile?',1,0x63E53F0B84A61275E431DB3D995A8F32B0A4041344BBC6E46A2B9FD80B015B0D);
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:13/FunctionCall:49',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:13/FunctionCall:50',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:13/FunctionCall:51',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:14/FunctionCall:54',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:14/FunctionCall:55',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:14/FunctionCall:56',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:15/FunctionCall:59',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:15/FunctionCall:60',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:15/FunctionCall:61',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:16/FunctionCall:65',N'TransformScript:16',N'Dim_Salesperson');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:17/FunctionCall:69',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:18/FunctionCall:72',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:19/FunctionCall:75',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:19/FunctionCall:76',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:20/FunctionCall:79',N'TransformScript:20',N'Fact_SalespersonQuota');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.1.38',N'TransformScript:15',N'Dim_Customer');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.10.26',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.11.2',N'TransformScript:13',N'Dim_Product');
@@ -26732,6 +28607,21 @@ INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScri
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.7.16',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.8.19',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'JoinOrphan.JoinPattern.9.22',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:49',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:50',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:51',N'TransformScript:13',N'Dim_Product');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:54',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:55',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:56',N'TransformScript:14',N'Dim_Geography');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:59',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:60',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:61',N'TransformScript:15',N'Dim_Customer');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:16/FunctionCall:65',N'TransformScript:16',N'Dim_Salesperson');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:17/FunctionCall:69',N'TransformScript:17',N'Dim_SalesTerritory');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:18/FunctionCall:72',N'TransformScript:18',N'Fact_SalesOrder');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:75',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:76',N'TransformScript:19',N'Fact_SalesLine');
+INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'NonDeterministicRowSelection/TransformScript:20/FunctionCall:79',N'TransformScript:20',N'Fact_SalespersonQuota');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.1.39',N'TransformScript:15',N'Dim_Customer');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.10.27',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.11.3',N'TransformScript:13',N'Dim_Product');
@@ -26766,7 +28656,7 @@ INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScri
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.18',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.21',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.24',N'TransformScript:14',N'Dim_Geography');
-DECLARE @assessment bigint, @pack binary(32)=0x44C24B180EF43FCD416F4C0AAEDC2C71B7C59F75EE36CAE35D2FB86ABEE5AFEB;
+DECLARE @assessment bigint, @pack binary(32)=0x3454DF71A962C3663EBB8B4660C2197D361D74A7EB3AB2E2BEC5057CCF8A2822;
 SELECT @assessment=AssessmentId FROM [MetaDQ].dbo.Assessment WHERE SourceDatabaseName=@source AND PackHash=@pack;
 IF @assessment IS NULL
 BEGIN
@@ -26780,35 +28670,35 @@ INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScript
 INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,6,N'TransformScript:18',N'Fact_SalesOrder',NULL);
 INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,7,N'TransformScript:19',N'Fact_SalesLine',NULL);
 INSERT [MetaDQ].dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform],Outcome) VALUES(@assessment,8,N'TransformScript:20',N'Fact_SalespersonQuota',NULL);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,1,N'ForcedUniqueness/TransformScript:13/FunctionCall:49',N'ForcedUniqueness:Dim_Product:FunctionCall:49',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,1,N'ForcedUniqueness/TransformScript:13/FunctionCall:49',N'ForcedUniqueness:Dim_Product:FunctionCall:49',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x4D90A1E670EBD9DC5F28969668864C66722D6AF7E91E71A28BC5C85AD504DB5D);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,1,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,2,N'ForcedUniqueness/TransformScript:13/FunctionCall:50',N'ForcedUniqueness:Dim_Product:FunctionCall:50',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,2,N'ForcedUniqueness/TransformScript:13/FunctionCall:50',N'ForcedUniqueness:Dim_Product:FunctionCall:50',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xC1E9A7DD70134365A9BDD9E2681D41759FE3DA88076DB34C3BDA0A31B8DDF5B7);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,2,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,3,N'ForcedUniqueness/TransformScript:13/FunctionCall:51',N'ForcedUniqueness:Dim_Product:FunctionCall:51',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,3,N'ForcedUniqueness/TransformScript:13/FunctionCall:51',N'ForcedUniqueness:Dim_Product:FunctionCall:51',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xC74957F2820BA2686C0DD1550F9F678B958F2A9AB1B0F9853BEE12FD0846359D);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,3,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,4,N'ForcedUniqueness/TransformScript:14/FunctionCall:54',N'ForcedUniqueness:Dim_Geography:FunctionCall:54',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,4,N'ForcedUniqueness/TransformScript:14/FunctionCall:54',N'ForcedUniqueness:Dim_Geography:FunctionCall:54',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x98D4375884D4726894E9605502F1D7FB7694C047656F33544CC565960C95B167);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,4,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,5,N'ForcedUniqueness/TransformScript:14/FunctionCall:55',N'ForcedUniqueness:Dim_Geography:FunctionCall:55',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,5,N'ForcedUniqueness/TransformScript:14/FunctionCall:55',N'ForcedUniqueness:Dim_Geography:FunctionCall:55',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x2715B666F6EF089619C1BCEC4787576B84E8D8489D3902DD25B3BA090EC9C0D6);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,5,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,6,N'ForcedUniqueness/TransformScript:14/FunctionCall:56',N'ForcedUniqueness:Dim_Geography:FunctionCall:56',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,6,N'ForcedUniqueness/TransformScript:14/FunctionCall:56',N'ForcedUniqueness:Dim_Geography:FunctionCall:56',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xD3EBF673F22EFD59F857C5631F403D83D1EF02E53CF25EAE4C0F6E7109F170EF);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,6,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,7,N'ForcedUniqueness/TransformScript:15/FunctionCall:59',N'ForcedUniqueness:Dim_Customer:FunctionCall:59',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,7,N'ForcedUniqueness/TransformScript:15/FunctionCall:59',N'ForcedUniqueness:Dim_Customer:FunctionCall:59',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x36F2D6D6D5D7D6A56CD6737376D5374CDB8F01272E6907D98A51692B3E055CBD);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,7,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,8,N'ForcedUniqueness/TransformScript:15/FunctionCall:60',N'ForcedUniqueness:Dim_Customer:FunctionCall:60',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,8,N'ForcedUniqueness/TransformScript:15/FunctionCall:60',N'ForcedUniqueness:Dim_Customer:FunctionCall:60',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x25F94C27EE35CDE8572AB7A4ABCB2D2EABAE756E719EA6C8C308DC58CB4EF946);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,8,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,9,N'ForcedUniqueness/TransformScript:15/FunctionCall:61',N'ForcedUniqueness:Dim_Customer:FunctionCall:61',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,9,N'ForcedUniqueness/TransformScript:15/FunctionCall:61',N'ForcedUniqueness:Dim_Customer:FunctionCall:61',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xC54E9E60F49607548D3400962FD90CAF77633CA78127422A3B7363CC22FC99DA);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,9,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,10,N'ForcedUniqueness/TransformScript:16/FunctionCall:65',N'ForcedUniqueness:Dim_Salesperson:FunctionCall:65',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,10,N'ForcedUniqueness/TransformScript:16/FunctionCall:65',N'ForcedUniqueness:Dim_Salesperson:FunctionCall:65',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x41782A4E1F9450EB504FEE581126D5B59266A69A837EEE93DA7ABA2641DE7DD6);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,10,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,11,N'ForcedUniqueness/TransformScript:17/FunctionCall:69',N'ForcedUniqueness:Dim_SalesTerritory:FunctionCall:69',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,11,N'ForcedUniqueness/TransformScript:17/FunctionCall:69',N'ForcedUniqueness:Dim_SalesTerritory:FunctionCall:69',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x9285D0B223217821D064F85167BEE0B67B9C48507E57538758F9CE6168105ED2);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,11,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,12,N'ForcedUniqueness/TransformScript:18/FunctionCall:72',N'ForcedUniqueness:Fact_SalesOrder:FunctionCall:72',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,12,N'ForcedUniqueness/TransformScript:18/FunctionCall:72',N'ForcedUniqueness:Fact_SalesOrder:FunctionCall:72',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xE76526E68567E529A8D47A28184A851C435F20DC37494F2587A0E8F887FD5157);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,12,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,13,N'ForcedUniqueness/TransformScript:19/FunctionCall:75',N'ForcedUniqueness:Fact_SalesLine:FunctionCall:75',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,13,N'ForcedUniqueness/TransformScript:19/FunctionCall:75',N'ForcedUniqueness:Fact_SalesLine:FunctionCall:75',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x4AD55BF6E28D9950538A877DFC38697D65A206E72ECA4F51A4F2299E2A466AF9);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,13,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,14,N'ForcedUniqueness/TransformScript:19/FunctionCall:76',N'ForcedUniqueness:Fact_SalesLine:FunctionCall:76',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,14,N'ForcedUniqueness/TransformScript:19/FunctionCall:76',N'ForcedUniqueness:Fact_SalesLine:FunctionCall:76',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x1CF269F32F34693472A34B7B0E0BC169A46EA72B6E0CA7439AAE8B09BC52361F);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,14,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,15,N'ForcedUniqueness/TransformScript:20/FunctionCall:79',N'ForcedUniqueness:Fact_SalespersonQuota:FunctionCall:79',N'ForcedUniqueness',N'Awaiting promotion',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,15,N'ForcedUniqueness/TransformScript:20/FunctionCall:79',N'ForcedUniqueness:Fact_SalespersonQuota:FunctionCall:79',N'ForcedUniqueness',N'Generated measurement',NULL,N'Shows input groups with more than one eligible row before reduction.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x05D4EA8C9F9BDEB5FB2F8292FDC8AF64FEB55A2F77839E9362139369C136C0C3);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,15,8);
 INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,16,N'JoinMultiplicityExplosion.JoinPattern.1.38',N'JoinMultiplicityExplosion:JoinPattern.1',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.',0x47A27199996E9376ABBFCAEF7CBF2CC51AAD01AA78C8AAE2AB614E0B321C7491);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,16,3);
@@ -27082,35 +28972,35 @@ INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,Che
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,150,2);
 INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,151,N'JoinOrphan.JoinPattern.9.22',N'JoinOrphan:JoinPattern.9',N'JoinOrphan',N'Generated measurement',NULL,N'Find rows in the right input that have no matching left input at this join.',N'A required reference in this direction needs confirmation. Later query filters can change the output population.',0x69EDCE0B12EF75D4B7FCD841D6B35950F7A31DDD5A14F3A9E4240FB7F79D42EA);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,151,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,152,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:49',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:49',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,152,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:49',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:49',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xCB594EC6440DCF4CC3F424DBAE08A51AAB4711AA98E23BB3E747893BDF7E02F3);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,152,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,153,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:50',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:50',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,153,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:50',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:50',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xBF49972E1C86BB01DB212AE2F4A17BAB4B098421BD911D56035DB3AD6CB1B8A4);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,153,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,154,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:51',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:51',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,154,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:51',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:51',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xAAD75F875DDCC560605307C8DA9ECF37BA4F71163F979CB42BF25FC4F8BC2C25);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,154,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,155,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:54',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:54',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,155,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:54',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:54',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x9B0C2AB52B9D8E8A3B64A84F43EC9A2D9A58A686025B8A11E1D2C8422D962547);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,155,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,156,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:55',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:55',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,156,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:55',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:55',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x21DBFCF038E8ECED1DA0BC4463866BB5C300BA615CD0B9BB0ED6D993960F501C);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,156,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,157,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:56',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:56',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,157,N'NonDeterministicRowSelection/TransformScript:14/FunctionCall:56',N'NonDeterministicRowSelection:Dim_Geography:FunctionCall:56',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xF695674A8DCE75A6D7E6FBD099AD094F09923CEE0FDBAF3EE63F978B3DA2AD44);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,157,2);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,158,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:59',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:59',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,158,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:59',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:59',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x5A12F13F816F5B78C5ECAAEBBD77787874E133E3DAE61A2AC2D33B6F70596532);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,158,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,159,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:60',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:60',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,159,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:60',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:60',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xBD0D999CB212FC569673B075D82CDE9EB3400313D52CDCF89D4BBCB7573E0C50);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,159,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,160,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:61',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:61',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,160,N'NonDeterministicRowSelection/TransformScript:15/FunctionCall:61',N'NonDeterministicRowSelection:Dim_Customer:FunctionCall:61',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xCFD225BE64F2EB6042A5E5519F2F8AD46D72E090571C2CC442339FF1234B09D9);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,160,3);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,161,N'NonDeterministicRowSelection/TransformScript:16/FunctionCall:65',N'NonDeterministicRowSelection:Dim_Salesperson:FunctionCall:65',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,161,N'NonDeterministicRowSelection/TransformScript:16/FunctionCall:65',N'NonDeterministicRowSelection:Dim_Salesperson:FunctionCall:65',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x7E95AADC0448B152D239D9489760BE926A684489E2258202B58C9FD6F3E080BB);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,161,4);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,162,N'NonDeterministicRowSelection/TransformScript:17/FunctionCall:69',N'NonDeterministicRowSelection:Dim_SalesTerritory:FunctionCall:69',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,162,N'NonDeterministicRowSelection/TransformScript:17/FunctionCall:69',N'NonDeterministicRowSelection:Dim_SalesTerritory:FunctionCall:69',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x1A7596AAB489E440069D3B455D987D6475D98E86A84B7FD256D4E216DB5DDB5D);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,162,5);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,163,N'NonDeterministicRowSelection/TransformScript:18/FunctionCall:72',N'NonDeterministicRowSelection:Fact_SalesOrder:FunctionCall:72',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,163,N'NonDeterministicRowSelection/TransformScript:18/FunctionCall:72',N'NonDeterministicRowSelection:Fact_SalesOrder:FunctionCall:72',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xDC02C3E8E118951923FB19498E82A80BA9C94EE3A5F3E365B71CBC918F87D7E5);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,163,6);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,164,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:75',N'NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:75',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,164,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:75',N'NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:75',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xD4A2D6FBBF5A338BA1F57AA2EB20CACB479BBC2CFB27C1988DFF7447C6A937C1);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,164,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,165,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:76',N'NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:76',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,165,N'NonDeterministicRowSelection/TransformScript:19/FunctionCall:76',N'NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:76',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0xAA28FC7F75B46E9E59C169143C6355E3C159AF0EF5CECDDC0FCC3DC9B2DD454F);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,165,7);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,166,N'NonDeterministicRowSelection/TransformScript:20/FunctionCall:79',N'NonDeterministicRowSelection:Fact_SalespersonQuota:FunctionCall:79',N'NonDeterministicRowSelection',N'Awaiting promotion',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',NULL);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,166,N'NonDeterministicRowSelection/TransformScript:20/FunctionCall:79',N'NonDeterministicRowSelection:Fact_SalespersonQuota:FunctionCall:79',N'NonDeterministicRowSelection',N'Generated measurement',NULL,N'Counts keys with more than one possible first row and shows how many rows could win for each key.',N'Evidence describes the input to the reduction. Multiple input rows may be intentional.',0x64EBCCCE21C941322FA740B2E8C036D21E82B3676D5333ABF1C4960E5A5D5CD9);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,166,8);
 INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,167,N'OuterJoinNullExpansion.JoinPattern.1.39',N'OuterJoinNullExpansion:JoinPattern.1',N'OuterJoinNullExpansion',N'Generated measurement',NULL,N'Find preserved rows for which this outer join supplies NULLs on the other side.',N'Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.',0x2E6E32B3D5BA207AF81EF453A6CDD9CBD4699FF5B816A8CB471048C6DA45F943);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,167,3);

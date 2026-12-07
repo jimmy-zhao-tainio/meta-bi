@@ -237,7 +237,7 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         Assert.Equal("SalesPersonHashKey", key.SecondJoinInputColumnName);
 
         var promoted = model.DataQualityCandidateList.Where(row => row.Status == CandidateStatuses.Promoted).ToHashSet();
-        Assert.Equal(170, promoted.Count);
+        Assert.Equal(200, promoted.Count);
         Assert.Equal(68, model.JoinOrphanList.Count(row => promoted.Contains(row.DataQualityCandidate)));
         Assert.Equal(68, model.JoinMultiplicityExplosionList.Count(row => promoted.Contains(row.DataQualityCandidate)));
         Assert.Equal(34, model.OuterJoinNullExpansionList.Count(row => promoted.Contains(row.DataQualityCandidate)));
@@ -250,11 +250,9 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         Assert.True(supported.SetEquals(links.Select(link => link.JoinPattern)));
         Assert.Single(model.RowsetJoinComparisonList, row => row.JoinPatternOccurrence.TransformScriptName == "Dim_Salesperson"
             && row.SecondInputName == "person");
-        var pendingRankedChecks = model.ForcedUniquenessList.Select(row => row.DataQualityCandidate)
-            .Concat(model.NonDeterministicRowSelectionList.Select(row => row.DataQualityCandidate)).ToHashSet();
-        Assert.Equal(30, pendingRankedChecks.Count);
-        Assert.True(pendingRankedChecks.SetEquals(model.DataQualityCandidateList.Where(CandidateStatuses.IsPending)));
-        Assert.Equal(promoted.Count + pendingRankedChecks.Count, model.DataQualityCandidateList.Count);
+        Assert.Equal(15, model.ForcedUniquenessList.Count(row => promoted.Contains(row.DataQualityCandidate)));
+        Assert.Equal(15, model.NonDeterministicRowSelectionList.Count(row => promoted.Contains(row.DataQualityCandidate)));
+        Assert.Equal(promoted.Count, model.DataQualityCandidateList.Count);
         Assert.Empty(model.OutputDuplicateRiskList);
         Assert.Empty(model.ImpliedOutputDuplicateRiskList);
 
@@ -262,7 +260,7 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         try
         {
             var output = Path.Combine(root, "DataQuality.sql");
-            Assert.Equal(170, new DataQualityToSqlConverter().Convert(workspace, output, null, "AdventureWorksAnalytics").CandidateViewCount);
+            Assert.Equal(200, new DataQualityToSqlConverter().Convert(workspace, output, null, "AdventureWorksAnalytics").CandidateViewCount);
             var expected = await File.ReadAllTextAsync(Path.Combine(savedOutput, "DataQuality.sql"));
             var actual = await File.ReadAllTextAsync(output);
             Assert.Equal(expected.ReplaceLineEndings("\n"), actual.ReplaceLineEndings("\n"));

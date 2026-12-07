@@ -27,8 +27,9 @@ match and none matched twice. These are different questions about the same join.
 The detail sample identifies the bound columns and values used for each input row.
 SQL Server formats binary values as Base64 and escapes XML-sensitive text characters in
 these display labels. Matching uses the native column types. An output-duplicate
-check requires a declared output population and uniqueness key. The 30 ranked-row
-candidates remain pending while the demo promotes the 170 join checks.
+check requires a declared output population and uniqueness key. The demo also
+checks each of the 15 ranked row reductions for competing rows and ties at the
+winning position, bringing the pack to 200 checks.
 
 ## Earlier deployment
 

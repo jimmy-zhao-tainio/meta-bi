@@ -184,20 +184,24 @@ DECLARE @DataQualityChecks bigint =
     FROM #DataQualityReview
 );
 
--- The 68 warehouse join occurrences include 34 left joins.
-IF @DataQualityChecks <> 170 OR EXISTS
+-- The 68 warehouse joins include 34 left joins. Each of the 15 ranked
+-- reductions contributes a competing-row check and a first-place tie check.
+IF @DataQualityChecks <> 200 OR EXISTS
 (
     SELECT kind, checks
-    FROM (VALUES (N'JoinOrphan', 68), (N'JoinMultiplicityExplosion', 68), (N'OuterJoinNullExpansion', 34)) AS expected(kind, checks)
+    FROM (VALUES (N'JoinOrphan', 68), (N'JoinMultiplicityExplosion', 68), (N'OuterJoinNullExpansion', 34),
+                 (N'ForcedUniqueness', 15), (N'NonDeterministicRowSelection', 15)) AS expected(kind, checks)
     EXCEPT
     SELECT CandidateKind, COUNT(*) FROM #DataQualityReview GROUP BY CandidateKind
 )
-    THROW 51000, N'The warehouse DQ review is missing expected join checks.', 1;
+    THROW 51000, N'The warehouse DQ review is missing expected join or ranked-row checks.', 1;
 
 -- Check both joins of Dim_Salesperson, including the link to the latest person profile.
-IF (SELECT COUNT(*) FROM #DataQualityReview WHERE TransformViews = N'Dim_Salesperson') <> 6 OR EXISTS
+IF (SELECT COUNT(*) FROM #DataQualityReview WHERE TransformViews = N'Dim_Salesperson'
+    AND CandidateKind IN (N'JoinOrphan', N'JoinMultiplicityExplosion', N'OuterJoinNullExpansion')) <> 6 OR EXISTS
 (
     SELECT CandidateKind FROM #DataQualityReview WHERE TransformViews = N'Dim_Salesperson'
+        AND CandidateKind IN (N'JoinOrphan', N'JoinMultiplicityExplosion', N'OuterJoinNullExpansion')
     GROUP BY CandidateKind HAVING COUNT(*) <> 2
 )
     THROW 51000, N'Both Dim_Salesperson joins must provide orphan, fanout and outer-null checks.', 1;

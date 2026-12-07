@@ -2175,8 +2175,8 @@
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-data-quality:promote-data-quality" OperationId="operation:create-data-quality" PreviousStepId="operation-step:create-data-quality:inspect-data-quality">
-      <Arguments>promote --workspace "{mesh.root}\Runs\dq\DataQuality" --candidate-kind JoinOrphan --candidate-kind JoinMultiplicityExplosion --candidate-kind OuterJoinNullExpansion</Arguments>
-      <Description>Promote the demo's join checks for SQL output.</Description>
+      <Arguments>promote --workspace "{mesh.root}\Runs\dq\DataQuality" --candidate-kind JoinOrphan --candidate-kind JoinMultiplicityExplosion --candidate-kind OuterJoinNullExpansion --candidate-kind ForcedUniqueness --candidate-kind NonDeterministicRowSelection</Arguments>
+      <Description>Promote the demo's join and ranked-row checks for SQL output.</Description>
       <Executable>meta-data-quality.exe</Executable>
       <Name>promote-data-quality</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>

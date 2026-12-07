@@ -5,91 +5,91 @@
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Product:FunctionCall:49</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:13/FunctionCall:50">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Product:FunctionCall:50</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:13/FunctionCall:51">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Product:FunctionCall:51</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:14/FunctionCall:54">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Geography:FunctionCall:54</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:14/FunctionCall:55">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Geography:FunctionCall:55</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:14/FunctionCall:56">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Geography:FunctionCall:56</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:15/FunctionCall:59">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Customer:FunctionCall:59</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:15/FunctionCall:60">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Customer:FunctionCall:60</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:15/FunctionCall:61">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Customer:FunctionCall:61</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:16/FunctionCall:65">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Salesperson:FunctionCall:65</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:17/FunctionCall:69">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_SalesTerritory:FunctionCall:69</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:18/FunctionCall:72">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Fact_SalesOrder:FunctionCall:72</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:19/FunctionCall:75">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Fact_SalesLine:FunctionCall:75</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:19/FunctionCall:76">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Fact_SalesLine:FunctionCall:76</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:20/FunctionCall:79">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Fact_SalespersonQuota:FunctionCall:79</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.1.38">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
@@ -911,91 +911,91 @@
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Product:FunctionCall:49</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:13/FunctionCall:50">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Product:FunctionCall:50</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:13/FunctionCall:51">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Product:FunctionCall:51</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:14/FunctionCall:54">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Geography:FunctionCall:54</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:14/FunctionCall:55">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Geography:FunctionCall:55</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:14/FunctionCall:56">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Geography:FunctionCall:56</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:15/FunctionCall:59">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Customer:FunctionCall:59</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:15/FunctionCall:60">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Customer:FunctionCall:60</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:15/FunctionCall:61">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Customer:FunctionCall:61</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:16/FunctionCall:65">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Salesperson:FunctionCall:65</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:17/FunctionCall:69">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_SalesTerritory:FunctionCall:69</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:18/FunctionCall:72">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Fact_SalesOrder:FunctionCall:72</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:19/FunctionCall:75">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:75</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:19/FunctionCall:76">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:76</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:20/FunctionCall:79">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Fact_SalespersonQuota:FunctionCall:79</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Discovered</Status>
+      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.1.39">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
