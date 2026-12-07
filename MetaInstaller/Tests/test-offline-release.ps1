@@ -63,16 +63,12 @@ try {
         }
         Invoke-FixtureSql master "CREATE DATABASE [$database];"
         $sourceCreated = $true
-        if (!$ImportOnly) {
-            Invoke-FixtureSql master 'CREATE DATABASE [MetaDQ];'
-            $ownsStore = $true
-        }
         Invoke-FixtureSql $database @'
 CREATE TABLE dbo.Item (ItemId int NOT NULL PRIMARY KEY, RefId int NOT NULL);
 CREATE TABLE dbo.Reference (RefId int NOT NULL PRIMARY KEY);
 CREATE TABLE dbo.Output (ItemId int NOT NULL, RefId int NOT NULL);
-INSERT dbo.Reference VALUES (1);
-INSERT dbo.Item VALUES (1, 1), (2, 2);
+INSERT dbo.Reference VALUES (1), (3);
+INSERT dbo.Item VALUES (1, 1);
 '@
         Invoke-FixtureSql $database @'
 CREATE VIEW dbo.Output_Load AS
@@ -155,12 +151,17 @@ FROM dbo.Item AS i INNER JOIN dbo.Reference AS r ON i.RefId = r.RefId;
                 }
             }
             if (!$ImportOnly) {
+                if ((Invoke-FixtureSql master "SELECT DB_ID(N'MetaDQ');") -isnot [DBNull]) {
+                    throw 'A MetaDQ database appeared during fixture setup. Use a disposable SQL Server instance.'
+                }
+                $ownsStore = $true
                 foreach ($operation in @('deploy', 'run')) {
                     Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', $operation, '--verbose')
                 }
                 $checks = Invoke-FixtureSql MetaDQ "SELECT COUNT(*) FROM dbo.RunCheck AS c JOIN dbo.RunLog AS r ON r.RunId = c.RunId WHERE r.SourceDatabaseName = N'$database' AND r.Status = N'Completed' AND c.CompletedAtUtc IS NOT NULL AND c.ErrorMessage IS NULL;"
-                $findings = Invoke-FixtureSql MetaDQ "SELECT COUNT(*) FROM dbo.FindingLog AS f JOIN dbo.RunLog AS r ON r.RunId = f.RunId WHERE r.SourceDatabaseName = N'$database';"
-                if ($checks -ne 2 -or $findings -ne 1) { throw "Expected two completed checks and one saved finding. Observed $checks checks and $findings findings." }
+                $findings = Invoke-FixtureSql MetaDQ "SELECT FindingCount FROM dbo.DashboardSummary(N'$database') WHERE Population = N'Sources';"
+                $orphan = Invoke-FixtureSql MetaDQ "SELECT COUNT(*) FROM dbo.FindingLog AS f JOIN dbo.RunLog AS r ON r.RunId = f.RunId WHERE r.SourceDatabaseName = N'$database' AND f.CandidateKind = N'JoinOrphan' AND f.FindingGroupCount = 1 AND f.TotalSuspectCount = 1;"
+                if ($checks -ne 2 -or $findings -ne 1 -or $orphan -ne 1) { throw "Expected two completed checks and one reported missing reference. Observed $checks checks, $findings dashboard findings and $orphan matching evidence rows." }
                 Write-Host "SQL Server completed $checks checks and saved $findings finding."
             }
         }
