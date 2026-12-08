@@ -701,10 +701,6 @@ function Get-DataQualityDatabases {
     }
 }
 
-function Get-DataQualityDatabases {
-    Get-DataQualityTransformDatabases
-}
-
 function Test-DataQualityOptionalTransformDatabase {
     param([Parameter(Mandatory = $true)][string]$Database)
     return (Get-DataQualitySystemConfig -Database $Database).AllowEmptyTransforms

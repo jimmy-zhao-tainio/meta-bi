@@ -11,7 +11,7 @@ if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) {
 }
 
 $settings = Get-DataQualitySettings -RootFull $rootFull
-$databases = @(Get-DataQualityDatabases)
+$databases = @(Get-DataQualityTransformDatabases)
 $rawInputs = Get-DataQualityRawInputs
 $context = New-DataQualityRunContext -RootFull $rootFull -RunName $RunName
 $startTime = [DateTime]::Now

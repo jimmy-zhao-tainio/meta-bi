@@ -47,7 +47,7 @@ if ($MetaBinPath) { $settings.MetaBinPath = $MetaBinPath }
 Initialize-DataQualityToolPath -Settings $settings
 if ($DqDeployTimeoutSeconds -lt 0) { $DqDeployTimeoutSeconds = $settings.DqDeployTimeoutSeconds }
 
-$databases = @(Get-DataQualityDatabases)
+$databases = @(Get-DataQualityTransformDatabases)
 $rawInputs = Get-DataQualityRawInputs
 $systemNames = $settings.SystemNames
 $defaultSchemaNames = $settings.DefaultSchemaNames
