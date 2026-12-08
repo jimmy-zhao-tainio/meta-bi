@@ -70,6 +70,80 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
     private static object[] Case(string sql, string type, int? length = null, int? precision = null, int? scale = null)
         => [sql, type, length!, precision!, scale!];
 
+    [Fact]
+    public void TemporalExpressions_PreservePrecedenceDatePartsAndFacets()
+    {
+        const string sql = """
+            SELECT CASE WHEN s.Number = 1 THEN '20010101' ELSE DATEADD(day, 1, EOMONTH(s.OccurredAt)) END AS MonthEnd,
+                   COALESCE(s.TextValue, DATEADD(second, 1, CAST(s.OccurredAt AS datetime2(4)))) AS Stamp,
+                   DATEADD(day, 1, '20010101') AS Tomorrow,
+                   DATEPART(hour, CONVERT(varchar, DATEADD(second, s.Number, '20010101'), 108)) AS HourNumber
+            FROM dbo.SourceRows s;
+            """;
+        using var fixture = new Fixture("", "date", sql: sql);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var types = bound.TopLevelRowset!.Columns.Select(c => c.DataType!).ToArray();
+        Assert.Equal(new[] { "date", "datetime2", "datetime", "int" }.Select(fixture.TypeId), types.Select(t => t.MetaDataTypeId));
+        Assert.Equal(4, types[1].Precision);
+        Assert.All(types, t => Assert.True(t.IsNullable));
+    }
+
+    [Fact]
+    public void XmlValue_UsesTheBoundReceiverAndDeclaredFacetsAcrossCtes()
+    {
+        const string sql = """
+            WITH docs AS (SELECT CONVERT(xml, s.TextValue) AS Payload, s.TextValue FROM dbo.SourceRows s),
+            extracted AS (SELECT Payload.value('(/item)[1]', 'varchar(50)') AS Label,
+                                 d.Payload.value('(/item)[1]', 'decimal(12,3)') AS Amount, TextValue
+                          FROM docs d)
+            SELECT COALESCE(Label, CONVERT(varchar, TextValue)) AS Label, Amount,
+                   dbo.value('(/item)[1]', 'varchar(50)') AS Other FROM extracted;
+            """;
+        using var fixture = new Fixture("", "varchar", sql: sql);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var columns = bound.TopLevelRowset!.Columns;
+        var label = Assert.IsType<RuntimeColumnDataType>(columns[0].DataType);
+        Assert.Equal(fixture.TypeId("varchar"), label.MetaDataTypeId);
+        Assert.Equal(50, label.Length);
+        var amount = Assert.IsType<RuntimeColumnDataType>(columns[1].DataType);
+        Assert.Equal(fixture.TypeId("decimal"), amount.MetaDataTypeId);
+        Assert.Equal(12, amount.Precision);
+        Assert.Equal(3, amount.Scale);
+        Assert.True(amount.IsNullable);
+        Assert.Null(columns[2].DataType);
+    }
+
+    [Fact]
+    public void TryConversions_PropagateThroughApplyAndGroupingBeforeTargetValidation()
+    {
+        const string sql = """
+            WITH stamps AS (
+                SELECT a.Started, TRY_CAST(s.TextValue AS datetime) AS Ended FROM dbo.SourceRows s
+                OUTER APPLY (SELECT TRY_CONVERT(datetime, LEFT(STUFF(s.TextValue, 4, 1, ' '), 23), 121) AS Started) a
+            ), durations AS (
+                SELECT COALESCE(DATEDIFF(minute, Started, Ended), NULL) AS Minutes FROM stamps
+                GROUP BY Started, Ended
+            )
+            SELECT Minutes AS Value FROM durations;
+            """;
+        using var fixture = new Fixture("", "decimal", precision: 12, scale: 2, sql: sql, sourceNullable: false);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var stamps = Assert.Single(bound.Rowsets, r => r.Columns.Count == 2 &&
+            r.Columns[0].Name == "Started" && r.Columns[1].Name == "Ended" && r.DerivationKind == "Projection");
+        Assert.All(stamps.Columns, c =>
+        {
+            Assert.Equal(fixture.TypeId("datetime"), c.DataType?.MetaDataTypeId);
+            Assert.True(c.DataType!.IsNullable);
+        });
+        var duration = Assert.Single(bound.TopLevelRowset!.Columns).DataType;
+        Assert.Equal(fixture.TypeId("int"), duration?.MetaDataTypeId);
+        Assert.True(duration!.IsNullable);
+        Assert.Equal("TargetColumnTypeConformanceMismatch", Assert.Throws<TransformBindingValidationException>(() => fixture.Validate()).Code);
+    }
+
     [Theory]
     [MemberData(nameof(Expressions))]
     public void SavedWorkspaces_ResolveExactResultContractThroughSelectedCatalog(

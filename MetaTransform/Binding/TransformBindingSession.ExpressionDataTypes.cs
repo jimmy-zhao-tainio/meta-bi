@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using MetaTransformScript;
 using MetaTransformScript.Sql;
 
@@ -161,33 +162,80 @@ internal sealed partial class TransformBindingSession
         if (!navigator.TryGetExplicitConversion(
                 expression,
                 out var dataTypeReference,
-                out var inputExpression) ||
+                out var inputExpression,
+                out var isTryConversion) ||
             navigator.TryGetSqlDataTypeReference(dataTypeReference) is not { } sqlDataTypeReference)
         {
             return null;
         }
 
-        var parameters = navigator.GetSqlDataTypeParameters(sqlDataTypeReference);
         var typeOption = sqlDataTypeReference.SqlDataTypeOption;
         var typeName = MetaTransformScriptSqlServerDataTypes.RenderSqlName(typeOption);
-        int? length = IsLengthParameterizedType(typeOption)
-            ? TryGetDataTypeParameter(parameters, 0) ?? (parameters.Count == 0 ? 30 :
-                string.Equals(parameters[0].Value, "max", StringComparison.OrdinalIgnoreCase) ? -1 : null)
-            : null;
-        int? precision = IsPrecisionParameterizedType(typeOption)
-            ? TryGetDataTypeParameter(parameters, 0) ?? (typeOption is "Decimal" or "Numeric" ? 18 : 7)
-            : null;
-        int? scale = IsScaleParameterizedType(typeOption)
-            ? TryGetDataTypeParameter(parameters, 1) ?? 0
-            : null;
+        var parameters = navigator.GetSqlDataTypeParameters(sqlDataTypeReference).Select(p => p.Value).ToArray();
+        return DeclaredSqlType(typeName, parameters, defaultLength: 30,
+            isTryConversion ? true : TryResolveExpressionNullability(inputExpression), $"explicit {typeName} conversion");
+    }
 
-        return new RuntimeColumnDataType(
-            typeValidator.ResolveSqlTypeName(typeName),
-            TryResolveExpressionNullability(inputExpression),
-            length,
-            precision,
-            scale,
-            $"explicit {typeName} conversion");
+    private RuntimeColumnDataType? TryCreateXmlValueDataType(FunctionCall function, IReadOnlyList<ScalarExpression> arguments)
+    {
+        if (arguments.Count != 2 || navigator.TryGetLiteral(arguments[0])?.LiteralType != "String" ||
+            navigator.TryGetLiteral(arguments[1]) is not { LiteralType: "String", Value: { } declaration })
+            return null;
+
+        var receiver = boundColumnReferences.LastOrDefault(r => r.SyntaxColumnReferenceId == $"{function.Id}:call-target");
+        if (receiver?.ResolvedColumn.DataType is not { } type || SqlName(type) != "xml" ||
+            navigator.TryResolveScalarFunctionTransformScript(function) is not null)
+            return null;
+
+        // The second literal contains a SQL type declaration, including its optional facets.
+        var match = Regex.Match(declaration.Trim(), @"\A(?<name>[a-zA-Z0-9_]+)\s*(?:\(\s*(?<arg>[a-zA-Z0-9]+)\s*(?:,\s*(?<arg>[0-9]+)\s*)?\))?\z");
+        var name = match.Groups["name"].Value.ToLowerInvariant();
+        if (!match.Success || !MetaTransformScriptSqlServerDataTypes.TryMapSqlName(name, out var option) ||
+            MetaTransformScriptSqlServerDataTypes.RenderSqlName(option) != name ||
+            name is "xml" or "sql_variant" or "geography" or "geometry" or "hierarchyid")
+            return null;
+
+        var parameters = match.Groups["arg"].Captures.Select(c => c.Value).ToArray();
+        return DeclaredSqlType(name, parameters, defaultLength: 1, true, "XML value expression");
+    }
+
+    private RuntimeColumnDataType? DeclaredSqlType(string name, IReadOnlyList<string?> parameters, int defaultLength,
+        bool? nullable, string display)
+    {
+        if (IsText(name) || name is "binary" or "varbinary")
+        {
+            if (parameters.Count == 0) return SqlResult(name, nullable, display, length: defaultLength);
+            if (parameters.Count != 1) return null;
+            if (string.Equals(parameters[0], "max", StringComparison.OrdinalIgnoreCase))
+                return name is "varchar" or "nvarchar" or "varbinary" ? SqlResult(name, nullable, display, length: -1) : null;
+            var length = Parameter(0);
+            var limit = name is "nvarchar" or "nchar" ? 4000 : 8000;
+            return length > 0 && length <= limit ? SqlResult(name, nullable, display, length: length) : null;
+        }
+        if (IsDecimal(name))
+        {
+            var precision = parameters.Count == 0 ? 18 : Parameter(0);
+            var scale = parameters.Count < 2 ? 0 : Parameter(1);
+            return parameters.Count <= 2 && precision is >= 1 and <= 38 && scale >= 0 && scale <= precision
+                ? SqlResult(name, nullable, display, precision: precision, scale: scale) : null;
+        }
+        if (name is "datetime2" or "datetimeoffset" or "time")
+        {
+            var precision = parameters.Count == 0 ? 7 : Parameter(0);
+            return parameters.Count <= 1 && precision is >= 0 and <= 7
+                ? SqlResult(name, nullable, display, precision: precision) : null;
+        }
+        if (name == "float" && parameters.Count == 1)
+            return Parameter(0) switch
+            {
+                >= 1 and <= 24 => SqlResult("real", nullable, display),
+                >= 25 and <= 53 => SqlResult("float", nullable, display),
+                _ => null
+            };
+        return parameters.Count == 0 ? SqlResult(name, nullable, display) : null;
+
+        int Parameter(int index) =>
+            int.TryParse(parameters[index], NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : -1;
     }
 
     private bool? TryResolveExpressionNullability(ScalarExpression expression)
@@ -221,9 +269,10 @@ internal sealed partial class TransformBindingSession
         if (navigator.TryGetExplicitConversion(
                 expression,
                 out _,
-                out var convertedExpression))
+                out var convertedExpression,
+                out var isTryConversion))
         {
-            return TryResolveExpressionNullability(convertedExpression);
+            return isTryConversion ? true : TryResolveExpressionNullability(convertedExpression);
         }
 
         var binaryExpression = navigator.TryGetBinaryExpression(expression);
@@ -335,27 +384,6 @@ internal sealed partial class TransformBindingSession
             IntegerLiteralPrecision = null,
             IsUntypedNull = false
         };
-    }
-
-    private static bool IsLengthParameterizedType(string? sqlDataTypeOption) =>
-        sqlDataTypeOption is "Binary" or "Char" or "NChar" or "NVarChar" or "VarBinary" or "VarChar";
-
-    private static bool IsPrecisionParameterizedType(string? sqlDataTypeOption) =>
-        sqlDataTypeOption is "DateTime2" or "DateTimeOffset" or "Decimal" or "Numeric" or "Time";
-
-    private static bool IsScaleParameterizedType(string? sqlDataTypeOption) =>
-        sqlDataTypeOption is "Decimal" or "Numeric";
-
-    private static int? TryGetDataTypeParameter(IReadOnlyList<Literal> parameters, int index)
-    {
-        if (index >= parameters.Count ||
-            !string.Equals(parameters[index].LiteralType, "Integer", StringComparison.OrdinalIgnoreCase) ||
-            !int.TryParse(parameters[index].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
-        {
-            return null;
-        }
-
-        return value;
     }
 
     private RuntimeColumnDataType? CreateLiteralDataType(Literal literal)

@@ -696,19 +696,10 @@ internal sealed partial class TransformBindingSession
         }
 
         var common = CommonDataType(first, second);
-        if (common is not null || operation.BinaryQueryExpressionType != "Union")
-        {
-            return common;
-        }
-
-        // UNION converts character inputs to the temporal operand's type, retaining its scale.
-        var left = SqlName(first);
-        var right = SqlName(second);
-        if (IsTemporal(left) && IsText(right))
-            return first with { IsNullable = NullableUnion(first, second), DisplayName = "temporal union result" };
-        if (IsText(left) && IsTemporal(right))
-            return second with { IsNullable = NullableUnion(first, second), DisplayName = "temporal union result" };
-        return null;
+        // INTERSECT and EXCEPT expose the nullability of the left projection.
+        return common is not null && operation.BinaryQueryExpressionType is "Intersect" or "Except"
+            ? common with { IsNullable = first.IsNullable }
+            : common;
     }
 
     private IReadOnlyList<string>? TryDeriveOutputColumnNamesFromQueryExpression(string queryExpressionId)

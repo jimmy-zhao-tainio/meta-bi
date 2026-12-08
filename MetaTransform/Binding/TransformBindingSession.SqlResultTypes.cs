@@ -41,10 +41,26 @@ internal sealed partial class TransformBindingSession
     private RuntimeColumnDataType? TryCreateFunctionDataType(ScalarExpression expression)
     {
         var function = navigator.TryGetFunctionCall(expression);
-        if (function is null || navigator.HasFunctionCallCallTarget(function)) return null;
-        var name = navigator.TryGetFunctionCallName(function)?.ToUpperInvariant();
+        if (function is null) return null;
+        var functionName = navigator.TryGetFunctionCallName(function);
         var parameters = navigator.GetFunctionCallParameters(function);
+        if (navigator.HasFunctionCallCallTarget(function))
+            return functionName == "value" ? TryCreateXmlValueDataType(function, parameters) : null;
+        var name = functionName?.ToUpperInvariant();
         var display = $"{name} expression";
+
+        if (name == "EOMONTH" && parameters.Count is 1 or 2)
+            return SqlResult("date", true, display);
+        if (name is "DATEPART" or "DATEDIFF" or "DATEADD" &&
+            parameters.Count == (name == "DATEPART" ? 2 : 3) && IsDatePartArgument(parameters[0]))
+        {
+            if (name != "DATEADD") return SqlResult("int", true, display);
+            var date = TryResolveExpressionDataType(parameters[2]);
+            if (date is null) return null;
+            var dateType = SqlName(date);
+            if (IsText(dateType) || date.IsUntypedNull) return SqlResult("datetime", true, display);
+            return IsTemporal(dateType) ? date with { IsNullable = true, DisplayName = display } : null;
+        }
 
         if (name is "COUNT" or "COUNT_BIG" or "APPROX_COUNT_DISTINCT" && parameters.Count == 1)
             return SqlResult(name == "COUNT" ? "int" : "bigint", true, display);
@@ -225,6 +241,8 @@ internal sealed partial class TransformBindingSession
         var nullable = NullableUnion(first, second);
         if (first.IsUntypedNull) return second with { IsNullable = nullable };
         if (second.IsUntypedNull) return first with { IsNullable = nullable };
+        if (IsTemporal(firstName) && IsText(secondName)) return first with { IsNullable = nullable };
+        if (IsText(firstName) && IsTemporal(secondName)) return second with { IsNullable = nullable };
         if (HasSameDataTypeContract(first, second)) return first with
         {
             IsNullable = nullable,

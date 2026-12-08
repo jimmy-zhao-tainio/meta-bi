@@ -160,8 +160,10 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, ConvertCallParameterLink> convertCallParameterLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, ConvertCallStyleLink> convertCallStyleLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, TryCastCall> tryCastCallByPrimaryExpressionId;
+    private readonly IReadOnlyDictionary<string, TryCastCallDataTypeLink> tryCastCallDataTypeLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, TryCastCallParameterLink> tryCastCallParameterLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, TryConvertCall> tryConvertCallByPrimaryExpressionId;
+    private readonly IReadOnlyDictionary<string, TryConvertCallDataTypeLink> tryConvertCallDataTypeLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, TryConvertCallParameterLink> tryConvertCallParameterLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, TryConvertCallStyleLink> tryConvertCallStyleLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, SqlDataTypeReference> sqlDataTypeReferenceByDataTypeReferenceId;
@@ -352,8 +354,10 @@ public sealed partial class TransformScriptNavigator
         convertCallParameterLinkByOwnerId = model.ConvertCallParameterLinkList.ToDictionary(item => item.ConvertCall.Id, StringComparer.Ordinal);
         convertCallStyleLinkByOwnerId = model.ConvertCallStyleLinkList.ToDictionary(item => item.ConvertCall.Id, StringComparer.Ordinal);
         tryCastCallByPrimaryExpressionId = model.TryCastCallList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
+        tryCastCallDataTypeLinkByOwnerId = model.TryCastCallDataTypeLinkList.ToDictionary(item => item.TryCastCall.Id, StringComparer.Ordinal);
         tryCastCallParameterLinkByOwnerId = model.TryCastCallParameterLinkList.ToDictionary(item => item.TryCastCall.Id, StringComparer.Ordinal);
         tryConvertCallByPrimaryExpressionId = model.TryConvertCallList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
+        tryConvertCallDataTypeLinkByOwnerId = model.TryConvertCallDataTypeLinkList.ToDictionary(item => item.TryConvertCall.Id, StringComparer.Ordinal);
         tryConvertCallParameterLinkByOwnerId = model.TryConvertCallParameterLinkList.ToDictionary(item => item.TryConvertCall.Id, StringComparer.Ordinal);
         tryConvertCallStyleLinkByOwnerId = model.TryConvertCallStyleLinkList.ToDictionary(item => item.TryConvertCall.Id, StringComparer.Ordinal);
         sqlDataTypeReferenceByDataTypeReferenceId = model.SqlDataTypeReferenceList.ToDictionary(item => item.ParameterizedDataTypeReference.DataTypeReference.Id, StringComparer.Ordinal);
@@ -1281,10 +1285,18 @@ public sealed partial class TransformScriptNavigator
     public bool TryGetExplicitConversion(
         ScalarExpression scalarExpression,
         out DataTypeReference dataTypeReference,
-        out ScalarExpression inputExpression)
+        out ScalarExpression inputExpression) =>
+        TryGetExplicitConversion(scalarExpression, out dataTypeReference, out inputExpression, out _);
+
+    public bool TryGetExplicitConversion(
+        ScalarExpression scalarExpression,
+        out DataTypeReference dataTypeReference,
+        out ScalarExpression inputExpression,
+        out bool isTryConversion)
     {
         dataTypeReference = null!;
         inputExpression = null!;
+        isTryConversion = false;
 
         if (!primaryExpressionByScalarExpressionId.TryGetValue(scalarExpression.Id, out var primaryExpression))
         {
@@ -1306,6 +1318,26 @@ public sealed partial class TransformScriptNavigator
         {
             dataTypeReference = convertTypeLink.DataTypeReference;
             inputExpression = convertParameterLink.ScalarExpression;
+            return true;
+        }
+
+        if (tryCastCallByPrimaryExpressionId.TryGetValue(primaryExpression.Id, out var tryCast) &&
+            tryCastCallDataTypeLinkByOwnerId.TryGetValue(tryCast.Id, out var tryCastType) &&
+            tryCastCallParameterLinkByOwnerId.TryGetValue(tryCast.Id, out var tryCastInput))
+        {
+            dataTypeReference = tryCastType.DataTypeReference;
+            inputExpression = tryCastInput.ScalarExpression;
+            isTryConversion = true;
+            return true;
+        }
+
+        if (tryConvertCallByPrimaryExpressionId.TryGetValue(primaryExpression.Id, out var tryConvert) &&
+            tryConvertCallDataTypeLinkByOwnerId.TryGetValue(tryConvert.Id, out var tryConvertType) &&
+            tryConvertCallParameterLinkByOwnerId.TryGetValue(tryConvert.Id, out var tryConvertInput))
+        {
+            dataTypeReference = tryConvertType.DataTypeReference;
+            inputExpression = tryConvertInput.ScalarExpression;
+            isTryConversion = true;
             return true;
         }
 

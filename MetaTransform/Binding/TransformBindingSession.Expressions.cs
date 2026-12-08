@@ -766,10 +766,8 @@ internal sealed partial class TransformBindingSession
         var normalizedFunctionName = functionName.Trim().ToUpperInvariant();
         var parts = navigator.GetColumnReferenceParts(directColumnReference);
 
-        if (parameterOrdinal == 0 &&
-            parts.Count == 1 &&
-            SqlServerDatePart.IsKeyword(parts[0]) &&
-            SqlServerDatePart.IsFunction(normalizedFunctionName))
+        if (parameterOrdinal == 0 && !navigator.HasFunctionCallCallTarget(functionCall) &&
+            SqlServerDatePart.IsFunction(normalizedFunctionName) && IsDatePartIdentifier(parts))
         {
             return true;
         }
@@ -786,6 +784,13 @@ internal sealed partial class TransformBindingSession
             _ => false
         };
     }
+
+    private bool IsDatePartArgument(ScalarExpression parameter) =>
+        navigator.TryGetDirectColumnReference(parameter) is { } reference &&
+        IsDatePartIdentifier(navigator.GetColumnReferenceParts(reference));
+
+    private static bool IsDatePartIdentifier(IReadOnlyList<string> parts) =>
+        parts.Count == 1 && SqlServerDatePart.IsKeyword(parts[0]);
 
     private void BindScalarSubquery(
         ScalarSubquery scalarSubquery,
