@@ -51,7 +51,7 @@ public sealed class GrafanaReportingTests
                     : new[] { "Scope", "Source", "Source" };
                 Assert.Equal(expectedOrder, result.Tables.Cast<DataTable>().Select(t => t.Columns[0].ColumnName));
                 Assert.Equal(new[] { "Source", "Transform", "Finding", "Outcome", "Review decision", "Explain SQL", "Evidence",
-                    "Latest attempt note", "Placement note" },
+                    "Latest attempt note", "Placement note", "Measure SQL" },
                     result.Tables[resultSets - 1].Columns.Cast<DataColumn>().Select(c => c.ColumnName));
                 return result;
             }
@@ -185,7 +185,7 @@ public sealed class GrafanaReportingTests
             Assert.Equal(1L, overview["AwaitingReview"]);
             var locations = await Query(locationsSql);
             Assert.Equal(5, locations.Rows.Count);
-            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "AttemptNote", "PlacementNote", "ReviewStatus", "ReviewReason" },
+            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "AttemptNote", "PlacementNote", "ReviewStatus", "ReviewReason", "MeasureSql" },
                 locations.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
             var display = (await Query(monitorSql)).AsEnumerable().ToArray();
             var metrics = display[0];
@@ -270,7 +270,9 @@ public sealed class GrafanaReportingTests
                     FROM dbo.RunLog WHERE SourceDatabaseName IN ('Earlier pack','Saved only');
                 """);
             var totals = ReadDashboard(resultSets: 4);
-            var findings = totals.Tables[3].AsEnumerable().ToArray();
+            var workItems = totals.Tables[3].AsEnumerable().ToArray();
+            Assert.Equal(4, workItems.Count(r => Equals(r["Outcome"], "Not run")));
+            var findings = workItems.Where(r => !Equals(r["Outcome"], "Not run")).ToArray();
             Assert.Equal(2, findings.Length);
             Assert.All(findings, r => Assert.StartsWith($"EXEC [{db}].dbo.Explain @CheckNo = 1, @RunId = ", (string)r["Explain SQL"]));
             var headline = totals.Tables[1].Rows[0];
@@ -312,7 +314,7 @@ public sealed class GrafanaReportingTests
                 Assert.Equal(1L, statuses[source]["Checks awaiting review"]);
                 Assert.Equal(statuses[source]["DQ findings"], scoped["DQ findings"]);
                 Assert.Equal(1L, scoped["DQ findings"]);
-                Assert.Equal(0L, scoped["Sources without a whole-source run"]);
+                Assert.Equal(source == "Earlier pack" ? 1L : 0L, scoped["Checks measured"]);
             }
         }
         finally

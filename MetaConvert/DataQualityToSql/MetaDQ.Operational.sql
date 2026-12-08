@@ -35,6 +35,8 @@ IF COL_LENGTH(N''dbo.RunLog'', N''TransformScriptId'') IS NULL
 BEGIN
     ALTER TABLE [dbo].[RunLog] ADD [TransformScriptId] nvarchar(512) NULL, [TransformName] nvarchar(512) NULL;
 END;
+IF COL_LENGTH(N''dbo.RunLog'', N''RequestedCandidateId'') IS NULL
+    ALTER TABLE dbo.RunLog ADD RequestedCandidateId nvarchar(256) COLLATE Latin1_General_100_BIN2 NULL;
 
 IF OBJECT_ID(N''[dbo].[FindingLog]'', N''U'') IS NULL
 BEGIN
@@ -591,7 +593,8 @@ CREATE OR ALTER PROCEDURE [dbo].[Run]
     @RunId bigint = NULL OUTPUT,
     @EmitResults bit = 1,
     @TransformScriptId nvarchar(512) = NULL,
-    @Transform nvarchar(512) = NULL
+    @Transform nvarchar(512) = NULL,
+    @CandidateId nvarchar(256) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -630,8 +633,8 @@ BEGIN
             SELECT @transformName=MIN([Transform]) FROM dbo.CheckTransform
             WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@TransformScriptId;
         END;
-        INSERT INTO [dbo].[RunLog] ([SourceDatabaseName], [Status], [TransformScriptId], [TransformName], AssessmentId)
-        VALUES (@SourceDatabaseName, N''Running'', @TransformScriptId, @transformName, @assessment);
+        INSERT INTO [dbo].[RunLog] ([SourceDatabaseName], [Status], [TransformScriptId], [TransformName], AssessmentId, RequestedCandidateId)
+        VALUES (@SourceDatabaseName, N''Running'', @TransformScriptId, @transformName, @assessment, @CandidateId);
         SET @runIdLocal = SCOPE_IDENTITY();
         SET @RunId = @runIdLocal;
 
@@ -656,9 +659,12 @@ FROM ('';
                @context + c.WithClause + NCHAR(10) + @projection + NCHAR(10) + c.SummaryBody + NCHAR(10)
                + N'') AS result WHERE [CandidateId] = N'' + CHAR(39) + REPLACE(c.CandidateId,CHAR(39),CHAR(39)+CHAR(39)) + CHAR(39) + N'';''
         FROM dbo.CheckCatalog c
-        WHERE c.SourceDatabaseName=@SourceDatabaseName AND (@TransformScriptId IS NULL OR EXISTS
+        WHERE c.SourceDatabaseName=@SourceDatabaseName AND (@CandidateId IS NULL OR c.CandidateId=@CandidateId)
+          AND (@TransformScriptId IS NULL OR EXISTS
             (SELECT 1 FROM dbo.CheckTransform t WHERE t.SourceDatabaseName=c.SourceDatabaseName
              AND t.CandidateId=c.CandidateId AND t.TransformScriptId=@TransformScriptId));
+        IF @@ROWCOUNT=0 AND @CandidateId IS NOT NULL
+            THROW 51000, N''The selected check is not registered in this scope.'', 1;
         COMMIT TRANSACTION;
 
         -- The source batch returns the measurement. Persist its rows in MetaDQ separately.
@@ -678,16 +684,16 @@ FROM ('';
             [RuntimeCountStatus], [ReviewQuery], [TransformViewQuery], [SupportingTransformQuery]
         INTO #measurement FROM dbo.FindingLog;
 
-        DECLARE @candidateId nvarchar(256), @measurementSql nvarchar(max), @detail nvarchar(max);
+        DECLARE @measuredCandidateId nvarchar(256), @measurementSql nvarchar(max), @detail nvarchar(max);
         DECLARE check_cursor CURSOR LOCAL FAST_FORWARD FOR
             SELECT CandidateId,MeasurementSql,@context+DetailSql FROM dbo.RunCheck WHERE RunId=@runIdLocal ORDER BY CandidateId;
 
         OPEN check_cursor;
-        FETCH NEXT FROM check_cursor INTO @candidateId, @measurementSql, @detail;
+        FETCH NEXT FROM check_cursor INTO @measuredCandidateId, @measurementSql, @detail;
         WHILE @@FETCH_STATUS = 0
         BEGIN
             UPDATE [dbo].[RunCheck] SET [StartedAtUtc] = SYSUTCDATETIME()
-            WHERE [RunId] = @runIdLocal AND [CandidateId] = @candidateId;
+            WHERE [RunId] = @runIdLocal AND [CandidateId] = @measuredCandidateId;
 
             BEGIN TRY
                 BEGIN TRANSACTION;
@@ -718,7 +724,7 @@ FROM ('';
                     [ReferencingObject], [ReferencedObject], [CheckedObject], [SuspectSide],
                     [SuspectObject], [LookupObject], [RelatedObject], [CorpusRelationship],
                     [CorpusRelationshipPattern], [DominantPattern], [OutlierPattern], [TransformViews],
-                    @candidateId, [RowsReturned], [ResultRowCount], [FindingGroupCount],
+                    @measuredCandidateId, [RowsReturned], [ResultRowCount], [FindingGroupCount],
                     [TotalSuspectCount], [SuspectRowCount], [Explanation], [FindingExplanation],
                     [EvidenceSummary], [EvidenceOccurrenceCount], [OutlierOccurrenceCount],
                     [EvidenceTransformCount], [OutlierTransformCount], [EvidenceConsensusRatio],
@@ -733,17 +739,17 @@ FROM ('';
                 FROM #measurement;
 
                 UPDATE [dbo].[RunCheck] SET [CompletedAtUtc] = SYSUTCDATETIME()
-                WHERE [RunId] = @runIdLocal AND [CandidateId] = @candidateId;
+                WHERE [RunId] = @runIdLocal AND [CandidateId] = @measuredCandidateId;
                 COMMIT TRANSACTION;
             END TRY
             BEGIN CATCH
                 IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
                 UPDATE [dbo].[RunCheck]
                 SET [CompletedAtUtc] = SYSUTCDATETIME(), [ErrorMessage] = ERROR_MESSAGE()
-                WHERE [RunId] = @runIdLocal AND [CandidateId] = @candidateId;
+                WHERE [RunId] = @runIdLocal AND [CandidateId] = @measuredCandidateId;
             END CATCH;
 
-            FETCH NEXT FROM check_cursor INTO @candidateId, @measurementSql, @detail;
+            FETCH NEXT FROM check_cursor INTO @measuredCandidateId, @measurementSql, @detail;
         END;
         CLOSE check_cursor;
         DEALLOCATE check_cursor;
@@ -992,11 +998,13 @@ CREATE OR ALTER PROCEDURE dbo.Measure
     @SourceDatabaseName sysname,
     @Transform nvarchar(512) = NULL,
     @IncludeClean bit = 0,
-    @RunId bigint = NULL OUTPUT
+    @RunId bigint = NULL OUTPUT,
+    @CandidateId nvarchar(256) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    EXEC dbo.Run @SourceDatabaseName=@SourceDatabaseName, @RunId=@RunId OUTPUT, @EmitResults=0, @Transform=@Transform;
+    EXEC dbo.Run @SourceDatabaseName=@SourceDatabaseName, @RunId=@RunId OUTPUT, @EmitResults=0,
+        @Transform=@Transform, @CandidateId=@CandidateId;
     SELECT COALESCE(r.TransformName,r.Transforms) AS [Transform], COALESCE(r.FindingTitle,r.CheckName) AS [Check],
            r.[Why look],
            CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step]

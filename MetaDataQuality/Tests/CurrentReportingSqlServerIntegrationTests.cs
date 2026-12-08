@@ -13,6 +13,51 @@ public sealed class CurrentReportingSqlServerIntegrationTests : IAsyncLifetime
     private readonly SqlConnection connection = new("Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Encrypt=false;Pooling=false");
 
     [Fact]
+    public async Task PendingChecksAreDiscoverableAndCanBeMeasuredOnePlacementAtATime()
+    {
+        await Register("shared", "t1", "Orders", 5);
+        await Register("clean", "t1", "Orders", 0);
+        await Execute($"""
+            UPDATE dbo.Assessment SET BindingAnalysisId=N'analysis';
+            INSERT dbo.CheckTransform VALUES (N'{database}',N'shared',N't2',N'Invoices');
+            """);
+
+        async Task<DataRow[]> ReadWorklist(long findingCount, int pendingCount, long measured)
+        {
+            var dashboard = await Query("EXEC dbo.Dashboard");
+            var ssms = dashboard.Tables[0].Rows[0];
+            var grafana = (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0];
+            Assert.Equal(measured, ssms["Checks measured"]);
+            Assert.Equal(measured, grafana["MeasuredChecks"]);
+            Assert.Equal(2L, ssms["Checks"]);
+            Assert.Equal(ssms["Checks"], grafana["TotalChecks"]);
+            Assert.Equal(findingCount, ssms["DQ findings"]);
+            Assert.Equal(ssms["DQ findings"], grafana["TotalFindings"]);
+            var pending = dashboard.Tables[2].AsEnumerable().Where(r => Equals(r["Outcome"], "Not run")).ToArray();
+            var panel = (await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable().ToArray();
+            Assert.Equal(findingCount + pendingCount, panel.LongLength);
+            Assert.Equal(pendingCount, pending.Length);
+            Assert.Equal(pending.Select(r => (string)r["Measure SQL"]).Order(),
+                panel.Where(r => Equals(r["ReviewStatus"], "Not run")).Select(r => (string)r["MeasureSql"]).Order());
+            return pending;
+        }
+
+        var rows = await ReadWorklist(0, 3, 0);
+        var first = Assert.Single(rows, r => Equals(r["Finding"], "shared") && Equals(r["Transform"], "Orders"));
+        await Execute((string)first["Measure SQL"]);
+        Assert.Equal(1L, (await Query("SELECT COUNT_BIG(*) FROM dbo.RunCheck WHERE RunId=1")).Tables[0].Rows[0][0]);
+        rows = await ReadWorklist(1, 2, 1);
+        Assert.Contains(rows, r => Equals(r["Finding"], "shared") && Equals(r["Transform"], "Invoices"));
+        await Execute((string)Assert.Single(rows, r => Equals(r["Finding"], "clean"))["Measure SQL"]);
+        await ReadWorklist(1, 1, 2);
+        var transform = Assert.Single((await Query("EXEC dbo.Dashboard @Transform=N't1'")).Tables[0].AsEnumerable());
+        Assert.Equal(2L, transform["Checks"]);
+        Assert.Equal(1L, transform["Finding placements"]);
+        Assert.Equal(0L, transform["Check placements not run"]);
+        Assert.Equal(0L, (await Query("SELECT COUNT_BIG(*) FROM dbo.MonitoringRun")).Tables[0].Rows[0][0]);
+    }
+
+    [Fact]
     public async Task FailedWholeSourceRunKeepsLastSuccessfulFinding()
     {
         await Register("orders", "t1", "Orders", 5);
@@ -226,7 +271,7 @@ public sealed class CurrentReportingSqlServerIntegrationTests : IAsyncLifetime
         Assert.Equal(errors, grafana["ExecutionErrors"]);
         Assert.Equal(errors, ssms["Checks with execution errors"]);
         Assert.Equal(unknown, grafana["UnknownChecks"]);
-        Assert.Equal(unknown, ssms["Checks with unknown results"]);
+        Assert.Equal(grafana["MeasuredChecks"], ssms["Checks measured"]);
     }
 
     private async Task Execute(string sql)
