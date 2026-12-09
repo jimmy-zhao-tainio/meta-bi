@@ -117,16 +117,17 @@ public sealed class SqlServerSchemaExtractor
         var columnsByTableKey = tableRows.ToDictionary(
             row => (row.SchemaName, row.TableName),
             row => LoadColumns(connection, row.SchemaName, row.TableName));
-        var tableKeysByTableKey = tableRows.ToDictionary(
+        var baseTables = tableRows.Where(row => row.Kind == "U").ToArray();
+        var tableKeysByTableKey = baseTables.ToDictionary(
             row => (row.SchemaName, row.TableName),
             row => LoadTableKeys(connection, row.SchemaName, row.TableName));
-        var tableKeyFieldsByTableKey = tableRows.ToDictionary(
+        var tableKeyFieldsByTableKey = baseTables.ToDictionary(
             row => (row.SchemaName, row.TableName),
             row => LoadTableKeyFields(connection, row.SchemaName, row.TableName));
-        var foreignKeysByTableKey = tableRows.ToDictionary(
+        var foreignKeysByTableKey = baseTables.ToDictionary(
             row => (row.SchemaName, row.TableName),
             row => LoadForeignKeys(connection, row.SchemaName, row.TableName));
-        var foreignKeyColumnsByTableKey = tableRows.ToDictionary(
+        var foreignKeyColumnsByTableKey = baseTables.ToDictionary(
             row => (row.SchemaName, row.TableName),
             row => LoadForeignKeyColumns(connection, row.SchemaName, row.TableName));
 
@@ -173,7 +174,30 @@ public sealed class SqlServerSchemaExtractor
             model.SchemaObjectList.Add(schemaObject);
             schemaObjectsByKey.Add(tableKey, schemaObject);
 
-            if (tableRow.IsView)
+            if (tableRow.Kind is "FN" or "FS")
+            {
+                var result = columnsByTableKey[tableKey].Single();
+                var hasLength = result.SystemDataTypeName.ToLowerInvariant() is
+                    "char" or "varchar" or "nchar" or "nvarchar" or "binary" or "varbinary";
+                model.ScalarFunctionList.Add(new MS.ScalarFunction
+                {
+                    Id = schemaObject.Id,
+                    SchemaObject = schemaObject,
+                    ReturnMetaDataTypeId = ResolveDataTypeId(types, result),
+                    ReturnLength = hasLength ? result.Length?.ToString(CultureInfo.InvariantCulture) : null,
+                    ReturnPrecision = result.Precision?.ToString(CultureInfo.InvariantCulture),
+                    ReturnScale = result.Scale?.ToString(CultureInfo.InvariantCulture)
+                });
+                continue;
+            }
+
+            if (tableRow.Kind is "IF" or "TF" or "FT")
+            {
+                model.TableValuedFunctionList.Add(new MS.TableValuedFunction { Id = schemaObject.Id, SchemaObject = schemaObject });
+                continue;
+            }
+
+            if (tableRow.Kind == "V")
             {
                 model.ViewList.Add(new MS.View
                 {
@@ -197,6 +221,7 @@ public sealed class SqlServerSchemaExtractor
         {
             var tableKey = (tableRow.SchemaName, tableRow.TableName);
             var schemaObject = schemaObjectsByKey[tableKey];
+            if (tableRow.Kind is "FN" or "FS") continue;
             var fieldsByColumnName = new Dictionary<string, MS.Field>(StringComparer.Ordinal);
             fieldsByColumnNameByTableKey.Add(tableKey, fieldsByColumnName);
 
@@ -211,10 +236,10 @@ public sealed class SqlServerSchemaExtractor
                     Name = columnRow.ColumnName,
                     MetaDataTypeId = ResolveDataTypeId(types, columnRow),
                     Ordinal = columnRow.OrdinalPosition.ToString(CultureInfo.InvariantCulture),
-                    IsNullable = tableRow.IsView ? null : columnRow.IsNullable ? "true" : "false",
-                    IsIdentity = tableRow.IsView || !columnRow.IsIdentity ? null : "true",
-                    IdentitySeed = tableRow.IsView || string.IsNullOrWhiteSpace(columnRow.IdentitySeed) ? null : columnRow.IdentitySeed,
-                    IdentityIncrement = tableRow.IsView || string.IsNullOrWhiteSpace(columnRow.IdentityIncrement) ? null : columnRow.IdentityIncrement,
+                    IsNullable = tableRow.Kind == "V" ? null : columnRow.IsNullable ? "true" : "false",
+                    IsIdentity = tableRow.Kind != "U" || !columnRow.IsIdentity ? null : "true",
+                    IdentitySeed = tableRow.Kind != "U" || string.IsNullOrWhiteSpace(columnRow.IdentitySeed) ? null : columnRow.IdentitySeed,
+                    IdentityIncrement = tableRow.Kind != "U" || string.IsNullOrWhiteSpace(columnRow.IdentityIncrement) ? null : columnRow.IdentityIncrement,
                     SchemaObject = schemaObject
                 };
 
@@ -224,7 +249,7 @@ public sealed class SqlServerSchemaExtractor
             }
         }
 
-        foreach (var tableRow in tableRows.Where(static row => !row.IsView))
+        foreach (var tableRow in tableRows.Where(static row => row.Kind == "U"))
         {
             var tableKey = (tableRow.SchemaName, tableRow.TableName);
             var table = tablesByKey[tableKey];
@@ -293,7 +318,7 @@ public sealed class SqlServerSchemaExtractor
             }
         }
 
-        foreach (var tableRow in tableRows.Where(static row => !row.IsView))
+        foreach (var tableRow in tableRows.Where(static row => row.Kind == "U"))
         {
             var tableKey = (tableRow.SchemaName, tableRow.TableName);
             var sourceTable = tablesByKey[tableKey];
@@ -368,18 +393,15 @@ public sealed class SqlServerSchemaExtractor
         using var command = connection.CreateCommand();
         command.CommandText = """
             select
-                t.TABLE_SCHEMA,
-                t.TABLE_NAME,
-                t.TABLE_TYPE
-            from INFORMATION_SCHEMA.TABLES t
-            join sys.objects o on o.object_id = object_id(quotename(t.TABLE_SCHEMA) + '.' + quotename(t.TABLE_NAME))
-            where t.TABLE_TYPE in ('BASE TABLE', 'VIEW')
-              and t.TABLE_SCHEMA not in ('sys', 'INFORMATION_SCHEMA')
-              and o.is_ms_shipped = 0
-              and t.TABLE_NAME <> 'sysdiagrams'
-              and (@schemaName is null or t.TABLE_SCHEMA = @schemaName)
-              and (@tableName is null or t.TABLE_NAME = @tableName)
-            order by t.TABLE_SCHEMA, t.TABLE_NAME
+                s.name, o.name, rtrim(o.type)
+            from sys.objects o
+            join sys.schemas s on s.schema_id = o.schema_id
+            where (o.type in ('U', 'V') or (@tableName is null and o.type in ('FN','FS','IF','TF','FT')))
+              and s.name not in ('sys', 'INFORMATION_SCHEMA')
+              and o.is_ms_shipped = 0 and o.name <> 'sysdiagrams'
+              and (@schemaName is null or s.name = @schemaName)
+              and (@tableName is null or o.name = @tableName)
+            order by s.name, o.name
             """;
         command.Parameters.Add(new SqlParameter("@schemaName", SqlDbType.NVarChar, 128) { Value = string.IsNullOrWhiteSpace(schemaName) ? DBNull.Value : schemaName });
         command.Parameters.Add(new SqlParameter("@tableName", SqlDbType.NVarChar, 128) { Value = string.IsNullOrWhiteSpace(tableName) ? DBNull.Value : tableName });
@@ -391,7 +413,7 @@ public sealed class SqlServerSchemaExtractor
             rows.Add(new TableRow(
                 SchemaName: reader.GetString(0),
                 TableName: reader.GetString(1),
-                IsView: string.Equals(reader.GetString(2), "VIEW", StringComparison.Ordinal)));
+                Kind: reader.GetString(2)));
         }
 
         return rows;
@@ -428,12 +450,21 @@ public sealed class SqlServerSchemaExtractor
                 convert(nvarchar(50), ic.increment_value) as IdentityIncrement
             from sys.objects o
             join sys.schemas s on s.schema_id = o.schema_id
-            join sys.columns c on c.object_id = o.object_id
+            cross apply (
+                select c.name, c.column_id, c.is_nullable, c.user_type_id, c.system_type_id,
+                       c.max_length, c.precision, c.scale, c.is_identity
+                from sys.columns c where c.object_id = o.object_id
+                  and o.type in ('U','V','IF','TF','FT')
+                union all
+                select N'RETURNS', p.parameter_id, p.is_nullable, p.user_type_id, p.system_type_id,
+                       p.max_length, p.precision, p.scale, convert(bit, 0)
+                from sys.parameters p where p.object_id = o.object_id
+                  and o.type in ('FN','FS') and p.parameter_id = 0
+            ) c
             join sys.types ty on ty.user_type_id = c.user_type_id
-            left join sys.identity_columns ic on ic.object_id = c.object_id and ic.column_id = c.column_id
+            left join sys.identity_columns ic on ic.object_id = o.object_id and ic.column_id = c.column_id
             where s.name = @schemaName
               and o.name = @tableName
-              and o.type in ('U', 'V')
             order by o.name, c.column_id
             """;
         command.Parameters.Add(new SqlParameter("@schemaName", SqlDbType.NVarChar, 128) { Value = schemaName });
@@ -717,7 +748,7 @@ public sealed class SqlServerSchemaExtractor
     private readonly record struct TableRow(
         string SchemaName,
         string TableName,
-        bool IsView);
+        string Kind);
 
     private readonly record struct ColumnRow(
         string SchemaName,

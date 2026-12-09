@@ -31,6 +31,8 @@ public sealed class SqlServerSchemaTypeValidator(MetaDataTypeModel catalog)
     public void Validate(MetaSchemaModel schema)
     {
         ArgumentNullException.ThrowIfNull(schema);
+        foreach (var function in schema.ScalarFunctionList)
+            Resolve(function.ReturnMetaDataTypeId, $"Scalar function '{function.SchemaObject.Name}' return type");
         foreach (var field in schema.FieldList)
         {
             var obj = field.SchemaObject;

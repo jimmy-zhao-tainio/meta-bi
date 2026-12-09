@@ -71,6 +71,112 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
         => [sql, type, length!, precision!, scale!];
 
     [Fact]
+    public void RemainingTypes_ResolveScalarContractsIndependentlyOfArgumentValidity()
+    {
+        const string sql = """
+            SELECT IIF(s.Number = 1, FORMAT(s.Number, '00') + N'x', NULL) AS Label,
+                   LEAD(DATETIMEFROMPARTS(2000,1,1,0,0,0,0)) OVER (ORDER BY s.Number) AS NextStamp,
+                   LAG(s.TextValue,1,N'') OVER (ORDER BY s.Number) AS PreviousLabel,
+                   s.OccurredAt + s.Number AS DaysLater, s.OccurredAt + '12:00' AS AtNoon,
+                   CAST(s.OccurredAt AS date) + 1 AS InvalidDate, CAST(s.OccurredAt AS datetime2) + 1 AS InvalidStamp,
+                   COALESCE(COALESCE(s.Number, YEAR(s.OccurredAt)), '-1') AS Code, NEWID() AS Token,
+                   ISNULL(s.TextValue, dbo.Undeclared(s.Number)) AS Fallback,
+                   ISNULL((NULL), s.Amount) AS Amount, ISNULL(NULL, dbo.Undeclared(s.Number)) AS UnknownValue,
+                   REPLACE(CAST('a' AS varchar(5)), 'a', CAST(N'b' AS nvarchar(max))) AS Finite,
+                   REPLACE(CAST('a' AS varchar(max)), N'a', 'b') AS Large
+            FROM dbo.SourceRows s;
+            """;
+        using var fixture = new Fixture("", "int", sql: sql);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var types = bound.TopLevelRowset!.Columns.Select(c => c.DataType).ToArray();
+        string?[] expected = ["nvarchar", "datetime", "nvarchar", "datetime", "datetime", null, null,
+            "int", "uniqueidentifier", "nvarchar", "decimal", null, "nvarchar", "nvarchar"];
+        Assert.Equal(expected.Select(t => t is null ? null : fixture.TypeId(t)), types.Select(t => t?.MetaDataTypeId));
+        Assert.Equal(4000, types[0]!.Length);
+        Assert.True(types[0]!.IsNullable);
+        Assert.True(types[1]!.IsNullable);
+        Assert.Equal(50, types[2]!.Length);
+        Assert.True(types[2]!.IsNullable);
+        Assert.Null(types[9]!.IsNullable);
+        Assert.Equal(2, types[10]!.Scale);
+        Assert.Equal(4000, types[12]!.Length);
+        Assert.Equal(-1, types[13]!.Length);
+    }
+
+    [Theory]
+    [InlineData("MAX", "varchar", 25)]
+    [InlineData("COUNT", "int", null)]
+    public void RemainingTypes_ValuesAndPivotKeepGroupAndAggregateContracts(string aggregate, string result, int? length)
+    {
+        var sql = $"""
+            SELECT p.GroupKey, p.A, p.B FROM
+            (VALUES (1,'A',CAST(NULL AS varchar(25))), ('2','B','sample')) AS v(GroupKey,Kind,Cell)
+            PIVOT ({aggregate}(Cell) FOR Kind IN ([A],[B])) AS p;
+            """;
+        using var fixture = new Fixture("", "int", sql: sql);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var columns = Assert.Single(bound.Rowsets, r => r.DerivationKind == "Pivot").Columns;
+        Assert.Equal(new[] { "GroupKey", "A", "B" }, columns.Select(c => c.Name));
+        Assert.Equal(new[] { 0, 1, 2 }, columns.Select(c => c.Ordinal));
+        Assert.Equal(3, columns.Select(c => c.Id).Distinct().Count());
+        Assert.Equal(fixture.TypeId("int"), columns[0].DataType?.MetaDataTypeId);
+        Assert.False(columns[0].DataType!.IsNullable);
+        Assert.All(columns.Skip(1), c =>
+        {
+            Assert.Equal(fixture.TypeId(result), c.DataType?.MetaDataTypeId);
+            Assert.Equal(length, c.DataType!.Length);
+            Assert.True(c.DataType.IsNullable);
+        });
+    }
+
+    [Fact]
+    public void RemainingTypes_SavedFunctionContractsFlowThroughCorrelatedQueriesAndUnion()
+    {
+        const string sql = """
+            SELECT (SELECT REPLACE(REPLACE(t.Token, CHAR(10), ''), 'x', dbo.Marker(s.Number))
+                    FROM dbo.SampleParts(s.Number) AS t) AS Value
+            FROM dbo.SourceRows AS s
+            UNION ALL
+            SELECT (SELECT MAX(v.Part) FROM (VALUES (dbo.Marker(s.Number)), ('abc'), (NULL)) AS v(Part))
+            FROM dbo.SourceRows AS s;
+            """;
+        using var fixture = new Fixture("", "varchar", 8000, sql: sql, includeFunctions: true);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var type = Assert.Single(bound.TopLevelRowset!.Columns).DataType;
+        Assert.Equal(fixture.TypeId("varchar"), type?.MetaDataTypeId);
+        Assert.Equal(8000, type!.Length);
+        Assert.True(type.IsNullable);
+        var values = Assert.Single(bound.Rowsets, r => r.DerivationKind == "InlineDerivedTable");
+        Assert.Equal(12, Assert.Single(values.Columns).DataType?.Length);
+        Assert.Single(fixture.Validate().Model.ValidationTargetColumnTypeExactList);
+    }
+
+    [Fact]
+    public void RemainingTypes_OlderSchemaContractsRetainTheirTableAndViewEvidence()
+    {
+        var binding = new MetaSchemaWorkspaceBinding();
+        var oldContract = MetaSchema.Core.MetaSchemaModels.CreateMetaSchemaModel();
+        oldContract.Entities.RemoveAll(entity => entity.Name is "ScalarFunction" or "TableValuedFunction");
+        var source = MetaSchemaModel.CreateEmpty();
+        var system = new MetaSchema.System { Id = "system", Name = "Example" };
+        var schema = new Schema { Id = "schema", Name = "dbo", System = system };
+        var obj = new SchemaObject { Id = "object", Name = "Sample", Schema = schema };
+        source.SystemList.Add(system);
+        source.SchemaList.Add(schema);
+        source.SchemaObjectList.Add(obj);
+        source.ViewList.Add(new View { Id = obj.Id, SchemaObject = obj });
+        var saved = binding.Write(source, oldContract);
+        Assert.Same(oldContract, saved.Model);
+        var reloaded = binding.Read(saved);
+        Assert.Equal("Sample", Assert.Single(reloaded.ViewList).SchemaObject.Name);
+        Assert.Empty(reloaded.ScalarFunctionList);
+        Assert.Empty(reloaded.TableValuedFunctionList);
+    }
+
+    [Fact]
     public void TemporalExpressions_PreservePrecedenceDatePartsAndFacets()
     {
         const string sql = """
@@ -323,7 +429,7 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
         private string PathOf(string name) => Path.Combine(root, name);
         public string TypeId(string name) => catalog.DataTypeList.Single(t => t.Name == name && t.DataTypeSystem.Name == "SqlServer").Id;
 
-        public Fixture(string expression, string type, int? length = null, int? precision = null, int? scale = null, string? sql = null, bool sourceNullable = true, bool targetNullable = true)
+        public Fixture(string expression, string type, int? length = null, int? precision = null, int? scale = null, string? sql = null, bool sourceNullable = true, bool targetNullable = true, bool includeFunctions = false)
         {
             foreach (var t in catalog.DataTypeList) t.Id = "selected-" + Guid.NewGuid().ToString("N");
             catalog.DataTypeSystemList.Single(s => s.Name == "SqlServer").Id = "chosen-system";
@@ -337,6 +443,18 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
             var target = Schema("TargetRows");
             AddField(target, "Value", type, length, precision, scale);
             foreach (var f in source.FieldList) f.IsNullable = sourceNullable ? "true" : "false";
+            if (includeFunctions)
+            {
+                var schema = source.SchemaList.Single();
+                var scalar = new SchemaObject { Id = "scalar", Name = "Marker", Schema = schema };
+                var tvf = new SchemaObject { Id = "tvf", Name = "SampleParts", Schema = schema };
+                source.SchemaObjectList.AddRange([scalar, tvf]);
+                source.ScalarFunctionList.Add(new ScalarFunction { Id = scalar.Id, SchemaObject = scalar, ReturnMetaDataTypeId = TypeId("varchar"), ReturnLength = "12" });
+                source.TableValuedFunctionList.Add(new TableValuedFunction { Id = tvf.Id, SchemaObject = tvf });
+                var field = new Field { Id = "token", Name = "Token", SchemaObject = tvf, Ordinal = "1", MetaDataTypeId = TypeId("varchar"), IsNullable = "false" };
+                source.FieldList.Add(field);
+                source.FieldDataTypeDetailList.Add(new FieldDataTypeDetail { Id = "token-length", Field = field, Name = "Length", Value = "40" });
+            }
             foreach (var f in target.FieldList) f.IsNullable = targetNullable ? "true" : "false";
             MetaTransformScriptTestHelper.SaveXml(source, PathOf("Source"));
             MetaTransformScriptTestHelper.SaveXml(target, PathOf("Target"));

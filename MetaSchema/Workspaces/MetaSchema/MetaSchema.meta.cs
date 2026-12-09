@@ -53,6 +53,22 @@ public sealed partial class Schema
     public System System { get; set; } = null!;
 }
 
+public sealed partial class ScalarFunction
+{
+    public string Id { get; set; } = null!;
+    public string ReturnMetaDataTypeId { get; set; } = null!;
+    public string? ReturnLength { get; set; }
+    public string? ReturnPrecision { get; set; }
+    public string? ReturnScale { get; set; }
+    public SchemaObject SchemaObject { get; set; } = null!;
+}
+
+public sealed partial class TableValuedFunction
+{
+    public string Id { get; set; } = null!;
+    public SchemaObject SchemaObject { get; set; } = null!;
+}
+
 public sealed partial class SchemaObject
 {
     public string Id { get; set; } = null!;
@@ -123,6 +139,12 @@ public sealed partial class MetaSchemaModel
 
     public List<Schema> SchemaList { get; set; } = new();
     public RecordCollection<Schema> Schemas => new(this, static model => model.SchemaList, static record => record.Id);
+
+    public List<ScalarFunction> ScalarFunctionList { get; set; } = new();
+    public RecordCollection<ScalarFunction> ScalarFunctions => new(this, static model => model.ScalarFunctionList, static record => record.Id);
+
+    public List<TableValuedFunction> TableValuedFunctionList { get; set; } = new();
+    public RecordCollection<TableValuedFunction> TableValuedFunctions => new(this, static model => model.TableValuedFunctionList, static record => record.Id);
 
     public List<SchemaObject> SchemaObjectList { get; set; } = new();
     public RecordCollection<SchemaObject> SchemaObjects => new(this, static model => model.SchemaObjectList, static record => record.Id);

@@ -100,6 +100,12 @@ internal sealed partial class TransformBindingSession
                 .ToArray();
             elseExpression = navigator.TryGetCaseElseExpression(simpleCaseExpression);
         }
+        else if (navigator.TryGetIIfCall(expression) is { } iif)
+        {
+            thenExpressions = [navigator.TryGetIIfThenExpression(iif)];
+            elseExpression = navigator.TryGetIIfElseExpression(iif);
+            if (elseExpression is null) return null;
+        }
         else
         {
             return null;
@@ -281,7 +287,7 @@ internal sealed partial class TransformBindingSession
             : navigator.TryGetBinaryExpressionOperands(binaryExpression);
         if (binaryOperands is not null)
         {
-            return CombineNullPropagatingOperands(
+            return TryCreateOperatorDataType(expression)?.IsNullable ?? CombineNullPropagatingOperands(
                 binaryOperands.Value.First,
                 binaryOperands.Value.Second);
         }

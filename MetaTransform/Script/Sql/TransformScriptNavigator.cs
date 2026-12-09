@@ -769,6 +769,10 @@ public sealed partial class TransformScriptNavigator
             string.Equals(item.Name, qualifiedName, StringComparison.OrdinalIgnoreCase));
     }
 
+    public SqlDataTypeReference? TryGetDeclaredScalarReturnType(TransformScript script) =>
+        scriptObjectScalarFunctionByOwnerId.TryGetValue(script.Id, out var function)
+            ? TryGetSqlDataTypeReference(function.DataTypeReference) : null;
+
     public ScalarExpression? TryGetScalarFunctionReturnExpression(TransformScript script)
     {
         return scriptObjectScalarFunctionByOwnerId.TryGetValue(script.Id, out var scalarFunction)

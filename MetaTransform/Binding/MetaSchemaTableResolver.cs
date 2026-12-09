@@ -8,12 +8,15 @@ internal sealed class MetaSchemaTableResolver
 {
     private readonly IReadOnlyDictionary<string, ResolvedSchemaTable> tablesById;
     private readonly IReadOnlyList<ResolvedSchemaTable> tables;
+    private readonly IReadOnlyList<ResolvedSchemaFunction> functions;
 
     public MetaSchemaTableResolver(IReadOnlyList<MetaSchemaModel> models)
     {
         ArgumentNullException.ThrowIfNull(models);
         // Workspace-local identities may repeat between independent schema contracts.
-        tables = models.SelectMany((model, index) => new MetaSchemaTableResolver(model).tables.Select(table => table with
+        var sources = models.Select(model => new MetaSchemaTableResolver(model)).ToArray();
+        functions = sources.SelectMany(source => source.functions).ToArray();
+        tables = sources.SelectMany((source, index) => source.tables.Select(table => table with
         {
             TableId = $"source:{index}:{table.TableId}",
             Fields = table.Fields.Select(field => field with { FieldId = $"source:{index}:{field.FieldId}" }).ToArray()
@@ -63,7 +66,23 @@ internal sealed class MetaSchemaTableResolver
                     .ToArray(),
                 StringComparer.Ordinal);
 
-        tables = model.SchemaObjectList
+        var scalarFunctions = model.ScalarFunctionList.ToDictionary(f => f.SchemaObject.Id, StringComparer.Ordinal);
+        var tableFunctions = model.TableValuedFunctionList.Select(f => f.SchemaObject.Id).ToHashSet(StringComparer.Ordinal);
+        var routines = new List<ResolvedSchemaFunction>();
+        foreach (var obj in model.SchemaObjectList.Where(obj => scalarFunctions.ContainsKey(obj.Id) || tableFunctions.Contains(obj.Id)))
+        {
+            if (tableIds.Contains(obj.Id) || viewIds.Contains(obj.Id) ||
+                (scalarFunctions.ContainsKey(obj.Id) && tableFunctions.Contains(obj.Id)))
+                throw new InvalidOperationException($"Schema object '{obj.Id}' has conflicting specializations.");
+            var scalar = scalarFunctions.GetValueOrDefault(obj.Id);
+            var returnType = scalar is null ? null : new RuntimeColumnDataType(scalar.ReturnMetaDataTypeId, true,
+                ParseOptionalInt(scalar.ReturnLength), ParseOptionalInt(scalar.ReturnPrecision), ParseOptionalInt(scalar.ReturnScale),
+                $"{obj.Name} return type");
+            routines.Add(new ResolvedSchemaFunction(obj.Schema.System.Name, obj.Schema.Name, obj.Name,
+                returnType, fieldRowsBySchemaObjectId.GetValueOrDefault(obj.Id) ?? []));
+        }
+        functions = routines;
+        tables = model.SchemaObjectList.Where(obj => !scalarFunctions.ContainsKey(obj.Id) && !tableFunctions.Contains(obj.Id))
             .Select(item =>
             {
                 var isTable = tableIds.Contains(item.Id);
@@ -105,6 +124,15 @@ internal sealed class MetaSchemaTableResolver
         }
 
         return tablesById.TryGetValue(tableId, out table);
+    }
+
+    public ResolvedSchemaFunction? FindFunction(IReadOnlyList<string> parts)
+    {
+        if (parts.Count is < 1 or > 3) return null;
+        var matches = functions.Where(f => string.Equals(f.Name, parts[^1], StringComparison.OrdinalIgnoreCase) &&
+            (parts.Count < 2 || string.Equals(f.SchemaName, parts[^2], StringComparison.OrdinalIgnoreCase)) &&
+            (parts.Count < 3 || string.Equals(f.SystemName, parts[^3], StringComparison.OrdinalIgnoreCase))).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
     }
 
     public SchemaTableResolutionResult ResolveIdentifierParts(IReadOnlyList<string> identifierParts)
@@ -298,6 +326,9 @@ internal sealed class MetaSchemaTableResolver
         return null;
     }
 }
+
+internal sealed record ResolvedSchemaFunction(string SystemName, string SchemaName, string Name,
+    RuntimeColumnDataType? ScalarReturnType, IReadOnlyList<ResolvedSchemaField> Fields);
 
 internal sealed record ResolvedSchemaField(
     string FieldId,

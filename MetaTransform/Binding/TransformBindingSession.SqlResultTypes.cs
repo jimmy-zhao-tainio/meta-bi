@@ -45,7 +45,18 @@ internal sealed partial class TransformBindingSession
         var functionName = navigator.TryGetFunctionCallName(function);
         var parameters = navigator.GetFunctionCallParameters(function);
         if (navigator.HasFunctionCallCallTarget(function))
-            return functionName == "value" ? TryCreateXmlValueDataType(function, parameters) : null;
+        {
+            if (functionName is null) return null;
+            if (boundColumnReferences.Any(r => r.SyntaxColumnReferenceId == $"{function.Id}:call-target"))
+                return functionName == "value" ? TryCreateXmlValueDataType(function, parameters) : null;
+            var parts = navigator.GetFunctionCallCallTargetParts(function);
+            if (parts.Count == 0) return null;
+            if (FindSourceFunction([.. parts, functionName]) is { } routine) return routine.ScalarReturnType;
+            if (navigator.TryResolveScalarFunctionTransformScript(function) is not { } script ||
+                navigator.TryGetDeclaredScalarReturnType(script) is not { } declared) return null;
+            return DeclaredSqlType(MetaTransformScript.Sql.MetaTransformScriptSqlServerDataTypes.RenderSqlName(declared.SqlDataTypeOption),
+                navigator.GetSqlDataTypeParameters(declared).Select(p => p.Value).ToArray(), 1, true, $"{functionName} return type");
+        }
         var name = functionName?.ToUpperInvariant();
         var display = $"{name} expression";
 
@@ -62,8 +73,19 @@ internal sealed partial class TransformBindingSession
             return IsTemporal(dateType) ? date with { IsNullable = true, DisplayName = display } : null;
         }
 
-        if (name is "COUNT" or "COUNT_BIG" or "APPROX_COUNT_DISTINCT" && parameters.Count == 1)
-            return SqlResult(name == "COUNT" ? "int" : "bigint", true, display);
+        if (name == "NEWID" && parameters.Count == 0) return SqlResult("uniqueidentifier", true, display);
+        if (name is "YEAR" or "MONTH" or "DAY" && parameters.Count == 1) return SqlResult("int", true, display);
+        if (name == "CHAR" && parameters.Count == 1) return SqlResult("char", true, display, length: 1);
+        if (name == "FORMAT" && parameters.Count is 2 or 3) return SqlResult("nvarchar", true, display, length: 4000);
+        if (name == "DATETIMEFROMPARTS" && parameters.Count == 7)
+        {
+            var parts = parameters.Select(TryResolveExpressionNullability).ToArray();
+            bool? nullable = parts.Contains(true) ? true : parts.All(p => p == false) ? false : null;
+            return SqlResult("datetime", nullable, display);
+        }
+        if (parameters.Count == 1 && name is "COUNT" or "COUNT_BIG" or "APPROX_COUNT_DISTINCT" or
+            "MIN" or "MAX" or "SUM" or "AVG" or "STDEV" or "STDEVP" or "VAR" or "VARP")
+            return AggregateResultType(name, TryResolveExpressionDataType(parameters[0]));
         if (name is "GROUPING" or "GROUPING_ID" && parameters.Count > 0)
             return SqlResult(name == "GROUPING" ? "tinyint" : "int", false, display);
         if ((name is "RANK" or "DENSE_RANK" or "ROW_NUMBER" && parameters.Count == 0 || name == "NTILE" && parameters.Count == 1) && navigator.HasFunctionCallOverClause(function))
@@ -83,21 +105,16 @@ internal sealed partial class TransformBindingSession
         var first = parameters.Count > 0 ? TryResolveExpressionDataType(parameters[0]) : null;
         if (first is null) return null;
         var firstName = SqlName(first);
-        if (name is "MIN" or "MAX" && parameters.Count == 1 && (IsNumeric(firstName!) || IsText(firstName!) || firstName is "date" or "datetime" or "datetime2" or "datetimeoffset" or "smalldatetime" or "time" or "uniqueidentifier"))
-            return first with { IsNullable = true, DisplayName = display };
-        if (name is "SUM" or "AVG" && parameters.Count == 1)
+        if (name is "LEAD" or "LAG" && parameters.Count is >= 1 and <= 3 && navigator.HasFunctionCallOverClause(function))
+            return first with { IsNullable = true, DisplayName = display, IntegerLiteralPrecision = null, IsUntypedNull = false };
+        if (name == "REPLACE" && parameters.Count == 3)
         {
-            if (IsDecimal(firstName!))
-                return first.Scale is int scale ? SqlResult(firstName!, true, display, precision: 38, scale: name == "AVG" ? Math.Max(6, scale) : scale) : null;
-            var resultName = firstName switch
-            {
-                "tinyint" or "smallint" or "int" => "int", "bigint" => "bigint",
-                "money" or "smallmoney" => "money", "float" or "real" => "float", _ => null
-            };
-            return resultName is null ? null : SqlResult(resultName, true, display);
+            var inputs = parameters.Select(TryResolveExpressionDataType).ToArray();
+            if (inputs.Any(t => t is null || !(IsText(SqlName(t)) || t.IsUntypedNull))) return null;
+            var unicode = inputs.Any(t => SqlName(t!) is "nchar" or "nvarchar");
+            int? length = first.Length == -1 ? -1 : first.Length.HasValue || first.IsUntypedNull ? (unicode ? 4000 : 8000) : null;
+            return SqlResult(unicode ? "nvarchar" : "varchar", true, display, length);
         }
-        if (name is "STDEV" or "STDEVP" or "VAR" or "VARP" && parameters.Count == 1)
-            return IsNumeric(firstName!) ? SqlResult("float", true, display) : null;
         if (name == "ROUND" && parameters.Count is 2 or 3 && IsNumeric(firstName!))
         {
             var operands = parameters.Select((parameter, i) => i == 0 ? first : TryResolveExpressionDataType(parameter)).ToArray();
@@ -114,9 +131,12 @@ internal sealed partial class TransformBindingSession
         if (name == "ISNULL" && parameters.Count == 2)
         {
             var replacement = TryResolveExpressionDataType(parameters[1]);
-            if (replacement is null) return null;
-            var result = IsNullLiteral(parameters[0]) ? replacement : first;
-            return result with { IsNullable = first.IsNullable == false || replacement.IsNullable == false ? false : NullableUnion(first, replacement), DisplayName = display };
+            var result = first.IsUntypedNull ? replacement : first;
+            if (result is null) return null;
+            var replacementNullable = replacement?.IsNullable ?? TryResolveExpressionNullability(parameters[1]);
+            bool? nullable = first.IsNullable == false || replacementNullable == false ? false :
+                first.IsNullable == true && replacementNullable == true ? true : null;
+            return result with { IsNullable = nullable, DisplayName = display, IntegerLiteralPrecision = null, IsUntypedNull = false };
         }
         if (name == "SUBSTRING" && parameters.Count == 3 && IsText(firstName!))
         {
@@ -131,6 +151,31 @@ internal sealed partial class TransformBindingSession
         if (name == "ABS" && parameters.Count == 1 && IsNumeric(firstName!))
             return IsDecimal(firstName!) ? SqlResult(firstName!, first.IsNullable, display, precision: 38, scale: first.Scale) :
                 SqlResult(firstName is "smallint" or "tinyint" ? "int" : firstName == "smallmoney" ? "money" : firstName == "real" ? "float" : firstName!, first.IsNullable, display);
+        return null;
+    }
+
+    private RuntimeColumnDataType? AggregateResultType(string name, RuntimeColumnDataType? first)
+    {
+        var display = $"{name} expression";
+        if (name is "COUNT" or "COUNT_BIG" or "APPROX_COUNT_DISTINCT")
+            return SqlResult(name == "COUNT" ? "int" : "bigint", true, display);
+        if (first is null) return null;
+        var firstName = SqlName(first);
+        if (name is "MIN" or "MAX" && (IsNumeric(firstName) || IsText(firstName) || firstName is "date" or "datetime" or "datetime2" or "datetimeoffset" or "smalldatetime" or "time" or "uniqueidentifier"))
+            return first with { IsNullable = true, DisplayName = display };
+        if (name is "SUM" or "AVG")
+        {
+            if (IsDecimal(firstName))
+                return first.Scale is int scale ? SqlResult(firstName, true, display, precision: 38, scale: name == "AVG" ? Math.Max(6, scale) : scale) : null;
+            var resultName = firstName switch
+            {
+                "tinyint" or "smallint" or "int" => "int", "bigint" => "bigint",
+                "money" or "smallmoney" => "money", "float" or "real" => "float", _ => null
+            };
+            return resultName is null ? null : SqlResult(resultName, true, display);
+        }
+        if (name is "STDEV" or "STDEVP" or "VAR" or "VARP")
+            return IsNumeric(firstName) ? SqlResult("float", true, display) : null;
         return null;
     }
 
@@ -162,6 +207,15 @@ internal sealed partial class TransformBindingSession
             int? length = first.Length == -1 || second.Length == -1 ? -1 :
                 first.Length is int a && second.Length is int b ? Math.Min(name is "nchar" or "nvarchar" ? 4000 : 8000, a + b) : null;
             return SqlResult(name, nullable, "concatenation", length);
+        }
+        if (operation is "Add" or "Subtract" &&
+            (firstName is "datetime" or "smalldatetime" || secondName is "datetime" or "smalldatetime"))
+        {
+            static bool IsLegacyOperand(string name) =>
+                name is "datetime" or "smalldatetime" or "bit" || IsNumeric(name) || IsText(name);
+            if (!IsLegacyOperand(firstName) || !IsLegacyOperand(secondName)) return null;
+            return SqlResult(firstName == "datetime" || secondName == "datetime" ? "datetime" : "smalldatetime",
+                true, "legacy datetime arithmetic");
         }
         if (!IsNumeric(firstName) || !IsNumeric(secondName)) return null;
         if (operation is not ("Add" or "Subtract" or "Multiply" or "Divide" or "Modulo")) return null;
@@ -215,8 +269,6 @@ internal sealed partial class TransformBindingSession
     private int? TryIntegerLiteral(ScalarExpression expression) => navigator.TryGetLiteral(expression) is { LiteralType: "Integer", Value: { } value } &&
         int.TryParse(value, out var number) ? number : null;
 
-    private bool IsNullLiteral(ScalarExpression expression) => navigator.TryGetLiteral(expression)?.LiteralType is "Null";
-
     // SQL Server uses an integer constant's minimum decimal precision when combining it with decimal.
     private (int Precision, int Scale)? DecimalOperandShape(RuntimeColumnDataType type, ScalarExpression expression) =>
         TryIntegerLiteral(expression) is int n ? (Math.Max(1, n.ToString(System.Globalization.CultureInfo.InvariantCulture).TrimStart('-').Length), 0) : DecimalShape(type);
@@ -241,8 +293,8 @@ internal sealed partial class TransformBindingSession
         var nullable = NullableUnion(first, second);
         if (first.IsUntypedNull) return second with { IsNullable = nullable };
         if (second.IsUntypedNull) return first with { IsNullable = nullable };
-        if (IsTemporal(firstName) && IsText(secondName)) return first with { IsNullable = nullable };
-        if (IsText(firstName) && IsTemporal(secondName)) return second with { IsNullable = nullable };
+        if ((IsTemporal(firstName) || IsNumeric(firstName) || firstName == "bit") && IsText(secondName)) return first with { IsNullable = nullable };
+        if (IsText(firstName) && (IsTemporal(secondName) || IsNumeric(secondName) || secondName == "bit")) return second with { IsNullable = nullable };
         if (HasSameDataTypeContract(first, second)) return first with
         {
             IsNullable = nullable,

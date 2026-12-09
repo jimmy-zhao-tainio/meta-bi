@@ -99,6 +99,13 @@ public sealed partial class TransformScriptNavigator
             : tableReferenceById.GetValueOrDefault(link.TableReference.Id);
     }
 
+    public string? TryGetPivotAggregateName(PivotedTableReference pivot)
+    {
+        var link = model.PivotedTableReferenceAggregateFunctionIdentifierLinkList
+            .SingleOrDefault(item => item.PivotedTableReference.Id == pivot.Id);
+        return link is not null && GetMultiPartIdentifierParts(link.MultiPartIdentifier.Id) is [var name] ? name : null;
+    }
+
     public IReadOnlyList<ColumnReferenceExpression> GetPivotedTableReferenceValueColumns(PivotedTableReference pivotedTableReference)
     {
         return model.PivotedTableReferenceValueColumnsItemList

@@ -31,7 +31,8 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        if (string.Equals(sourceBinding.Rowset.DerivationKind, "Source", StringComparison.Ordinal))
+        if (string.Equals(sourceBinding.Rowset.DerivationKind, "Source", StringComparison.Ordinal) &&
+            sourceBinding.Rowset.Columns.Count == 0)
         {
             issues.Add(new TransformBindingIssue(
                 "PivotSourceShapeRequiresDerivedInput",
@@ -46,13 +47,17 @@ internal sealed partial class TransformBindingSession
             localVisibleTableSources.Length);
 
         var valueColumnNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var valueColumnReference in navigator.GetPivotedTableReferenceValueColumns(pivotedTableReference))
+        var valueColumns = navigator.GetPivotedTableReferenceValueColumns(pivotedTableReference);
+        RuntimeColumnDataType? pivotType = null;
+        foreach (var valueColumnReference in valueColumns)
         {
             var bound = BindColumnReference(valueColumnReference, scope, groupingContext: null, withinAggregate: false);
             if (bound is not null)
             {
                 boundColumnReferences.Add(bound);
                 valueColumnNames.Add(bound.ResolvedColumn.Name);
+                if (valueColumns.Count == 1 && navigator.TryGetPivotAggregateName(pivotedTableReference) is { } name)
+                    pivotType = AggregateResultType(name.ToUpperInvariant(), bound.ResolvedColumn.DataType);
             }
             else
             {
@@ -105,7 +110,8 @@ internal sealed partial class TransformBindingSession
             .Select((column, ordinal) => new RuntimeColumn(
                 $"{tableReference.Id}:column:{ordinal + 1}",
                 column.Name,
-                ordinal))
+                ordinal,
+                column.DataType))
             .ToList();
 
         for (var ordinal = 0; ordinal < inColumns.Count; ordinal++)
@@ -113,7 +119,8 @@ internal sealed partial class TransformBindingSession
             passthroughColumns.Add(new RuntimeColumn(
                 $"{tableReference.Id}:column:{passthroughColumns.Count + 1}",
                 inColumns[ordinal],
-                passthroughColumns.Count));
+                passthroughColumns.Count,
+                pivotType));
         }
 
         var exposedName = navigator.TryGetTableAlias(tableReference);

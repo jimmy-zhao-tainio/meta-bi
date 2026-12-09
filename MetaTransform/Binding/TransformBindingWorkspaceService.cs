@@ -737,6 +737,24 @@ public sealed class TransformBindingWorkspaceService
                 schemaObjectsByOriginalId.Add(schemaObject.Id, combinedSchemaObject);
             }
 
+            foreach (var scalar in source.Model.ScalarFunctionList)
+            {
+                combined.ScalarFunctionList.Add(new ScalarFunction
+                {
+                    Id = $"{idPrefix}scalar-function:{scalar.Id}",
+                    SchemaObject = schemaObjectsByOriginalId[scalar.SchemaObject.Id],
+                    ReturnMetaDataTypeId = scalar.ReturnMetaDataTypeId,
+                    ReturnLength = scalar.ReturnLength, ReturnPrecision = scalar.ReturnPrecision, ReturnScale = scalar.ReturnScale
+                });
+            }
+            foreach (var function in source.Model.TableValuedFunctionList)
+            {
+                combined.TableValuedFunctionList.Add(new TableValuedFunction
+                {
+                    Id = $"{idPrefix}table-valued-function:{function.Id}",
+                    SchemaObject = schemaObjectsByOriginalId[function.SchemaObject.Id]
+                });
+            }
             foreach (var table in source.Model.TableList)
             {
                 combined.TableList.Add(new Table

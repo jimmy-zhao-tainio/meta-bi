@@ -140,6 +140,15 @@ internal sealed partial class TransformBindingSession
         return new RuntimeTableReferenceBinding(rowset, [tableSource]);
     }
 
+    private ResolvedSchemaFunction? FindSourceFunction(IReadOnlyList<string> parts)
+    {
+        if (sourceSchemaResolver is null || parts.Count == 0) return null;
+        if (string.IsNullOrEmpty(executeSystemName)) return sourceSchemaResolver.FindFunction(parts);
+        var expanded = SourceSqlIdentifierExpansion.Expand(TransformScriptSqlIdentifier.FormatParts(parts),
+            executeSystemName, executeSystemDefaultSchemaName);
+        return expanded.IsSuccess ? sourceSchemaResolver.FindFunction(expanded.ExpandedIdentifierParts) : null;
+    }
+
     private RuntimeTableReferenceBinding? BindSchemaObjectFunctionTableReference(
         TableReference tableReference,
         SchemaObjectFunctionTableReference functionTableReference,
@@ -168,6 +177,19 @@ internal sealed partial class TransformBindingSession
                         columnName,
                         ordinal))
                     .ToArray();
+
+        if (FindSourceFunction(functionNameParts) is { ScalarReturnType: null } routine)
+        {
+            if (columnAliases.Count > 0 && columnAliases.Count != routine.Fields.Count)
+            {
+                issues.Add(new TransformBindingIssue("FunctionColumnAliasCountMismatch",
+                    $"Function '{functionName}' returns {routine.Fields.Count} columns but declares {columnAliases.Count} aliases.", tableReference.Id));
+                return null;
+            }
+            columns = routine.Fields.Select((field, ordinal) => new RuntimeColumn(
+                $"{tableReference.Id}:column:{ordinal + 1}", columnAliases.Count == 0 ? field.FieldName : columnAliases[ordinal],
+                ordinal, CreateRuntimeColumnDataType(field, field.FieldName))).ToArray();
+        }
 
         var rowset = new RuntimeRowset(
             $"{tableReference.Id}:rowset",

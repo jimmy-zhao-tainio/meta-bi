@@ -30,9 +30,19 @@ independent of authored source-to-destination conversion policy.
   and VARP have result typing for their supported inputs. Aggregates retain
   possible NULL results. GROUPING, GROUPING_ID and the ranking functions
   ROW_NUMBER, RANK, DENSE_RANK and NTILE have their SQL Server result types.
-- CASE and COALESCE reconcile supported numeric or character branches, including
+- CASE, IIF, COALESCE and VALUES reconcile supported numeric or character branches, including
   differing facets. ISNULL keeps the first argument's type, and NULLIF keeps its
   first argument's type with a nullable result.
+- Numeric types take precedence over character branches. Legacy datetime and
+  smalldatetime addition and subtraction accept numeric and character offsets.
+  LEAD and LAG expose the first argument's type with a nullable result.
+- FORMAT returns nvarchar(4000). REPLACE uses the input character families and
+  preserves MAX on its first argument. PIVOT keeps grouping column types and
+  uses the aggregate's result type for its generated columns.
+- Schema extraction with `--all-tables` includes scalar return declarations and
+  table-valued function columns. Re-extract the source schemas and rebind to
+  use this metadata with previously imported transforms. A scalar function
+  declaration in the selected transform workspace also supplies a return type.
 - ROUND, ABS, SUBSTRING, single-argument trimming/case functions, character `+`
   and text-only CONCAT have bounded result typing. CONCAT with nontext arguments
   remains unsupported because its implicit formatting lengths are not modeled.
@@ -48,8 +58,9 @@ independent of authored source-to-destination conversion policy.
   on their null-extended side.
 
 This is bounded type analysis, not SQL Server compilation or value execution.
-Mixed numeric/character implicit conversions, date arithmetic, other function
-families, and general PIVOT/UNPIVOT or TVF result typing remain unsupported.
+Coverage of implicit conversions, temporal operators and built-ins is limited
+to the modeled rules above. UNPIVOT and TVFs without declared column metadata
+can still produce columns of unknown type.
 Subtotal grouping conservatively treats its grouping keys as nullable; individual
 grouping-set participation is not yet enumerated. Other advanced grouping and
 recursive-query semantics remain partial. Unknown schema
@@ -161,7 +172,9 @@ IDs must match; the different-type destination policy is unchanged.
 ### Function-rowset binding
 
 - Schema object table-valued function
-  Current support: binds with script-supplied column aliases when present; without aliases, rowset columns can be inferred from bound column references and `SELECT *` remains a Validate-time shape concern
+  Declared TVF columns supply names, ordinals and types. Column aliases rename
+  them by ordinal. When declaration metadata is missing, aliases and bound
+  column references can still supply names.
 - Built-in table-valued function
 - Global table-valued function
   Current support: sanctioned global TVF shapes infer rowsets by function name (`OPENJSON`, `GENERATE_SERIES`, `STRING_SPLIT`); unknown/global shapes bind as schema-deferred rowsets and infer columns from bound references
@@ -175,8 +188,9 @@ IDs must match; the different-type destination policy is unchanged.
 - Table-valued function column alias list
   Current support: aliases are honored when provided; they are no longer required for binding to proceed
 - PIVOT
+  Uses the derived or schema-backed input rowset and the declared aggregate.
 - UNPIVOT
-  Current support: binds pivot/unpivot rowset shape when input shape is syntax-derived (for example from a derived table or CTE projection); direct base-source input remains an explicit binding gap because full source shape is not available from syntax alone
+  Binds rowset shape from syntax-derived inputs such as a derived table or CTE.
 
 ### XML traversal and sources
 
