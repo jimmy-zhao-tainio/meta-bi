@@ -1101,7 +1101,7 @@ internal sealed class TransformBindingValidationService
     }
 
     private void Violation(AssessmentSite site, string code, string message,
-        Action<MetaTransformBindingModel, TargetContractViolation> save)
+        Action<MetaTransformBindingModel, TargetContractViolation>? save)
     {
         if (assessment is null) throw new TransformBindingValidationException(code, message);
         assessment.Violation(site, code, message, save);
@@ -1352,6 +1352,14 @@ internal sealed class TransformBindingValidationService
             Reject("TargetColumnNullabilityConformanceMismatch",
                 $"Write column '{outputColumnName}' for target '{targetSqlIdentifier}' resolves from '{sourceDisplayName}' as nullable, but target field '{targetTableSqlIdentifier}.{targetField.FieldName}' is non-nullable.",
                 (m, v) => m.TargetNullabilityMismatchList.Add(new() { Id = v.Id, TargetContractViolation = v }));
+        if (sourceIsNullable is null && targetField.IsNullable == false)
+        {
+            var failure = new TransformBindingValidationException("TargetWriteNullabilityNotResolved",
+                $"Write column '{outputColumnName}' resolves from '{sourceDisplayName}' with MetaDataTypeId '{sourceMetaDataTypeId}'. Its nullability is unknown and target field '{targetTableSqlIdentifier}.{targetField.FieldName}' requires a non-null value.");
+            if (assessment is null) throw failure;
+            assessment.ValidationBlocked(failure, site);
+            conforms = false;
+        }
         if (!sameType) return false;
 
         if (sourceLength is int length && targetField.Length is int limit && limit != -1 && (length == -1 || length > limit))
@@ -1362,6 +1370,15 @@ internal sealed class TransformBindingValidationService
             Reject("TargetColumnPrecisionConformanceMismatch", DetailMessage("Precision", precision, maxPrecision),
                 (m, v) => m.TargetPrecisionExceededList.Add(new() { Id = v.Id, TargetContractViolation = v,
                     InferredPrecision = Number(precision), TargetPrecision = Number(maxPrecision) }));
+        else if (sourcePrecision is int p && sourceScale is int s &&
+                 targetField.Precision is int targetP && targetField.Scale is int targetS &&
+                 p - s > targetP - targetS)
+        {
+            var name = typeValidator.Resolve(sourceMetaDataTypeId, sourceDisplayName).Name.ToLowerInvariant();
+            if (name is "decimal" or "numeric")
+                Reject("TargetColumnIntegralDigitsExceeded",
+                    $"Write column '{outputColumnName}' resolves from '{sourceDisplayName}' as {name}({p},{s}), allowing {p - s} integer digits. Target field '{targetTableSqlIdentifier}.{targetField.FieldName}' declares {name}({targetP},{targetS}) and allows {targetP - targetS}.");
+        }
         if (sourceScale is int scale && targetField.Scale is int maxScale && scale > maxScale)
             Reject("TargetColumnScaleConformanceMismatch", DetailMessage("Scale", scale, maxScale),
                 (m, v) => m.TargetScaleExceededList.Add(new() { Id = v.Id, TargetContractViolation = v,
@@ -1369,7 +1386,7 @@ internal sealed class TransformBindingValidationService
 
         return conforms;
 
-        void Reject(string code, string message, Action<MetaTransformBindingModel, TargetContractViolation> save)
+        void Reject(string code, string message, Action<MetaTransformBindingModel, TargetContractViolation>? save = null)
         {
             conforms = false;
             Violation(site, code, message, save);

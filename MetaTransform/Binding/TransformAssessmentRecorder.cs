@@ -11,12 +11,12 @@ internal sealed class TransformAssessmentRecorder(MetaTransformBindingModel mode
     public bool HasObservations => occurrences.Count != 0;
 
     public void Violation(AssessmentSite site, string code, string message,
-        Action<MetaTransformBindingModel, TargetContractViolation> saveEvidence)
+        Action<MetaTransformBindingModel, TargetContractViolation>? saveEvidence)
     {
         var observation = Observe(site, code, message);
         var violation = new TargetContractViolation { Id = observation.Id, AssessmentObservation = observation };
         model.TargetContractViolationList.Add(violation);
-        saveEvidence(model, violation);
+        saveEvidence?.Invoke(model, violation);
     }
 
     public void Unresolved(AssessmentSite site, string message, string expectedType)

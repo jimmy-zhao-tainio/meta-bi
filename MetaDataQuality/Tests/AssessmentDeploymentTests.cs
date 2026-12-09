@@ -68,8 +68,8 @@ public sealed class AssessmentDeploymentTests
             Assert.Equal(10, result.Tables.Count);
             var summary = Assert.Single(result.Tables[0].AsEnumerable());
             Assert.Equal("Available", summary["Binding evidence"]);
-            foreach (var (column, expected) in new (string,int)[] { ("Assessed",5), ("Contract violations",4), ("Transforms with violations",2),
-                         ("Assessment limitations",3), ("Transforms with limitations",3), ("Checks",0),
+            foreach (var (column, expected) in new (string,int)[] { ("Assessed",5), ("Contract violations",5), ("Transforms with violations",2),
+                         ("Assessment limitations",4), ("Transforms with limitations",3), ("Checks",0),
                          ("Check placements",0), ("Checks needing review",0), ("Checks with execution errors",0) })
                 Assert.Equal(expected, Convert.ToInt32(summary[column]));
             var outcomes = result.Tables[1].AsEnumerable().ToDictionary(r => (string)r["Transformation outcome"], r => (long)r["Transformations"]);
@@ -101,6 +101,10 @@ public sealed class AssessmentDeploymentTests
             }
             Assert.Equal("128", observations["length"]["ObservedValue"]);
             Assert.Equal("10", observations["length"]["ExpectedValue"]);
+            Assert.Equal("Integer digits exceed target", observations["integer-capacity"]["Category"]);
+            Assert.Equal("Target contract violation", observations["integer-capacity"]["FindingClass"]);
+            Assert.Equal("Write nullability unresolved", observations["nullability"]["Category"]);
+            Assert.Equal("Validation limitation", observations["nullability"]["FindingClass"]);
             Assert.Equal(DBNull.Value, observations["blocked"]["ExpectedValue"]);
             var groups = result.Tables[2].AsEnumerable().ToDictionary(r => (r["Finding class"],r["Category"]));
             var expectedGroups = observations.Values.GroupBy(r => (r["FindingClass"],r["Category"])).ToArray();
@@ -174,6 +178,10 @@ public sealed class AssessmentDeploymentTests
             return v;
         }
         b.TargetLengthExceededList.Add(new() { Id="length",TargetContractViolation=Violation("mismatch","length"),InferredLength="128",TargetLength="10" });
+        Violation("mismatch", "integer-capacity").AssessmentObservation.DiagnosticCode = "TargetColumnIntegralDigitsExceeded";
+        var nullability = Observe("unresolved", "nullability");
+        nullability.DiagnosticCode = "TargetWriteNullabilityNotResolved";
+        b.ValidationLimitationList.Add(new() { Id = nullability.Id, AssessmentObservation = nullability });
         foreach (var (transform,id) in new[]{("mismatch","type1"),("mismatch","type2"),("mixed","type3")})
             b.TargetTypeMismatchList.Add(new() { Id=id,TargetContractViolation=Violation(transform,id),InferredMetaDataTypeId="text",ExpectedMetaDataTypeId="int" });
         b.BindingLimitationList.Add(new() { Id="blocked",AssessmentObservation=Observe("binding","blocked") });

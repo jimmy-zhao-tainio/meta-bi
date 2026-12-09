@@ -23,6 +23,8 @@ meta-mesh run --workspace $mesh --operation run --verbose
 
 `import` runs `sync` → `split` → `import-transforms` → `extract-schemas` → `bind` → `generate`. Each is also an independent Mesh operation. For example, after fixing a binding configuration, run `bind` and `generate` again. The operations call the numbered application phase scripts below and use their exit codes, clean-import requirement, workspaces and reports. `status` shows configured systems, available outputs and the latest phase report. Use `meta-mesh operations --workspace $mesh` to list the operations.
 
+If existing schema workspaces predate function extraction or omit SQL Server view-column nullability, run `extract-schemas`, then `bind` using the existing transform imports. Run `generate` and `deploy` to publish the refreshed assessment.
+
 Review the generated SQL before running `deploy`. Use `run` to measure the deployed checks against current data. The source connections supply read access. Deployment registers the checks in MetaDQ on the same SQL Server. Measurement writes run history there. In SSMS, open the dashboard with
 
 ```sql

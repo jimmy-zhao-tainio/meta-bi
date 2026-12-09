@@ -69,7 +69,7 @@ internal sealed partial class TransformBindingSession
             StringComparison.Ordinal));
         if (boundColumnReference is not null)
         {
-            columnIds.Add(boundColumnReference.ResolvedColumn.Id);
+            columnIds.Add(GetColumnReferenceIdentity(boundColumnReference.ResolvedColumn, boundColumnReference.ResolvedTableSource));
         }
     }
 }

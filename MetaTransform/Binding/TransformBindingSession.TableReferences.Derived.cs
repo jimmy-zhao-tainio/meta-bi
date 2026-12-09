@@ -8,7 +8,7 @@ internal sealed partial class TransformBindingSession
         TableReference tableReference,
         QueryDerivedTable queryDerivedTable,
         int visibleCommonTableExpressionOrdinal,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
+        BindingScope inheritedScope,
         RuntimeRowset? inheritedInputRowset)
     {
         var queryExpressionId = navigator.TryGetQueryDerivedTableQueryExpressionId(queryDerivedTable);
@@ -37,7 +37,7 @@ internal sealed partial class TransformBindingSession
             $"{exposedName}:inner",
             null,
             visibleCommonTableExpressionOrdinal,
-            inheritedVisibleTableSources,
+            inheritedScope,
             inheritedInputRowset,
             null);
 
@@ -89,7 +89,7 @@ internal sealed partial class TransformBindingSession
     private RuntimeTableReferenceBinding? BindInlineDerivedTable(
         TableReference tableReference,
         InlineDerivedTable inlineDerivedTable,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
+        BindingScope inheritedScope,
         RuntimeRowset? inheritedInputRowset)
     {
         var exposedName = navigator.TryGetTableAlias(tableReference);
@@ -122,9 +122,8 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        var valueScope = new BindingScope(inheritedVisibleTableSources);
         var expectedWidth = columnAliases.Count;
-        var types = new RuntimeColumnDataType?[expectedWidth];
+        var columnTypes = columnAliases.Select(_ => new List<RuntimeColumnDataType?>(rowValues.Count)).ToArray();
         for (var rowOrdinal = 0; rowOrdinal < rowValues.Count; rowOrdinal++)
         {
             var columnValues = navigator.GetRowValueColumnValues(rowValues[rowOrdinal]);
@@ -140,10 +139,8 @@ internal sealed partial class TransformBindingSession
             for (var ordinal = 0; ordinal < expectedWidth; ordinal++)
             {
                 var columnValue = columnValues[ordinal];
-                BindScalarExpression(columnValue, valueScope, inheritedInputRowset, null, withinAggregate: false);
-                var type = TryResolveExpressionDataType(columnValue);
-                types[ordinal] = rowOrdinal == 0 ? type :
-                    types[ordinal] is { } previous && type is not null ? CommonDataType(previous, type) : null;
+                BindScalarExpression(columnValue, inheritedScope, inheritedInputRowset, null, withinAggregate: false);
+                columnTypes[ordinal].Add(TryResolveExpressionDataType(columnValue));
             }
         }
 
@@ -152,7 +149,7 @@ internal sealed partial class TransformBindingSession
                 $"{tableReference.Id}:column:{ordinal + 1}",
                 columnName,
                 ordinal,
-                types[ordinal]))
+                CommonResultDataType(columnTypes[ordinal])))
             .ToArray();
 
         var rowset = new RuntimeRowset(

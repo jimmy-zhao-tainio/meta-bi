@@ -134,7 +134,12 @@ public sealed partial class DataQualityToSqlConverter
         var findingNo = 0;
         foreach (var observation in binding.AssessmentObservationList.OrderBy(o => o.Id, StringComparer.Ordinal))
         {
-            var detail = evidence.GetValueOrDefault(observation.Id) ?? new(observation.DiagnosticCode);
+            var detail = evidence.GetValueOrDefault(observation.Id) ?? new(observation.DiagnosticCode switch
+            {
+                "TargetColumnIntegralDigitsExceeded" => "Integer digits exceed target",
+                "TargetWriteNullabilityNotResolved" => "Write nullability unresolved",
+                _ => observation.DiagnosticCode
+            });
             sql.Append(
                 "INSERT [MetaDQ].dbo.AssessmentFinding" +
                 "(AssessmentId,FindingNo,TransformNo,ObservationId,FindingClass,Category,DiagnosticCode,SiteId," +

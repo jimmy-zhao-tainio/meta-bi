@@ -7,7 +7,7 @@ internal sealed partial class TransformBindingSession
     private RuntimeTableReferenceBinding? BindTableReference(
         TableReference tableReference,
         int visibleCommonTableExpressionOrdinal,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
+        BindingScope inheritedScope,
         RuntimeRowset? inheritedInputRowset)
     {
         var namedTableReference = navigator.TryGetNamedTableReference(tableReference);
@@ -17,7 +17,7 @@ internal sealed partial class TransformBindingSession
                 tableReference,
                 namedTableReference,
                 visibleCommonTableExpressionOrdinal,
-                inheritedVisibleTableSources);
+                inheritedScope);
         }
 
         var queryDerivedTable = navigator.TryGetQueryDerivedTable(tableReference);
@@ -27,7 +27,7 @@ internal sealed partial class TransformBindingSession
                 tableReference,
                 queryDerivedTable,
                 visibleCommonTableExpressionOrdinal,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset);
         }
 
@@ -37,7 +37,7 @@ internal sealed partial class TransformBindingSession
             return BindInlineDerivedTable(
                 tableReference,
                 inlineDerivedTable,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset);
         }
 
@@ -48,7 +48,7 @@ internal sealed partial class TransformBindingSession
                 tableReference,
                 pivotedTableReference,
                 visibleCommonTableExpressionOrdinal,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset);
         }
 
@@ -59,7 +59,7 @@ internal sealed partial class TransformBindingSession
                 tableReference,
                 unpivotedTableReference,
                 visibleCommonTableExpressionOrdinal,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset);
         }
 
@@ -69,7 +69,7 @@ internal sealed partial class TransformBindingSession
             return BindXmlNodesTableReference(
                 tableReference,
                 xmlNodesTableReference,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset);
         }
 
@@ -79,7 +79,7 @@ internal sealed partial class TransformBindingSession
             return BindFullTextTableReference(
                 tableReference,
                 fullTextTableReference,
-                inheritedVisibleTableSources);
+                inheritedScope);
         }
 
         var globalFunctionTableReference = navigator.TryGetGlobalFunctionTableReference(tableReference);
@@ -88,7 +88,7 @@ internal sealed partial class TransformBindingSession
             return BindGlobalFunctionTableReference(
                 tableReference,
                 globalFunctionTableReference,
-                inheritedVisibleTableSources);
+                inheritedScope);
         }
 
         var schemaObjectFunctionTableReference = navigator.TryGetSchemaObjectFunctionTableReference(tableReference);
@@ -97,7 +97,7 @@ internal sealed partial class TransformBindingSession
             return BindSchemaObjectFunctionTableReference(
                 tableReference,
                 schemaObjectFunctionTableReference,
-                inheritedVisibleTableSources);
+                inheritedScope);
         }
 
         var parenthesizedJoinReference = navigator.TryGetJoinParenthesisInnerJoinReference(tableReference);
@@ -106,7 +106,7 @@ internal sealed partial class TransformBindingSession
             return BindTableReference(
                 parenthesizedJoinReference,
                 visibleCommonTableExpressionOrdinal,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset);
         }
 
@@ -126,7 +126,7 @@ internal sealed partial class TransformBindingSession
                 first = BindTableReference(
                     joinChildren.Value.First,
                     visibleCommonTableExpressionOrdinal,
-                    inheritedVisibleTableSources,
+                    inheritedScope,
                     inheritedInputRowset);
             }
 
@@ -136,8 +136,8 @@ internal sealed partial class TransformBindingSession
                     joinChildren.Value.Second,
                     visibleCommonTableExpressionOrdinal,
                     isApply
-                        ? inheritedVisibleTableSources.Concat(first?.VisibleTableSources ?? []).ToArray()
-                        : inheritedVisibleTableSources,
+                        ? inheritedScope.WithLocalSources(first?.VisibleTableSources ?? [])
+                        : inheritedScope,
                     isApply
                         ? ComposeJoinSideInputRowset(tableReference, inheritedInputRowset, first?.Rowset)
                         : inheritedInputRowset);
@@ -182,7 +182,7 @@ internal sealed partial class TransformBindingSession
             var visibleSources = first.VisibleTableSources.Concat(second.VisibleTableSources).ToArray();
             if (navigator.TryGetJoinSearchCondition(tableReference) is { } condition)
                 BindBooleanExpression(condition,
-                    new BindingScope(predicateSources.Concat(inheritedVisibleTableSources).ToArray(), predicateSources.Length),
+                    inheritedScope.WithLocalSources(predicateSources),
                     joinRowset, groupingContext: null);
             return new RuntimeTableReferenceBinding(
                 joinRowset,

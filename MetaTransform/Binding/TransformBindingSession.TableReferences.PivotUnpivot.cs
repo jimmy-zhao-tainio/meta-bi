@@ -8,7 +8,7 @@ internal sealed partial class TransformBindingSession
         TableReference tableReference,
         PivotedTableReference pivotedTableReference,
         int visibleCommonTableExpressionOrdinal,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
+        BindingScope inheritedScope,
         RuntimeRowset? inheritedInputRowset)
     {
         var sourceTableReference = navigator.TryGetPivotedTableReferenceSourceTableReference(pivotedTableReference);
@@ -24,7 +24,7 @@ internal sealed partial class TransformBindingSession
         var sourceBinding = BindTableReference(
             sourceTableReference,
             visibleCommonTableExpressionOrdinal,
-            inheritedVisibleTableSources,
+            inheritedScope,
             inheritedInputRowset);
         if (sourceBinding is null)
         {
@@ -42,9 +42,7 @@ internal sealed partial class TransformBindingSession
         }
 
         var localVisibleTableSources = sourceBinding.VisibleTableSources.ToArray();
-        var scope = new BindingScope(
-            localVisibleTableSources.Concat(inheritedVisibleTableSources).ToArray(),
-            localVisibleTableSources.Length);
+        var scope = inheritedScope.WithLocalSources(localVisibleTableSources);
 
         var valueColumnNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var valueColumns = navigator.GetPivotedTableReferenceValueColumns(pivotedTableReference);
@@ -159,7 +157,7 @@ internal sealed partial class TransformBindingSession
         TableReference tableReference,
         UnpivotedTableReference unpivotedTableReference,
         int visibleCommonTableExpressionOrdinal,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
+        BindingScope inheritedScope,
         RuntimeRowset? inheritedInputRowset)
     {
         var sourceTableReference = navigator.TryGetUnpivotedTableReferenceSourceTableReference(unpivotedTableReference);
@@ -175,43 +173,35 @@ internal sealed partial class TransformBindingSession
         var sourceBinding = BindTableReference(
             sourceTableReference,
             visibleCommonTableExpressionOrdinal,
-            inheritedVisibleTableSources,
+            inheritedScope,
             inheritedInputRowset);
         if (sourceBinding is null)
         {
             return null;
         }
 
-        if (string.Equals(sourceBinding.Rowset.DerivationKind, "Source", StringComparison.Ordinal))
+        if (string.Equals(sourceBinding.Rowset.DerivationKind, "Source", StringComparison.Ordinal) &&
+            sourceBinding.Rowset.Columns.Count == 0)
         {
             issues.Add(new TransformBindingIssue(
                 "UnpivotSourceShapeRequiresDerivedInput",
-                $"Unpivoted table reference '{unpivotedTableReference.Id}' requires a syntax-derived source rowset shape (for example a derived table or CTE projection).",
+                $"Unpivoted table reference '{unpivotedTableReference.Id}' requires source columns from a schema or query projection.",
                 tableReference.Id));
             return null;
         }
 
-        var localVisibleTableSources = sourceBinding.VisibleTableSources.ToArray();
-        var scope = new BindingScope(
-            localVisibleTableSources.Concat(inheritedVisibleTableSources).ToArray(),
-            localVisibleTableSources.Length);
-        var inColumnNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var localSources = sourceBinding.VisibleTableSources;
+        var scope = inheritedScope.WithLocalSources(localSources);
+        var consumedColumns = new HashSet<(string TableReferenceId, string ColumnId)>();
+        var inputTypes = new List<RuntimeColumnDataType?>();
         foreach (var inColumnReference in navigator.GetUnpivotedTableReferenceInColumns(unpivotedTableReference))
         {
             var bound = BindColumnReference(inColumnReference, scope, groupingContext: null, withinAggregate: false);
+            inputTypes.Add(bound?.ResolvedColumn.DataType);
             if (bound is not null)
             {
                 boundColumnReferences.Add(bound);
-                inColumnNames.Add(bound.ResolvedColumn.Name);
-            }
-            else
-            {
-                var parts = navigator.GetColumnReferenceParts(inColumnReference);
-                var fallbackName = parts.LastOrDefault();
-                if (!string.IsNullOrWhiteSpace(fallbackName))
-                {
-                    inColumnNames.Add(fallbackName);
-                }
+                consumedColumns.Add((bound.ResolvedTableSource.SyntaxTableReferenceId, bound.ResolvedColumn.Id));
             }
         }
 
@@ -235,22 +225,34 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        var outputColumns = sourceBinding.Rowset.Columns
-            .Where(item => !inColumnNames.Contains(item.Name))
-            .Select((column, ordinal) => new RuntimeColumn(
-                $"{tableReference.Id}:column:{ordinal + 1}",
-                column.Name,
-                ordinal))
-            .ToList();
+        var localColumns = localSources.SelectMany(source => source.Rowset.Columns,
+            (source, column) => (Source: source, Column: column));
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        var conflict = comparer.Equals(valueColumnName, pivotColumnName)
+            ? valueColumnName
+            : localColumns.Select(c => c.Column.Name).FirstOrDefault(name =>
+                comparer.Equals(name, valueColumnName) || comparer.Equals(name, pivotColumnName));
 
-        outputColumns.Add(new RuntimeColumn(
-            $"{tableReference.Id}:column:{outputColumns.Count + 1}",
-            pivotColumnName,
-            outputColumns.Count));
-        outputColumns.Add(new RuntimeColumn(
-            $"{tableReference.Id}:column:{outputColumns.Count + 1}",
-            valueColumnName,
-            outputColumns.Count));
+        var retained = localColumns.Where(c => !consumedColumns.Contains((c.Source.SyntaxTableReferenceId, c.Column.Id)))
+            .Select(c => c.Column);
+        IEnumerable<(string Name, RuntimeColumnDataType? DataType)> output;
+        if (conflict is not null)
+        {
+            issues.Add(new TransformBindingIssue("UnpivotOutputNameConflict",
+                $"UNPIVOT column name '{conflict}' conflicts with a local input column or another generated column.", tableReference.Id));
+            // Keep names available to enclosing expressions so one invalid UNPIVOT does
+            // not produce further missing-column or ambiguous-column diagnostics.
+            output = retained.Select(c => c.Name).Append(valueColumnName).Append(pivotColumnName)
+                .Distinct(comparer).Select(name => (name, (RuntimeColumnDataType?)null));
+        }
+        else
+        {
+            output = retained.Select(c => (c.Name, c.DataType))
+                .Append((valueColumnName, UnpivotValueType(inputTypes, tableReference.Id)))
+                .Append((pivotColumnName, SqlResult("nvarchar", true, "UNPIVOT column name", length: 128)));
+        }
+        var outputColumns = output.Select((c, ordinal) => new RuntimeColumn(
+            $"{tableReference.Id}:column:{ordinal + 1}", c.Name, ordinal, c.DataType)).ToArray();
 
         var exposedName = navigator.TryGetTableAlias(tableReference);
         if (string.IsNullOrWhiteSpace(exposedName))
@@ -282,5 +284,23 @@ internal sealed partial class TransformBindingSession
 
         TrackTableSource(tableSource);
         return new RuntimeTableReferenceBinding(rowset, [tableSource]);
+    }
+
+    private RuntimeColumnDataType? UnpivotValueType(IReadOnlyList<RuntimeColumnDataType?> inputTypes, string site)
+    {
+        var known = inputTypes.OfType<RuntimeColumnDataType>().ToArray();
+        if (known.Length == 0) return null;
+        if (known.Select(t => t.MetaDataTypeId).Distinct(StringComparer.Ordinal).Skip(1).Any() ||
+            ConflictingFacet(t => t.Length) || ConflictingFacet(t => t.Precision) || ConflictingFacet(t => t.Scale))
+        {
+            issues.Add(new TransformBindingIssue("UnpivotColumnTypeMismatch",
+                "The UNPIVOT input columns must have the same SQL Server data type and facets.", site));
+            return null;
+        }
+        if (known.Length != inputTypes.Count || !known.All(t => HasSameDataTypeContract(known[0], t))) return null;
+        return known[0] with { IsNullable = NullableUnion(known), DisplayName = "UNPIVOT value" };
+
+        bool ConflictingFacet(Func<RuntimeColumnDataType, int?> facet) =>
+            known.Select(facet).Where(value => value.HasValue).Distinct().Skip(1).Any();
     }
 }

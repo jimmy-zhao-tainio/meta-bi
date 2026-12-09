@@ -32,9 +32,8 @@ previous source contract with its length, precision/scale and nullability facets
 the source tables and all 99 views, and invokes `meta-schema extract sqlserver`.
 It verifies all 1,040 columns against SQL Server metadata using the selected
 MetaDataType catalog. Modeled `meta` commands replace each output's `View`
-specialization with `Table`, preserving its fields and type facets. The expected
-table fields receive SQL Server's reported nullability through `meta import csv`,
-because extraction leaves view nullability unspecified.
+specialization with `Table`, preserving its fields, type facets and the
+nullability reported by SQL Server for each view column.
 
 The table specialization supplies Binding's writable-target contract. SQL Server
 supplies the expected column types independently of Binding. Generation verifies

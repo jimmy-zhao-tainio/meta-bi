@@ -10,7 +10,7 @@ internal sealed partial class TransformBindingSession
         string outputRowsetName,
         string? outputRowsetRole,
         int visibleCommonTableExpressionOrdinal,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
+        BindingScope inheritedScope,
         RuntimeRowset? inheritedInputRowset,
         IReadOnlyList<string>? expectedOutputColumnNames)
     {
@@ -23,7 +23,7 @@ internal sealed partial class TransformBindingSession
                 outputRowsetName,
                 outputRowsetRole,
                 visibleCommonTableExpressionOrdinal,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset,
                 expectedOutputColumnNames);
             BindQueryExpressionModifiers(queryExpressionId, querySpecification, querySpecificationBinding);
@@ -39,7 +39,7 @@ internal sealed partial class TransformBindingSession
                 outputRowsetName,
                 outputRowsetRole,
                 visibleCommonTableExpressionOrdinal,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset,
                 expectedOutputColumnNames);
             BindQueryExpressionModifiers(queryExpressionId, null, binaryExpressionBinding);
@@ -65,7 +65,7 @@ internal sealed partial class TransformBindingSession
                 outputRowsetName,
                 outputRowsetRole,
                 visibleCommonTableExpressionOrdinal,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset,
                 expectedOutputColumnNames);
             BindQueryExpressionModifiers(queryExpressionId, null, innerBinding);
@@ -256,7 +256,7 @@ internal sealed partial class TransformBindingSession
         string outputRowsetName,
         string? outputRowsetRole,
         int visibleCommonTableExpressionOrdinal,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
+        BindingScope inheritedScope,
         RuntimeRowset? inheritedInputRowset,
         IReadOnlyList<string>? expectedOutputColumnNames)
     {
@@ -276,7 +276,7 @@ internal sealed partial class TransformBindingSession
             $"{outputRowsetName}:first",
             null,
             visibleCommonTableExpressionOrdinal,
-            inheritedVisibleTableSources,
+            inheritedScope,
             inheritedInputRowset,
             expectedOutputColumnNames);
         var reconciledExpectedOutputColumnNames = expectedOutputColumnNames ??
@@ -287,7 +287,7 @@ internal sealed partial class TransformBindingSession
             $"{outputRowsetName}:second",
             null,
             visibleCommonTableExpressionOrdinal,
-            inheritedVisibleTableSources,
+            inheritedScope,
             inheritedInputRowset,
             reconciledExpectedOutputColumnNames);
 
@@ -300,7 +300,12 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        var outputColumns = ReconcileSetOperationColumns(binaryQueryExpression, firstBinding.OutputRowset, secondBinding.OutputRowset);
+        bool? unionAll = binaryQueryExpression.BinaryQueryExpressionType == "Union"
+            ? string.Equals(binaryQueryExpression.All, "true", StringComparison.OrdinalIgnoreCase) : null;
+        IReadOnlyList<RuntimeRowset> Branches(RuntimeQueryBindingResult input) =>
+            unionAll.HasValue && unionAll == input.UnionAll ? input.UnionBranches : [input.OutputRowset];
+        RuntimeRowset[] branches = [.. Branches(firstBinding), .. Branches(secondBinding)];
+        var outputColumns = ReconcileSetOperationColumns(binaryQueryExpression, branches);
         if (outputColumns is null)
         {
             return null;
@@ -322,9 +327,9 @@ internal sealed partial class TransformBindingSession
         TrackRowset(rowset);
 
         return new RuntimeQueryBindingResult(
-            new BindingScope(inheritedVisibleTableSources),
+            inheritedScope,
             rowset,
-            rowset);
+            rowset) { UnionAll = unionAll, UnionBranches = branches };
     }
 
     private RuntimeQueryBindingResult BindQuerySpecification(
@@ -333,7 +338,7 @@ internal sealed partial class TransformBindingSession
         string outputRowsetName,
         string? outputRowsetRole,
         int visibleCommonTableExpressionOrdinal,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
+        BindingScope inheritedScope,
         RuntimeRowset? inheritedInputRowset,
         IReadOnlyList<string>? expectedOutputColumnNames)
     {
@@ -344,7 +349,7 @@ internal sealed partial class TransformBindingSession
             var binding = BindTableReference(
                 tableReference,
                 visibleCommonTableExpressionOrdinal,
-                inheritedVisibleTableSources,
+                inheritedScope,
                 inheritedInputRowset);
             if (binding is not null)
             {
@@ -355,11 +360,7 @@ internal sealed partial class TransformBindingSession
         var localVisibleTableSources = tableBindings
             .SelectMany(item => item.VisibleTableSources)
             .ToArray();
-        var scope = new BindingScope(
-            localVisibleTableSources
-                .Concat(inheritedVisibleTableSources)
-                .ToArray(),
-            localVisibleTableSources.Length);
+        var scope = inheritedScope.WithLocalSources(localVisibleTableSources);
 
         var localInputRowset = fromClause is null ? null : ComposeInputRowset(tableBindings, fromClause);
         var inputRowset = ComposeQueryInputRowset(querySpecification, inheritedInputRowset, localInputRowset);
@@ -663,42 +664,36 @@ internal sealed partial class TransformBindingSession
 
     private RuntimeColumn[]? ReconcileSetOperationColumns(
         BinaryQueryExpression binaryQueryExpression,
-        RuntimeRowset firstRowset,
-        RuntimeRowset secondRowset)
+        IReadOnlyList<RuntimeRowset> inputs)
     {
-        if (firstRowset.Columns.Count != secondRowset.Columns.Count)
+        var firstRowset = inputs[0];
+        var mismatch = inputs.FirstOrDefault(input => input.Columns.Count != firstRowset.Columns.Count);
+        if (mismatch is not null)
         {
             issues.Add(new TransformBindingIssue(
                 "SetOperationColumnCountMismatch",
-                $"BinaryQueryExpression '{binaryQueryExpression.Id}' produces mismatched column counts ({firstRowset.Columns.Count} vs {secondRowset.Columns.Count}).",
+                $"BinaryQueryExpression '{binaryQueryExpression.Id}' produces mismatched column counts ({firstRowset.Columns.Count} vs {mismatch.Columns.Count}).",
                 binaryQueryExpression.Id));
             return null;
         }
 
         return firstRowset.Columns
-            .Zip(secondRowset.Columns, (firstColumn, secondColumn) => (First: firstColumn, Second: secondColumn))
-            .Select((pair, ordinal) => new RuntimeColumn(
+            .Select((column, ordinal) => new RuntimeColumn(
                 $"{binaryQueryExpression.Id}:column:{ordinal + 1}",
-                pair.First.Name,
+                column.Name,
                 ordinal,
-                ReconcileSetColumnType(binaryQueryExpression, pair.First.DataType, pair.Second.DataType)))
+                ReconcileSetColumnType(binaryQueryExpression, inputs.Select(input => input.Columns[ordinal].DataType).ToArray())))
             .ToArray();
     }
 
     private RuntimeColumnDataType? ReconcileSetColumnType(
         BinaryQueryExpression operation,
-        RuntimeColumnDataType? first,
-        RuntimeColumnDataType? second)
+        IReadOnlyList<RuntimeColumnDataType?> types)
     {
-        if (first is null || second is null)
-        {
-            return null;
-        }
-
-        var common = CommonDataType(first, second);
+        var common = CommonResultDataType(types);
         // INTERSECT and EXCEPT expose the nullability of the left projection.
         return common is not null && operation.BinaryQueryExpressionType is "Intersect" or "Except"
-            ? common with { IsNullable = first.IsNullable }
+            ? common with { IsNullable = types[0]!.IsNullable }
             : common;
     }
 

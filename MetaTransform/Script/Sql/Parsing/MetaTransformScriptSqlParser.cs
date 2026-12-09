@@ -70,6 +70,8 @@ public sealed partial class MetaTransformScriptSqlParser
             "EXCEPT",
             "INTERSECT",
             "JOIN",
+            "PIVOT",
+            "UNPIVOT",
             "INNER",
             "LEFT",
             "RIGHT",

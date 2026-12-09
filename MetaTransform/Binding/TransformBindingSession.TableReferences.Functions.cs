@@ -7,7 +7,7 @@ internal sealed partial class TransformBindingSession
     private RuntimeTableReferenceBinding? BindXmlNodesTableReference(
         TableReference tableReference,
         XmlNodesTableReference xmlNodesTableReference,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources,
+        BindingScope inheritedScope,
         RuntimeRowset? inheritedInputRowset)
     {
         var targetExpression = navigator.TryGetXmlNodesTableReferenceTargetExpression(xmlNodesTableReference);
@@ -20,8 +20,7 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        var parameterScope = new BindingScope(inheritedVisibleTableSources);
-        BindScalarExpression(targetExpression, parameterScope, inheritedInputRowset, null, false);
+        BindScalarExpression(targetExpression, inheritedScope, inheritedInputRowset, null, false);
 
         var columnAliases = navigator.GetTableReferenceColumnAliases(tableReference);
         if (columnAliases.Count == 0)
@@ -66,7 +65,7 @@ internal sealed partial class TransformBindingSession
     private RuntimeTableReferenceBinding? BindFullTextTableReference(
         TableReference tableReference,
         FullTextTableReference fullTextTableReference,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources)
+        BindingScope inheritedScope)
     {
         var tableNameParts = navigator.GetFullTextTableReferenceTableNameParts(fullTextTableReference);
         if (tableNameParts.Count == 0)
@@ -90,7 +89,6 @@ internal sealed partial class TransformBindingSession
             }
         }
 
-        var parameterScope = new BindingScope(inheritedVisibleTableSources);
         var searchCondition = navigator.TryGetFullTextTableReferenceSearchCondition(fullTextTableReference);
         if (searchCondition is null)
         {
@@ -101,7 +99,7 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        BindScalarExpression(searchCondition, parameterScope, null, null, false);
+        BindScalarExpression(searchCondition, inheritedScope, null, null, false);
 
         var functionName = TryResolveFullTextTableFunctionName(fullTextTableReference.FullTextFunctionType);
         if (functionName is null)
@@ -152,14 +150,13 @@ internal sealed partial class TransformBindingSession
     private RuntimeTableReferenceBinding? BindSchemaObjectFunctionTableReference(
         TableReference tableReference,
         SchemaObjectFunctionTableReference functionTableReference,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources)
+        BindingScope inheritedScope)
     {
         var columnAliases = navigator.GetTableReferenceColumnAliases(tableReference);
 
-        var parameterScope = new BindingScope(inheritedVisibleTableSources);
         foreach (var parameter in navigator.GetSchemaObjectFunctionTableReferenceParameters(functionTableReference))
         {
-            BindScalarExpression(parameter, parameterScope, null, null, false);
+            BindScalarExpression(parameter, inheritedScope, null, null, false);
         }
 
         var functionNameParts = navigator.GetSchemaObjectFunctionTableReferenceNameParts(functionTableReference);
@@ -216,7 +213,7 @@ internal sealed partial class TransformBindingSession
     private RuntimeTableReferenceBinding? BindGlobalFunctionTableReference(
         TableReference tableReference,
         GlobalFunctionTableReference globalFunctionTableReference,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources)
+        BindingScope inheritedScope)
     {
         var functionName = navigator.TryGetGlobalFunctionTableReferenceName(globalFunctionTableReference);
         if (string.IsNullOrWhiteSpace(functionName))
@@ -228,10 +225,9 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        var parameterScope = new BindingScope(inheritedVisibleTableSources);
         foreach (var parameter in navigator.GetGlobalFunctionTableReferenceParameters(globalFunctionTableReference))
         {
-            BindScalarExpression(parameter, parameterScope, null, null, false);
+            BindScalarExpression(parameter, inheritedScope, null, null, false);
         }
 
         var inferredColumnNames = TryInferGlobalFunctionOutputColumns(functionName);

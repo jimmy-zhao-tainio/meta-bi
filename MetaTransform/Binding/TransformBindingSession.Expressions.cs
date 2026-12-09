@@ -714,7 +714,7 @@ internal sealed partial class TransformBindingSession
                 activeTransformFunctionParameterNames.Add(parameterName);
             }
 
-            BindScalarExpression(returnExpression, new BindingScope([]), inputRowset: null, groupingContext: null, withinAggregate: false);
+            BindScalarExpression(returnExpression, BindingScope.Empty, inputRowset: null, groupingContext: null, withinAggregate: false);
         }
         finally
         {
@@ -734,9 +734,7 @@ internal sealed partial class TransformBindingSession
             return false;
         }
 
-        var visibleSources = GetLocalVisibleTableSources(scope)
-            .Concat(GetInheritedVisibleTableSources(scope))
-            .ToArray();
+        var visibleSources = scope.VisibleTableSources;
 
         if (callTargetParts.Count == 1)
         {
@@ -823,7 +821,7 @@ internal sealed partial class TransformBindingSession
             $"Subquery:{scalarSubquery.Id}",
             null,
             int.MaxValue,
-            scope.VisibleTableSources,
+            scope,
             inputRowset,
             ["Value"]);
 

@@ -363,6 +363,7 @@ public sealed class CliTests
         var tempRoot = Path.Combine(Path.GetTempPath(), "metaschema-tests", Guid.NewGuid().ToString("N"));
         var workspacePath = Path.Combine(tempRoot, "MetaSchemaWorkspace");
         var databaseName = $"MetaSchemaViewColumns_{Guid.NewGuid():N}";
+        var connectionEnv = $"METASCHEMA_VIEW_TEST_{Guid.NewGuid():N}";
         var masterConnectionString = "Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Encrypt=false";
         var databaseConnectionString = $"Server=.;Database={databaseName};Integrated Security=true;TrustServerCertificate=true;Encrypt=false";
 
@@ -374,7 +375,7 @@ public sealed class CliTests
                 (
                     SourceId int NOT NULL,
                     SourceCode varchar(50) NOT NULL,
-                    SourceName nvarchar(50) NOT NULL
+                    SourceName nvarchar(50) NULL
                 );
                 """);
             ExecuteSql(databaseConnectionString, """
@@ -387,15 +388,10 @@ public sealed class CliTests
                 FROM dbo.ViewSource;
                 """);
 
-            var extractor = new SqlServerSchemaExtractor();
-            var extracted = extractor.ExtractMetaSchemaModel(new SqlServerExtractRequest
-            {
-                NewWorkspacePath = workspacePath,
-                ConnectionString = databaseConnectionString,
-                SystemName = databaseName,
-                SchemaName = "dbo",
-                TableName = "ViewCase",
-            });
+            Environment.SetEnvironmentVariable(connectionEnv, databaseConnectionString);
+            var result = RunCli($"extract sqlserver --output-xml \"{workspacePath}\" --connection-env {connectionEnv} --system {databaseName} --schema dbo --table ViewCase");
+            Assert.True(result.ExitCode == 0, result.Output);
+            var extracted = Meta.Integration.TypedWorkspaceModelMapper.Load(workspacePath, new MetaSchemaWorkspaceBinding());
 
             Assert.Empty(extracted.TableList);
             var view = Assert.Single(extracted.ViewList);
@@ -413,10 +409,12 @@ public sealed class CliTests
             Assert.Equal("sqlserver:type:int", fieldsByName["SourceId"].MetaDataTypeId);
             Assert.Equal("sqlserver:type:varchar", fieldsByName["SourceCode"].MetaDataTypeId);
             Assert.Equal("sqlserver:type:nvarchar", fieldsByName["AliasName"].MetaDataTypeId);
+            Assert.Equal("false", fieldsByName["SourceId"].IsNullable);
+            Assert.Equal("false", fieldsByName["SourceCode"].IsNullable);
+            Assert.Equal("true", fieldsByName["AliasName"].IsNullable);
             Assert.All(fieldsByName.Values, field =>
             {
                 Assert.Same(schemaObject, field.SchemaObject);
-                Assert.Null(field.IsNullable);
                 Assert.Null(field.IsIdentity);
                 Assert.Null(field.IdentitySeed);
                 Assert.Null(field.IdentityIncrement);
@@ -426,6 +424,7 @@ public sealed class CliTests
         }
         finally
         {
+            Environment.SetEnvironmentVariable(connectionEnv, null);
             DropDatabase(masterConnectionString, databaseName);
             DeleteDirectoryIfExists(tempRoot);
         }

@@ -8,7 +8,7 @@ internal sealed partial class TransformBindingSession
         TableReference tableReference,
         NamedTableReference namedTableReference,
         int visibleCommonTableExpressionOrdinal,
-        IReadOnlyList<RuntimeTableSource> inheritedVisibleTableSources)
+        BindingScope inheritedScope)
     {
         var identifierParts = navigator.GetNamedTableReferenceParts(namedTableReference);
         if (identifierParts.Count == 0)
@@ -37,15 +37,14 @@ internal sealed partial class TransformBindingSession
         var tableSampleRepeatSeed = navigator.TryGetNamedTableReferenceTableSampleRepeatSeed(namedTableReference);
         if (tableSampleNumber is not null || tableSampleRepeatSeed is not null)
         {
-            var tableSampleScope = new BindingScope(inheritedVisibleTableSources);
             if (tableSampleNumber is not null)
             {
-                BindScalarExpression(tableSampleNumber, tableSampleScope, null, groupingContext: null, withinAggregate: false);
+                BindScalarExpression(tableSampleNumber, inheritedScope, null, groupingContext: null, withinAggregate: false);
             }
 
             if (tableSampleRepeatSeed is not null)
             {
-                BindScalarExpression(tableSampleRepeatSeed, tableSampleScope, null, groupingContext: null, withinAggregate: false);
+                BindScalarExpression(tableSampleRepeatSeed, inheritedScope, null, groupingContext: null, withinAggregate: false);
             }
         }
 
@@ -164,7 +163,7 @@ internal sealed partial class TransformBindingSession
             $"{definition.Name}:inner",
             null,
             definition.Ordinal,
-            [],
+            BindingScope.Empty,
             null,
             expectedOutputColumnNames);
 

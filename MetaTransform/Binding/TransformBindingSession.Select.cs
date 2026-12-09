@@ -181,22 +181,30 @@ internal sealed partial class TransformBindingSession
         }
 
         var qualifierParts = navigator.GetSelectStarQualifierParts(selectStarExpression);
-        var localVisibleTableSources = GetLocalVisibleTableSources(scope);
-        var inheritedVisibleTableSources = GetInheritedVisibleTableSources(scope);
-        IEnumerable<RuntimeTableSource> sourcesToExpand;
-
+        IReadOnlyList<RuntimeTableSource> sourcesToExpand;
         if (qualifierParts.Count == 0)
         {
-            sourcesToExpand = localVisibleTableSources.Length > 0
-                ? localVisibleTableSources
-                : scope.VisibleTableSources;
+            if (scope.LocalVisibleTableSourceCount == 0)
+            {
+                issues.Add(new TransformBindingIssue("SelectStarRequiresLocalSource",
+                    "An unqualified SELECT * requires a source in its own query.", selectStarExpression.Id));
+                return;
+            }
+            sourcesToExpand = scope.SourceLevels().First();
         }
         else if (qualifierParts.Count == 1)
         {
-            var matchedLocalSources = localVisibleTableSources
-                .Where(item => string.Equals(item.ExposedName, qualifierParts[0], StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            if (matchedLocalSources.Length > 1)
+            var matches = scope.FindNearestSources(source =>
+                string.Equals(source.ExposedName, qualifierParts[0], StringComparison.OrdinalIgnoreCase));
+            if (matches.Length == 0)
+            {
+                issues.Add(new TransformBindingIssue(
+                    "SelectStarQualifierNotFound",
+                    $"Select star qualifier '{qualifierParts[0]}' does not match any visible table source.",
+                    selectStarExpression.Id));
+                return;
+            }
+            if (matches.Length > 1)
             {
                 issues.Add(new TransformBindingIssue(
                     "SelectStarQualifierAmbiguous",
@@ -204,37 +212,7 @@ internal sealed partial class TransformBindingSession
                     selectStarExpression.Id));
                 return;
             }
-
-            if (matchedLocalSources.Length == 1)
-            {
-                sourcesToExpand = matchedLocalSources;
-            }
-            else
-            {
-                var matchedInheritedSources = inheritedVisibleTableSources
-                    .Where(item => string.Equals(item.ExposedName, qualifierParts[0], StringComparison.OrdinalIgnoreCase))
-                    .ToArray();
-
-                if (matchedInheritedSources.Length == 0)
-                {
-                    issues.Add(new TransformBindingIssue(
-                        "SelectStarQualifierNotFound",
-                        $"Select star qualifier '{qualifierParts[0]}' does not match any visible table source.",
-                        selectStarExpression.Id));
-                    return;
-                }
-
-                if (matchedInheritedSources.Length > 1)
-                {
-                    issues.Add(new TransformBindingIssue(
-                        "SelectStarQualifierAmbiguous",
-                        $"Select star qualifier '{qualifierParts[0]}' matches more than one visible table source.",
-                        selectStarExpression.Id));
-                    return;
-                }
-
-                sourcesToExpand = matchedInheritedSources;
-            }
+            sourcesToExpand = matches;
         }
         else
         {
@@ -263,12 +241,13 @@ internal sealed partial class TransformBindingSession
         {
             foreach (var column in source.Rowset.Columns)
             {
-                expanded.Add(new RuntimeColumnReference(selectStarExpression.Id, [source.ExposedName, column.Name], column, source));
+                var reference = new RuntimeColumnReference(selectStarExpression.Id, [source.ExposedName, column.Name], column, source);
+                expanded.Add(reference);
                 outputColumns.Add(new RuntimeColumn(
                     $"{selectElement.Id}:output:{outputColumns.Count}",
                     column.Name,
                     outputColumns.Count,
-                    column.DataType));
+                    ApplyCurrentNullabilityRefinement(reference)));
             }
         }
         boundSelectStars.Add(new(selectStarExpression.Id, expanded));
@@ -320,79 +299,30 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        var localVisibleTableSources = GetLocalVisibleTableSources(scope);
-        var inheritedVisibleTableSources = GetInheritedVisibleTableSources(scope);
-
         if (parts.Count == 1)
         {
-            var localMatches = localVisibleTableSources
-                .SelectMany(source => source.Rowset.Columns.Select(column => (Source: source, Column: column)))
-                .Where(item => string.Equals(item.Column.Name, parts[0], StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            if (localMatches.Length > 1)
+            foreach (var level in scope.SourceLevels())
             {
-                issues.Add(new TransformBindingIssue(
-                    "ColumnReferenceAmbiguous",
-                    $"Column '{parts[0]}' resolves ambiguously across visible table sources.",
-                    syntaxEntityId));
-                return null;
+                var matches = level.SelectMany(source => source.Rowset.Columns
+                    .Where(column => string.Equals(column.Name, parts[0], StringComparison.OrdinalIgnoreCase))
+                    .Select(column => (Source: source, Column: column))).ToArray();
+                if (matches.Length > 1)
+                {
+                    issues.Add(new TransformBindingIssue(
+                        "ColumnReferenceAmbiguous",
+                        $"Column '{parts[0]}' resolves ambiguously across visible table sources.",
+                        syntaxEntityId));
+                    return null;
+                }
+                if (matches.Length == 1)
+                    return ValidateGroupedColumnReference(syntaxEntityId, parts, matches[0].Column, matches[0].Source,
+                        groupingContext, withinAggregate);
             }
 
-            if (localMatches.Length == 1)
+            foreach (var level in scope.SourceLevels())
             {
-                return ValidateGroupedColumnReference(
-                    syntaxEntityId,
-                    parts,
-                    localMatches[0].Column,
-                    localMatches[0].Source,
-                    groupingContext,
-                    withinAggregate);
-            }
-
-            var inheritedMatches = inheritedVisibleTableSources
-                .SelectMany(source => source.Rowset.Columns.Select(column => (Source: source, Column: column)))
-                .Where(item => string.Equals(item.Column.Name, parts[0], StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            if (inheritedMatches.Length > 1)
-            {
-                issues.Add(new TransformBindingIssue(
-                    "ColumnReferenceAmbiguous",
-                    $"Column reference '{FormatIdentifierParts(parts)}' resolves ambiguously across visible table sources. Visible table sources: {FormatVisibleTableSources(scope.VisibleTableSources)}.",
-                    syntaxEntityId));
-                return null;
-            }
-
-            if (inheritedMatches.Length == 1)
-            {
-                return ValidateGroupedColumnReference(
-                    syntaxEntityId,
-                    parts,
-                    inheritedMatches[0].Column,
-                    inheritedMatches[0].Source,
-                    groupingContext,
-                    withinAggregate);
-            }
-
-            if (TryInferColumnReferenceFromSources(
-                    syntaxEntityId,
-                    parts,
-                    localVisibleTableSources,
-                    groupingContext,
-                    withinAggregate,
-                    out var inferredLocalReference))
-            {
-                return inferredLocalReference;
-            }
-
-            if (TryInferColumnReferenceFromSources(
-                    syntaxEntityId,
-                    parts,
-                    inheritedVisibleTableSources,
-                    groupingContext,
-                    withinAggregate,
-                    out var inferredInheritedReference))
-            {
-                return inferredInheritedReference;
+                if (TryInferColumnReferenceFromSources(syntaxEntityId, parts, level, groupingContext, withinAggregate, out var inferred))
+                    return inferred;
             }
 
             issues.Add(new TransformBindingIssue(
@@ -414,20 +344,7 @@ internal sealed partial class TransformBindingSession
         var sourceQualifierParts = parts.Take(parts.Count - 1).ToArray();
         var columnName = parts[^1];
 
-        var matchedLocalSources = localVisibleTableSources
-            .Where(item => TableSourceIdentifierMatches(item, sourceQualifierParts))
-            .ToArray();
-        RuntimeTableSource[] matchedSources;
-        if (matchedLocalSources.Length > 0)
-        {
-            matchedSources = matchedLocalSources;
-        }
-        else
-        {
-            matchedSources = inheritedVisibleTableSources
-                .Where(item => TableSourceIdentifierMatches(item, sourceQualifierParts))
-                .ToArray();
-        }
+        var matchedSources = scope.FindNearestSources(source => TableSourceIdentifierMatches(source, sourceQualifierParts));
 
         if (matchedSources.Length == 0)
         {
@@ -770,34 +687,6 @@ internal sealed partial class TransformBindingSession
         }
 
         return false;
-    }
-
-    private static RuntimeTableSource[] GetLocalVisibleTableSources(BindingScope scope)
-    {
-        var localCount = Math.Clamp(
-            scope.LocalVisibleTableSourceCount,
-            0,
-            scope.VisibleTableSources.Count);
-        if (localCount == 0)
-        {
-            return [];
-        }
-
-        return scope.VisibleTableSources.Take(localCount).ToArray();
-    }
-
-    private static RuntimeTableSource[] GetInheritedVisibleTableSources(BindingScope scope)
-    {
-        var localCount = Math.Clamp(
-            scope.LocalVisibleTableSourceCount,
-            0,
-            scope.VisibleTableSources.Count);
-        if (localCount >= scope.VisibleTableSources.Count)
-        {
-            return [];
-        }
-
-        return scope.VisibleTableSources.Skip(localCount).ToArray();
     }
 
     private static string NormalizeColumnReferenceSignature(IReadOnlyList<string> parts) =>

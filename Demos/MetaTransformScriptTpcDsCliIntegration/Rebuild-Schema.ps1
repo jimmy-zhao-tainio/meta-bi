@@ -135,7 +135,7 @@ ORDER BY s.name, o.name, c.column_id;
     }
     if ($fields.Count -ne $native.Rows.Count) { throw 'Extracted column count differs from SQL Server.' }
     $nativeByKey = @{}
-    $nullableUpdates = foreach ($column in $native.Rows) {
+    foreach ($column in $native.Rows) {
         $key = $column.SchemaName + '|' + $column.ObjectName + '|' + $column.ColumnName
         $nativeByKey[$key] = $column
         $field = $fields[$key]
@@ -147,10 +147,7 @@ ORDER BY s.name, o.name, c.column_id;
         if ($column.TypeName -in @('decimal','numeric') -and
             ($facets[[string]$field.Id + '|Precision'] -ne [string]$column.Precision -or
              $facets[[string]$field.Id + '|Scale'] -ne [string]$column.Scale)) { throw "Decimal facet mismatch for $key." }
-        if ($column.IsView) {
-            # Extraction leaves view nullability unspecified. The expected table contract uses SQL Server's result metadata.
-            [pscustomobject]@{Id=[string]$field.Id; IsNullable=([string]$column.IsNullable).ToLowerInvariant()}
-        } elseif ([string]$field.IsNullable -ne ([string]$column.IsNullable).ToLowerInvariant()) {
+        if ([string]$field.IsNullable -ne ([string]$column.IsNullable).ToLowerInvariant()) {
             throw "Source nullability mismatch for $key."
         }
     }
@@ -164,9 +161,6 @@ ORDER BY s.name, o.name, c.column_id;
     $tableFile = Join-Path $EvidenceDirectory 'table-specializations.csv'
     $tableRows | Export-Csv $tableFile -NoTypeInformation -Encoding utf8
     Invoke-FixtureCli 'add-table-specializations' 'meta' @('bulk-insert','Table','--file',$tableFile,'--from','csv','--workspace',$stage)
-    $nullableFile = Join-Path $EvidenceDirectory 'output-nullability.csv'
-    $nullableUpdates | Export-Csv $nullableFile -NoTypeInformation -Encoding utf8
-    Invoke-FixtureCli 'set-output-nullability' 'meta' @('import','csv',$nullableFile,'--entity','Field','--workspace',$stage)
 
     if ([IO.File]::ReadAllText((Join-Path $raw 'instances\FieldDataTypeDetail.xml')) -cne
         [IO.File]::ReadAllText((Join-Path $stage 'instances\FieldDataTypeDetail.xml'))) { throw 'The table adaptation changed type facets.' }

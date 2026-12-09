@@ -46,6 +46,17 @@
         <Relationship entity="Key" />
       </RelationshipList>
     </Entity>
+    <Entity name="ScalarFunction">
+      <PropertyList>
+        <Property name="ReturnLength" isRequired="false" />
+        <Property name="ReturnMetaDataTypeId" />
+        <Property name="ReturnPrecision" isRequired="false" />
+        <Property name="ReturnScale" isRequired="false" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="SchemaObject" />
+      </RelationshipList>
+    </Entity>
     <Entity name="Schema">
       <PropertyList>
         <Property name="Name" />
@@ -90,6 +101,11 @@
         <Relationship entity="Field" role="SourceField" />
         <Relationship entity="TableRelationship" />
         <Relationship entity="Field" role="TargetField" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TableValuedFunction">
+      <RelationshipList>
+        <Relationship entity="SchemaObject" />
       </RelationshipList>
     </Entity>
     <Entity name="UniqueKey">

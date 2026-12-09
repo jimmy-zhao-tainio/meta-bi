@@ -58,7 +58,7 @@ internal sealed class MetaSchemaTableResolver
                             ParseOrdinal(item.Ordinal),
                             item.MetaDataTypeId,
                             IsTrue(item.IsIdentity),
-                            viewIds.Contains(item.SchemaObject.Id) ? true : ParseOptionalBool(item.IsNullable),
+                            ParseOptionalBool(item.IsNullable),
                             dataTypeDetail.Length,
                             dataTypeDetail.Precision,
                             dataTypeDetail.Scale);

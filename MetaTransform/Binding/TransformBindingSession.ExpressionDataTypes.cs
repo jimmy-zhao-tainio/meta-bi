@@ -61,7 +61,7 @@ internal sealed partial class TransformBindingSession
         }
 
         var firstDataType = CommonResultDataType(resultDataTypes);
-        if (firstDataType is null)
+        if (firstDataType is null or { IsUntypedNull: true })
         {
             return null;
         }
@@ -131,7 +131,7 @@ internal sealed partial class TransformBindingSession
         }
 
         var firstDataType = CommonResultDataType(resultDataTypes);
-        if (firstDataType is null)
+        if (firstDataType is null or { IsUntypedNull: true })
         {
             return null;
         }
@@ -382,11 +382,12 @@ internal sealed partial class TransformBindingSession
             return dataType;
         }
 
+        var identity = GetColumnReferenceIdentity(boundColumnReference.ResolvedColumn, boundColumnReference.ResolvedTableSource);
         var isSubtotalKey = projectionGroupingContext is { MayNullExtendKeys: true } grouping &&
-            grouping.GroupingKeyColumnIdentities.Contains(GetColumnReferenceIdentity(boundColumnReference.ResolvedColumn, boundColumnReference.ResolvedTableSource));
+            grouping.GroupingKeyColumnIdentities.Contains(identity);
         return dataType with
         {
-            IsNullable = isSubtotalKey ? true : nonNullableColumnScopeStack.Any(scope => scope.Contains(boundColumnReference.ResolvedColumn.Id)) ? false : dataType.IsNullable,
+            IsNullable = isSubtotalKey ? true : nonNullableColumnScopeStack.Any(scope => scope.Contains(identity)) ? false : dataType.IsNullable,
             IntegerLiteralPrecision = null,
             IsUntypedNull = false
         };

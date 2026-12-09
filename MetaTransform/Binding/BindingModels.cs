@@ -65,7 +65,30 @@ public sealed record RuntimeSelectStarExpansion(string SyntaxSelectStarId, IRead
 
 public sealed record BindingScope(
     IReadOnlyList<RuntimeTableSource> VisibleTableSources,
-    int LocalVisibleTableSourceCount = 0);
+    int LocalVisibleTableSourceCount = 0)
+{
+    internal static BindingScope Empty { get; } = new([]);
+
+    private BindingScope? Parent { get; init; }
+
+    internal BindingScope WithLocalSources(IReadOnlyList<RuntimeTableSource> sources) =>
+        new([.. sources, .. VisibleTableSources], sources.Count) { Parent = this };
+
+    internal IEnumerable<IReadOnlyList<RuntimeTableSource>> SourceLevels()
+    {
+        for (BindingScope? scope = this; scope is not null; scope = scope.Parent)
+        {
+            var localCount = Math.Clamp(scope.LocalVisibleTableSourceCount, 0, scope.VisibleTableSources.Count);
+            if (localCount > 0)
+                yield return scope.VisibleTableSources.Take(localCount).ToArray();
+            if (scope.Parent is null && localCount < scope.VisibleTableSources.Count)
+                yield return scope.VisibleTableSources.Skip(localCount).ToArray();
+        }
+    }
+
+    internal RuntimeTableSource[] FindNearestSources(Func<RuntimeTableSource, bool> matches) =>
+        SourceLevels().Select(level => level.Where(matches).ToArray()).FirstOrDefault(level => level.Length > 0) ?? [];
+}
 
 internal sealed record RuntimeTableReferenceBinding(
     RuntimeRowset Rowset,
@@ -74,7 +97,12 @@ internal sealed record RuntimeTableReferenceBinding(
 internal sealed record RuntimeQueryBindingResult(
     BindingScope Scope,
     RuntimeRowset? InputRowset,
-    RuntimeRowset OutputRowset);
+    RuntimeRowset OutputRowset)
+{
+    // Adjacent UNIONs of the same kind share one SQL Server result-type decision.
+    internal bool? UnionAll { get; init; }
+    internal IReadOnlyList<RuntimeRowset> UnionBranches { get; init; } = [];
+}
 
 internal sealed record RuntimeWriteValue(
     RuntimeColumn ValueColumn,

@@ -17,8 +17,13 @@ internal sealed partial class TransformBindingSession
     private static bool IsNumeric(string name) => name is "tinyint" or "smallint" or "int" or "bigint" or
         "decimal" or "numeric" or "money" or "smallmoney" or "real" or "float";
     private static bool IsText(string name) => name is "char" or "varchar" or "nchar" or "nvarchar";
-    private static bool IsTemporal(string name) => name is "date" or "time" or "smalldatetime" or
-        "datetime" or "datetime2" or "datetimeoffset";
+    private static int TemporalPrecedence(string name) => name switch
+    {
+        "datetimeoffset" => 6, "datetime2" => 5, "datetime" => 4, "smalldatetime" => 3,
+        "date" => 2, "time" => 1, _ => 0
+    };
+
+    private static bool IsTemporal(string name) => TemporalPrecedence(name) > 0;
 
     private static string CommonTextName(string first, string second)
     {
@@ -273,14 +278,19 @@ internal sealed partial class TransformBindingSession
     private (int Precision, int Scale)? DecimalOperandShape(RuntimeColumnDataType type, ScalarExpression expression) =>
         TryIntegerLiteral(expression) is int n ? (Math.Max(1, n.ToString(System.Globalization.CultureInfo.InvariantCulture).TrimStart('-').Length), 0) : DecimalShape(type);
 
-    private RuntimeColumnDataType? CommonResultDataType(IEnumerable<RuntimeColumnDataType?> types)
+    private RuntimeColumnDataType? CommonResultDataType(IReadOnlyList<RuntimeColumnDataType?> types)
     {
-        RuntimeColumnDataType? result = null;
+        if (types.Count == 0 || types.Any(t => t is null)) return null;
+        // SQL Server selects the result type across all alternatives. Combining date
+        // and time first would reject a valid third alternative such as datetime2.
+        var first = types.Count > 2
+            ? types.MaxBy(t => TemporalPrecedence(SqlName(t!)))
+            : types[0];
+        var result = first!;
         foreach (var type in types)
         {
-            if (type is null) return null;
-            if (type.IsUntypedNull) continue;
-            result = result is null ? type : CommonDataType(result, type);
+            if (ReferenceEquals(first, type)) continue;
+            result = CommonDataType(result, type!);
             if (result is null) return null;
         }
         return result;
@@ -300,6 +310,16 @@ internal sealed partial class TransformBindingSession
             IsNullable = nullable,
             IntegerLiteralPrecision = first.IntegerLiteralPrecision is int a && second.IntegerLiteralPrecision is int b ? Math.Max(a, b) : null
         };
+        if (IsTemporal(firstName) && IsTemporal(secondName))
+        {
+            if ((firstName, secondName) is ("date", "time") or ("time", "date")) return null;
+            var name = TemporalPrecedence(firstName) >= TemporalPrecedence(secondName) ? firstName : secondName;
+            int? precision = null;
+            if (name is "datetimeoffset" or "datetime2" or "time" &&
+                TemporalPrecision(firstName, first) is int p && TemporalPrecision(secondName, second) is int q)
+                precision = Math.Max(p, q);
+            return SqlResult(name, nullable, "common temporal type", precision: precision);
+        }
         if (IsNumeric(firstName) && IsNumeric(secondName))
         {
             string[] precedence = ["float", "real", "decimal", "money", "smallmoney", "bigint", "int", "smallint", "tinyint"];
@@ -319,4 +339,11 @@ internal sealed partial class TransformBindingSession
         }
         return null;
     }
+
+    private static int? TemporalPrecision(string name, RuntimeColumnDataType type) => name switch
+    {
+        "datetime" => 3,
+        "smalldatetime" or "date" => 0,
+        _ => type.Precision
+    };
 }

@@ -2165,7 +2165,7 @@ FROM dbo.B AS b;
             .OrderBy(item => int.Parse(item.Ordinal))
             .Select(item => item.Name)
             .ToArray();
-        Assert.Equal(["CustomerId", "CategoryCode", "Amount"], unpivotColumns);
+        Assert.Equal(["CustomerId", "Amount", "CategoryCode"], unpivotColumns);
 
         var finalLink = Assert.Single(bindingModel.OutputRowsetList);
         var finalColumns = bindingModel.ColumnList
@@ -2174,6 +2174,15 @@ FROM dbo.B AS b;
             .Select(item => item.Name)
             .ToArray();
         Assert.Equal(["CustomerId", "CategoryCode", "Amount"], finalColumns);
+    }
+
+    [Fact]
+    public void BindUnpivot_QualifiedInputEstablishesALocalNameWithoutSchema()
+    {
+        const string sql = "SELECT u.cell FROM (dbo.A a CROSS JOIN dbo.B b) UNPIVOT (cell FOR x IN (a.x)) u";
+        var model = new MetaTransformScriptSqlService().ImportFromSqlCode(sql, "UnpivotNames");
+        var bound = new TransformBindingService().BindSingleTransform(model);
+        Assert.Equal("UnpivotOutputNameConflict", Assert.Single(bound.Issues).Code);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using MetaTransform.Binding;
 using MetaTransformScript;
 using MetaTransformScript.Sql;
 using Microsoft.Data.SqlClient;
+using System.Data.Common;
 
 [Trait("Category", "Integration")]
 public sealed class TransformBindingExpressionTypeIntegrationTests
@@ -155,25 +156,242 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
     }
 
     [Fact]
-    public void RemainingTypes_OlderSchemaContractsRetainTheirTableAndViewEvidence()
+    public void OutputContract_CteNullFilterIsSpecificToTheAlias()
     {
-        var binding = new MetaSchemaWorkspaceBinding();
-        var oldContract = MetaSchema.Core.MetaSchemaModels.CreateMetaSchemaModel();
-        oldContract.Entities.RemoveAll(entity => entity.Name is "ScalarFunction" or "TableValuedFunction");
-        var source = MetaSchemaModel.CreateEmpty();
-        var system = new MetaSchema.System { Id = "system", Name = "Example" };
-        var schema = new Schema { Id = "schema", Name = "dbo", System = system };
-        var obj = new SchemaObject { Id = "object", Name = "Sample", Schema = schema };
-        source.SystemList.Add(system);
-        source.SchemaList.Add(schema);
-        source.SchemaObjectList.Add(obj);
-        source.ViewList.Add(new View { Id = obj.Id, SchemaObject = obj });
-        var saved = binding.Write(source, oldContract);
-        Assert.Same(oldContract, saved.Model);
-        var reloaded = binding.Read(saved);
-        Assert.Equal("Sample", Assert.Single(reloaded.ViewList).SchemaObject.Name);
-        Assert.Empty(reloaded.ScalarFunctionList);
-        Assert.Empty(reloaded.TableValuedFunctionList);
+        const string sql = """
+            WITH c AS (SELECT v.n FROM (VALUES (CAST(NULL AS int)), (7)) AS v(n))
+            SELECT a.n AS Filtered, b.n AS Unfiltered, a.*, b.*
+            FROM c AS a CROSS JOIN c AS b WHERE a.n IS NOT NULL;
+            """;
+        using var fixture = new Fixture("", "int", sql: sql);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var columns = bound.TopLevelRowset!.Columns;
+        Assert.False(columns[0].DataType!.IsNullable);
+        Assert.True(columns[1].DataType!.IsNullable);
+        Assert.False(columns[2].DataType!.IsNullable);
+        Assert.True(columns[3].DataType!.IsNullable);
+    }
+
+    [Theory]
+    [InlineData("n")]
+    [InlineData("v.n")]
+    [InlineData("v.*")]
+    public void OutputContract_CorrelatedColumnUsesNearestQueryScope(string reference)
+    {
+        var sql = $"""
+            SELECT (SELECT (SELECT {reference}) FROM (VALUES (CAST('inner' AS varchar(9)))) AS v(n)) AS Value
+            FROM (VALUES (1)) AS v(n);
+            """;
+        using var fixture = new Fixture("", "varchar", length: 9, sql: sql);
+        Assert.Single(fixture.Validate().Model.ValidationTargetColumnTypeExactList);
+    }
+
+    [Fact]
+    public void OutputContract_UnqualifiedStarCannotBorrowAnOuterFromClause()
+    {
+        using var fixture = new Fixture("", "int", sql: "SELECT (SELECT *) AS Value FROM (VALUES (1)) AS v(n);");
+        Assert.Contains(fixture.Analyze().Issues, issue => issue.Code == "SelectStarRequiresLocalSource");
+    }
+
+    [Fact]
+    public void OutputContract_DecimalMustFitOnBothSidesOfDecimalPoint()
+    {
+        using var overflow = new Fixture("CAST(99999 AS decimal(5,0))", "decimal", precision: 5, scale: 2);
+        overflow.Validate(allowPartial: true);
+        var saved = TransformBindingModels.LoadWorkspace(overflow.Output);
+        var violation = Assert.Single(saved.TargetContractViolationList).AssessmentObservation;
+        Assert.Equal("TargetColumnIntegralDigitsExceeded", violation.DiagnosticCode);
+        Assert.Contains("decimal(5,0)", violation.Explanation);
+        Assert.Contains("decimal(5,2)", violation.Explanation);
+        Assert.Empty(saved.ValidationTargetColumnTypeExactList);
+
+        using var fits = new Fixture("CAST(999 AS decimal(3,0))", "decimal", precision: 5, scale: 2);
+        Assert.Single(fits.Validate().Model.ValidationTargetColumnTypeExactList);
+    }
+
+    [Fact]
+    public void OutputContract_UnknownNullabilityProducesScopedCoverageForRequiredTarget()
+    {
+        const string expression = "ISNULL(CAST(NULL AS varchar(10)),LEFT(CAST(NULL AS varchar(10)),1))";
+        using var required = new Fixture(expression, "varchar", length: 10, targetNullable: false);
+        var type = Assert.Single(required.Analyze().TopLevelRowset!.Columns).DataType!;
+        Assert.Equal(required.TypeId("varchar"), type.MetaDataTypeId);
+        Assert.Null(type.IsNullable);
+        Assert.Equal("TargetWriteNullabilityNotResolved",
+            Assert.Throws<TransformBindingValidationException>(() => required.Validate()).Code);
+        required.Validate(allowPartial: true);
+        var saved = TransformBindingModels.LoadWorkspace(required.Output);
+        var observation = Assert.Single(saved.ValidationLimitationList).AssessmentObservation;
+        Assert.Equal("TargetWriteNullabilityNotResolved", observation.DiagnosticCode);
+        Assert.NotNull(observation.MetaSchemaFieldId);
+        Assert.NotNull(observation.MetaTransformScriptEntityId);
+        Assert.Empty(saved.UnresolvedWriteTypeList);
+        Assert.Empty(saved.TargetContractViolationList);
+        Assert.Empty(saved.ValidationTargetColumnTypeExactList);
+
+        using var optional = new Fixture(expression, "varchar", length: 10);
+        Assert.Single(optional.Validate().Model.ValidationTargetColumnTypeExactList);
+
+        using var narrow = new Fixture("", "varchar", length: 4, targetNullable: false,
+            sql: $"INSERT INTO dbo.TargetRows (Value) VALUES ({expression});", importTarget: null);
+        narrow.Validate(allowPartial: true);
+        var write = TransformBindingModels.LoadWorkspace(narrow.Output);
+        var limitation = Assert.Single(write.ValidationLimitationList).AssessmentObservation;
+        var length = Assert.Single(write.TargetLengthExceededList);
+        Assert.Equal("TargetWriteNullabilityNotResolved", limitation.DiagnosticCode);
+        Assert.Equal(length.TargetContractViolation.AssessmentObservation.SiteId, limitation.SiteId);
+        Assert.Equal(("10", "4"), (length.InferredLength, length.TargetLength));
+    }
+
+    [Theory]
+    [InlineData("false", null)]
+    [InlineData("true", "TargetColumnNullabilityConformanceMismatch")]
+    [InlineData(null, "TargetWriteNullabilityNotResolved")]
+    public void OutputContract_ViewUsesRecordedColumnNullability(string? nullable, string? error)
+    {
+        using var fixture = new Fixture("s.Number", "int", targetNullable: false, configureSource: source =>
+        {
+            var table = Assert.Single(source.TableList);
+            source.TableList.Clear();
+            source.ViewList.Add(new View { Id = table.Id, SchemaObject = table.SchemaObject });
+            source.FieldList.Single(f => f.Name == "Number").IsNullable = nullable;
+        });
+        if (error is null)
+            Assert.Single(fixture.Validate().Model.ValidationTargetColumnTypeExactList);
+        else
+            Assert.Equal(error, Assert.Throws<TransformBindingValidationException>(() => fixture.Validate()).Code);
+    }
+
+    [Fact]
+    public void OutputContract_TemporalBranchesUsePrecedenceAndFractionalPrecision()
+    {
+        const string sql = """
+            SELECT CAST(NULL AS date) AS d, CAST(NULL AS datetime2(2)) AS stamp,
+                   CAST(NULL AS datetime) AS legacy, CAST(NULL AS time(4)) AS zoned
+            UNION ALL
+            SELECT CAST(NULL AS datetime), CAST(NULL AS datetime2(6)),
+                   CAST(NULL AS datetime2(1)), CAST(NULL AS datetimeoffset(2));
+            """;
+        using var fixture = new Fixture("", "datetime", sql: sql);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var types = bound.TopLevelRowset!.Columns.Select(c => c.DataType).ToArray();
+        Assert.Equal(new[] { "datetime", "datetime2", "datetime2", "datetimeoffset" }.Select(fixture.TypeId),
+            types.Select(t => t?.MetaDataTypeId));
+        Assert.Equal(new int?[] { null, 6, 3, 4 }, types.Select(t => t!.Precision));
+        using var incompatible = new Fixture("COALESCE(CAST(NULL AS time), CAST(NULL AS date))", "date");
+        Assert.Null(Assert.Single(incompatible.Analyze().TopLevelRowset!.Columns).DataType);
+    }
+
+    [Fact]
+    public void OutputContract_UnpivotPreservesInputAndGeneratedColumnContracts()
+    {
+        const string sql = """
+            SELECT u.* FROM (SELECT s.Number AS id, s.TextValue AS x, CAST(NULL AS nvarchar(50)) AS y
+                             FROM dbo.SourceRows AS s) AS v UNPIVOT (amount FOR label IN (x,y)) AS u;
+            """;
+        using var fixture = new Fixture("", "int", sql: sql, sourceNullable: false);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var columns = bound.TopLevelRowset!.Columns;
+        Assert.Equal(new[] { "id", "amount", "label" }, columns.Select(c => c.Name));
+        Assert.Equal(new[] { "int", "nvarchar", "nvarchar" }.Select(fixture.TypeId), columns.Select(c => c.DataType?.MetaDataTypeId));
+        Assert.Equal(new int?[] { null, 50, 128 }, columns.Select(c => c.DataType!.Length));
+        Assert.False(columns[0].DataType!.IsNullable);
+        Assert.True(columns[1].DataType!.IsNullable);
+        Assert.True(columns[2].DataType!.IsNullable);
+    }
+
+    [Fact]
+    public void OutputContract_UnpivotAcceptsSchemaColumnsAndRejectsConflictingWidths()
+    {
+        using var valid = new Fixture("", "int", sql:
+            "SELECT cell AS Value FROM dbo.SourceRows UNPIVOT (cell FOR label IN (Number)) AS u;",
+            sourceNullable: false, targetNullable: false);
+        Assert.Single(valid.Validate().Model.ValidationTargetColumnTypeExactList);
+
+        using var invalid = new Fixture("", "nvarchar", length: 50, sql:
+            "SELECT cell AS Value FROM dbo.SourceRows UNPIVOT (cell FOR label IN (TextValue, RecordedText)) AS u;");
+        var bound = invalid.Analyze();
+        Assert.Contains(bound.Issues, issue => issue.Code == "UnpivotColumnTypeMismatch");
+        Assert.Null(Assert.Single(bound.TopLevelRowset!.Columns).DataType);
+    }
+
+    [Theory]
+    [InlineData("SELECT v.* FROM (VALUES (1, 2)) b(y,z) CROSS APPLY (SELECT u.* FROM (VALUES ('inside', b.z)) a(y,k) UNPIVOT (cell FOR label IN (b.y)) u) v")]
+    [InlineData("WITH c AS (SELECT 1 AS y) SELECT u.* FROM (c AS a CROSS JOIN c AS b) UNPIVOT (cell FOR label IN (a.y)) u")]
+    [InlineData("SELECT u.* FROM (VALUES (3)) b(y) CROSS APPLY (SELECT s.* FROM (VALUES ('inside')) a(x) UNPIVOT (y FOR label IN (b.y)) s) u")]
+    [InlineData("SELECT u.* FROM (VALUES (3)) b(y) CROSS APPLY (SELECT s.* FROM (VALUES ('inside')) a(x) UNPIVOT (cell FOR y IN (b.y)) s) u")]
+    public async Task UnpivotBinding_ConsumesOnlyTheResolvedColumnOccurrence(string sql)
+    {
+        await using var db = new SqlConnection("Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Encrypt=false;Pooling=false");
+        await db.OpenAsync();
+        await using var cmd = new SqlCommand(sql, db);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        var native = reader.GetColumnSchema();
+
+        using var fixture = new Fixture("", "int", sql: sql);
+        var bound = fixture.Analyze();
+        Assert.Empty(bound.Issues);
+        var columns = bound.TopLevelRowset!.Columns;
+        Assert.Equal(native.Select(c => c.ColumnName), columns.Select(c => c.Name));
+        foreach (var (expected, actual) in native.Zip(columns))
+        {
+            var type = Assert.IsType<RuntimeColumnDataType>(actual.DataType);
+            Assert.Equal(expected.ColumnOrdinal, actual.Ordinal);
+            Assert.Equal(fixture.TypeId(expected.DataTypeName!), type.MetaDataTypeId);
+            Assert.Equal(expected.DataType == typeof(string) ? expected.ColumnSize : null, type.Length);
+            Assert.Equal(expected.AllowDBNull, type.IsNullable);
+        }
+    }
+
+    [Theory]
+    [InlineData("cell", "keep", "cell", "keep", 265)]
+    [InlineData("keep", "label", "keep", "keep", 265)]
+    [InlineData("x", "label", "x", "x", 265)]
+    [InlineData("cell", "x", "cell", "x", 265)]
+    [InlineData("both", "both", "keep", "both", 8156)]
+    public async Task UnpivotBinding_NameCollisionIsOneScopedCoverageDiagnostic(
+        string valueName, string labelName, string projectedName, string conflictingName, int sqlError)
+    {
+        var sql = $"SELECT u.{projectedName} AS Value FROM (VALUES (1, 2)) a(x,keep) UNPIVOT ({valueName} FOR {labelName} IN (a.x)) u";
+        await using var db = new SqlConnection("Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Encrypt=false;Pooling=false");
+        await db.OpenAsync();
+        await using var cmd = new SqlCommand(sql, db);
+        var rejection = await Assert.ThrowsAsync<SqlException>(() => cmd.ExecuteScalarAsync());
+        Assert.Contains(rejection.Errors.Cast<SqlError>(), error => error.Number == sqlError);
+
+        using var fixture = new Fixture("", "int", sql: sql);
+        fixture.Validate(allowPartial: true);
+        var saved = TransformBindingModels.LoadWorkspace(fixture.Output);
+        var observation = Assert.Single(saved.AssessmentObservationList);
+        Assert.Same(observation, Assert.Single(saved.BindingLimitationList).AssessmentObservation);
+        Assert.Equal("UnpivotOutputNameConflict", observation.DiagnosticCode);
+        Assert.Contains($"'{conflictingName}'", observation.Explanation);
+        var site = Assert.Single(fixture.LoadScript().UnpivotedTableReferenceList).TableReferenceWithAlias.TableReference.Id;
+        Assert.Equal(site, observation.MetaTransformScriptEntityId);
+        Assert.Empty(saved.TargetContractViolationList);
+        Assert.Empty(saved.ValidationTargetColumnTypeExactList);
+    }
+
+    [Theory]
+    [InlineData("SELECT COALESCE(CAST(NULL AS date), CAST(NULL AS time(4)), CAST(NULL AS datetime2(1))) AS Value")]
+    [InlineData("SELECT v.n AS Value FROM (VALUES (CAST(NULL AS date)), (CAST(NULL AS time(4))), (CAST(NULL AS datetime2(1)))) AS v(n)")]
+    [InlineData("SELECT CAST(NULL AS date) AS Value UNION ALL SELECT CAST(NULL AS time(4)) UNION ALL SELECT CAST(NULL AS datetime2(1))")]
+    public async Task OutputContract_MultipleTemporalAlternativesAgreeWithSqlServer(string sql)
+    {
+        await using var db = new SqlConnection("Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Encrypt=false;Pooling=false");
+        await db.OpenAsync();
+        await using var cmd = new SqlCommand("SELECT system_type_name FROM sys.dm_exec_describe_first_result_set(@sql, NULL, 0)", db);
+        cmd.Parameters.AddWithValue("@sql", sql);
+        Assert.Equal("datetime2(4)", await cmd.ExecuteScalarAsync());
+        using var fixture = new Fixture("", "datetime2", precision: 4, sql: sql);
+        var column = Assert.Single(fixture.Analyze().TopLevelRowset!.Columns);
+        Assert.Equal(fixture.TypeId("datetime2"), column.DataType?.MetaDataTypeId);
+        Assert.Equal(4, column.DataType!.Precision);
+        Assert.Single(fixture.Validate().Model.ValidationTargetColumnTypeExactList);
     }
 
     [Fact]
@@ -429,7 +647,9 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
         private string PathOf(string name) => Path.Combine(root, name);
         public string TypeId(string name) => catalog.DataTypeList.Single(t => t.Name == name && t.DataTypeSystem.Name == "SqlServer").Id;
 
-        public Fixture(string expression, string type, int? length = null, int? precision = null, int? scale = null, string? sql = null, bool sourceNullable = true, bool targetNullable = true, bool includeFunctions = false)
+        public Fixture(string expression, string type, int? length = null, int? precision = null, int? scale = null,
+            string? sql = null, bool sourceNullable = true, bool targetNullable = true, bool includeFunctions = false,
+            Action<MetaSchemaModel>? configureSource = null, string? importTarget = "dbo.TargetRows")
         {
             foreach (var t in catalog.DataTypeList) t.Id = "selected-" + Guid.NewGuid().ToString("N");
             catalog.DataTypeSystemList.Single(s => s.Name == "SqlServer").Id = "chosen-system";
@@ -456,23 +676,27 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
                 source.FieldDataTypeDetailList.Add(new FieldDataTypeDetail { Id = "token-length", Field = field, Name = "Length", Value = "40" });
             }
             foreach (var f in target.FieldList) f.IsNullable = targetNullable ? "true" : "false";
+            configureSource?.Invoke(source);
             MetaTransformScriptTestHelper.SaveXml(source, PathOf("Source"));
             MetaTransformScriptTestHelper.SaveXml(target, PathOf("Target"));
             new MetaTransformScriptSqlService().ImportFromSqlCodeToXmlWorkspaceAsync(
-                sql ?? $"SELECT {expression} AS Value FROM dbo.SourceRows s;", "dbo.TargetRows", PathOf("Script"), "dbo.ExpressionType").GetAwaiter().GetResult();
+                sql ?? $"SELECT {expression} AS Value FROM dbo.SourceRows s;", importTarget, PathOf("Script"), "dbo.ExpressionType").GetAwaiter().GetResult();
         }
+
+        public MetaTransformScriptModel LoadScript() =>
+            TypedWorkspaceModelMapper.Load<MetaTransformScriptModel>(PathOf("Script"), new MetaTransformScriptWorkspaceBinding(), searchUpward: false);
 
         public TransformBindingResult Analyze()
         {
-            var script = TypedWorkspaceModelMapper.Load<MetaTransformScriptModel>(PathOf("Script"), new MetaTransformScriptWorkspaceBinding(), searchUpward: false);
+            var script = LoadScript();
             var source = TypedWorkspaceModelMapper.Load<MetaSchemaModel>(PathOf("Source"), new MetaSchemaWorkspaceBinding(), searchUpward: false);
             var selected = TypedWorkspaceModelMapper.Load<MetaDataTypeModel>(PathOf("Catalog"), new MetaDataTypeWorkspaceBinding(), searchUpward: false);
             return new TransformBindingService().BindTransform(script, script.TransformScriptList.Single(), source, selected);
         }
 
-        public BindToWorkspaceResult Validate() => new TransformBindingWorkspaceService().BindValidatedToXmlWorkspace(
+        public BindToWorkspaceResult Validate(bool allowPartial = false) => new TransformBindingWorkspaceService().BindValidatedToXmlWorkspace(
             PathOf("Script"), [PathOf("Source")], PathOf("Target"), "TestSystem", "dbo", Output,
-            allowPartial: false, dataTypeWorkspacePath: PathOf("Catalog"));
+            allowPartial: allowPartial, dataTypeWorkspacePath: PathOf("Catalog"));
 
         private static MetaSchemaModel Schema(string table)
         {

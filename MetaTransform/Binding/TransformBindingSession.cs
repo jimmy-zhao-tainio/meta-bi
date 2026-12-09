@@ -141,7 +141,7 @@ internal sealed partial class TransformBindingSession
             "FinalOutput",
             "FinalOutput",
             int.MaxValue,
-            [],
+            BindingScope.Empty,
             null,
             ResolveExpectedOutputColumnNames(transformScript));
 
@@ -184,7 +184,7 @@ internal sealed partial class TransformBindingSession
                         $"{statementKind}:Source",
                         "MutationSource",
                         int.MaxValue,
-                        [],
+                        BindingScope.Empty,
                         null,
                         expectedOutputColumnNames: null);
                     inputRowset = queryBinding?.OutputRowset;
@@ -205,7 +205,7 @@ internal sealed partial class TransformBindingSession
                 var mergeSource = navigator.TryGetMergeStatementSourceTableReference(transformScript);
                 if (mergeSource is not null)
                 {
-                    var sourceBinding = BindTableReference(mergeSource, int.MaxValue, [], null);
+                    var sourceBinding = BindTableReference(mergeSource, int.MaxValue, BindingScope.Empty, null);
                     inputRowset = sourceBinding?.Rowset;
                     if (sourceBinding is not null)
                     {
@@ -286,7 +286,7 @@ internal sealed partial class TransformBindingSession
         var inputs = new List<RuntimeRowsetInput>();
         foreach (var tableReference in tableReferences.Select((item, ordinal) => (Item: item, Ordinal: ordinal)))
         {
-            var binding = BindTableReference(tableReference.Item, int.MaxValue, [], inputRowset);
+            var binding = BindTableReference(tableReference.Item, int.MaxValue, BindingScope.Empty, inputRowset);
             if (binding is null)
             {
                 continue;

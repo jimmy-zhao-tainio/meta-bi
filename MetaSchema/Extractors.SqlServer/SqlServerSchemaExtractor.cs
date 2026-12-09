@@ -236,7 +236,7 @@ public sealed class SqlServerSchemaExtractor
                     Name = columnRow.ColumnName,
                     MetaDataTypeId = ResolveDataTypeId(types, columnRow),
                     Ordinal = columnRow.OrdinalPosition.ToString(CultureInfo.InvariantCulture),
-                    IsNullable = tableRow.Kind == "V" ? null : columnRow.IsNullable ? "true" : "false",
+                    IsNullable = columnRow.IsNullable ? "true" : "false",
                     IsIdentity = tableRow.Kind != "U" || !columnRow.IsIdentity ? null : "true",
                     IdentitySeed = tableRow.Kind != "U" || string.IsNullOrWhiteSpace(columnRow.IdentitySeed) ? null : columnRow.IdentitySeed,
                     IdentityIncrement = tableRow.Kind != "U" || string.IsNullOrWhiteSpace(columnRow.IdentityIncrement) ? null : columnRow.IdentityIncrement,
