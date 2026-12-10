@@ -1009,7 +1009,7 @@ BEGIN
         @Transform=@Transform, @CandidateId=@CandidateId;
     SELECT COALESCE(r.TransformName,r.Transforms) AS [Transform], COALESCE(r.FindingTitle,r.CheckName) AS [Check],
            r.[Why look],
-           CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step]
+           CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step], r.Outcome
     FROM dbo.ReviewDetails r
     WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome<>N''No suspect rows'')
     ORDER BY [Transform], [Check], r.CandidateId;

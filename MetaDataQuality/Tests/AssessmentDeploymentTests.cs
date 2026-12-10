@@ -70,7 +70,7 @@ public sealed class AssessmentDeploymentTests
             Assert.Equal("Available", summary["Binding evidence"]);
             foreach (var (column, expected) in new (string,int)[] { ("Assessed",5), ("Contract violations",5), ("Transforms with violations",2),
                          ("Assessment limitations",4), ("Transforms with limitations",3), ("Checks",0),
-                         ("Check placements",0), ("Checks needing review",0), ("Checks with execution errors",0) })
+                         ("Check placements",0), ("Checks awaiting review",0), ("Checks with execution errors",0) })
                 Assert.Equal(expected, Convert.ToInt32(summary[column]));
             var outcomes = result.Tables[1].AsEnumerable().ToDictionary(r => (string)r["Transformation outcome"], r => (long)r["Transformations"]);
             Assert.Equal(3, outcomes.Count);

@@ -56,7 +56,7 @@ if ($Action -eq 'Measure') {
             Write-Host "Skipping $key (optional, no generated checks)."
             continue
         }
-        Write-Host "Measuring $($settings.SystemNames[$key])"
+        Write-Host "Running checks for $($settings.SystemNames[$key])"
         $sourceName = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($settings.SqlConnections[$key]).InitialCatalog.Replace("'", "''")
         & $sql execute --connection-env META_DQ_STORE --query "EXEC [MetaDQ].dbo.Measure @SourceDatabaseName=N'$sourceName';" --timeout-seconds 0
         if ($LASTEXITCODE) { exit $LASTEXITCODE }

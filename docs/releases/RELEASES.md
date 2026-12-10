@@ -70,7 +70,7 @@ meta-mesh run --workspace $mesh --operation inspect --verbose
 if ($LASTEXITCODE) { throw 'Inspection failed.' }
 ```
 
-After reviewing the generated pack, deploy it. Schedule `run` to measure the current assessment.
+After reviewing the generated pack, deploy it. Schedule `run` to execute the registered checks.
 
 ```powershell
 meta-mesh run --workspace $mesh --operation deploy --verbose

@@ -1010,7 +1010,7 @@ BEGIN
         @Transform=@Transform, @CandidateId=@CandidateId;
     SELECT COALESCE(r.TransformName,r.Transforms) AS [Transform], COALESCE(r.FindingTitle,r.CheckName) AS [Check],
            r.[Why look],
-           CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step]
+           CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step], r.Outcome
     FROM dbo.ReviewDetails r
     WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome<>N''No suspect rows'')
     ORDER BY [Transform], [Check], r.CandidateId;
@@ -1158,7 +1158,7 @@ BEGIN
             END;
     END
     ELSE IF @Outcome = N''No suspect rows''
-        SET @Observed = N''This measurement found zero suspect groups in the saved run.'';
+        SET @Observed = N''This check found zero suspect groups in the saved run.'';
     ELSE IF @Outcome = N''Execution error''
         SET @Decision = N''SQL Server stopped this check. Resolve the error below, then rerun the checks to obtain a result.'';
 
@@ -1173,7 +1173,7 @@ BEGIN
         SET @Decision = CASE WHEN @Matched = 0
             THEN N''If inputs should match in this relationship, check the join keys or the load of the matching table.''
             WHEN @Repeated = 0
-            THEN N''No correction is indicated for reuse of these keys. This measurement covers the named base-table join; output grain is a separate check.''
+            THEN N''No correction is indicated for reuse of these keys. This check covers the named base-table join. Output grain is a separate check.''
             ELSE N''For each key below, MatchesPerInputRow is the number of matches per input row. If each input should match once, correct the repeated lookup keys or qualify the join with the key column that distinguishes those rows.''
             END;
         IF @Repeated > 0 SET @ShowSample = 1;
@@ -1210,7 +1210,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (6, N''What to do'', @Decision),
         (7, N''SQL error'', @Error),
         (8, N''Match check error'', @EvidenceError),
-        (9, N''Measurement query'', @MeasurementSql),
+        (9, N''Saved check query'', @MeasurementSql),
         (10, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(@ReviewDisposition, N'' ('', @ReviewedBy, N'')'') END),
         (11, N''Review reason'', @ReviewReason),
         (12, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'',N''Transform pattern identified'')
@@ -1219,7 +1219,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
                                       AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'') THEN
             CONCAT(N''EXEC [MetaDQ].dbo.MarkNoIssue @RunId = '', @RunId,
                    N'', @CheckNo = '', @CheckNo, N'';'') END),
-        (14, N''Measurement definition'', CASE WHEN @MeasurementSql IS NULL THEN N''The exact measurement SQL was not captured for this historical run.'' END),
+        (14, N''Saved check definition'', CASE WHEN @MeasurementSql IS NULL THEN N''The exact check SQL was not captured for this historical run.'' END),
         (15, N''Check detail query'', @DetailSql),
         (16, N''Evidence query'', @EvidenceQuery),
         (17, N''Match probe query'', CASE WHEN @Probe IS NOT NULL THEN
@@ -1651,7 +1651,7 @@ SELECT f.[Source], f.[Transform], display.Label AS Finding, COALESCE(h.Meaning,f
        f.Evidence, f.AttemptNote, f.PlacementNote,
        CASE WHEN f.Outcome=N''Not run'' THEN f.Outcome
             WHEN f.[Review decision]=N''Dismissed by reviewer'' THEN N''Marked no issue''
-            ELSE COALESCE(f.[Review decision], N''Contract violation'') END AS ReviewStatus, f.ReviewReason, f.[Measure SQL]
+            ELSE COALESCE(f.[Review decision], N''Contract violation'') END AS ReviewStatus, f.ReviewReason, f.[Measure SQL], f.Outcome, f.[Review decision] AS ReviewDecision
 FROM dbo.DashboardWorklist f
 CROSS APPLY (VALUES (CASE f.Finding WHEN N''Missing referenced rows'' THEN N''Missing references'' ELSE f.Finding END)) display(Label)
 LEFT JOIN dbo.FindingTypeHelp h ON h.Label=display.Label;
@@ -1800,7 +1800,7 @@ BEGIN
         CASE WHEN s.BindingAnalysisId IS NOT NULL THEN COALESCE(t.Limitations,0) END AS [Assessment limitations],
         CASE WHEN s.BindingAnalysisId IS NOT NULL THEN t.Limited END AS [Transforms with limitations],
         c.Checks AS [Checks],c.Placements AS [Check placements],
-        c.OpenChecks AS [Checks needing review], c.Errors AS [Checks with execution errors]
+        c.OpenChecks AS [Checks awaiting review], c.Errors AS [Checks with execution errors]
     FROM #sources s CROSS APPLY (
         SELECT COUNT_BIG(*) Assessed,
             SUM(ContractViolations) Violations,COUNT_BIG(CASE WHEN ContractViolations>0 THEN 1 END) WithViolations,
@@ -1827,13 +1827,13 @@ BEGIN
         COUNT(DISTINCT CandidateNo) AS [Unique candidates],COUNT_BIG(TransformNo) AS [Transform placements]
     FROM #candidates GROUP BY SourceDatabaseName,GenerationOutcome ORDER BY [Source],[Generation outcome];
 
-    SELECT SourceDatabaseName AS [Source],Outcome AS [Measurement outcome],ReviewDisposition AS [Review decision],
+    SELECT SourceDatabaseName AS [Source],Outcome AS [Outcome],ReviewDisposition AS [Review decision],
         COUNT(DISTINCT CandidateId) AS [Distinct checks in group],COUNT_BIG(TransformScriptId) AS [Transform placements],
         COUNT_BIG(CASE WHEN TransformScriptId IS NULL THEN 1 END) AS [Without recorded placement]
-    FROM #checks GROUP BY SourceDatabaseName,Outcome,ReviewDisposition ORDER BY [Source],[Measurement outcome],[Review decision];
+    FROM #checks GROUP BY SourceDatabaseName,Outcome,ReviewDisposition ORDER BY [Source],[Outcome],[Review decision];
 
     SELECT SourceDatabaseName AS [Source],[Transform],[Check],Outcome,ReviewDisposition AS [Review decision],[Why look],
-        CheckedAtUtc AS [Last measured UTC],RunId,[Next step],LatestAttemptOutcome AS [Latest attempt],
+        CheckedAtUtc AS [Last result UTC],RunId,[Next step],LatestAttemptOutcome AS [Latest attempt],
         LatestAttemptRunId AS [Latest attempt run],LatestAttemptSql AS [Latest attempt SQL],PlacementNote AS [Placement note]
     FROM #checks ORDER BY CASE WHEN LatestAttemptOutcome IN (N''Execution error'',N''Run interrupted'') THEN 0
         WHEN ReviewDisposition=N''Awaiting review'' THEN 1 WHEN Outcome=N''Not run'' THEN 2 ELSE 3 END,
@@ -1867,11 +1867,11 @@ BEGIN
     IF @Help=1
     BEGIN
         SELECT [SQL],[What it does] FROM (VALUES
-            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Check and finding counts, findings and all registered check placements. Explain a saved attempt or measure a pending placement.''),
+            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Show checks, findings and outcomes by transformation. Use Explain SQL to inspect a saved result.''),
             (2,N''EXEC [MetaDQ].dbo.Diagnostics @SourceDatabaseName=N''''Source'''';'',N''Show diagnostic summaries, every assessed transformation, observation and check candidate. @Transform filters by ID or name.''),
-            (3,N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName=N''''Source'''';'',N''Measure the current checks. Use the Measure SQL from a pending row to run just that check at its placement.''),
+            (3,N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName=N''''Source'''';'',N''Run all registered checks for a source. To run one check for one transformation, use the Run check command on its pending row.''),
             (4,N''SELECT * FROM [MetaDQ].dbo.ConformanceFindings;'',N''Historical observations, including the diagnostic, site and expected and observed evidence.''),
-            (5,N''SELECT * FROM [MetaDQ].dbo.CheckReview;'',N''Measurement and review history by run and check. Use Explain SQL in the dashboard for individual check evidence.'')
+            (5,N''SELECT * FROM [MetaDQ].dbo.CheckReview;'',N''Results and review history by run and check. Use Explain SQL in the dashboard for individual check evidence.'')
         ) h(n,[SQL],[What it does]) ORDER BY n;
         RETURN;
     END;
@@ -1926,24 +1926,24 @@ BEGIN
     IF @Transform IS NULL
     BEGIN
         IF EXISTS (SELECT 1 FROM #summary WHERE SourceCount>1)
-            SELECT Label AS [Source],FindingCount AS [DQ findings],MeasuredCount AS [Checks measured],
-                CheckCount AS [Checks],OpenCount AS [Checks awaiting review] FROM #summary
+            SELECT Label AS [Source],CheckCount AS [Checks],MeasuredCount AS [Checks with results],
+                FindingCount AS [Findings],OpenCount AS [Checks awaiting review] FROM #summary
             WHERE Population=N''Sources'' ORDER BY FindingCount DESC, Label;
 
-        SELECT status.Scope,status.[Source],status.[DQ findings],status.[Checks measured],status.[Checks],status.[Checks awaiting review],
+        SELECT status.Scope,status.[Source],status.[Checks],status.[Checks with results],status.[Findings],status.[Checks awaiting review],
             status.[Transformations assessed],status.[Sources with unknown transform total],
             status.[Contract violations],status.[Binding diagnostics],status.[Other analysis limits],
-            status.[Marked no issue],status.[Checks with execution errors],status.[Checks with unavailable measurements]
+            status.[Marked no issue],status.[Checks with execution errors],status.[Checks with unavailable results]
         FROM (
             SELECT TOP (1) 0 AS sortOrder,
                 CASE WHEN @SourceDatabaseName IS NULL THEN N''All sources'' ELSE N''Database'' END AS Scope,
-                @SourceDatabaseName AS [Source],TotalChecks AS [Checks],MeasuredChecks AS [Checks measured],TotalFindings AS [DQ findings],
+                @SourceDatabaseName AS [Source],TotalChecks AS [Checks],MeasuredChecks AS [Checks with results],TotalFindings AS [Findings],
                 TotalAssessedTransforms AS [Transformations assessed],SourcesWithoutTransformCount AS [Sources with unknown transform total],
                 OpenChecks AS [Checks awaiting review],
                 ContractFindings AS [Contract violations],BindingFindings AS [Binding diagnostics],
                 OtherLimits AS [Other analysis limits],DismissedChecks AS [Marked no issue],
                 ExecutionErrors AS [Checks with execution errors],
-                UnavailableChecks AS [Checks with unavailable measurements]
+                UnavailableChecks AS [Checks with unavailable results]
             FROM #summary WHERE SourceCount<>1
             UNION ALL
             SELECT 1,N''Database'',SourceDatabaseName,CheckCount,MeasuredCount,FindingCount,AssessedTransforms,
@@ -1972,8 +1972,8 @@ BEGIN
         HAVING GROUPING([Source])=0 OR COUNT_BIG(*)=0
         ORDER BY [Source];
 
-    SELECT [Source], [Transform], Finding, Outcome, [Review decision], [Explain SQL], Evidence,
-        AttemptNote AS [Latest attempt note],PlacementNote AS [Placement note],[Measure SQL]
+    SELECT [Source], [Transform], Finding AS [Check], Outcome, [Review decision], [Explain SQL], Evidence,
+        AttemptNote AS [Latest attempt note],PlacementNote AS [Placement note],[Measure SQL] AS [Run check]
     FROM #worklist ORDER BY DisplayOrder,
         [Transform], [Source], TransformScriptId, Finding, Outcome, FindingId, AssessmentId, RunId;
 

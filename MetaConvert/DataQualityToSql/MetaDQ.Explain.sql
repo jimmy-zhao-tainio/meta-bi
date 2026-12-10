@@ -138,7 +138,7 @@ BEGIN
             END;
     END
     ELSE IF @Outcome = N''No suspect rows''
-        SET @Observed = N''This measurement found zero suspect groups in the saved run.'';
+        SET @Observed = N''This check found zero suspect groups in the saved run.'';
     ELSE IF @Outcome = N''Execution error''
         SET @Decision = N''SQL Server stopped this check. Resolve the error below, then rerun the checks to obtain a result.'';
 
@@ -153,7 +153,7 @@ BEGIN
         SET @Decision = CASE WHEN @Matched = 0
             THEN N''If inputs should match in this relationship, check the join keys or the load of the matching table.''
             WHEN @Repeated = 0
-            THEN N''No correction is indicated for reuse of these keys. This measurement covers the named base-table join; output grain is a separate check.''
+            THEN N''No correction is indicated for reuse of these keys. This check covers the named base-table join. Output grain is a separate check.''
             ELSE N''For each key below, MatchesPerInputRow is the number of matches per input row. If each input should match once, correct the repeated lookup keys or qualify the join with the key column that distinguishes those rows.''
             END;
         IF @Repeated > 0 SET @ShowSample = 1;
@@ -190,7 +190,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (6, N''What to do'', @Decision),
         (7, N''SQL error'', @Error),
         (8, N''Match check error'', @EvidenceError),
-        (9, N''Measurement query'', @MeasurementSql),
+        (9, N''Saved check query'', @MeasurementSql),
         (10, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(@ReviewDisposition, N'' ('', @ReviewedBy, N'')'') END),
         (11, N''Review reason'', @ReviewReason),
         (12, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'',N''Transform pattern identified'')
@@ -199,7 +199,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
                                       AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'') THEN
             CONCAT(N''EXEC [MetaDQ].dbo.MarkNoIssue @RunId = '', @RunId,
                    N'', @CheckNo = '', @CheckNo, N'';'') END),
-        (14, N''Measurement definition'', CASE WHEN @MeasurementSql IS NULL THEN N''The exact measurement SQL was not captured for this historical run.'' END),
+        (14, N''Saved check definition'', CASE WHEN @MeasurementSql IS NULL THEN N''The exact check SQL was not captured for this historical run.'' END),
         (15, N''Check detail query'', @DetailSql),
         (16, N''Evidence query'', @EvidenceQuery),
         (17, N''Match probe query'', CASE WHEN @Probe IS NOT NULL THEN
