@@ -1867,7 +1867,7 @@ BEGIN
     IF @Help=1
     BEGIN
         SELECT [SQL],[What it does] FROM (VALUES
-            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Check and finding counts, findings with Explain commands, and pending checks with individual Measure commands.''),
+            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Check and finding counts, findings and all registered check placements. Explain a saved attempt or measure a pending placement.''),
             (2,N''EXEC [MetaDQ].dbo.Diagnostics @SourceDatabaseName=N''''Source'''';'',N''Show diagnostic summaries, every assessed transformation, observation and check candidate. @Transform filters by ID or name.''),
             (3,N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName=N''''Source'''';'',N''Measure the current checks. Use the Measure SQL from a pending row to run just that check at its placement.''),
             (4,N''SELECT * FROM [MetaDQ].dbo.ConformanceFindings;'',N''Historical observations, including the diagnostic, site and expected and observed evidence.''),
@@ -1880,9 +1880,38 @@ BEGIN
     SET XACT_ABORT ON;
     SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
     BEGIN TRANSACTION;
-    SELECT * INTO #worklist FROM dbo.DashboardWorklist
+    SELECT f.*, CONVERT(nvarchar(max),NULL) AS [Measure SQL], 0 AS DisplayOrder
+    INTO #worklist FROM dbo.CurrentFindings f
     WHERE (@SourceDatabaseName IS NULL OR [Source]=@SourceDatabaseName)
         AND (@Transform IS NULL OR TransformScriptId=@Transform OR ([Transform]=@Transform AND PlacementNote IS NULL));
+
+    -- Add each registered placement that has no published finding, including pending and clean checks.
+    INSERT #worklist ([Source],[Transform],Finding,Outcome,[Explain SQL],[Measure SQL],Evidence,TransformScriptId,
+        FindingId,AssessmentId,RunId,AttemptNote,DisplayOrder)
+    SELECT c.SourceDatabaseName,c.[Transform],c.[Check],
+        CASE WHEN c.Outcome=N''Unknown'' THEN COALESCE(c.LatestAttemptOutcome,c.Outcome)
+             -- A flagged check in an unfinished run becomes a finding when its run completes.
+             WHEN c.Outcome IN (N''Suspect rows found'',N''Transform pattern identified'') THEN N''Running''
+             ELSE c.Outcome END,
+        CASE WHEN c.LatestAttemptRunId IS NOT NULL THEN c.[Next step] END,
+        CASE WHEN c.LatestAttemptRunId IS NULL THEN c.[Next step] END,
+        CASE WHEN c.LatestAttemptRunId IS NOT NULL THEN COALESCE(c.Evidence,attempt.ErrorMessage,c.[Why look]) END,c.TransformScriptId,
+        c.CandidateId,c.AssessmentId,COALESCE(c.RunId,c.LatestAttemptRunId),
+        CASE WHEN c.LatestAttemptRunId<>c.RunId THEN CONCAT(N''Latest attempt: '',c.LatestAttemptOutcome,
+             N'' (run '',c.LatestAttemptRunId,N''). Showing the saved result from run '',c.RunId,N''.'') END,
+        CASE WHEN c.Outcome=N''Not run'' THEN 2
+             WHEN c.Outcome=N''No suspect rows'' THEN 3 ELSE 1 END
+    FROM dbo.DashboardChecks c
+    JOIN dbo.CheckSource s ON s.SourceDatabaseName=c.SourceDatabaseName
+    LEFT JOIN dbo.RunCheck attempt ON attempt.RunId=c.LatestAttemptRunId
+        AND attempt.CandidateId COLLATE Latin1_General_100_BIN2=c.CandidateId
+    WHERE (@SourceDatabaseName IS NULL OR c.SourceDatabaseName=@SourceDatabaseName)
+        AND (@Transform IS NULL OR c.TransformScriptId=@Transform OR c.[Transform]=@Transform)
+        AND NOT EXISTS (
+            SELECT 1 FROM #worklist w
+            WHERE w.[Source]=c.SourceDatabaseName AND w.FindingId=c.CandidateId
+                AND (w.TransformScriptId=c.TransformScriptId OR (w.TransformScriptId IS NULL AND c.TransformScriptId IS NULL))
+                AND w.Outcome IN (N''Suspect rows found'',N''Transform pattern identified''));
 
     IF @Transform IS NULL
         SELECT * INTO #summary FROM dbo.DashboardSummary(@SourceDatabaseName);
@@ -1935,17 +1964,17 @@ BEGIN
     END
     ELSE
         SELECT @Transform AS [Transformation filter],COALESCE([Source],@SourceDatabaseName) AS [Source],
-            COALESCE(MAX(Checks),0) AS [Checks],COUNT_BIG(CASE WHEN Outcome<>N''Not run'' THEN 1 END) AS [Finding placements],
-            COUNT_BIG(CASE WHEN Outcome=N''Not run'' THEN 1 END) AS [Check placements not run]
-        FROM (SELECT [Source],Checks,NULL AS Outcome FROM #transformChecks
-              UNION ALL SELECT [Source],NULL,Outcome FROM #worklist) scoped
+            COALESCE(MAX(Checks),0) AS [Checks],COUNT_BIG(CASE WHEN DisplayOrder=0 THEN 1 END) AS [Finding placements],
+            COUNT_BIG(CASE WHEN DisplayOrder=2 THEN 1 END) AS [Check placements not run]
+        FROM (SELECT [Source],Checks,NULL AS DisplayOrder FROM #transformChecks
+              UNION ALL SELECT [Source],NULL,DisplayOrder FROM #worklist) scoped
         GROUP BY GROUPING SETS (([Source]),())
         HAVING GROUPING([Source])=0 OR COUNT_BIG(*)=0
         ORDER BY [Source];
 
     SELECT [Source], [Transform], Finding, Outcome, [Review decision], [Explain SQL], Evidence,
         AttemptNote AS [Latest attempt note],PlacementNote AS [Placement note],[Measure SQL]
-    FROM #worklist ORDER BY CASE WHEN Outcome=N''Not run'' THEN 1 ELSE 0 END,
+    FROM #worklist ORDER BY DisplayOrder,
         [Transform], [Source], TransformScriptId, Finding, Outcome, FindingId, AssessmentId, RunId;
 
     IF @Transform IS NOT NULL
