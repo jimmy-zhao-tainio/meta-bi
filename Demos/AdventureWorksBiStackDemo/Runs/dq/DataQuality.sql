@@ -449,7 +449,7 @@ SELECT r.[RunId], r.[SourceDatabaseName], r.AssessmentId, r.[Status] AS [RunStat
        f.[CandidateKind], f.[OutputMode],
        CASE f.[CandidateKind]
             WHEN N''JoinMultiplicityExplosion'' THEN N''Join may repeat rows''
-            WHEN N''OutputDuplicateRisk'' THEN N''Possible duplicate rows''
+            WHEN N''OutputDuplicateRisk'' THEN CASE WHEN f.FindingTitle = N''Repeated output key'' THEN f.FindingTitle ELSE N''Possible duplicate rows'' END
             WHEN N''OuterJoinNullExpansion'' THEN N''Missing matches in outer joins''
             ELSE f.[FindingTitle]
        END AS [FindingTitle],
@@ -514,6 +514,8 @@ CROSS APPLY (VALUES (CASE r.Outcome
                 CONCAT(r.SuspectRows, CASE WHEN r.SuspectRows = 1 THEN N'' row had no match.'' ELSE N'' rows had no match.'' END)
             WHEN r.CandidateKind = N''JoinMultiplicityExplosion'' AND c.PerInputRow = 1 THEN
                 CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' input row matched'' ELSE N'' input rows matched'' END, N'' more than once.'')
+            WHEN r.CandidateKind = N''OutputDuplicateRisk'' AND r.FindingTitle = N''Repeated output key'' THEN
+                CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' repeated output key across '' ELSE N'' repeated output keys across '' END, r.SuspectRows, N'' output rows.'')
             WHEN r.CandidateKind IN (N''JoinMultiplicityExplosion'', N''OutputDuplicateRisk'') AND r.SuspectRows IS NOT NULL THEN
                 CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' shared join key produced '' ELSE N'' shared join keys produced '' END,
                        r.SuspectRows, N'' joined rows.'')
@@ -1108,8 +1110,13 @@ BEGIN
     BEGIN
         IF @Kind = N''JoinMultiplicityExplosion'' AND @PerInputRow = 1
         BEGIN
-            SET @Observed = CONCAT(@Groups, N'' input rows each matched more than once, producing '', @Rows, N'' joined rows.'');
+            SET @Observed = CONCAT(@Groups, CASE WHEN @Groups = 1 THEN N'' input row matched'' ELSE N'' input rows each matched'' END, N'' more than once, producing '', @Rows, N'' joined rows.'');
             SET @Decision = N''Review the number of matches per input row against the intended cardinality of this join.'';
+        END
+        ELSE IF @Kind = N''OutputDuplicateRisk'' AND @Title = N''Repeated output key''
+        BEGIN
+            SET @Observed = CONCAT(@Groups, N'' repeated output keys across '', @Rows, N'' output rows.'');
+            SET @Decision = N''Review the final view rows sharing the mapped target primary key.'';
         END
         ELSE IF @Kind IN (N''JoinMultiplicityExplosion'', N''OutputDuplicateRisk'', N''ImpliedJoinFanoutRisk'', N''ImpliedOutputDuplicateRisk'')
         BEGIN
@@ -3753,7 +3760,7 @@ SELECT
     CAST(N''Dim_Salesperson'' AS nvarchar(max)) AS [TransformViews],
     CAST(N''AdventureWorksBusinessVault.dbo.BH_SalesPerson'' AS nvarchar(512)) AS [SuspectSide],
     CAST(CONCAT(N''HashKey='', COALESCE(CONVERT(nvarchar(4000), [dq_left].[HashKey]), N''<NULL>'')) AS nvarchar(max)) AS [KeyValues],
-    SUM([dq_match].[MatchCount]) AS [SuspectCount]
+    [dq_match].[MatchCount] AS [SuspectCount]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS [dq_left]
 CROSS APPLY
 (
@@ -3762,7 +3769,6 @@ CROSS APPLY
     WHERE [dq_left].[HashKey] = [dq_right].[SalesPersonHashKey]
 ) AS [dq_match]
 WHERE [dq_match].[MatchCount] > 1
-GROUP BY [dq_left].[HashKey]
 ) AS detail',N'SELECT
     CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView],
     CAST(N''Row multiplication'' AS nvarchar(128)) AS [Issue],
@@ -3770,7 +3776,7 @@ GROUP BY [dq_left].[HashKey]
     CAST(N''Dim_Salesperson'' AS nvarchar(max)) AS [TransformViews],
     CAST(N''AdventureWorksBusinessVault.dbo.BH_SalesPerson'' AS nvarchar(512)) AS [SuspectSide],
     CAST(CONCAT(N''HashKey='', COALESCE(CONVERT(nvarchar(4000), [dq_left].[HashKey]), N''<NULL>'')) AS nvarchar(max)) AS [KeyValues],
-    SUM([dq_match].[MatchCount]) AS [SuspectCount]
+    [dq_match].[MatchCount] AS [SuspectCount]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS [dq_left]
 CROSS APPLY
 (
@@ -3778,17 +3784,17 @@ CROSS APPLY
     FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS [dq_right]
     WHERE [dq_left].[HashKey] = [dq_right].[SalesPersonHashKey]
 ) AS [dq_match]
-WHERE [dq_match].[MatchCount] > 1
-GROUP BY [dq_left].[HashKey]',N'SELECT @Matched = COUNT_BIG(CASE WHEN m.Matches > 0 THEN 1 END),
+WHERE [dq_match].[MatchCount] > 1',N'SELECT @Matched = COUNT_BIG(CASE WHEN m.Matches > 0 THEN 1 END),
        @Repeated = COUNT_BIG(CASE WHEN m.Matches > 1 THEN 1 END),
        @Maximum = MAX(m.Matches)
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS a
-CROSS APPLY (SELECT COUNT_BIG(*) AS Matches FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b WHERE a.[HashKey] = b.[SalesPersonHashKey]) AS m;',N'SELECT DISTINCT TOP (20) a.[HashKey] AS [BH_SalesPerson.HashKey], b.[SalesPersonHashKey] AS [BL_SalesPersonPerson.SalesPersonHashKey], m.Matches AS MatchesPerInputRow
+CROSS APPLY (SELECT COUNT_BIG(*) AS Matches FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b WHERE a.[HashKey] = b.[SalesPersonHashKey]) AS m;',N'
+SELECT DISTINCT TOP (20) a.[HashKey] AS [BH_SalesPerson.HashKey], b.[SalesPersonHashKey] AS [BL_SalesPersonPerson.SalesPersonHashKey], m.Matches AS MatchesPerInputRow
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS a
 CROSS APPLY (SELECT COUNT_BIG(*) AS Matches FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b WHERE a.[HashKey] = b.[SalesPersonHashKey]) AS m
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b ON a.[HashKey] = b.[SalesPersonHashKey]
 WHERE m.Matches > 1
-ORDER BY MatchesPerInputRow DESC, a.[HashKey], b.[SalesPersonHashKey];',N'Can one BH_SalesPerson row match several rows in BL_SalesPersonPerson?',0,0x3E8098E570B8533A8360995908DA5A19963A2413CFBD06D8C3F34A7914E41A84);
+ORDER BY MatchesPerInputRow DESC, a.[HashKey], b.[SalesPersonHashKey];',N'Can one BH_SalesPerson row match several rows in BL_SalesPersonPerson?',1,0x2057797E0D96A2D7DCF8C77F01503661682DD924E78EA7D169C8B59BB44C3E76);
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.17.50',N'JoinMultiplicityExplosion:JoinPattern.17',N'r_JoinMultiplicityExplosion.JoinPattern.17.50',N'WITH latestPerson AS (SELECT
     source.[HubHashKey],
@@ -28695,7 +28701,7 @@ INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScri
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.18',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.21',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.24',N'TransformScript:14',N'Dim_Geography');
-DECLARE @assessment bigint, @pack binary(32)=0x3454DF71A962C3663EBB8B4660C2197D361D74A7EB3AB2E2BEC5057CCF8A2822;
+DECLARE @assessment bigint, @pack binary(32)=0x84C578D49C7271629DA84708F74A6A6D9CBC9AA6E07510D81B632A6A0B852159;
 SELECT @assessment=AssessmentId FROM [MetaDQ].dbo.Assessment WHERE SourceDatabaseName=@source AND PackHash=@pack;
 IF @assessment IS NULL
 BEGIN
@@ -28753,7 +28759,7 @@ INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,Che
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,21,1);
 INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,22,N'JoinMultiplicityExplosion.JoinPattern.15.14',N'JoinMultiplicityExplosion:JoinPattern.15',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.',0x02ED5F068C2013E9B7E70B03D91C9D68217946814CFBFA0C7489CE47F72E6F94);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,22,1);
-INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,23,N'JoinMultiplicityExplosion.JoinPattern.16.169',N'JoinMultiplicityExplosion:JoinPattern.16',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.',0x3E8098E570B8533A8360995908DA5A19963A2413CFBD06D8C3F34A7914E41A84);
+INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,23,N'JoinMultiplicityExplosion.JoinPattern.16.169',N'JoinMultiplicityExplosion:JoinPattern.16',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.',0x2057797E0D96A2D7DCF8C77F01503661682DD924E78EA7D169C8B59BB44C3E76);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,23,4);
 INSERT [MetaDQ].dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) VALUES(@assessment,24,N'JoinMultiplicityExplosion.JoinPattern.17.50',N'JoinMultiplicityExplosion:JoinPattern.17',N'JoinMultiplicityExplosion',N'Generated measurement',NULL,N'Find left input rows with more than one matching right input row at this join.',N'Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.',0xDB884582F5F0A8DA48A9C9BEAA6415BB8A801EB6BFD2C22C88B505235115912C);
 INSERT [MetaDQ].dbo.AssessmentPlacement(AssessmentId,CandidateNo,TransformNo) VALUES(@assessment,24,4);

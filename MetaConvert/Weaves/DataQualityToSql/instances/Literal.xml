@@ -2198,7 +2198,7 @@ x</Value>
       <Value>OutputDuplicateRisk</Value>
     </Literal>
     <Literal Id="Literal:5036" ValueExpressionId="ValueExpression:5047">
-      <Value>Duplicate output rows</Value>
+      <Value>Repeated output key</Value>
     </Literal>
     <Literal Id="Literal:5037" ValueExpressionId="ValueExpression:5048">
       <Value>ImpliedForeignKeyMissingReference</Value>
@@ -2265,7 +2265,7 @@ x</Value>
       <Value>OutputDuplicateRisk</Value>
     </Literal>
     <Literal Id="Literal:5058" ValueExpressionId="ValueExpression:5069">
-      <Value>Duplicate output rows</Value>
+      <Value>Repeated output key</Value>
     </Literal>
     <Literal Id="Literal:5059" ValueExpressionId="ValueExpression:5070">
       <Value>ImpliedForeignKeyMissingReference</Value>
@@ -2332,7 +2332,7 @@ x</Value>
       <Value>OutputDuplicateRisk</Value>
     </Literal>
     <Literal Id="Literal:5080" ValueExpressionId="ValueExpression:5091">
-      <Value>Duplicate output rows</Value>
+      <Value>Repeated output key</Value>
     </Literal>
     <Literal Id="Literal:5081" ValueExpressionId="ValueExpression:5092">
       <Value>ImpliedForeignKeyMissingReference</Value>
@@ -4132,9 +4132,6 @@ x</Value>
     <Literal Id="Literal:5630" ValueExpressionId="ValueExpression:5641">
       <Value>1</Value>
     </Literal>
-    <Literal Id="Literal:5631" ValueExpressionId="ValueExpression:5642">
-      <Value>    SUM([dq_match].[MatchCount]) AS [SuspectCount]</Value>
-    </Literal>
     <Literal Id="Literal:5632" ValueExpressionId="ValueExpression:5643">
       <Value>x
 x</Value>
@@ -4244,19 +4241,6 @@ x</Value>
     </Literal>
     <Literal Id="Literal:5665" ValueExpressionId="ValueExpression:5676">
       <Value>WHERE [dq_match].[MatchCount] &gt; 1</Value>
-    </Literal>
-    <Literal Id="Literal:5666" ValueExpressionId="ValueExpression:5677">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:5667" ValueExpressionId="ValueExpression:5678">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:5668" ValueExpressionId="ValueExpression:5679">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:5669" ValueExpressionId="ValueExpression:5680">
-      <Value>GROUP BY </Value>
     </Literal>
     <Literal Id="Literal:5670" ValueExpressionId="ValueExpression:5681">
       <Value>ImpliedForeignKeyMissingReference</Value>
@@ -4779,6 +4763,135 @@ x</Value>
     </Literal>
     <Literal Id="Literal:5835" ValueExpressionId="ValueExpression:5846">
       <Value> </Value>
+    </Literal>
+    <Literal Id="Literal:5836" ValueExpressionId="ValueExpression:5847">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:5837" ValueExpressionId="ValueExpression:5848">
+      <Value>OutputDuplicateRisk</Value>
+    </Literal>
+    <Literal Id="Literal:5838" ValueExpressionId="ValueExpression:5849">
+      <Value>[</Value>
+    </Literal>
+    <Literal Id="Literal:5839" ValueExpressionId="ValueExpression:5850">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:5840" ValueExpressionId="ValueExpression:5851">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:5841" ValueExpressionId="ValueExpression:5852">
+      <Value>].[</Value>
+    </Literal>
+    <Literal Id="Literal:5842" ValueExpressionId="ValueExpression:5853">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:5843" ValueExpressionId="ValueExpression:5854">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:5844" ValueExpressionId="ValueExpression:5855">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:5845" ValueExpressionId="ValueExpression:5856">
+      <Value>v.[</Value>
+    </Literal>
+    <Literal Id="Literal:5846" ValueExpressionId="ValueExpression:5857">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:5847" ValueExpressionId="ValueExpression:5858">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:5848" ValueExpressionId="ValueExpression:5859">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:5849" ValueExpressionId="ValueExpression:5860">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:5850" ValueExpressionId="ValueExpression:5861">
+      <Value>N'</Value>
+    </Literal>
+    <Literal Id="Literal:5851" ValueExpressionId="ValueExpression:5862">
+      <Value>'</Value>
+    </Literal>
+    <Literal Id="Literal:5852" ValueExpressionId="ValueExpression:5863">
+      <Value>''</Value>
+    </Literal>
+    <Literal Id="Literal:5853" ValueExpressionId="ValueExpression:5864">
+      <Value>=', CONVERT(nvarchar(max), v.[</Value>
+    </Literal>
+    <Literal Id="Literal:5854" ValueExpressionId="ValueExpression:5865">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:5855" ValueExpressionId="ValueExpression:5866">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:5856" ValueExpressionId="ValueExpression:5867">
+      <Value>])</Value>
+    </Literal>
+    <Literal Id="Literal:5857" ValueExpressionId="ValueExpression:5868">
+      <Value>, N'; ', </Value>
+    </Literal>
+    <Literal Id="Literal:5858" ValueExpressionId="ValueExpression:5869">
+      <Value>Promoted</Value>
+    </Literal>
+    <Literal Id="Literal:6041" ValueExpressionId="ValueExpression:6052">
+      <Value>    [dq_match].[MatchCount] AS [SuspectCount]</Value>
+    </Literal>
+    <Literal Id="Literal:6242" ValueExpressionId="ValueExpression:6253">
+      <Value>SELECT N'Repeated output key' AS DQView, N'Repeated output key' AS Issue, N'</Value>
+    </Literal>
+    <Literal Id="Literal:6243" ValueExpressionId="ValueExpression:6254">
+      <Value>'</Value>
+    </Literal>
+    <Literal Id="Literal:6244" ValueExpressionId="ValueExpression:6255">
+      <Value>''</Value>
+    </Literal>
+    <Literal Id="Literal:6245" ValueExpressionId="ValueExpression:6256">
+      <Value>' AS Relationship, N'</Value>
+    </Literal>
+    <Literal Id="Literal:6246" ValueExpressionId="ValueExpression:6257">
+      <Value>'</Value>
+    </Literal>
+    <Literal Id="Literal:6247" ValueExpressionId="ValueExpression:6258">
+      <Value>''</Value>
+    </Literal>
+    <Literal Id="Literal:6248" ValueExpressionId="ValueExpression:6259">
+      <Value>' AS TransformViews, N'</Value>
+    </Literal>
+    <Literal Id="Literal:6249" ValueExpressionId="ValueExpression:6260">
+      <Value>'</Value>
+    </Literal>
+    <Literal Id="Literal:6250" ValueExpressionId="ValueExpression:6261">
+      <Value>''</Value>
+    </Literal>
+    <Literal Id="Literal:6251" ValueExpressionId="ValueExpression:6262">
+      <Value>' AS SuspectSide, CONCAT(CAST(N'' AS nvarchar(max)), </Value>
+    </Literal>
+    <Literal Id="Literal:6252" ValueExpressionId="ValueExpression:6263">
+      <Value>) AS KeyValues, COUNT_BIG(*) AS SuspectCount FROM </Value>
+    </Literal>
+    <Literal Id="Literal:6253" ValueExpressionId="ValueExpression:6264">
+      <Value> AS v GROUP BY </Value>
+    </Literal>
+    <Literal Id="Literal:6254" ValueExpressionId="ValueExpression:6265">
+      <Value> HAVING COUNT_BIG(*) &gt; 1</Value>
+    </Literal>
+    <Literal Id="Literal:6284" ValueExpressionId="ValueExpression:6295">
+      <Value>Promoted</Value>
+    </Literal>
+    <Literal Id="Literal:6564" ValueExpressionId="ValueExpression:6575">
+      <Value>OutputDuplicateRisk</Value>
+    </Literal>
+    <Literal Id="Literal:6606" ValueExpressionId="ValueExpression:6617">
+      <Value>OutputDuplicateRisk</Value>
+    </Literal>
+    <Literal Id="Literal:6615" ValueExpressionId="ValueExpression:6626">
+      <Value>OutputDuplicateRisk</Value>
+    </Literal>
+    <Literal Id="Literal:6624" ValueExpressionId="ValueExpression:6635">
+      <Value>OutputDuplicateRisk</Value>
+    </Literal>
+    <Literal Id="Literal:6637" ValueExpressionId="ValueExpression:6648">
+      <Value>OutputDuplicateRisk</Value>
     </Literal>
     <Literal Id="Literal:721" ValueExpressionId="ValueExpression:730">
       <Value>CREATE OR ALTER VIEW [dq].[</Value>

@@ -41,5 +41,6 @@
     <SelectStatement Id="SelectStatement:91" StatementWithCtesId="StatementWithCtes:91" />
     <SelectStatement Id="SelectStatement:92" StatementWithCtesId="StatementWithCtes:92" />
     <SelectStatement Id="SelectStatement:93" StatementWithCtesId="StatementWithCtes:93" />
+    <SelectStatement Id="SelectStatement:94" StatementWithCtesId="StatementWithCtes:94" />
   </SelectStatementList>
 </MetaWeave>

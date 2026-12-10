@@ -153,18 +153,6 @@
       <QuoteType>NotQuoted</QuoteType>
       <Value>SUBSTRING</Value>
     </Identifier>
-    <Identifier Id="Identifier:10036">
-      <QuoteType>NotQuoted</QuoteType>
-      <Value>SUBSTRING</Value>
-    </Identifier>
-    <Identifier Id="Identifier:10037">
-      <QuoteType>NotQuoted</QuoteType>
-      <Value>candidate</Value>
-    </Identifier>
-    <Identifier Id="Identifier:10038">
-      <QuoteType>NotQuoted</QuoteType>
-      <Value>LeftGroupBySql</Value>
-    </Identifier>
     <Identifier Id="Identifier:10039">
       <QuoteType>NotQuoted</QuoteType>
       <Value>CONCAT</Value>
@@ -757,6 +745,670 @@
       <QuoteType>NotQuoted</QuoteType>
       <Value>c</Value>
     </Identifier>
+    <Identifier Id="Identifier:10187">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10188">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Id</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10189">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10190">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10191">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Id</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10192">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CONCAT</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10193">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10194">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateKind</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10195">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10196">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Rationale</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10197">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Explanation</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10198">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>p</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10199">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>TransformScriptName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10200">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>TransformViews</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10201">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>p</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10202">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>SchemaName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10203">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>REPLACE</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10204">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>p</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10205">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10206">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>REPLACE</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10207">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CONCAT</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10208">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>InputName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10209">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>f</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10210">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ColumnName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10211">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>REPLACE</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10212">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CONCAT</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10213">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>STRING_AGG</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10214">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>f</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10215">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Ordinal</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10216">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>LEN</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10217">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>f</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10218">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Ordinal</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10219">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>GroupBySql</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10220">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>f</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10221">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ColumnName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10222">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>REPLACE</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10223">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>f</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10224">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ColumnName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10225">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>REPLACE</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10226">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CONCAT</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10227">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>STRING_AGG</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10228">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>f</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10229">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Ordinal</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10230">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>LEN</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10231">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>f</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10232">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Ordinal</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10233">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>KeyValuesSql</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10234">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>quality</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10235">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>DataQualityCandidate</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10236">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10237">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>quality</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10238">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>OutputDuplicateRisk</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10239">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>d</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10240">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>d</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10241">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>DataQualityCandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10242">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10243">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Id</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10244">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>quality</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10245">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewOutputPrimaryKey</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10246">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>p</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10247">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>p</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10248">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>OutputDuplicateRiskId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10249">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>d</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10250">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Id</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10251">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>quality</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10252">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewOutputKeyColumn</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10253">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>f</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10254">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>f</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10255">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewOutputPrimaryKeyId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10256">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>p</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10257">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Id</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10258">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10259">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Status</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10260">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10261">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>NonExecutableReason</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10262">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10263">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Id</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10264">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10265">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Rationale</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10266">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>p</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10267">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>TransformScriptName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10268">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>p</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10269">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>SchemaName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10270">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>p</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10271">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10540">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10541">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10542">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10543">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10544">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10545">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10546">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10547">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10548">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ContextSortKey</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10549">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10550">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>InputName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10551">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>REPLACE</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10552">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10553">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>TransformViews</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10554">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>REPLACE</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10555">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10556">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>InputName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10557">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>REPLACE</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10558">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10559">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>KeyValuesSql</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10560">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10561">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>InputName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10562">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10563">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>GroupBySql</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10564">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CONCAT</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10565">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>BranchSql</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10566">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>output_key_checks</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10567">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10742">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10743">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10744">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10745">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10746">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateKind</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10747">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateKind</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10748">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10749">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10750">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ViewName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10751">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10752">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Explanation</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10753">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Explanation</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10754">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10755">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>InputName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10756">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>RelationshipLabel</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10757">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10758">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>InputName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10759">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>ReferencingRelationshipLabel</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10760">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10761">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>InputName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10762">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>UniqueRelationshipLabel</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10763">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10764">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>TransformViews</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10765">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>TransformViews</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10766">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10767">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>InputName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10768">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>FirstObjects</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10769">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10770">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>InputName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10771">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>SecondObjects</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10772">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>output_key_checks</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10773">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10972">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10974">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10975">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10976">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Name</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10977">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateName</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10978">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>quality</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10979">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>DataQualityCandidate</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10980">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10983">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>d</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10984">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>d</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10986">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10988">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10989">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Status</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10990">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10991">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10993">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>output_key_checks</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10994">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10995">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>k</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10996">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10997">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>c</Value>
+    </Identifier>
+    <Identifier Id="Identifier:10998">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>Id</Value>
+    </Identifier>
     <Identifier Id="Identifier:11">
       <QuoteType>NotQuoted</QuoteType>
       <Value>STRING_AGG</Value>
@@ -845,6 +1497,14 @@
       <QuoteType>NotQuoted</QuoteType>
       <Value>DefinitionSql</Value>
     </Identifier>
+    <Identifier Id="Identifier:11217">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>candidate</Value>
+    </Identifier>
+    <Identifier Id="Identifier:11218">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateKind</Value>
+    </Identifier>
     <Identifier Id="Identifier:1122">
       <QuoteType>NotQuoted</QuoteType>
       <Value>DeployOrdinal</Value>
@@ -853,17 +1513,49 @@
       <QuoteType>NotQuoted</QuoteType>
       <Value>runtime_branches</Value>
     </Identifier>
+    <Identifier Id="Identifier:11234">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>candidate</Value>
+    </Identifier>
+    <Identifier Id="Identifier:11235">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateKind</Value>
+    </Identifier>
     <Identifier Id="Identifier:1124">
       <QuoteType>NotQuoted</QuoteType>
       <Value>branch</Value>
+    </Identifier>
+    <Identifier Id="Identifier:11243">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>candidate</Value>
+    </Identifier>
+    <Identifier Id="Identifier:11244">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateKind</Value>
     </Identifier>
     <Identifier Id="Identifier:1125">
       <QuoteType>NotQuoted</QuoteType>
       <Value>branch</Value>
     </Identifier>
+    <Identifier Id="Identifier:11252">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>candidate</Value>
+    </Identifier>
+    <Identifier Id="Identifier:11253">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateKind</Value>
+    </Identifier>
     <Identifier Id="Identifier:1126">
       <QuoteType>NotQuoted</QuoteType>
       <Value>CandidateId</Value>
+    </Identifier>
+    <Identifier Id="Identifier:11262">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>candidate</Value>
+    </Identifier>
+    <Identifier Id="Identifier:11263">
+      <QuoteType>NotQuoted</QuoteType>
+      <Value>CandidateKind</Value>
     </Identifier>
     <Identifier Id="Identifier:1127">
       <QuoteType>NotQuoted</QuoteType>
@@ -11921,10 +12613,6 @@
       <QuoteType>NotQuoted</QuoteType>
       <Value>Id</Value>
     </Identifier>
-    <Identifier Id="Identifier:9324">
-      <QuoteType>NotQuoted</QuoteType>
-      <Value>duplicateRisk</Value>
-    </Identifier>
     <Identifier Id="Identifier:9325">
       <QuoteType>NotQuoted</QuoteType>
       <Value>Id</Value>
@@ -11941,21 +12629,9 @@
       <QuoteType>NotQuoted</QuoteType>
       <Value>OutputDuplicateRisk</Value>
     </Identifier>
-    <Identifier Id="Identifier:9329">
-      <QuoteType>NotQuoted</QuoteType>
-      <Value>duplicateRisk</Value>
-    </Identifier>
-    <Identifier Id="Identifier:9330">
-      <QuoteType>NotQuoted</QuoteType>
-      <Value>duplicateRisk</Value>
-    </Identifier>
     <Identifier Id="Identifier:9331">
       <QuoteType>NotQuoted</QuoteType>
       <Value>DataQualityCandidateId</Value>
-    </Identifier>
-    <Identifier Id="Identifier:9332">
-      <QuoteType>NotQuoted</QuoteType>
-      <Value>candidate</Value>
     </Identifier>
     <Identifier Id="Identifier:9333">
       <QuoteType>NotQuoted</QuoteType>

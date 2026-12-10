@@ -241,6 +241,7 @@ public sealed partial class DataQualityToSqlConverter
             matches.Select(row => new CheckTransform(candidate.Id, row.TransformScriptId, row.TransformScriptName));
 
         var scope = source.DataQualityCandidateJoinPatternLinkList.SelectMany(row => Match(row.DataQualityCandidate, occurrences[row.JoinPattern.Id]))
+            .Concat(source.ViewOutputPrimaryKeyList.Select(key => new CheckTransform(key.OutputDuplicateRisk.DataQualityCandidate.Id, key.MetaTransformScriptTransformScriptId, key.TransformScriptName)))
             .Concat(source.ForcedUniquenessList
                 .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
             .Concat(source.NonDeterministicRowSelectionList
@@ -325,7 +326,7 @@ public sealed partial class DataQualityToSqlConverter
 
             var evidence = string.Join("\n\n", joins.Select(join => RenderEvidence(join!, kind)).Distinct());
             queries[group.Key] = new JoinReviewQueries(fanout ? RenderMatchProbe(joins[0]!) : null, evidence,
-                DescribeCheckQuestion(kind, joins.Length == 1 ? joins[0] : null));
+                DescribeCheckQuestion(kind, joins.Length == 1 ? joins[0] : null), PerInputRow: fanout);
         }
 
         return queries;

@@ -12,12 +12,17 @@ public static class MetaDataQualityModels
     public static InMemoryWorkspace IncludeAssessmentSource(InMemoryWorkspace state)
     {
         if (state.Model.FindEntity("BindingAssessmentSource") is not null &&
-            state.Model.FindEntity("RowsetJoinComparison") is not null && HasReductionScope(state.Model)) return state;
+            state.Model.FindEntity("RowsetJoinComparison") is not null && HasReductionScope(state.Model)
+            && state.Model.FindEntity(nameof(ViewOutputPrimaryKey)) is not null) return state;
         var current = LoadContract();
         var earlier = current.Clone();
         earlier.Entities.RemoveAll(entity => (entity.Name is "BindingAssessmentSource" or "RowsetJoinComparison" or "RowReduction" or "ForcedUniqueness"
-            or "NonDeterministicRowSelection" or "ConflictingDiscardedValues" or "RankedRowReduction" or "CorrelatedTopRowReduction" or "GroupedExtremaReduction")
+            or "NonDeterministicRowSelection" or "ConflictingDiscardedValues" or "RankedRowReduction" or "CorrelatedTopRowReduction" or "GroupedExtremaReduction"
+            or nameof(ViewOutputPrimaryKey) or nameof(ViewOutputKeyColumn))
             && state.Model.FindEntity(entity.Name) is null);
+        if (state.Model.FindEntity(nameof(ViewOutputPrimaryKey)) is null)
+            foreach (var property in earlier.FindEntity(nameof(OutputDuplicateRisk))!.Properties)
+                property.IsNullable = false;
         if (!HasReductionScope(state.Model))
             earlier.FindEntity("RowReduction")?.Properties.RemoveAll(p => p.Name == nameof(RowReduction.WithClauseSql));
         if (state.Model.ComputeContractSignature() != earlier.ComputeContractSignature())

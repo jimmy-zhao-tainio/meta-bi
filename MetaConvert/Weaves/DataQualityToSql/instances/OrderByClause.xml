@@ -20,6 +20,8 @@
     <OrderByClause Id="OrderByClause:68" />
     <OrderByClause Id="OrderByClause:69" />
     <OrderByClause Id="OrderByClause:70" />
+    <OrderByClause Id="OrderByClause:71" />
+    <OrderByClause Id="OrderByClause:72" />
     <OrderByClause Id="OrderByClause:9" />
   </OrderByClauseList>
 </MetaWeave>

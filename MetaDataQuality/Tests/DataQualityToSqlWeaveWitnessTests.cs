@@ -82,7 +82,7 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
 
             AssertRuntimeSemantics(runtimeView.DefinitionSql);
             AssertSemanticReviewSemantics(semanticView.DefinitionSql);
-            AssertGroupedRuntimeSemantics(groupedView.DefinitionSql);
+            AssertPhysicalFanoutSemantics(groupedView.DefinitionSql);
             AssertOuterJoinNullSemantics(outerNullView.DefinitionSql);
             AssertImpliedForeignKeySemantics(impliedForeignKeyView.DefinitionSql);
             AssertImpliedUniqueKeySemantics(impliedUniqueView.DefinitionSql);
@@ -1399,15 +1399,15 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         Assert.Contains("One transform uses an additional RegionId predicate.", sql, StringComparison.Ordinal);
     }
 
-    private static void AssertGroupedRuntimeSemantics(string sql)
+    private static void AssertPhysicalFanoutSemantics(string sql)
     {
         Assert.Contains("Row multiplication", sql, StringComparison.Ordinal);
         Assert.Contains("FROM [dbo].[Product] AS [dq_left]", sql, StringComparison.Ordinal);
         Assert.Contains("CROSS APPLY", sql, StringComparison.Ordinal);
         Assert.Contains("FROM [dbo].[OrderLine] AS [dq_right]", sql, StringComparison.Ordinal);
         Assert.Contains("[dq_left].[ProductId] = [dq_right].[ProductId]", sql, StringComparison.Ordinal);
-        Assert.Contains("SUM([dq_match].[MatchCount]) AS [SuspectCount]", sql, StringComparison.Ordinal);
-        Assert.Contains("GROUP BY [dq_left].[ProductId]", sql, StringComparison.Ordinal);
+        Assert.Contains("[dq_match].[MatchCount] AS [SuspectCount]", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("GROUP BY [dq_left].[ProductId]", sql, StringComparison.Ordinal);
         Assert.Contains("WHERE [dq_match].[MatchCount] > 1", sql, StringComparison.Ordinal);
     }
 

@@ -1349,10 +1349,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         result,
                         equalityPredicates,
                         out var physicalPredicates);
-                    var projectsRightDetailColumn = ProjectsNonKeyColumnFromJoinSide(
-                        querySpecificationId,
-                        secondTableReferenceId,
-                        equalityPredicates);
                     RowsetJoinComparison? rowset = null;
                     if (unsupportedReason is not null && result.BindingEvidence is not null)
                         rowset = CompileRowsetJoin(firstTableReferenceId, secondTableReferenceId,
@@ -1376,7 +1372,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         FirstTableReferenceId = firstTableReferenceId,
                         SecondTableReferenceId = secondTableReferenceId,
                         ContainsEqualityPredicate = equalityPredicates.Count > 0,
-                        ProjectsRightDetailColumn = projectsRightDetailColumn,
                         ScopePath = scope.Path,
                         CteId = scope.CteId,
                         CteName = scope.CteName,
@@ -1425,146 +1420,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     visitedQueryExpressionIds,
                     visitedQuerySpecificationIds,
                     visitedTableReferenceIds);
-            }
-        }
-
-        private bool ProjectsNonKeyColumnFromJoinSide(
-            string querySpecificationId,
-            string joinSideTableReferenceId,
-            IReadOnlyList<EqualityPredicateEvidence> equalityPredicates)
-        {
-            var sideAliases = ResolveTableReferenceAliases(joinSideTableReferenceId);
-            if (sideAliases.Count == 0)
-            {
-                return false;
-            }
-
-            var keyColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var predicate in equalityPredicates)
-            {
-                AddSideKeyColumn(predicate.FirstExpressionDisplay, sideAliases, keyColumns);
-                AddSideKeyColumn(predicate.SecondExpressionDisplay, sideAliases, keyColumns);
-            }
-
-            foreach (var projectedExpression in ResolveProjectedScalarExpressionDisplays(querySpecificationId))
-            {
-                if (!TryParseQualifiedColumnDisplay(projectedExpression, out var alias, out var column))
-                {
-                    continue;
-                }
-
-                if (sideAliases.Contains(alias) && !keyColumns.Contains(column))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static void AddSideKeyColumn(
-            string expression,
-            ISet<string> sideAliases,
-            ISet<string> keyColumns)
-        {
-            if (TryParseQualifiedColumnDisplay(expression, out var alias, out var column)
-                && sideAliases.Contains(alias)
-                && !string.IsNullOrWhiteSpace(column))
-            {
-                keyColumns.Add(column);
-            }
-        }
-
-        private static bool TryParseQualifiedColumnDisplay(
-            string expression,
-            out string alias,
-            out string column)
-        {
-            alias = string.Empty;
-            column = string.Empty;
-            if (string.IsNullOrWhiteSpace(expression))
-            {
-                return false;
-            }
-
-            if (!TransformScriptSqlIdentifier.TryParseParts(expression, out var parts)
-                || parts.Count < 2)
-            {
-                return false;
-            }
-
-            alias = parts[^2];
-            column = parts[^1];
-            return !string.IsNullOrWhiteSpace(alias) && !string.IsNullOrWhiteSpace(column);
-        }
-
-        private IReadOnlyList<string> ResolveProjectedScalarExpressionDisplays(string querySpecificationId)
-        {
-            if (!selectElementItemsByQuerySpecificationId.TryGetValue(querySpecificationId, out var selectElementItems))
-            {
-                return [];
-            }
-
-            return selectElementItems
-                .OrderBy(static item => ParseOrdinalOrMax(item.Ordinal))
-                .Select(item => selectScalarBySelectElementId.TryGetValue(item.SelectElement.Id, out var selectScalar)
-                    && selectScalarExpressionLinkBySelectScalarId.TryGetValue(selectScalar.Id, out var expressionLink)
-                        ? ResolveScalarExpressionDisplay(expressionLink.ScalarExpression.Id)
-                        : string.Empty)
-                .Where(static value => !string.IsNullOrWhiteSpace(value))
-                .ToArray();
-        }
-
-        private HashSet<string> ResolveTableReferenceAliases(string tableReferenceId)
-        {
-            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            CollectTableReferenceAliases(tableReferenceId, result, new HashSet<string>(StringComparer.Ordinal));
-            return result;
-        }
-
-        private void CollectTableReferenceAliases(
-            string tableReferenceId,
-            ISet<string> aliases,
-            ISet<string> visitedTableReferenceIds)
-        {
-            if (string.IsNullOrWhiteSpace(tableReferenceId) || !visitedTableReferenceIds.Add(tableReferenceId))
-            {
-                return;
-            }
-
-            if (TryGetJoinParenthesizedTableReferenceId(tableReferenceId, out var joinParenthesizedTableReferenceId))
-            {
-                CollectTableReferenceAliases(joinParenthesizedTableReferenceId, aliases, visitedTableReferenceIds);
-                return;
-            }
-
-            if (joinByTableReferenceId.TryGetValue(tableReferenceId, out var joinBase))
-            {
-                TryGetJoinChildTableReferenceIds(
-                    joinBase.Id,
-                    out var firstTableReferenceId,
-                    out var secondTableReferenceId);
-                CollectTableReferenceAliases(firstTableReferenceId, aliases, visitedTableReferenceIds);
-                CollectTableReferenceAliases(secondTableReferenceId, aliases, visitedTableReferenceIds);
-                return;
-            }
-
-            if (TryGetTableReferenceAlias(tableReferenceId, out var aliasName))
-            {
-                aliases.Add(aliasName);
-            }
-
-            if (TryResolveNamedTableReference(
-                    tableReferenceId,
-                    out _,
-                    out _,
-                    out _,
-                    out var objectBaseName,
-                    out _,
-                    out _)
-                && !string.IsNullOrWhiteSpace(objectBaseName))
-            {
-                aliases.Add(objectBaseName);
             }
         }
 
@@ -2552,7 +2407,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         public bool ContainsEqualityPredicate { get; init; }
 
-        public bool ProjectsRightDetailColumn { get; init; }
 
         public string ScopePath { get; init; } = string.Empty;
 

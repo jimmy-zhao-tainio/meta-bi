@@ -59,6 +59,8 @@ public static class MetaDataQualityModelAccess
         visitor.Visit<global::MetaDataQuality.RowReduction>("RowReduction", static model => model.RowReductionList, static row => row.Id, static (row, id) => row.Id = id);
         visitor.Visit<global::MetaDataQuality.RowsetJoinComparison>("RowsetJoinComparison", static model => model.RowsetJoinComparisonList, static row => row.Id, static (row, id) => row.Id = id);
         visitor.Visit<global::MetaDataQuality.SuspiciousExtraJoinPredicate>("SuspiciousExtraJoinPredicate", static model => model.SuspiciousExtraJoinPredicateList, static row => row.Id, static (row, id) => row.Id = id);
+        visitor.Visit<global::MetaDataQuality.ViewOutputKeyColumn>("ViewOutputKeyColumn", static model => model.ViewOutputKeyColumnList, static row => row.Id, static (row, id) => row.Id = id);
+        visitor.Visit<global::MetaDataQuality.ViewOutputPrimaryKey>("ViewOutputPrimaryKey", static model => model.ViewOutputPrimaryKeyList, static row => row.Id, static (row, id) => row.Id = id);
     }
 
     public static void VisitRelationships(IMetaDataQualityRelationshipVisitor visitor)
@@ -123,5 +125,7 @@ public static class MetaDataQualityModelAccess
         visitor.Visit<global::MetaDataQuality.SuspiciousExtraJoinPredicate, global::MetaDataQuality.DataQualityCandidate>("SuspiciousExtraJoinPredicate", "DataQualityCandidate", "DataQualityCandidate", false, static model => model.SuspiciousExtraJoinPredicateList, static row => row.DataQualityCandidate, static (row, target) => row.DataQualityCandidate = target!, static target => target.Id);
         visitor.Visit<global::MetaDataQuality.SuspiciousExtraJoinPredicate, global::MetaDataQuality.CorpusRelationshipPattern>("SuspiciousExtraJoinPredicate", "DominantPattern", "CorpusRelationshipPattern", false, static model => model.SuspiciousExtraJoinPredicateList, static row => row.DominantPattern, static (row, target) => row.DominantPattern = target!, static target => target.Id);
         visitor.Visit<global::MetaDataQuality.SuspiciousExtraJoinPredicate, global::MetaDataQuality.CorpusRelationshipPattern>("SuspiciousExtraJoinPredicate", "OutlierPattern", "CorpusRelationshipPattern", false, static model => model.SuspiciousExtraJoinPredicateList, static row => row.OutlierPattern, static (row, target) => row.OutlierPattern = target!, static target => target.Id);
+        visitor.Visit<global::MetaDataQuality.ViewOutputKeyColumn, global::MetaDataQuality.ViewOutputPrimaryKey>("ViewOutputKeyColumn", "ViewOutputPrimaryKey", "ViewOutputPrimaryKey", false, static model => model.ViewOutputKeyColumnList, static row => row.ViewOutputPrimaryKey, static (row, target) => row.ViewOutputPrimaryKey = target!, static target => target.Id);
+        visitor.Visit<global::MetaDataQuality.ViewOutputPrimaryKey, global::MetaDataQuality.OutputDuplicateRisk>("ViewOutputPrimaryKey", "OutputDuplicateRisk", "OutputDuplicateRisk", false, static model => model.ViewOutputPrimaryKeyList, static row => row.OutputDuplicateRisk, static (row, target) => row.OutputDuplicateRisk = target!, static target => target.Id);
     }
 }

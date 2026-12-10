@@ -79,6 +79,9 @@
     <BooleanIsNullExpression Id="BooleanIsNullExpression:51" BooleanExpressionId="BooleanExpression:1283">
       <IsNot></IsNot>
     </BooleanIsNullExpression>
+    <BooleanIsNullExpression Id="BooleanIsNullExpression:52" BooleanExpressionId="BooleanExpression:1288">
+      <IsNot></IsNot>
+    </BooleanIsNullExpression>
     <BooleanIsNullExpression Id="BooleanIsNullExpression:8" BooleanExpressionId="BooleanExpression:97">
       <IsNot></IsNot>
     </BooleanIsNullExpression>

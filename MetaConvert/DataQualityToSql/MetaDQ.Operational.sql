@@ -448,7 +448,7 @@ SELECT r.[RunId], r.[SourceDatabaseName], r.AssessmentId, r.[Status] AS [RunStat
        f.[CandidateKind], f.[OutputMode],
        CASE f.[CandidateKind]
             WHEN N''JoinMultiplicityExplosion'' THEN N''Join may repeat rows''
-            WHEN N''OutputDuplicateRisk'' THEN N''Possible duplicate rows''
+            WHEN N''OutputDuplicateRisk'' THEN CASE WHEN f.FindingTitle = N''Repeated output key'' THEN f.FindingTitle ELSE N''Possible duplicate rows'' END
             WHEN N''OuterJoinNullExpansion'' THEN N''Missing matches in outer joins''
             ELSE f.[FindingTitle]
        END AS [FindingTitle],
@@ -513,6 +513,8 @@ CROSS APPLY (VALUES (CASE r.Outcome
                 CONCAT(r.SuspectRows, CASE WHEN r.SuspectRows = 1 THEN N'' row had no match.'' ELSE N'' rows had no match.'' END)
             WHEN r.CandidateKind = N''JoinMultiplicityExplosion'' AND c.PerInputRow = 1 THEN
                 CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' input row matched'' ELSE N'' input rows matched'' END, N'' more than once.'')
+            WHEN r.CandidateKind = N''OutputDuplicateRisk'' AND r.FindingTitle = N''Repeated output key'' THEN
+                CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' repeated output key across '' ELSE N'' repeated output keys across '' END, r.SuspectRows, N'' output rows.'')
             WHEN r.CandidateKind IN (N''JoinMultiplicityExplosion'', N''OutputDuplicateRisk'') AND r.SuspectRows IS NOT NULL THEN
                 CONCAT(r.FindingGroups, CASE WHEN r.FindingGroups = 1 THEN N'' shared join key produced '' ELSE N'' shared join keys produced '' END,
                        r.SuspectRows, N'' joined rows.'')

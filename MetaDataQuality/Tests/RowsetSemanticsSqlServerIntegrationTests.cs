@@ -580,6 +580,87 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         });
     }
 
+    [Theory]
+    [InlineData(false, 3, 3)]
+    [InlineData(true, 2, 2)]
+    public async Task ProjectedRightDetailMeasuresEachInputUsingTheWholePredicate(bool composite, int inputs, long matches)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, """
+                DELETE dbo.IncomingCodes;
+                DELETE dbo.SourceRows;
+                INSERT dbo.IncomingCodes VALUES (7,1),(7,1),(8,1),(9,2),(10,2);
+                INSERT dbo.SourceRows VALUES (51,'1',7),(52,'1',7),(53,'1',8),(54,'2',9);
+                """);
+            var predicate = composite ? "i.Code = s.Code AND s.Population = i.RowId" : "i.Code = s.Code";
+            var model = await DiscoverAsync(root, $"SELECT s.RowId FROM dbo.IncomingCodes i JOIN dbo.SourceRows s ON {predicate};");
+            var check = Assert.Single(model.JoinMultiplicityExplosionList).DataQualityCandidate;
+            Assert.Single(model.JoinPatternOccurrenceSignalList, row => row.SignalKind == CandidateKinds.JoinMultiplicityExplosion);
+            new MetaDataQualityPromotionService().Promote(model, [check.Id], false, []);
+            var queries = await RegisterSingleCheckAsync(Materialize(model, root), connection);
+            var details = await ReadDetailsAsync(connection, queries);
+            Assert.Equal(inputs, details.Length);
+            Assert.All(details, row => Assert.Equal(matches, row.Item2));
+            Assert.Single(details.Select(row => row.Item1).Distinct());
+            await using var summary = new SqlCommand(queries.Summary, connection);
+            await using var reader = await summary.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal((long)inputs, reader.GetInt64(reader.GetOrdinal("FindingGroupCount")));
+            Assert.Equal(inputs * matches, reader.GetInt64(reader.GetOrdinal("TotalSuspectCount")));
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task OutputDuplicatesUseTheCompleteMappedPrimaryKeyOfTheFinalView(bool composite, bool generatedKeyPart)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, "DELETE dbo.IncomingCodes; INSERT dbo.IncomingCodes VALUES (1,7),(1,7),(2,7),(3,7),(3,7);");
+            const string sql = "CREATE VIEW dbo.[Load.Rows] AS SELECT RowId, Code FROM dbo.IncomingCodes WHERE RowId < 3;";
+            await ExecuteAsync(connection, sql);
+            var model = await DiscoverAsync(root, sql, target: "dbo.KeyedTarget", configureSchema: schema =>
+            {
+                AddTable(schema, schema.SchemaList.Single(), "KeyedTarget", ("RowId", "int"), ("Code", "int"), ("GeneratedId", "int"));
+                var table = schema.TableList.Single(t => t.Id == "KeyedTarget");
+                var fields = schema.FieldList.Where(f => f.SchemaObject == table.SchemaObject).ToDictionary(f => f.Name);
+                fields["GeneratedId"].IsIdentity = "true";
+                var key = new Key { Id = "key", Name = "PK_Target", Table = table };
+                schema.KeyList.Add(key);
+                schema.PrimaryKeyList.Add(new() { Id = key.Id, Key = key });
+                var columns = composite ? new[] { "Code", generatedKeyPart ? "GeneratedId" : "RowId" } : ["Code"];
+                foreach (var (name, index) in columns.Select((name, index) => (name, index)))
+                    schema.KeyFieldList.Add(new() { Id = name, Key = key, Field = fields[name], Ordinal = (index + 1).ToString() });
+            });
+            if (generatedKeyPart)
+            {
+                Assert.Empty(model.OutputDuplicateRiskList);
+                return;
+            }
+            var check = Assert.Single(model.OutputDuplicateRiskList).DataQualityCandidate;
+            new MetaDataQualityPromotionService().Promote(model, [check.Id], false, []);
+            var queries = await RegisterSingleCheckAsync(Materialize(model, root), connection);
+            Assert.Equal(new[] { composite ? ("Code=7; RowId=1", 2L) : ("Code=7", 3L) }, await ReadDetailsAsync(connection, queries));
+            var store = connection.Database + "_Review";
+            await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
+            await using var saved = new SqlCommand($"""
+                SELECT r.FindingTitle,r.FindingGroups,r.SuspectRows,p.[Transform]
+                FROM [{store}].dbo.CheckReview r JOIN [{store}].dbo.CandidateCoverage p
+                  ON p.AssessmentId=r.AssessmentId AND p.CandidateId=r.CandidateId COLLATE Latin1_General_100_BIN2;
+                """, connection);
+            await using var reader = await saved.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal("Repeated output key", reader.GetString(0));
+            Assert.Equal(1L, reader.GetInt64(1));
+            Assert.Equal(composite ? 2L : 3L, reader.GetInt64(2));
+            Assert.Equal(Assert.Single(model.ViewOutputPrimaryKeyList).TransformScriptName, reader.GetString(3));
+            Assert.False(await reader.ReadAsync());
+        });
+    }
+
     private static async Task<(string, long)[]> ReadDetailsAsync(SqlConnection connection, CheckQueries view)
     {
         await using var command = new SqlCommand(view.Detail, connection);
@@ -590,7 +671,8 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     }
 
     private static async Task<global::MetaDataQuality.MetaDataQualityModel> DiscoverAsync(
-        string root, string sql, string sourceSchemaName = "dbo", bool nullableTarget = false, bool nullableSourceRowId = false)
+        string root, string sql, string sourceSchemaName = "dbo", bool nullableTarget = false, bool nullableSourceRowId = false,
+        string target = "dbo.TargetRows", Action<MetaSchemaModel>? configureSchema = null)
     {
         var schema = MetaSchemaModel.CreateEmpty();
         var system = new MetaSchema.System { Id = "system", Name = "Fixture" };
@@ -609,6 +691,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         AddTable(schema, dbo, "TargetRows", ("RowId", "int"));
         if (nullableTarget) schema.FieldList.Single(f => f.SchemaObject.Name == "TargetRows").IsNullable = "true";
         if (nullableSourceRowId) schema.FieldList.Single(f => f.SchemaObject.Name == "SourceRows" && f.Name == "RowId").IsNullable = "true";
+        configureSchema?.Invoke(schema);
 
         var schemaPath = Path.Combine(root, "schema");
         var transformPath = Path.Combine(root, "transform");
@@ -616,7 +699,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         TypedWorkspaceModelMapper.Create(schema, MetaSchemaModels.CreateMetaSchemaModel(),
             new MetaSchemaWorkspaceBinding(), schemaPath, "xml");
         await new MetaTransformScriptSqlService().ImportFromSqlCodeToXmlWorkspaceAsync(
-            sql, "dbo.TargetRows", transformPath, "dbo.v_fixture");
+            sql, target, transformPath, "dbo.v_fixture");
         var binding = new TransformBindingWorkspaceService().BindValidatedToXmlWorkspace(
             transformPath, [schemaPath], schemaPath, "Fixture", sourceSchemaName, bindingPath);
         Assert.Equal(0, binding.ErrorCount);

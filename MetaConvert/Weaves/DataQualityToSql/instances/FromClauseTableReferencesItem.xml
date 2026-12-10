@@ -235,9 +235,6 @@
     <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:256" FromClauseId="FromClause:256" TableReferenceId="TableReference:608">
       <Ordinal>0</Ordinal>
     </FromClauseTableReferencesItem>
-    <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:257" FromClauseId="FromClause:257" TableReferenceId="TableReference:609">
-      <Ordinal>0</Ordinal>
-    </FromClauseTableReferencesItem>
     <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:258" FromClauseId="FromClause:258" TableReferenceId="TableReference:610">
       <Ordinal>0</Ordinal>
     </FromClauseTableReferencesItem>
@@ -305,6 +302,21 @@
       <Ordinal>0</Ordinal>
     </FromClauseTableReferencesItem>
     <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:28" FromClauseId="FromClause:28" TableReferenceId="TableReference:80">
+      <Ordinal>0</Ordinal>
+    </FromClauseTableReferencesItem>
+    <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:280" FromClauseId="FromClause:280" TableReferenceId="TableReference:650">
+      <Ordinal>0</Ordinal>
+    </FromClauseTableReferencesItem>
+    <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:284" FromClauseId="FromClause:284" TableReferenceId="TableReference:654">
+      <Ordinal>0</Ordinal>
+    </FromClauseTableReferencesItem>
+    <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:287" FromClauseId="FromClause:287" TableReferenceId="TableReference:659">
+      <Ordinal>0</Ordinal>
+    </FromClauseTableReferencesItem>
+    <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:307" FromClauseId="FromClause:307" TableReferenceId="TableReference:681">
+      <Ordinal>0</Ordinal>
+    </FromClauseTableReferencesItem>
+    <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:308" FromClauseId="FromClause:308" TableReferenceId="TableReference:682">
       <Ordinal>0</Ordinal>
     </FromClauseTableReferencesItem>
     <FromClauseTableReferencesItem Id="FromClauseTableReferencesItem:31" FromClauseId="FromClause:31" TableReferenceId="TableReference:95">

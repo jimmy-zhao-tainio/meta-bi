@@ -90,8 +90,13 @@ BEGIN
     BEGIN
         IF @Kind = N''JoinMultiplicityExplosion'' AND @PerInputRow = 1
         BEGIN
-            SET @Observed = CONCAT(@Groups, N'' input rows each matched more than once, producing '', @Rows, N'' joined rows.'');
+            SET @Observed = CONCAT(@Groups, CASE WHEN @Groups = 1 THEN N'' input row matched'' ELSE N'' input rows each matched'' END, N'' more than once, producing '', @Rows, N'' joined rows.'');
             SET @Decision = N''Review the number of matches per input row against the intended cardinality of this join.'';
+        END
+        ELSE IF @Kind = N''OutputDuplicateRisk'' AND @Title = N''Repeated output key''
+        BEGIN
+            SET @Observed = CONCAT(@Groups, N'' repeated output keys across '', @Rows, N'' output rows.'');
+            SET @Decision = N''Review the final view rows sharing the mapped target primary key.'';
         END
         ELSE IF @Kind IN (N''JoinMultiplicityExplosion'', N''OutputDuplicateRisk'', N''ImpliedJoinFanoutRisk'', N''ImpliedOutputDuplicateRisk'')
         BEGIN

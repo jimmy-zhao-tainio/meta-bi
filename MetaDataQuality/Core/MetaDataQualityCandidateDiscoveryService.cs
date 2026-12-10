@@ -28,6 +28,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             throw new InvalidOperationException("The selected Binding analysis belongs to a different transform workspace or revision. Bind the selected scripts again.");
         var includedTransformScriptIds = bindingModel is null ? null : GetValidatedTransformScriptIds(bindingModel);
         var dataQualityModel = Discover(model, includedTransformScriptIds, bindingModel);
+        if (analysis is not null)
+            DiscoverOutputPrimaryKeys(model, bindingModel!, analysis, dataQualityModel);
         if (bindingModel is not null)
             dataQualityModel.BindingAssessmentSourceList.Add(new() { Id = "binding", Workspace = Path.GetFullPath(bindingWorkspacePath!),
                 BindingAnalysisId = analysis?.Id });

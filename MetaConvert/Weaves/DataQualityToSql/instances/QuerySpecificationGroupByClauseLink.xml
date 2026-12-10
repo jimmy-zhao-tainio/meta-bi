@@ -12,6 +12,7 @@
     <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:26" GroupByClauseId="GroupByClause:26" QuerySpecificationId="QuerySpecification:181" />
     <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:28" GroupByClauseId="GroupByClause:28" QuerySpecificationId="QuerySpecification:225" />
     <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:29" GroupByClauseId="GroupByClause:29" QuerySpecificationId="QuerySpecification:234" />
+    <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:30" GroupByClauseId="GroupByClause:30" QuerySpecificationId="QuerySpecification:283" />
     <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:6" GroupByClauseId="GroupByClause:6" QuerySpecificationId="QuerySpecification:31" />
     <QuerySpecificationGroupByClauseLink Id="QuerySpecificationGroupByClauseLink:7" GroupByClauseId="GroupByClause:7" QuerySpecificationId="QuerySpecification:34" />
   </QuerySpecificationGroupByClauseLinkList>

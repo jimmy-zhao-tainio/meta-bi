@@ -326,11 +326,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         IDictionary<string, DataQualityCandidate> candidateById,
         ref int candidateCounter)
     {
-        if (!aggregate.HasOccurrenceWithoutRightDetailProjection)
-        {
-            return;
-        }
-
         var upsert = AddCandidate(
             model,
             aggregate,
@@ -528,13 +523,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         ISet<string> seenOccurrenceSignalIds,
         ref int occurrenceSignalCounter)
     {
-        if (SupportsJoinMultiplicity(joinEvidence))
+        if (joinEvidence.HasReplayableComparison)
         {
             AddJoinPatternOccurrenceSignal(
                 model,
                 occurrence,
                 CandidateKinds.JoinMultiplicityExplosion,
-                "Unsuppressed transform-scope row-multiplication risk signal.",
+                "The join comparison can measure matches per left input row.",
                 seenOccurrenceSignalIds,
                 ref occurrenceSignalCounter);
         }
@@ -601,9 +596,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             });
         }
     }
-
-    private static bool SupportsJoinMultiplicity(JoinLocationEvidence evidence) =>
-        evidence.HasReplayableComparison && (!evidence.IsPhysicalComparison || !evidence.ProjectsRightDetailColumn);
 
     private static void AddCandidateJoinPatternLinks(
         MetaDataQualityModel model,
@@ -715,8 +707,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         public int MaxEqualityPredicateCount { get; private set; }
 
-        public bool HasOccurrenceWithoutRightDetailProjection { get; private set; }
-
         public bool HasReplayableComparison { get; private set; }
 
         public void RegisterOccurrence(JoinLocationEvidence evidence)
@@ -728,7 +718,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
             MaxEqualityPredicateCount = Math.Max(MaxEqualityPredicateCount, evidence.EqualityPredicateCount);
             HasReplayableComparison |= evidence.HasReplayableComparison;
-            HasOccurrenceWithoutRightDetailProjection |= SupportsJoinMultiplicity(evidence);
         }
     }
 

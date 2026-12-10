@@ -39,6 +39,10 @@
     <JoinTableReference Id="JoinTableReference:180" TableReferenceId="TableReference:635" />
     <JoinTableReference Id="JoinTableReference:181" TableReferenceId="TableReference:638" />
     <JoinTableReference Id="JoinTableReference:182" TableReferenceId="TableReference:640" />
+    <JoinTableReference Id="JoinTableReference:183" TableReferenceId="TableReference:646" />
+    <JoinTableReference Id="JoinTableReference:184" TableReferenceId="TableReference:648" />
+    <JoinTableReference Id="JoinTableReference:185" TableReferenceId="TableReference:650" />
+    <JoinTableReference Id="JoinTableReference:187" TableReferenceId="TableReference:681" />
     <JoinTableReference Id="JoinTableReference:68" TableReferenceId="TableReference:236" />
     <JoinTableReference Id="JoinTableReference:69" TableReferenceId="TableReference:239" />
     <JoinTableReference Id="JoinTableReference:70" TableReferenceId="TableReference:242" />

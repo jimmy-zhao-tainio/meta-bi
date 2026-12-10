@@ -31,7 +31,10 @@
     <BinaryQueryExpression Id="BinaryQueryExpression:53" QueryExpressionId="QueryExpression:332" />
     <BinaryQueryExpression Id="BinaryQueryExpression:54" QueryExpressionId="QueryExpression:335" />
     <BinaryQueryExpression Id="BinaryQueryExpression:55" QueryExpressionId="QueryExpression:337" />
+    <BinaryQueryExpression Id="BinaryQueryExpression:56" QueryExpressionId="QueryExpression:333" />
     <BinaryQueryExpression Id="BinaryQueryExpression:6" QueryExpressionId="QueryExpression:45" />
+    <BinaryQueryExpression Id="BinaryQueryExpression:60" QueryExpressionId="QueryExpression:350" />
+    <BinaryQueryExpression Id="BinaryQueryExpression:61" QueryExpressionId="QueryExpression:312" />
     <BinaryQueryExpression Id="BinaryQueryExpression:7" QueryExpressionId="QueryExpression:47" />
     <BinaryQueryExpression Id="BinaryQueryExpression:8" QueryExpressionId="QueryExpression:49" />
     <BinaryQueryExpression Id="BinaryQueryExpression:9" QueryExpressionId="QueryExpression:51" />

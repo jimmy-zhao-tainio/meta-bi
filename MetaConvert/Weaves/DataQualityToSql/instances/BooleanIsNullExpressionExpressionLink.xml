@@ -27,6 +27,7 @@
     <BooleanIsNullExpressionExpressionLink Id="BooleanIsNullExpressionExpressionLink:5" BooleanIsNullExpressionId="BooleanIsNullExpression:5" ScalarExpressionId="ScalarExpression:639" />
     <BooleanIsNullExpressionExpressionLink Id="BooleanIsNullExpressionExpressionLink:50" BooleanIsNullExpressionId="BooleanIsNullExpression:50" ScalarExpressionId="ScalarExpression:10207" />
     <BooleanIsNullExpressionExpressionLink Id="BooleanIsNullExpressionExpressionLink:51" BooleanIsNullExpressionId="BooleanIsNullExpression:51" ScalarExpressionId="ScalarExpression:10744" />
+    <BooleanIsNullExpressionExpressionLink Id="BooleanIsNullExpressionExpressionLink:52" BooleanIsNullExpressionId="BooleanIsNullExpression:52" ScalarExpressionId="ScalarExpression:10834" />
     <BooleanIsNullExpressionExpressionLink Id="BooleanIsNullExpressionExpressionLink:8" BooleanIsNullExpressionId="BooleanIsNullExpression:8" ScalarExpressionId="ScalarExpression:1437" />
   </BooleanIsNullExpressionExpressionLinkList>
 </MetaWeave>

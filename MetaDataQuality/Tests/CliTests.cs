@@ -585,7 +585,7 @@ WHERE c.IsDeleted = 0
             Assert.Equal("[Db.One].dbo.[Customer.Table]", filter.BaseObjectName);
             Assert.Contains("Status.Code", filter.PredicateDisplay, StringComparison.Ordinal);
 
-            Assert.Empty(result.Model.JoinMultiplicityExplosionList);
+            Assert.Single(result.Model.JoinMultiplicityExplosionList);
             Assert.Empty(result.Model.OutputDuplicateRiskList);
         }
         finally
@@ -648,7 +648,7 @@ WHERE c.IsDeleted = 0
     }
 
     [Fact]
-    public async Task Discovery_SuppressesFanoutChecksWhenRightDetailColumnIsProjected()
+    public async Task Discovery_ProjectsRightDetailAndMeasuresFanout()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var transformWorkspacePath = Path.Combine(rootPath, "transform");
@@ -674,9 +674,9 @@ LEFT OUTER JOIN dbo.[Order] o
 
             Assert.NotEmpty(result.Model.JoinOrphanList);
             Assert.NotEmpty(result.Model.OuterJoinNullExpansionList);
-            Assert.Empty(result.Model.JoinMultiplicityExplosionList);
+            Assert.Single(result.Model.JoinMultiplicityExplosionList);
             Assert.Empty(result.Model.OutputDuplicateRiskList);
-            Assert.DoesNotContain(
+            Assert.Contains(
                 result.Model.JoinPatternOccurrenceSignalList,
                 row => string.Equals(row.SignalKind, CandidateKinds.JoinMultiplicityExplosion, StringComparison.Ordinal));
             Assert.DoesNotContain(
@@ -690,7 +690,7 @@ LEFT OUTER JOIN dbo.[Order] o
     }
 
     [Fact]
-    public async Task Discovery_SuppressedLocalRisks_DoNotProduceImpliedFanoutOrOutputDuplicateCandidates()
+    public async Task Discovery_ProjectedRightDetailProvidesFanoutEvidenceWithoutImplyingOutputDuplicates()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var transformWorkspacePath = Path.Combine(rootPath, "transform");
@@ -745,15 +745,15 @@ LEFT OUTER JOIN dbo.[Order] o
                     MinOutputDuplicateSignalRatio = 0.5,
                 });
 
-            Assert.Empty(result.Model.JoinMultiplicityExplosionList);
+            Assert.Single(result.Model.JoinMultiplicityExplosionList);
             Assert.Empty(result.Model.OutputDuplicateRiskList);
-            Assert.DoesNotContain(
+            Assert.Contains(
                 result.Model.JoinPatternOccurrenceSignalList,
                 row => string.Equals(row.SignalKind, CandidateKinds.JoinMultiplicityExplosion, StringComparison.Ordinal));
             Assert.DoesNotContain(
                 result.Model.JoinPatternOccurrenceSignalList,
                 row => string.Equals(row.SignalKind, CandidateKinds.OutputDuplicateRisk, StringComparison.Ordinal));
-            Assert.Empty(result.Model.ImpliedJoinFanoutRiskList);
+            Assert.Single(result.Model.ImpliedJoinFanoutRiskList);
             Assert.Empty(result.Model.ImpliedOutputDuplicateRiskList);
         }
         finally

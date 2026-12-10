@@ -115,6 +115,18 @@
     <QualifiedJoin Id="QualifiedJoin:182" JoinTableReferenceId="JoinTableReference:182">
       <QualifiedJoinType>Inner</QualifiedJoinType>
     </QualifiedJoin>
+    <QualifiedJoin Id="QualifiedJoin:183" JoinTableReferenceId="JoinTableReference:183">
+      <QualifiedJoinType>Inner</QualifiedJoinType>
+    </QualifiedJoin>
+    <QualifiedJoin Id="QualifiedJoin:184" JoinTableReferenceId="JoinTableReference:184">
+      <QualifiedJoinType>Inner</QualifiedJoinType>
+    </QualifiedJoin>
+    <QualifiedJoin Id="QualifiedJoin:185" JoinTableReferenceId="JoinTableReference:185">
+      <QualifiedJoinType>Inner</QualifiedJoinType>
+    </QualifiedJoin>
+    <QualifiedJoin Id="QualifiedJoin:187" JoinTableReferenceId="JoinTableReference:187">
+      <QualifiedJoinType>Inner</QualifiedJoinType>
+    </QualifiedJoin>
     <QualifiedJoin Id="QualifiedJoin:68" JoinTableReferenceId="JoinTableReference:68">
       <QualifiedJoinType>Inner</QualifiedJoinType>
     </QualifiedJoin>

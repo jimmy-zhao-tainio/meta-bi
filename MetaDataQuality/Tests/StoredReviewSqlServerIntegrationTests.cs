@@ -120,7 +120,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var matchFinding = Assert.Single(firstRun, x => x.Check == "Join may repeat rows");
             var outerFinding = Assert.Single(firstRun, x => x.Check == "Missing matches in outer joins");
             Assert.Equal("1 row had no match. Should each Order row have a match in Shipment?", outerFinding.Detail);
-            Assert.Contains("1 shared join key produced 2 joined rows.", matchFinding.Detail, StringComparison.Ordinal);
+            Assert.Contains("1 input row matched more than once.", matchFinding.Detail, StringComparison.Ordinal);
             var catalog = await RunReview(master, diagnosticDashboard, hasSummary: true);
             var listedOuter = Assert.Single(catalog, row => row.Transform == "dbo.v_order_shipments");
             Assert.Equal(outerFinding.Detail, listedOuter.Detail);
@@ -296,7 +296,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             await Execute(source, "DELETE TOP (1) FROM dbo.OrderLine WHERE ProductId = 1;");
             await SetSourceReadOnly(true);
             var reused = await Explain(master, matchFinding);
-            Assert.Contains("1 join-key groups", reused.Notes["Saved result"], StringComparison.Ordinal);
+            Assert.Contains("1 input row matched more than once", reused.Notes["Saved result"], StringComparison.Ordinal);
             Assert.Contains("3 input rows matched; each had exactly one match", reused.Notes["What the data shows now"], StringComparison.Ordinal);
             Assert.Empty(reused.Grids);
             Assert.Contains("Evidence query", reused.Notes.Keys);

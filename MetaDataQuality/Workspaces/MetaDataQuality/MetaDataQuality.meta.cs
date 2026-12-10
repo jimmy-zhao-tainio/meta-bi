@@ -345,10 +345,30 @@ public sealed partial class OuterJoinNullExpansion
 public sealed partial class OutputDuplicateRisk
 {
     public string Id { get; set; } = null!;
-    public string HasDistinct { get; set; } = null!;
-    public string HasGroupBy { get; set; } = null!;
-    public string QualifiedJoinCount { get; set; } = null!;
+    public string? HasDistinct { get; set; }
+    public string? HasGroupBy { get; set; }
+    public string? QualifiedJoinCount { get; set; }
     public DataQualityCandidate DataQualityCandidate { get; set; } = null!;
+}
+
+public sealed partial class ViewOutputPrimaryKey
+{
+    public string Id { get; set; } = null!;
+    public OutputDuplicateRisk OutputDuplicateRisk { get; set; } = null!;
+    public string MetaTransformScriptTransformScriptId { get; set; } = null!;
+    public string TransformScriptName { get; set; } = null!;
+    public string SchemaName { get; set; } = null!;
+    public string ViewName { get; set; } = null!;
+    public string MetaSchemaKeyId { get; set; } = null!;
+}
+
+public sealed partial class ViewOutputKeyColumn
+{
+    public string Id { get; set; } = null!;
+    public ViewOutputPrimaryKey ViewOutputPrimaryKey { get; set; } = null!;
+    public string MetaSchemaFieldId { get; set; } = null!;
+    public string ColumnName { get; set; } = null!;
+    public string Ordinal { get; set; } = null!;
 }
 
 public sealed partial class PhysicalJoinComparison
@@ -484,6 +504,10 @@ public sealed partial class MetaDataQualityModel
     public List<OuterJoinNullExpansion> OuterJoinNullExpansionList { get; set; } = new();
     public RecordCollection<OuterJoinNullExpansion> OuterJoinNullExpansions => new(this, static model => model.OuterJoinNullExpansionList, static record => record.Id);
 
+    public List<ViewOutputPrimaryKey> ViewOutputPrimaryKeyList { get; set; } = new();
+    public RecordCollection<ViewOutputPrimaryKey> ViewOutputPrimaryKeys => new(this, static model => model.ViewOutputPrimaryKeyList, static row => row.Id);
+    public List<ViewOutputKeyColumn> ViewOutputKeyColumnList { get; set; } = new();
+    public RecordCollection<ViewOutputKeyColumn> ViewOutputKeyColumns => new(this, static model => model.ViewOutputKeyColumnList, static row => row.Id);
     public List<OutputDuplicateRisk> OutputDuplicateRiskList { get; set; } = new();
     public RecordCollection<OutputDuplicateRisk> OutputDuplicateRisks => new(this, static model => model.OutputDuplicateRiskList, static record => record.Id);
 

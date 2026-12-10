@@ -41,5 +41,6 @@
     <TSqlStatement Id="TSqlStatement:91" />
     <TSqlStatement Id="TSqlStatement:92" />
     <TSqlStatement Id="TSqlStatement:93" />
+    <TSqlStatement Id="TSqlStatement:94" />
   </TSqlStatementList>
 </MetaWeave>

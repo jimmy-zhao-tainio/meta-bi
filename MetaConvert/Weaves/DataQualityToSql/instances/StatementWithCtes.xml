@@ -41,5 +41,6 @@
     <StatementWithCtes Id="StatementWithCtes:91" TSqlStatementId="TSqlStatement:91" />
     <StatementWithCtes Id="StatementWithCtes:92" TSqlStatementId="TSqlStatement:92" />
     <StatementWithCtes Id="StatementWithCtes:93" TSqlStatementId="TSqlStatement:93" />
+    <StatementWithCtes Id="StatementWithCtes:94" TSqlStatementId="TSqlStatement:94" />
   </StatementWithCtesList>
 </MetaWeave>

@@ -79,6 +79,21 @@
     <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:143" GroupByClauseId="GroupByClause:29" GroupingSpecificationId="GroupingSpecification:143">
       <Ordinal>3</Ordinal>
     </GroupByClauseGroupingSpecificationsItem>
+    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:144" GroupByClauseId="GroupByClause:30" GroupingSpecificationId="GroupingSpecification:144">
+      <Ordinal>0</Ordinal>
+    </GroupByClauseGroupingSpecificationsItem>
+    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:145" GroupByClauseId="GroupByClause:30" GroupingSpecificationId="GroupingSpecification:145">
+      <Ordinal>1</Ordinal>
+    </GroupByClauseGroupingSpecificationsItem>
+    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:146" GroupByClauseId="GroupByClause:30" GroupingSpecificationId="GroupingSpecification:146">
+      <Ordinal>2</Ordinal>
+    </GroupByClauseGroupingSpecificationsItem>
+    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:147" GroupByClauseId="GroupByClause:30" GroupingSpecificationId="GroupingSpecification:147">
+      <Ordinal>3</Ordinal>
+    </GroupByClauseGroupingSpecificationsItem>
+    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:148" GroupByClauseId="GroupByClause:30" GroupingSpecificationId="GroupingSpecification:148">
+      <Ordinal>4</Ordinal>
+    </GroupByClauseGroupingSpecificationsItem>
     <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:15" GroupByClauseId="GroupByClause:6" GroupingSpecificationId="GroupingSpecification:15">
       <Ordinal>0</Ordinal>
     </GroupByClauseGroupingSpecificationsItem>
