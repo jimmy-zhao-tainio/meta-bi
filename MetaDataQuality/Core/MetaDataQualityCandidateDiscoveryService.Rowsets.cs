@@ -27,6 +27,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 var right = inputs.Tables[1];
                 var leftColumns = new Dictionary<ProjectedColumn, string>();
                 var rightColumns = new Dictionary<ProjectedColumn, string>();
+                var authoredColumns = new Dictionary<string, string>(StringComparer.Ordinal);
                 var condition = fragments.Write(predicate, ProjectColumn);
                 VerifyReplayable(condition);
                 if (condition.TableReferences.Count != 0 || leftColumns.Count == 0 || rightColumns.Count == 0)
@@ -38,6 +39,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 {
                     FirstInputName = RoleName(leftId, leftColumns),
                     SecondInputName = RoleName(rightId, rightColumns),
+                    FirstInputSourceSql = left.Sql,
+                    FirstKeyColumnsSql = first.KeyColumns,
+                    SecondInputSourceSql = right.Sql,
+                    SecondKeyColumnsSql = second.KeyColumns,
+                    JoinConditionSql = fragments.Write(predicate, expression => authoredColumns[expression.Id]).Sql,
                     FirstMatchQuerySql = MatchCounts(first, second, condition.Sql),
                     SecondMatchQuerySql = MatchCounts(second, first, condition.Sql),
                     WithClauseSql = inputs.WithClauseSql,
@@ -68,6 +74,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     var qualifier = physical is { Alias: null }
                         ? string.Join(".", physical.IdentifierParts.Select(Quote)) : Quote(alias);
                     // Replay the authored spelling so the source catalog decides case sensitivity.
+                    authoredColumns[expression.Id] = qualifier + "." + Quote(parts[^1]);
                     var key = new ProjectedColumn(alias, parts[^1], qualifier);
                     if (!columns.TryGetValue(key, out var projected))
                         columns.Add(key, projected = $"k{columns.Count + 1}");
@@ -180,6 +187,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         {
             public string Sql => "(SELECT " + string.Join(", ", Columns.Select(c =>
                 $"{c.Key.QualifierSql}.{Quote(c.Key.Name)} AS {Quote(c.Value)}")) + "\nFROM " + Source + ") AS " + Quote(Role);
+
+            public string KeyColumns => string.Join(", ", Columns.Keys.Select(c => c.QualifierSql + "." + Quote(c.Name)));
 
             public string KeyValues => string.Join(" + N', ' + ", Columns.Select(c =>
                 DisplayKey(c.Key.Alias + "." + c.Key.Name, Quote(Role) + "." + Quote(c.Value))));

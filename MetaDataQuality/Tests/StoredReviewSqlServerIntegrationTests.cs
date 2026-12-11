@@ -131,7 +131,9 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var explanation = await Explain(master, finding);
             Assert.False(explanation.Notes.ContainsKey("Dismiss finding"));
             Assert.Contains("@Transform", explanation.Notes["Review decision"], StringComparison.Ordinal);
-            Assert.Contains("2 rows on the checked side", explanation.Notes["Saved result"], StringComparison.Ordinal);
+            Assert.Equal("2 unmatched row occurrences across 2 join comparisons.", explanation.Notes["Saved result"]);
+            Assert.Equal(2, explanation.Notes.Keys.Count(k => k.StartsWith("Left input keys (", StringComparison.Ordinal)));
+            Assert.Equal(2, explanation.Notes.Keys.Count(k => k.StartsWith("Right input keys (", StringComparison.Ordinal)));
             var measured = await Replay(master, explanation.Notes["Saved check query"]);
             Assert.Equal(2L, measured.Rows.Sum(r => Convert.ToInt64(r[Array.IndexOf(measured.Columns, "TotalSuspectCount")])));
             Assert.Equal(2, explanation.Grids.Count);
@@ -140,7 +142,12 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal(new object[] { DBNull.Value, 3 }, Assert.Single(orders.Rows));
 
             var outer = await Explain(master, outerFinding);
-            Assert.Contains("1 preserved rows had no match", outer.Notes["Saved result"], StringComparison.Ordinal);
+            Assert.Equal("1 row in [dbo].[Order] has no matching row in [dbo].[Shipment].", outer.Notes["Saved result"]);
+            Assert.Equal("[dbo].[Order] (left)", outer.Notes["Checked input"]);
+            Assert.Equal("[dbo].[Shipment] (right)", outer.Notes["Compared input"]);
+            Assert.Equal("[dbo].[Order].[OrderId] = [dbo].[Shipment].[OrderId]", outer.Notes["Join condition"]);
+            var shipmentKeys = await Replay(master, outer.Notes["Right input keys"]);
+            Assert.Equal(new byte[] { 0xA1, 0xB2, 0xC3, 0xD4 }, Assert.IsType<byte[]>(Assert.Single(shipmentKeys.Rows)[0]));
             var shipments = Assert.Single(outer.Grids);
             Assert.Equal(new[] { "Order.OrderId", "Shipment.OrderId" }, shipments.Columns);
             var gap = Assert.Single(shipments.Rows);
@@ -272,7 +279,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 Assert.True(await reader.NextResultAsync()); // Categories.
                 Assert.True(await reader.NextResultAsync()); // Findings.
                 var findings = await ReadEvidenceGrid(reader);
-                Assert.DoesNotContain(findings.Rows, row => Equals(row[Array.IndexOf(findings.Columns, "Finding")], finding.Check));
+                Assert.DoesNotContain(findings.Rows, row => Equals(row[Array.IndexOf(findings.Columns, "Check")], finding.Check));
             }
 
             await AssertRetiredReviewAbsent();
@@ -281,6 +288,8 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var retiredReview = await Explain(master, scoped);
             Assert.Equal(reviewed.Notes["Review reason"], retiredReview.Notes["Review reason"]);
             Assert.Equal(reviewed.Notes["Saved result"], retiredReview.Notes["Saved result"]);
+            foreach (var topic in reviewed.Notes.Keys.Where(k => k.StartsWith("Left input keys") || k.StartsWith("Right input keys") || k.StartsWith("Join condition")))
+                Assert.Equal(reviewed.Notes[topic], retiredReview.Notes[topic]);
 
             foreach (var batch in Regex.Split(deployment, @"(?m)^GO\s*$").Where(b => !string.IsNullOrWhiteSpace(b)))
                 await Execute(source, batch);
@@ -298,7 +307,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             await Execute(source, "DELETE TOP (1) FROM dbo.OrderLine WHERE ProductId = 1;");
             await SetSourceReadOnly(true);
             var reused = await Explain(master, matchFinding);
-            Assert.Contains("1 input row matched more than once", reused.Notes["Saved result"], StringComparison.Ordinal);
+            Assert.Equal("1 row in [dbo].[Product] matched more than one row in [dbo].[OrderLine], producing 2 joined rows.", reused.Notes["Saved result"]);
             Assert.Contains("3 input rows matched; each had exactly one match", reused.Notes["What the data shows now"], StringComparison.Ordinal);
             Assert.Empty(reused.Grids);
             Assert.Contains("Evidence query", reused.Notes.Keys);

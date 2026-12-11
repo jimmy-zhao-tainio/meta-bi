@@ -316,9 +316,9 @@
     </Entity>
     <Entity name="OutputDuplicateRisk">
       <PropertyList>
-        <Property name="HasDistinct" />
-        <Property name="HasGroupBy" />
-        <Property name="QualifiedJoinCount" />
+        <Property name="HasDistinct" isRequired="false" />
+        <Property name="HasGroupBy" isRequired="false" />
+        <Property name="QualifiedJoinCount" isRequired="false" />
       </PropertyList>
       <RelationshipList>
         <Relationship entity="DataQualityCandidate" />
@@ -350,8 +350,13 @@
     <Entity name="RowsetJoinComparison">
       <PropertyList>
         <Property name="FirstInputName" />
+        <Property name="FirstInputSourceSql" isRequired="false" />
+        <Property name="FirstKeyColumnsSql" isRequired="false" />
         <Property name="FirstMatchQuerySql" />
+        <Property name="JoinConditionSql" isRequired="false" />
         <Property name="SecondInputName" />
+        <Property name="SecondInputSourceSql" isRequired="false" />
+        <Property name="SecondKeyColumnsSql" isRequired="false" />
         <Property name="SecondMatchQuerySql" />
         <Property name="WithClauseSql" isRequired="false" />
       </PropertyList>
@@ -364,6 +369,28 @@
         <Relationship entity="DataQualityCandidate" />
         <Relationship entity="CorpusRelationshipPattern" role="DominantPattern" />
         <Relationship entity="CorpusRelationshipPattern" role="OutlierPattern" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ViewOutputKeyColumn">
+      <PropertyList>
+        <Property name="ColumnName" />
+        <Property name="MetaSchemaFieldId" />
+        <Property name="Ordinal" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="ViewOutputPrimaryKey" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ViewOutputPrimaryKey">
+      <PropertyList>
+        <Property name="MetaSchemaKeyId" />
+        <Property name="MetaTransformScriptTransformScriptId" />
+        <Property name="SchemaName" />
+        <Property name="TransformScriptName" />
+        <Property name="ViewName" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="OutputDuplicateRisk" />
       </RelationshipList>
     </Entity>
   </EntityList>

@@ -15,6 +15,97 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
 {
     private const string Server = "Server=.;Integrated Security=true;TrustServerCertificate=true;Encrypt=false;Pooling=false";
 
+    [Fact]
+    public async Task ExplainDistinguishesMissingInvoiceReferencesFromUnusedAccounts()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, """
+                CREATE TABLE dbo.Account (AccountId int);
+                CREATE TABLE dbo.Invoice (AccountId int);
+                INSERT dbo.Account VALUES (1),(2);
+                INSERT dbo.Invoice VALUES (1),(3),(3);
+                """);
+            var model = DataQualityToSqlWeaveWitnessTests.CreateWitnessModel();
+            var check = Assert.Single(model.ImpliedForeignKeyMissingReferenceList).DataQualityCandidate;
+            foreach (var other in model.DataQualityCandidateList.Where(c => c != check && c.Status == CandidateStatuses.Promoted))
+                other.Status = CandidateStatuses.Discovered;
+
+            var store = await InstallCatalogAsync(Materialize(model, root), connection);
+            await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
+            var notes = new Dictionary<string, string>();
+            await using (var command = new SqlCommand($"EXEC [{store}].dbo.Explain @RunId=1,@CheckNo=1;", connection))
+            await using (var reader = await command.ExecuteReaderAsync())
+                while (await reader.ReadAsync()) notes.Add(reader.GetString(0), reader.GetString(1));
+
+            // Both selected invoice-to-account comparisons count the same two invoice rows.
+            // The reversed comparison would instead count one unused account.
+            Assert.Equal("4 unmatched row occurrences across 2 join comparisons.", notes["Saved result"]);
+            Assert.Contains("inferred reference", notes["What to do"]);
+            foreach (var comparison in new[] { 1, 2 })
+            {
+                Assert.Equal("[dbo].[Invoice] (right)", notes[$"Checked input ({comparison})"]);
+                Assert.Equal("[dbo].[Account] (left)", notes[$"Compared input ({comparison})"]);
+                Assert.Equal("[dbo].[Account].[AccountId] = [dbo].[Invoice].[AccountId]", notes[$"Join condition ({comparison})"]);
+                Assert.Equal(new[] { 1, 2 }, await ReadIntsAsync(connection, notes[$"Left input keys ({comparison})"]));
+                Assert.Equal(new[] { 1, 3 }, await ReadIntsAsync(connection, notes[$"Right input keys ({comparison})"]));
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExplainReturnsTypedCompositeKeysFromEachBoundJoinInput(bool useCtes)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, """
+                DELETE dbo.IncomingCodes;
+                DELETE dbo.SourceRows;
+                INSERT dbo.IncomingCodes VALUES (1,10),(1,10),(2,20),(9,90);
+                INSERT dbo.SourceRows VALUES (101,'10',1),(102,'20',3),(103,'99',3),(104,'10',1),(105,'30',4);
+                """);
+            const string left = "SELECT RowId, Code FROM dbo.IncomingCodes WHERE RowId <= 2";
+            const string right = "SELECT Population AS KeyId, CAST(Code AS int) AS Code FROM dbo.SourceRows WHERE Population <= 3";
+            const string predicate = "l.RowId = r.KeyId AND l.Code = r.Code";
+            var sql = useCtes
+                ? $"WITH Allowed AS ({left}), Incoming AS ({right}) SELECT l.RowId FROM Allowed l JOIN Incoming r ON {predicate};"
+                : $"SELECT l.RowId FROM ({left}) l JOIN ({right}) r ON {predicate};";
+            var model = await DiscoverAsync(root, sql);
+            var candidate = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
+            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            var store = await InstallCatalogAsync(Materialize(model, root), connection);
+            await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
+            var notes = new Dictionary<string, string>();
+            await using (var command = new SqlCommand($"EXEC [{store}].dbo.Explain @RunId=1,@CheckNo=1;", connection))
+            await using (var reader = await command.ExecuteReaderAsync())
+            {
+                while (await reader.ReadAsync()) notes.Add(reader.GetString(0), reader.GetString(1));
+                Assert.True(await reader.NextResultAsync()); // Existing evidence sample.
+                Assert.False(await reader.NextResultAsync()); // Key lists are opt-in.
+            }
+            Assert.Equal("2 rows in r have no matching row in l.", notes["Saved result"]);
+            Assert.Equal("r (right)", notes["Checked input"]);
+            Assert.Equal("l (left)", notes["Compared input"]);
+            Assert.Contains("[l].[RowId] = [r].[KeyId]", notes["Join condition"]);
+            Assert.Contains("[l].[Code] = [r].[Code]", notes["Join condition"]);
+            Assert.Contains("unreferenced by l", notes["What to do"]);
+            Assert.Contains("missing lookup references", notes["What to do"]);
+            async Task<(int, int)[]> ReadKeys(string topic)
+            {
+                using var command = new SqlCommand(notes[topic], connection);
+                await using var reader = await command.ExecuteReaderAsync();
+                Assert.Equal(2, reader.FieldCount);
+                var keys = new List<(int, int)>();
+                while (await reader.ReadAsync()) keys.Add((reader.GetInt32(0), reader.GetInt32(1)));
+                return keys.ToArray();
+            }
+            Assert.Equal(new[] { (1, 10), (2, 20) }, await ReadKeys("Left input keys"));
+            Assert.Equal(new[] { (1, 10), (3, 20), (3, 99) }, await ReadKeys("Right input keys"));
+        });
+    }
+
     [Theory]
     [InlineData("ProjectedCode", false)]
     [InlineData("Code", false)]

@@ -384,6 +384,11 @@ public sealed partial class RowsetJoinComparison
     public string FirstMatchQuerySql { get; set; } = null!;
     public string SecondInputName { get; set; } = null!;
     public string SecondMatchQuerySql { get; set; } = null!;
+    public string? FirstInputSourceSql { get; set; }
+    public string? FirstKeyColumnsSql { get; set; }
+    public string? JoinConditionSql { get; set; }
+    public string? SecondInputSourceSql { get; set; }
+    public string? SecondKeyColumnsSql { get; set; }
     public string? WithClauseSql { get; set; }
     public JoinPatternOccurrence JoinPatternOccurrence { get; set; } = null!;
 }

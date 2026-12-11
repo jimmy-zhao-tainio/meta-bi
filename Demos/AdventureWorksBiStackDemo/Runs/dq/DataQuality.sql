@@ -354,6 +354,22 @@ IF COL_LENGTH(N''dbo.CheckCatalog'', N''ReviewDefinitionHash'') IS NULL
 IF COL_LENGTH(N''dbo.RunCheck'', N''ReviewDefinitionHash'') IS NULL
     ALTER TABLE dbo.RunCheck ADD ReviewDefinitionHash binary(32) NULL;
 
+-- One check can measure more than one modeled comparison.
+IF OBJECT_ID(N''dbo.CheckJoin'', N''U'') IS NULL
+    CREATE TABLE dbo.CheckJoin (
+        SourceDatabaseName sysname NOT NULL, CandidateId nvarchar(256) COLLATE Latin1_General_100_BIN2 NOT NULL, JoinNo int NOT NULL,
+        LeftInput nvarchar(max) NOT NULL, RightInput nvarchar(max) NOT NULL, CheckedSide varchar(5) NOT NULL CHECK (CheckedSide IN (''Left'',''Right'')),
+        JoinCondition nvarchar(max) NOT NULL, LeftKeysSql nvarchar(max) NOT NULL, RightKeysSql nvarchar(max) NOT NULL,
+        PRIMARY KEY (SourceDatabaseName,CandidateId,JoinNo),
+        FOREIGN KEY (SourceDatabaseName,CandidateId) REFERENCES dbo.CheckCatalog(SourceDatabaseName,CandidateId) ON DELETE CASCADE);
+IF OBJECT_ID(N''dbo.RunCheckJoin'', N''U'') IS NULL
+    CREATE TABLE dbo.RunCheckJoin (
+        RunId bigint NOT NULL, CandidateId nvarchar(256) NOT NULL, JoinNo int NOT NULL,
+        LeftInput nvarchar(max) NOT NULL, RightInput nvarchar(max) NOT NULL, CheckedSide varchar(5) NOT NULL CHECK (CheckedSide IN (''Left'',''Right'')),
+        JoinCondition nvarchar(max) NOT NULL, LeftKeysSql nvarchar(max) NOT NULL, RightKeysSql nvarchar(max) NOT NULL,
+        PRIMARY KEY (RunId,CandidateId,JoinNo),
+        FOREIGN KEY (RunId,CandidateId) REFERENCES dbo.RunCheck(RunId,CandidateId) ON DELETE CASCADE);
+
 IF OBJECT_ID(N''dbo.FindingReview'', N''U'') IS NULL
 BEGIN
     CREATE TABLE [dbo].[FindingReview]
@@ -668,6 +684,10 @@ FROM ('';
              AND t.CandidateId=c.CandidateId AND t.TransformScriptId=@TransformScriptId));
         IF @@ROWCOUNT=0 AND @CandidateId IS NOT NULL
             THROW 51000, N''The selected check is not registered in this scope.'', 1;
+        INSERT dbo.RunCheckJoin(RunId,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+        SELECT c.RunId,c.CandidateId,j.JoinNo,j.LeftInput,j.RightInput,j.CheckedSide,j.JoinCondition,j.LeftKeysSql,j.RightKeysSql
+        FROM dbo.RunCheck c JOIN dbo.CheckJoin j ON j.CandidateId=c.CandidateId COLLATE Latin1_General_100_BIN2
+        WHERE c.RunId=@runIdLocal AND j.SourceDatabaseName=@SourceDatabaseName;
         COMMIT TRANSACTION;
 
         -- The source batch returns the measurement. Persist its rows in MetaDQ separately.
@@ -1067,6 +1087,12 @@ BEGIN
     IF @Outcome IS NULL
         THROW 51000, N''Check not found for this run and database. Copy the command from MetaDQ.dbo.Dashboard.'', 1;
 
+    DECLARE @JoinCount int, @Checked nvarchar(max), @Compared nvarchar(max);
+    SELECT @JoinCount=COUNT(*),
+           @Checked=MAX(CASE CheckedSide WHEN ''Left'' THEN LeftInput ELSE RightInput END),
+           @Compared=MAX(CASE CheckedSide WHEN ''Left'' THEN RightInput ELSE LeftInput END)
+    FROM dbo.RunCheckJoin WHERE RunId=@RunId AND CandidateId=@CandidateId;
+
     IF @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'')
     BEGIN
         SELECT @PlacementId=TransformScriptId, @PlacementName=TransformName FROM dbo.RunLog WHERE RunId=@RunId;
@@ -1162,6 +1188,29 @@ BEGIN
     ELSE IF @Outcome = N''Execution error''
         SET @Decision = N''SQL Server stopped this check. Resolve the error below, then rerun the checks to obtain a result.'';
 
+    IF @JoinCount > 0 AND @Outcome=N''Suspect rows found''
+    BEGIN
+        IF @Kind IN (N''JoinOrphan'', N''ImpliedForeignKeyMissingReference'', N''OuterJoinNullExpansion'')
+        BEGIN
+            SET @Observed = CASE WHEN @JoinCount=1 THEN CONCAT(@Rows, CASE WHEN @Rows=1 THEN N'' row in '' ELSE N'' rows in '' END,
+                @Checked, CASE WHEN @Rows=1 THEN N'' has'' ELSE N'' have'' END, N'' no matching row in '',@Compared,N''.'')
+                ELSE CONCAT(@Rows,CASE WHEN @Rows=1 THEN N'' unmatched row occurrence across '' ELSE N'' unmatched row occurrences across '' END,
+                    @JoinCount,N'' join comparisons.'') END;
+            SET @Decision = CASE WHEN @Kind=N''ImpliedForeignKeyMissingReference'' THEN
+                N''The checked input holds the inferred reference. Compare its keys with the lookup to investigate missing lookup references.''
+                WHEN @Kind=N''OuterJoinNullExpansion'' THEN
+                N''The outer join keeps the checked rows. Review whether a match in the other input is required.''
+                WHEN @JoinCount=1 THEN CONCAT(N''If '',@Checked,N'' is the lookup, these keys are unreferenced by '',@Compared,
+                    N''. If '',@Compared,N'' is the lookup, the checked rows have missing lookup references.'')
+                ELSE N''For each comparison, a checked lookup row is unreferenced by the other input. A checked referencing row is missing its lookup match.'' END;
+        END
+        ELSE IF @JoinCount=1 AND @Kind=N''JoinMultiplicityExplosion'' AND @PerInputRow=1
+            SET @Observed=CONCAT(@Groups, CASE WHEN @Groups=1 THEN N'' row in '' ELSE N'' rows in '' END,@Checked,
+                N'' matched more than one row in '',@Compared,N'', producing '',@Rows,N'' joined rows.'');
+        ELSE IF @JoinCount=1 AND @Kind=N''ImpliedUniqueKeyViolation''
+            SET @Observed=CONCAT(@Groups,N'' repeated lookup key groups in '',@Checked,N''.'');
+    END;
+
     IF @Repeated IS NOT NULL
     BEGIN
         SET @Current = CASE WHEN @Matched = 0
@@ -1199,7 +1248,8 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
     IF @EvidenceQuery IS NOT NULL AND @Outcome <> N''Transform pattern identified''
         SET @EvidenceQuery = @context + @EvidenceQuery;
 
-    SELECT [Topic], [WhatToKnow]
+    ;WITH explanation AS (
+    SELECT [Position], 0 AS JoinNo, [Topic], [WhatToKnow]
     FROM (VALUES
         (0, N''Check'', CONVERT(nvarchar(max), @Title)),
         (1, N''Outcome'', @Outcome),
@@ -1228,8 +1278,22 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (18, N''Original review evidence'', CASE WHEN @ReviewRunId<>@RunId THEN
             CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '', @ReviewCheckNo, N'', @RunId = '', @ReviewRunId, N'';'') END)
     ) AS notes([Position], [Topic], [WhatToKnow])
+    UNION ALL
+    SELECT info.Position,j.JoinNo,
+        CASE WHEN @JoinCount=1 THEN info.Topic ELSE CONCAT(info.Topic,N'' ('',j.JoinNo,N'')'') END,info.WhatToKnow
+    FROM dbo.RunCheckJoin j
+    CROSS APPLY (VALUES
+        (19,N''Checked input'',CASE j.CheckedSide WHEN ''Left'' THEN j.LeftInput + N'' (left)'' ELSE j.RightInput + N'' (right)'' END),
+        (20,N''Compared input'',CASE j.CheckedSide WHEN ''Left'' THEN j.RightInput + N'' (right)'' ELSE j.LeftInput + N'' (left)'' END),
+        (21,N''Join condition'',j.JoinCondition),
+        (22,N''Left input keys'',@context+j.LeftKeysSql),
+        (23,N''Right input keys'',@context+j.RightKeysSql)
+    ) info(Position,Topic,WhatToKnow)
+    WHERE j.RunId=@RunId AND j.CandidateId=@CandidateId
+    )
+    SELECT [Topic],[WhatToKnow] FROM explanation
     WHERE NULLIF([WhatToKnow], N'''') IS NOT NULL
-    ORDER BY [Position];
+    ORDER BY JoinNo,[Position];
 
     IF @ShowSample=1 AND @EvidenceQuery IS NOT NULL
     BEGIN TRY
@@ -2993,6 +3057,24 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
 LEFT OUTER JOIN latestCustomer AS customerProfile
     ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (customer) row match several customerPerson rows?',1,0x47A27199996E9376ABBFCAEF7CBF2CC51AAD01AA78C8AAE2AB614E0B321C7491);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.1.38',1,N'join input (customer)',N'customerPerson',N'Left',N'[customerPerson].[CustomerHashKey] = [customer].[HashKey]',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+ORDER BY [customer].[HashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customerPerson].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+ORDER BY [customerPerson].[CustomerHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.10.26',N'JoinMultiplicityExplosion:JoinPattern.10',N'r_JoinMultiplicityExplosion.JoinPattern.10.26',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -3124,6 +3206,46 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS
 LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
     ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (addressStateProvince) row match several stateProvinceCountryRegion rows?',1,0x651852FF8C1AE2862392AB2012D80BF20CF8E57DD279AAE461AFA40540DB1FE5);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.10.26',1,N'join input (addressStateProvince)',N'stateProvinceCountryRegion',N'Left',N'[stateProvinceCountryRegion].[StateProvinceHashKey] = [addressStateProvince].[StateProvinceHashKey]',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [addressStateProvince].[StateProvinceHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
+    ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1
+ORDER BY [addressStateProvince].[StateProvinceHashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [stateProvinceCountryRegion].[StateProvinceHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
+ORDER BY [stateProvinceCountryRegion].[StateProvinceHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.11.2',N'JoinMultiplicityExplosion:JoinPattern.11',N'r_JoinMultiplicityExplosion.JoinPattern.11.2',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -3216,6 +3338,26 @@ FROM latestProduct AS profile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[
 FROM (SELECT [hub].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one hub row match several profile rows?',1,0xD7741CFBA88189FB3AFA688E319ACA81AE00244EE490D490BEF94B17567BDD43);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.11.2',1,N'hub',N'profile',N'Left',N'[profile].[HubHashKey] = [hub].[HashKey] AND [profile].[VersionRank] = 1',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [hub].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+ORDER BY [hub].[HashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [profile].[HubHashKey], [profile].[VersionRank]
+FROM latestProduct AS profile
+ORDER BY [profile].[HubHashKey], [profile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.12.5',N'JoinMultiplicityExplosion:JoinPattern.12',N'r_JoinMultiplicityExplosion.JoinPattern.12.5',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -3314,6 +3456,28 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
 LEFT OUTER JOIN latestProduct AS profile
     ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (hub) row match several assignment rows?',1,0x16771BFEB22B67B1117F48680FB9227374D0CD01069EE94224574E343D6229EE);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.12.5',1,N'join input (hub)',N'assignment',N'Left',N'[assignment].[ProductHashKey] = [hub].[HashKey]',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [hub].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+ORDER BY [hub].[HashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [assignment].[ProductHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+ORDER BY [assignment].[ProductHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.13.8',N'JoinMultiplicityExplosion:JoinPattern.13',N'r_JoinMultiplicityExplosion.JoinPattern.13.8',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -3433,6 +3597,40 @@ LEFT OUTER JOIN latestProduct AS profile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
     ON assignment.[ProductHashKey] = hub.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (assignment) row match several subcategoryProfile rows?',1,0xEDE1CB7794042C380515FB79773BEA753FF28DEB2497ECFA1325500636287804);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.13.8',1,N'join input (assignment)',N'subcategoryProfile',N'Left',N'[subcategoryProfile].[HubHashKey] = [assignment].[ProductSubcategoryHashKey] AND [subcategoryProfile].[VersionRank] = 1',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [assignment].[ProductSubcategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+    ON assignment.[ProductHashKey] = hub.[HashKey]
+ORDER BY [assignment].[ProductSubcategoryHashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [subcategoryProfile].[HubHashKey], [subcategoryProfile].[VersionRank]
+FROM latestSubcategory AS subcategoryProfile
+ORDER BY [subcategoryProfile].[HubHashKey], [subcategoryProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.14.11',N'JoinMultiplicityExplosion:JoinPattern.14',N'r_JoinMultiplicityExplosion.JoinPattern.14.11',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -3558,6 +3756,42 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssign
 LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
     ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (assignment) row match several categoryAssignment rows?',1,0x6F8027F71FB4812B2628C6DF2202977A026377F0380D527400E25E36DD885C84);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.14.11',1,N'join input (assignment)',N'categoryAssignment',N'Left',N'[categoryAssignment].[ProductSubcategoryHashKey] = [assignment].[ProductSubcategoryHashKey]',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [assignment].[ProductSubcategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+    ON assignment.[ProductHashKey] = hub.[HashKey]
+LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
+    ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1
+ORDER BY [assignment].[ProductSubcategoryHashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [categoryAssignment].[ProductSubcategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment
+ORDER BY [categoryAssignment].[ProductSubcategoryHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.15.14',N'JoinMultiplicityExplosion:JoinPattern.15',N'r_JoinMultiplicityExplosion.JoinPattern.15.14',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -3704,6 +3938,54 @@ LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment
     ON categoryAssignment.[ProductSubcategoryHashKey] = assignment.[ProductSubcategoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (categoryAssignment) row match several categoryProfile rows?',1,0x02ED5F068C2013E9B7E70B03D91C9D68217946814CFBFA0C7489CE47F72E6F94);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.15.14',1,N'join input (categoryAssignment)',N'categoryProfile',N'Left',N'[categoryProfile].[HubHashKey] = [categoryAssignment].[ProductCategoryHashKey] AND [categoryProfile].[VersionRank] = 1',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source),
+latestCategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source)
+SELECT DISTINCT [categoryAssignment].[ProductCategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+    ON assignment.[ProductHashKey] = hub.[HashKey]
+LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
+    ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment
+    ON categoryAssignment.[ProductSubcategoryHashKey] = assignment.[ProductSubcategoryHashKey]
+ORDER BY [categoryAssignment].[ProductCategoryHashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source),
+latestCategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source)
+SELECT DISTINCT [categoryProfile].[HubHashKey], [categoryProfile].[VersionRank]
+FROM latestCategory AS categoryProfile
+ORDER BY [categoryProfile].[HubHashKey], [categoryProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.16.169',N'JoinMultiplicityExplosion:JoinPattern.16',N'r_JoinMultiplicityExplosion.JoinPattern.16.169',N'',N'SELECT
     CAST(N''Row multiplication'' AS nvarchar(128)) AS [DQView],
@@ -3803,6 +4085,12 @@ CROSS APPLY (SELECT COUNT_BIG(*) AS Matches FROM [AdventureWorksBusinessVault].[
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b ON a.[HashKey] = b.[SalesPersonHashKey]
 WHERE m.Matches > 1
 ORDER BY MatchesPerInputRow DESC, a.[HashKey], b.[SalesPersonHashKey];',N'Can one BH_SalesPerson row match several rows in BL_SalesPersonPerson?',1,0x2057797E0D96A2D7DCF8C77F01503661682DD924E78EA7D169C8B59BB44C3E76);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.16.169',1,N'[AdventureWorksBusinessVault].[dbo].[BH_SalesPerson]',N'[AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson]',N'Left',N'[AdventureWorksBusinessVault].[dbo].[BH_SalesPerson].[HashKey] = [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson].[SalesPersonHashKey]',N'SELECT DISTINCT a.[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS a
+ORDER BY a.[HashKey];',N'SELECT DISTINCT b.[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b
+ORDER BY b.[SalesPersonHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.17.50',N'JoinMultiplicityExplosion:JoinPattern.17',N'r_JoinMultiplicityExplosion.JoinPattern.17.50',N'WITH latestPerson AS (SELECT
     source.[HubHashKey],
@@ -3898,6 +4186,26 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS salesperson
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS salespersonPerson
     ON salespersonPerson.[SalesPersonHashKey] = salesperson.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salespersonPerson) row match several person rows?',1,0xDB884582F5F0A8DA48A9C9BEAA6415BB8A801EB6BFD2C22C88B505235115912C);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.17.50',1,N'join input (salespersonPerson)',N'person',N'Left',N'[person].[HubHashKey] = [salespersonPerson].[PersonHashKey] AND [person].[VersionRank] = 1',N'WITH latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [salespersonPerson].[PersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS salesperson
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS salespersonPerson
+    ON salespersonPerson.[SalesPersonHashKey] = salesperson.[HashKey]
+ORDER BY [salespersonPerson].[PersonHashKey];',N'WITH latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [person].[HubHashKey], [person].[VersionRank]
+FROM latestPerson AS person
+ORDER BY [person].[HubHashKey], [person].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.18.53',N'JoinMultiplicityExplosion:JoinPattern.18',N'r_JoinMultiplicityExplosion.JoinPattern.18.53',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
@@ -3987,6 +4295,24 @@ FROM latestSalesTerritory AS profile) AS [dq_right] WHERE [dq_right].[k1] = [dq_
 FROM (SELECT [territory].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one territory row match several profile rows?',1,0x6D7188E33B58F2595892DC043DA8F656C05C537E96FA2F4BB3E5D2D7D3C626FA);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.18.53',1,N'territory',N'profile',N'Left',N'[profile].[HubHashKey] = [territory].[HashKey] AND [profile].[VersionRank] = 1',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
+ORDER BY [territory].[HashKey];',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [profile].[HubHashKey], [profile].[VersionRank]
+FROM latestSalesTerritory AS profile
+ORDER BY [profile].[HubHashKey], [profile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.19.56',N'JoinMultiplicityExplosion:JoinPattern.19',N'r_JoinMultiplicityExplosion.JoinPattern.19.56',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
@@ -4082,6 +4408,26 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
 LEFT OUTER JOIN latestSalesTerritory AS profile
     ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (territory) row match several territoryCountryRegion rows?',1,0xB358373B5B69A21E09ADA84380886BB11AE2F07C55CF931DC71C48F50334F2E9);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.19.56',1,N'join input (territory)',N'territoryCountryRegion',N'Left',N'[territoryCountryRegion].[SalesTerritoryHashKey] = [territory].[HashKey]',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
+LEFT OUTER JOIN latestSalesTerritory AS profile
+    ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1
+ORDER BY [territory].[HashKey];',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territoryCountryRegion].[SalesTerritoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion
+ORDER BY [territoryCountryRegion].[SalesTerritoryHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.2.41',N'JoinMultiplicityExplosion:JoinPattern.2',N'r_JoinMultiplicityExplosion.JoinPattern.2.41',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -4201,6 +4547,40 @@ LEFT OUTER JOIN latestCustomer AS customerProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
     ON customerPerson.[CustomerHashKey] = customer.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (customerPerson) row match several personProfile rows?',1,0x0129F195C3FB72177F066B7E628D21EE56F8B26B6F55232510FA6AC7B4FFB173);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.2.41',1,N'join input (customerPerson)',N'personProfile',N'Left',N'[personProfile].[HubHashKey] = [customerPerson].[PersonHashKey] AND [personProfile].[VersionRank] = 1',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [customerPerson].[PersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+    ON customerPerson.[CustomerHashKey] = customer.[HashKey]
+ORDER BY [customerPerson].[PersonHashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [personProfile].[HubHashKey], [personProfile].[VersionRank]
+FROM latestPerson AS personProfile
+ORDER BY [personProfile].[HubHashKey], [personProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.20.59',N'JoinMultiplicityExplosion:JoinPattern.20',N'r_JoinMultiplicityExplosion.JoinPattern.20.59',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
@@ -4302,6 +4682,28 @@ LEFT OUTER JOIN latestSalesTerritory AS profile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion
     ON territoryCountryRegion.[SalesTerritoryHashKey] = territory.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (territoryCountryRegion) row match several countryRegion rows?',1,0x185E1F8C0627E1A0D322EEE102C2B38D7017AF49C0319BAF520A5E57CE3AC561);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.20.59',1,N'join input (territoryCountryRegion)',N'countryRegion',N'Left',N'[countryRegion].[HashKey] = [territoryCountryRegion].[CountryRegionHashKey]',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territoryCountryRegion].[CountryRegionHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
+LEFT OUTER JOIN latestSalesTerritory AS profile
+    ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion
+    ON territoryCountryRegion.[SalesTerritoryHashKey] = territory.[HashKey]
+ORDER BY [territoryCountryRegion].[CountryRegionHashKey];',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [countryRegion].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
+ORDER BY [countryRegion].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.21.111',N'JoinMultiplicityExplosion:JoinPattern.21',N'r_JoinMultiplicityExplosion.JoinPattern.21.111',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -4397,6 +4799,28 @@ FROM latestLine AS lineDetail) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[
 FROM (SELECT [salesLine].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one salesLine row match several lineDetail rows?',1,0xAA23B3D48D48A591D668847E4DD0D6C728C6EE5F6B9144A25AB23681716750D5);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.21.111',1,N'salesLine',N'lineDetail',N'Left',N'[lineDetail].[HubHashKey] = [salesLine].[HashKey] AND [lineDetail].[VersionRank] = 1',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesLine].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+ORDER BY [salesLine].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [lineDetail].[HubHashKey], [lineDetail].[VersionRank]
+FROM latestLine AS lineDetail
+ORDER BY [lineDetail].[HubHashKey], [lineDetail].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.22.113',N'JoinMultiplicityExplosion:JoinPattern.22',N'r_JoinMultiplicityExplosion.JoinPattern.22.113',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -4498,6 +4922,30 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
 INNER JOIN latestLine AS lineDetail
     ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesLine) row match several salesLineOrder rows?',1,0xC6EA026746FE481AAD2D32C665CA3639E61DFCA53E6FE201B21AA5A55ED195C2);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.22.113',1,N'join input (salesLine)',N'salesLineOrder',N'Left',N'[salesLineOrder].[SalesOrderLineHashKey] = [salesLine].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesLine].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+ORDER BY [salesLine].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesLineOrder].[SalesOrderLineHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+ORDER BY [salesLineOrder].[SalesOrderLineHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.23.115',N'JoinMultiplicityExplosion:JoinPattern.23',N'r_JoinMultiplicityExplosion.JoinPattern.23.115',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -4605,6 +5053,32 @@ INNER JOIN latestLine AS lineDetail
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
     ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesLineOrder) row match several salesOrder rows?',1,0x708A4F33835F58BE1D8BB6F2FDC458857EFC60B9E7223734929B1BF577FC9DD3);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.23.115',1,N'join input (salesLineOrder)',N'salesOrder',N'Left',N'[salesOrder].[HashKey] = [salesLineOrder].[SalesOrderHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesLineOrder].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+ORDER BY [salesLineOrder].[SalesOrderHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+ORDER BY [salesOrder].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.24.117',N'JoinMultiplicityExplosion:JoinPattern.24',N'r_JoinMultiplicityExplosion.JoinPattern.24.117',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -4736,6 +5210,46 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS 
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
     ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several orderDetail rows?',1,0xBE2EEFF1B5E313898B0D417238F3BF4A259F949840ADCC988752302EC5C879B7);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.24.117',1,N'join input (salesOrder)',N'orderDetail',N'Left',N'[orderDetail].[HubHashKey] = [salesOrder].[HashKey] AND [orderDetail].[VersionRank] = 1',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDetail].[HubHashKey], [orderDetail].[VersionRank]
+FROM latestOrder AS orderDetail
+ORDER BY [orderDetail].[HubHashKey], [orderDetail].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.25.119',N'JoinMultiplicityExplosion:JoinPattern.25',N'r_JoinMultiplicityExplosion.JoinPattern.25.119',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -4873,6 +5387,48 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
 INNER JOIN latestOrder AS orderDetail
     ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesLine) row match several salesLineProduct rows?',1,0x430095EF7480F977D192180ADD10E1DB49ED7F7155CA06FE0DE1CE2634E6CA16);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.25.119',1,N'join input (salesLine)',N'salesLineProduct',N'Left',N'[salesLineProduct].[SalesOrderLineHashKey] = [salesLine].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesLine].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+ORDER BY [salesLine].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesLineProduct].[SalesOrderLineHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+ORDER BY [salesLineProduct].[SalesOrderLineHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.26.121',N'JoinMultiplicityExplosion:JoinPattern.26',N'r_JoinMultiplicityExplosion.JoinPattern.26.121',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -5016,6 +5572,50 @@ INNER JOIN latestOrder AS orderDetail
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
     ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesLineProduct) row match several businessProduct rows?',1,0x88D358146C92F6E21FFC0AA1439670C4138A7E7CB8B7CFE09189A532C90F8678);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.26.121',1,N'join input (salesLineProduct)',N'businessProduct',N'Left',N'[businessProduct].[HashKey] = [salesLineProduct].[ProductHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesLineProduct].[ProductHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+ORDER BY [salesLineProduct].[ProductHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessProduct].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+ORDER BY [businessProduct].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.27.123',N'JoinMultiplicityExplosion:JoinPattern.27',N'r_JoinMultiplicityExplosion.JoinPattern.27.123',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -5165,6 +5765,52 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS sal
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
     ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessProduct) row match several product rows?',1,0xB287856E806DA67414332C0BD2FD199D8D962DACF0D38E10A7BF54AA29109034);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.27.123',1,N'join input (businessProduct)',N'product',N'Left',N'[product].[ProductID] = [businessProduct].[ProductID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessProduct].[ProductID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+ORDER BY [businessProduct].[ProductID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [product].[ProductID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+ORDER BY [product].[ProductID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.28.125',N'JoinMultiplicityExplosion:JoinPattern.28',N'r_JoinMultiplicityExplosion.JoinPattern.28.125',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -5320,6 +5966,54 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
     ON product.[ProductID] = businessProduct.[ProductID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderCustomer rows?',1,0xF30B5C6102031B8531318C44A4B1254AE79944F9596325B40103509746CA5234);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.28.125',1,N'join input (salesOrder)',N'salesOrderCustomer',N'Left',N'[salesOrderCustomer].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderCustomer].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+ORDER BY [salesOrderCustomer].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.29.127',N'JoinMultiplicityExplosion:JoinPattern.29',N'r_JoinMultiplicityExplosion.JoinPattern.29.127',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -5481,6 +6175,56 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
     ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderCustomer) row match several businessCustomer rows?',1,0x0DA978E7A4BD24762C9AB3CA7B3F2166BB111B5B52045CF2DE8E0E70FE75CE77);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.29.127',1,N'join input (salesOrderCustomer)',N'businessCustomer',N'Left',N'[businessCustomer].[HashKey] = [salesOrderCustomer].[CustomerHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderCustomer].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderCustomer].[CustomerHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessCustomer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+ORDER BY [businessCustomer].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.3.44',N'JoinMultiplicityExplosion:JoinPattern.3',N'r_JoinMultiplicityExplosion.JoinPattern.3.44',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -5606,6 +6350,42 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS custo
 LEFT OUTER JOIN latestPerson AS personProfile
     ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (customer) row match several customerStore rows?',1,0x01B537572E58CDA5EF51909191E8667949EAA7C37A8F2A405455EF3A38E89689);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.3.44',1,N'join input (customer)',N'customerStore',N'Left',N'[customerStore].[CustomerHashKey] = [customer].[HashKey]',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [customer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+    ON customerPerson.[CustomerHashKey] = customer.[HashKey]
+LEFT OUTER JOIN latestPerson AS personProfile
+    ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1
+ORDER BY [customer].[HashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [customerStore].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore
+ORDER BY [customerStore].[CustomerHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.30.129',N'JoinMultiplicityExplosion:JoinPattern.30',N'r_JoinMultiplicityExplosion.JoinPattern.30.129',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -5773,6 +6553,58 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesO
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
     ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessCustomer) row match several customer rows?',1,0xDBEC566AE4F5F10E57309D4606FA837E2BE30C8AE48CAFBAB4ED669A4D9BA9AE);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.30.129',1,N'join input (businessCustomer)',N'customer',N'Left',N'[customer].[CustomerID] = [businessCustomer].[CustomerID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessCustomer].[CustomerID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+ORDER BY [businessCustomer].[CustomerID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [customer].[CustomerID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+ORDER BY [customer].[CustomerID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.31.131',N'JoinMultiplicityExplosion:JoinPattern.31',N'r_JoinMultiplicityExplosion.JoinPattern.31.131',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -5946,6 +6778,60 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
     ON customer.[CustomerID] = businessCustomer.[CustomerID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderSalesperson rows?',1,0x3FEA41A78B3EB259F39A983D2A0CBC8305447D2677EF106E4CF7764628387B50);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.31.131',1,N'join input (salesOrder)',N'salesOrderSalesperson',N'Left',N'[salesOrderSalesperson].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+ORDER BY [salesOrderSalesperson].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.32.134',N'JoinMultiplicityExplosion:JoinPattern.32',N'r_JoinMultiplicityExplosion.JoinPattern.32.134',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -6125,6 +7011,62 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
     ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderSalesperson) row match several businessSalesperson rows?',1,0xB383DECC90E4CDCA7CB76D394CDCC70B5951C3D7B6F20ED0FEFEFB098C729F4F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.32.134',1,N'join input (salesOrderSalesperson)',N'businessSalesperson',N'Left',N'[businessSalesperson].[HashKey] = [salesOrderSalesperson].[SalesPersonHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderSalesperson].[SalesPersonHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+ORDER BY [businessSalesperson].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.33.137',N'JoinMultiplicityExplosion:JoinPattern.33',N'r_JoinMultiplicityExplosion.JoinPattern.33.137',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -6310,6 +7252,64 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
     ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessSalesperson) row match several salesperson rows?',1,0x230F71B3F9C861B846CE0F6D6BD5F412AC5586FC13EFA6590F958838ECA46C9E);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.33.137',1,N'join input (businessSalesperson)',N'salesperson',N'Left',N'[salesperson].[BusinessEntityID] = [businessSalesperson].[BusinessEntityID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[BusinessEntityID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+ORDER BY [businessSalesperson].[BusinessEntityID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesperson].[BusinessEntityID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+ORDER BY [salesperson].[BusinessEntityID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.34.140',N'JoinMultiplicityExplosion:JoinPattern.34',N'r_JoinMultiplicityExplosion.JoinPattern.34.140',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -6501,6 +7501,66 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
 LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderTerritory rows?',1,0x997DE3AC643CE453CEB923BE8A888D9B974C052B8BCD8EFB2A5686E9A1D548DA);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.34.140',1,N'join input (salesOrder)',N'salesOrderTerritory',N'Left',N'[salesOrderTerritory].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+ORDER BY [salesOrderTerritory].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35',N'JoinMultiplicityExplosion:JoinPattern',N'r_JoinMultiplicityExplosion.JoinPattern.35',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -6587,6 +7647,22 @@ FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [d
 FROM (SELECT [customer].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one customer row match several customerProfile rows?',1,0x8EA8C61F451A5D9A5116EBA7A2DFA705E43E98801C2D14DA7593D2762DC5F669);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35',1,N'customer',N'customerProfile',N'Left',N'[customerProfile].[HubHashKey] = [customer].[HashKey] AND [customerProfile].[VersionRank] = 1',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+ORDER BY [customer].[HashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customerProfile].[HubHashKey], [customerProfile].[VersionRank]
+FROM latestCustomer AS customerProfile
+ORDER BY [customerProfile].[HubHashKey], [customerProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35.143',N'JoinMultiplicityExplosion:JoinPattern.35',N'r_JoinMultiplicityExplosion.JoinPattern.35.143',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -6784,6 +7860,68 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
     ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderTerritory) row match several businessTerritory rows?',1,0xAC604AA9159E604397CF038901B255A4FB05BEFEBFCF811EE0483C5ADD41F23F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.35.143',1,N'join input (salesOrderTerritory)',N'businessTerritory',N'Left',N'[businessTerritory].[HashKey] = [salesOrderTerritory].[SalesTerritoryHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesTerritoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderTerritory].[SalesTerritoryHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+ORDER BY [businessTerritory].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.36.146',N'JoinMultiplicityExplosion:JoinPattern.36',N'r_JoinMultiplicityExplosion.JoinPattern.36.146',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -6987,6 +8125,70 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
     ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessTerritory) row match several territory rows?',1,0xF5BE69DB7DE225412B5ED1E1B7A3D18D260132EF31B3E81503612D4D1BC1890F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.36.146',1,N'join input (businessTerritory)',N'territory',N'Left',N'[territory].[TerritoryID] = [businessTerritory].[TerritoryID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[TerritoryID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+ORDER BY [businessTerritory].[TerritoryID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [territory].[TerritoryID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+ORDER BY [territory].[TerritoryID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.37.149',N'JoinMultiplicityExplosion:JoinPattern.37',N'r_JoinMultiplicityExplosion.JoinPattern.37.149',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -7196,6 +8398,72 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS busin
 LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
     ON territory.[TerritoryID] = businessTerritory.[TerritoryID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderShipToAddress rows?',1,0x5A30455AA1B7D05596FB13399330443B3A380100217BC83B62946B04BD8CC7C2);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.37.149',1,N'join input (salesOrder)',N'salesOrderShipToAddress',N'Left',N'[salesOrderShipToAddress].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderShipToAddress].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+ORDER BY [salesOrderShipToAddress].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.38.151',N'JoinMultiplicityExplosion:JoinPattern.38',N'r_JoinMultiplicityExplosion.JoinPattern.38.151',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -7411,6 +8679,74 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
     ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderShipToAddress) row match several businessShipToAddress rows?',1,0xF4AA7ECBEA9B0AB5EF3C83CB9221E7574BC3497D6EB90AD961EBFA367127B001);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.38.151',1,N'join input (salesOrderShipToAddress)',N'businessShipToAddress',N'Left',N'[businessShipToAddress].[HashKey] = [salesOrderShipToAddress].[ShipToAddressHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderShipToAddress].[ShipToAddressHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderShipToAddress].[ShipToAddressHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessShipToAddress].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+ORDER BY [businessShipToAddress].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.39.153',N'JoinMultiplicityExplosion:JoinPattern.39',N'r_JoinMultiplicityExplosion.JoinPattern.39.153',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -7632,6 +8968,76 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS s
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
     ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessShipToAddress) row match several shipToGeography rows?',1,0x1CD088B1CA5066B29F68FF0E0AB200C27A07260AF7AB013D37BDDBAA2C60458E);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.39.153',1,N'join input (businessShipToAddress)',N'shipToGeography',N'Left',N'[shipToGeography].[AddressID] = [businessShipToAddress].[AddressID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessShipToAddress].[AddressID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+ORDER BY [businessShipToAddress].[AddressID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [shipToGeography].[AddressID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+ORDER BY [shipToGeography].[AddressID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.4.47',N'JoinMultiplicityExplosion:JoinPattern.4',N'r_JoinMultiplicityExplosion.JoinPattern.4.47',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -7778,6 +9184,54 @@ LEFT OUTER JOIN latestPerson AS personProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore
     ON customerStore.[CustomerHashKey] = customer.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (customerStore) row match several storeProfile rows?',1,0x26ECD99B80E927B6ACD944946B048C01B3351A91649634854595BE32C14E5408);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.4.47',1,N'join input (customerStore)',N'storeProfile',N'Left',N'[storeProfile].[HubHashKey] = [customerStore].[StoreHashKey] AND [storeProfile].[VersionRank] = 1',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source),
+latestStore AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)
+SELECT DISTINCT [customerStore].[StoreHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+    ON customerPerson.[CustomerHashKey] = customer.[HashKey]
+LEFT OUTER JOIN latestPerson AS personProfile
+    ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore
+    ON customerStore.[CustomerHashKey] = customer.[HashKey]
+ORDER BY [customerStore].[StoreHashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source),
+latestStore AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)
+SELECT DISTINCT [storeProfile].[HubHashKey], [storeProfile].[VersionRank]
+FROM latestStore AS storeProfile
+ORDER BY [storeProfile].[HubHashKey], [storeProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.40.155',N'JoinMultiplicityExplosion:JoinPattern.40',N'r_JoinMultiplicityExplosion.JoinPattern.40.155',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -8005,6 +9459,78 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAdd
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
     ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (orderDetail) row match several orderDate rows?',1,0xD777E6807BA3BFBBB7EDD8A97CECBE59C5571DE670EF738F8D1148D3076F3BB1);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.40.155',1,N'join input (orderDetail)',N'orderDate',N'Left',N'[orderDate].[CalendarDate] = CONVERT(date, [orderDetail].[OrderDate])',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDetail].[OrderDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+ORDER BY [orderDetail].[OrderDate];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDate].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+ORDER BY [orderDate].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.41.157',N'JoinMultiplicityExplosion:JoinPattern.41',N'r_JoinMultiplicityExplosion.JoinPattern.41.157',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -8247,6 +9773,83 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
     ON orderDate.[CalendarDate] = CONVERT(date, orderDetail.[OrderDate])) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (orderDetail) row match several channel rows?',1,0x656149D044DA348A0B3EEC1C910D7F97A12E06C59A039AD8AB2CF514F14D8468);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.41.157',1,N'join input (orderDetail)',N'channel',N'Left',N'[channel].[ChannelCode] = CASE
+    WHEN [orderDetail].[OnlineOrderFlag] = 1 THEN N''Online''
+    ELSE N''Store''
+END',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDetail].[OnlineOrderFlag]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, orderDetail.[OrderDate])
+ORDER BY [orderDetail].[OnlineOrderFlag];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [channel].[ChannelCode]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel
+ORDER BY [channel].[ChannelCode];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.42.62',N'JoinMultiplicityExplosion:JoinPattern.42',N'r_JoinMultiplicityExplosion.JoinPattern.42.62',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -8357,6 +9960,38 @@ FROM latestOrder AS detail) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[k1]
 FROM (SELECT [salesOrder].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one salesOrder row match several detail rows?',1,0xE8D990AB9397BAD8F0509F7C63CCC681745E3D1C77EA678AAA5A5919D6D383E2);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.42.62',1,N'salesOrder',N'detail',N'Left',N'[detail].[HubHashKey] = [salesOrder].[HashKey] AND [detail].[VersionRank] = 1',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[HubHashKey], [detail].[VersionRank]
+FROM latestOrder AS detail
+ORDER BY [detail].[HubHashKey], [detail].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.43.64',N'JoinMultiplicityExplosion:JoinPattern.43',N'r_JoinMultiplicityExplosion.JoinPattern.43.64',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -8473,6 +10108,40 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
 INNER JOIN latestOrder AS detail
     ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderCustomer rows?',1,0xC174A9B34178A573AE2CAD25EE05CBE3649D8FB43B6FBC5BAF34B86835D7E8D3);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.43.64',1,N'join input (salesOrder)',N'salesOrderCustomer',N'Left',N'[salesOrderCustomer].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderCustomer].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+ORDER BY [salesOrderCustomer].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.44.66',N'JoinMultiplicityExplosion:JoinPattern.44',N'r_JoinMultiplicityExplosion.JoinPattern.44.66',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -8595,6 +10264,42 @@ INNER JOIN latestOrder AS detail
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
     ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderCustomer) row match several businessCustomer rows?',1,0x28A52ED07E7F18F16EFDF1FC4FAC8ACF3072B0D49B4F61247EFA8CBB76960465);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.44.66',1,N'join input (salesOrderCustomer)',N'businessCustomer',N'Left',N'[businessCustomer].[HashKey] = [salesOrderCustomer].[CustomerHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderCustomer].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderCustomer].[CustomerHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessCustomer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+ORDER BY [businessCustomer].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.45.68',N'JoinMultiplicityExplosion:JoinPattern.45',N'r_JoinMultiplicityExplosion.JoinPattern.45.68',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -8723,6 +10428,44 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesO
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
     ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessCustomer) row match several customer rows?',1,0x9A79190405A30BAC5EBF8F2F5A34680A015E597F01A04CBBC61D2B7EE3F14294);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.45.68',1,N'join input (businessCustomer)',N'customer',N'Left',N'[customer].[CustomerID] = [businessCustomer].[CustomerID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessCustomer].[CustomerID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+ORDER BY [businessCustomer].[CustomerID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [customer].[CustomerID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+ORDER BY [customer].[CustomerID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.46.70',N'JoinMultiplicityExplosion:JoinPattern.46',N'r_JoinMultiplicityExplosion.JoinPattern.46.70',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -8857,6 +10600,46 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
     ON customer.[CustomerID] = businessCustomer.[CustomerID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderSalesperson rows?',1,0x844B1B95847C9BEE2D4E7AF461A5DBF3974F2155009F0FB8239F9C278806FE2F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.46.70',1,N'join input (salesOrder)',N'salesOrderSalesperson',N'Left',N'[salesOrderSalesperson].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+ORDER BY [salesOrderSalesperson].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.47.73',N'JoinMultiplicityExplosion:JoinPattern.47',N'r_JoinMultiplicityExplosion.JoinPattern.47.73',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -8997,6 +10780,48 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
     ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderSalesperson) row match several businessSalesperson rows?',1,0x6E5795FE069C8979F5947BD247FC8F4F3D031CDBAC8FDBA31B868A36DA0A097F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.47.73',1,N'join input (salesOrderSalesperson)',N'businessSalesperson',N'Left',N'[businessSalesperson].[HashKey] = [salesOrderSalesperson].[SalesPersonHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderSalesperson].[SalesPersonHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+ORDER BY [businessSalesperson].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.48.76',N'JoinMultiplicityExplosion:JoinPattern.48',N'r_JoinMultiplicityExplosion.JoinPattern.48.76',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -9143,6 +10968,50 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
     ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessSalesperson) row match several salesperson rows?',1,0x348A4DE1ACD90CB6A7E629BC073A308FF2322C6E839FD436201D788CD220533A);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.48.76',1,N'join input (businessSalesperson)',N'salesperson',N'Left',N'[salesperson].[BusinessEntityID] = [businessSalesperson].[BusinessEntityID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[BusinessEntityID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+ORDER BY [businessSalesperson].[BusinessEntityID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesperson].[BusinessEntityID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+ORDER BY [salesperson].[BusinessEntityID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.49.79',N'JoinMultiplicityExplosion:JoinPattern.49',N'r_JoinMultiplicityExplosion.JoinPattern.49.79',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -9295,6 +11164,52 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
 LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderTerritory rows?',1,0x28F7098CC92CDD2E8715648FFB9E3C85C1B0183849810D9F93647B280195DC2D);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.49.79',1,N'join input (salesOrder)',N'salesOrderTerritory',N'Left',N'[salesOrderTerritory].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+ORDER BY [salesOrderTerritory].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.5.29',N'JoinMultiplicityExplosion:JoinPattern.5',N'r_JoinMultiplicityExplosion.JoinPattern.5.29',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -9432,6 +11347,48 @@ LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
     ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (stateProvinceCountryRegion) row match several countryRegion rows?',1,0xAB78A5DA49F712C6B62BE91BC473979F899C880DC53D616D90AD73300B4A1EB2);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.5.29',1,N'join input (stateProvinceCountryRegion)',N'countryRegion',N'Left',N'[countryRegion].[HashKey] = [stateProvinceCountryRegion].[CountryRegionHashKey]',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [stateProvinceCountryRegion].[CountryRegionHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
+    ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
+    ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]
+ORDER BY [stateProvinceCountryRegion].[CountryRegionHashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [countryRegion].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
+ORDER BY [countryRegion].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.50.82',N'JoinMultiplicityExplosion:JoinPattern.50',N'r_JoinMultiplicityExplosion.JoinPattern.50.82',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -9590,6 +11547,54 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
     ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderTerritory) row match several businessTerritory rows?',1,0x35C9A44C7994DC36E157A4419EDF98AC5D3F56653C6B95AD693950A64D8A3610);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.50.82',1,N'join input (salesOrderTerritory)',N'businessTerritory',N'Left',N'[businessTerritory].[HashKey] = [salesOrderTerritory].[SalesTerritoryHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesTerritoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderTerritory].[SalesTerritoryHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+ORDER BY [businessTerritory].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.51.85',N'JoinMultiplicityExplosion:JoinPattern.51',N'r_JoinMultiplicityExplosion.JoinPattern.51.85',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -9754,6 +11759,56 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
     ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessTerritory) row match several territory rows?',1,0x182972B2F13A2CFA9D9214073874B7DE34085287B5C83A081740DBCFE562EA2A);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.51.85',1,N'join input (businessTerritory)',N'territory',N'Left',N'[territory].[TerritoryID] = [businessTerritory].[TerritoryID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[TerritoryID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+ORDER BY [businessTerritory].[TerritoryID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [territory].[TerritoryID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+ORDER BY [territory].[TerritoryID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.52.88',N'JoinMultiplicityExplosion:JoinPattern.52',N'r_JoinMultiplicityExplosion.JoinPattern.52.88',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -9924,6 +11979,58 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS busin
 LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
     ON territory.[TerritoryID] = businessTerritory.[TerritoryID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderBillToAddress rows?',1,0x1CA1156FB8B936E4FD64073DC48FB161C5A0FBA97BBC81D88343444D9698744C);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.52.88',1,N'join input (salesOrder)',N'salesOrderBillToAddress',N'Left',N'[salesOrderBillToAddress].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderBillToAddress].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+ORDER BY [salesOrderBillToAddress].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.53.90',N'JoinMultiplicityExplosion:JoinPattern.53',N'r_JoinMultiplicityExplosion.JoinPattern.53.90',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -10100,6 +12207,60 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
     ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderBillToAddress) row match several businessBillToAddress rows?',1,0xCDC5B7EB58E7D053EBE27EBEF26E398B607924D4956212FC8F1EC4BC10912C72);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.53.90',1,N'join input (salesOrderBillToAddress)',N'businessBillToAddress',N'Left',N'[businessBillToAddress].[HashKey] = [salesOrderBillToAddress].[BillToAddressHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderBillToAddress].[BillToAddressHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderBillToAddress].[BillToAddressHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessBillToAddress].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+ORDER BY [businessBillToAddress].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.54.92',N'JoinMultiplicityExplosion:JoinPattern.54',N'r_JoinMultiplicityExplosion.JoinPattern.54.92',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -10282,6 +12443,62 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS s
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
     ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessBillToAddress) row match several billToGeography rows?',1,0xB8692828118591BEB54D4C11B4B0A74948EA14A58F63084D33848F94C2783012);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.54.92',1,N'join input (businessBillToAddress)',N'billToGeography',N'Left',N'[billToGeography].[AddressID] = [businessBillToAddress].[AddressID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessBillToAddress].[AddressID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+ORDER BY [businessBillToAddress].[AddressID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [billToGeography].[AddressID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+ORDER BY [billToGeography].[AddressID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.55.94',N'JoinMultiplicityExplosion:JoinPattern.55',N'r_JoinMultiplicityExplosion.JoinPattern.55.94',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -10470,6 +12687,64 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAdd
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
     ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrder) row match several salesOrderShipToAddress rows?',1,0x7B47E0E36BCFCFDD539A895656453559014D5182C6A066C4C9E3283FF9066DB8);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.55.94',1,N'join input (salesOrder)',N'salesOrderShipToAddress',N'Left',N'[salesOrderShipToAddress].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderShipToAddress].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+ORDER BY [salesOrderShipToAddress].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.56.96',N'JoinMultiplicityExplosion:JoinPattern.56',N'r_JoinMultiplicityExplosion.JoinPattern.56.96',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -10664,6 +12939,66 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
     ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (salesOrderShipToAddress) row match several businessShipToAddress rows?',1,0x974D91014C698CC5F66EB268D96B5FF5FB67F5901E1E2A7F69515D8F2715C864);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.56.96',1,N'join input (salesOrderShipToAddress)',N'businessShipToAddress',N'Left',N'[businessShipToAddress].[HashKey] = [salesOrderShipToAddress].[ShipToAddressHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderShipToAddress].[ShipToAddressHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderShipToAddress].[ShipToAddressHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessShipToAddress].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+ORDER BY [businessShipToAddress].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.57.98',N'JoinMultiplicityExplosion:JoinPattern.57',N'r_JoinMultiplicityExplosion.JoinPattern.57.98',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -10864,6 +13199,68 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS s
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
     ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessShipToAddress) row match several shipToGeography rows?',1,0x87E95490970776AE246DF732D6E29F88AF520352B2C31E8037FAB1286DD0CEDB);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.57.98',1,N'join input (businessShipToAddress)',N'shipToGeography',N'Left',N'[shipToGeography].[AddressID] = [businessShipToAddress].[AddressID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessShipToAddress].[AddressID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+ORDER BY [businessShipToAddress].[AddressID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [shipToGeography].[AddressID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+ORDER BY [shipToGeography].[AddressID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.58.100',N'JoinMultiplicityExplosion:JoinPattern.58',N'r_JoinMultiplicityExplosion.JoinPattern.58.100',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -11070,6 +13467,70 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAdd
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
     ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several orderDate rows?',1,0x1867A043A48B1A62B02F32B53B859478CAEC645011332E4C96F91F92F1651E69);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.58.100',1,N'join input (detail)',N'orderDate',N'Left',N'[orderDate].[CalendarDate] = CONVERT(date, [detail].[OrderDate])',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[OrderDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+ORDER BY [detail].[OrderDate];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDate].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+ORDER BY [orderDate].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.59.102',N'JoinMultiplicityExplosion:JoinPattern.59',N'r_JoinMultiplicityExplosion.JoinPattern.59.102',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -11282,6 +13743,72 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
     ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several dueDate rows?',1,0xA9201B5404505D1F3EDC16C8DC09C6E608405380C8C57AEA70FD053F13541438);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.59.102',1,N'join input (detail)',N'dueDate',N'Left',N'[dueDate].[CalendarDate] = CONVERT(date, [detail].[DueDate])',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[DueDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])
+ORDER BY [detail].[DueDate];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [dueDate].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
+ORDER BY [dueDate].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.6.32',N'JoinMultiplicityExplosion:JoinPattern.6',N'r_JoinMultiplicityExplosion.JoinPattern.6.32',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -11440,6 +13967,60 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegi
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
     ON countryRegion.[HashKey] = stateProvinceCountryRegion.[CountryRegionHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (countryRegion) row match several countryRegionProfile rows?',1,0x6F6B9F264AA00682381DFE4EB2C1433EFE50DAA3C2CEC18DD5E287517E0A6E20);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.6.32',1,N'join input (countryRegion)',N'countryRegionProfile',N'Left',N'[countryRegionProfile].[HubHashKey] = [countryRegion].[HashKey] AND [countryRegionProfile].[VersionRank] = 1',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source),
+latestCountryRegion AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source)
+SELECT DISTINCT [countryRegion].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
+    ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
+    ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
+    ON countryRegion.[HashKey] = stateProvinceCountryRegion.[CountryRegionHashKey]
+ORDER BY [countryRegion].[HashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source),
+latestCountryRegion AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source)
+SELECT DISTINCT [countryRegionProfile].[HubHashKey], [countryRegionProfile].[VersionRank]
+FROM latestCountryRegion AS countryRegionProfile
+ORDER BY [countryRegionProfile].[HubHashKey], [countryRegionProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.60.104',N'JoinMultiplicityExplosion:JoinPattern.60',N'r_JoinMultiplicityExplosion.JoinPattern.60.104',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -11658,6 +14239,74 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
     ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several shipDate rows?',1,0x072E5CC49651921F20754044DBF3F4417632C197EA90E484A4B4DD6BF4D988A4);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.60.104',1,N'join input (detail)',N'shipDate',N'Left',N'[shipDate].[CalendarDate] = CONVERT(date, [detail].[ShipDate])',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[ShipDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
+    ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])
+ORDER BY [detail].[ShipDate];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [shipDate].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate
+ORDER BY [shipDate].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.61.107',N'JoinMultiplicityExplosion:JoinPattern.61',N'r_JoinMultiplicityExplosion.JoinPattern.61.107',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -11891,6 +14540,79 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
 LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate
     ON shipDate.[CalendarDate] = CONVERT(date, detail.[ShipDate])) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several channel rows?',1,0x0478A1CAE32AF63BCD996E8C1EEF8A1D8C4462CD7F78063737DB703C5B4E8100);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.61.107',1,N'join input (detail)',N'channel',N'Left',N'[channel].[ChannelCode] = CASE
+    WHEN [detail].[OnlineOrderFlag] = 1 THEN N''Online''
+    ELSE N''Store''
+END',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[OnlineOrderFlag]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
+    ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate
+    ON shipDate.[CalendarDate] = CONVERT(date, detail.[ShipDate])
+ORDER BY [detail].[OnlineOrderFlag];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [channel].[ChannelCode]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel
+ORDER BY [channel].[ChannelCode];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.62.109',N'JoinMultiplicityExplosion:JoinPattern.62',N'r_JoinMultiplicityExplosion.JoinPattern.62.109',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -12130,6 +14852,81 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel
     ELSE N''Store''
 END) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (detail) row match several orderStatus rows?',1,0x2CC1F081A3C1E30524F67EAF9292ADA896DEC61F67C4AF330EFA2863BEF356F4);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.62.109',1,N'join input (detail)',N'orderStatus',N'Left',N'[orderStatus].[StatusCode] = [detail].[Status]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[Status]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
+    ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate
+    ON shipDate.[CalendarDate] = CONVERT(date, detail.[ShipDate])
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel
+    ON channel.[ChannelCode] = CASE
+    WHEN detail.[OnlineOrderFlag] = 1 THEN N''Online''
+    ELSE N''Store''
+END
+ORDER BY [detail].[Status];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderStatus].[StatusCode]
+FROM [AdventureWorksAnalytics].[dw].[Dim_OrderStatus] AS orderStatus
+ORDER BY [orderStatus].[StatusCode];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.63.159',N'JoinMultiplicityExplosion:JoinPattern.63',N'r_JoinMultiplicityExplosion.JoinPattern.63.159',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -12216,6 +15013,22 @@ FROM latestQuota AS quotaDetail) AS [dq_right] WHERE [dq_right].[k1] = [dq_left]
 FROM (SELECT [quota].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one quota row match several quotaDetail rows?',1,0x9DA10682459894B93EAAFA3A2EF8C57A5C03C3E56E15F4BB4547B5AC717EA902);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.63.159',1,N'quota',N'quotaDetail',N'Left',N'[quotaDetail].[HubHashKey] = [quota].[HashKey] AND [quotaDetail].[VersionRank] = 1',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quota].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+ORDER BY [quota].[HashKey];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quotaDetail].[HubHashKey], [quotaDetail].[VersionRank]
+FROM latestQuota AS quotaDetail
+ORDER BY [quotaDetail].[HubHashKey], [quotaDetail].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.64.161',N'JoinMultiplicityExplosion:JoinPattern.64',N'r_JoinMultiplicityExplosion.JoinPattern.64.161',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -12308,6 +15121,24 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
 INNER JOIN latestQuota AS quotaDetail
     ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (quota) row match several quotaSalesperson rows?',1,0xE95618626E94832C2C87D47CD392A8D29B1C0C80A2D55378F0627C9F3D9ABFEB);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.64.161',1,N'join input (quota)',N'quotaSalesperson',N'Left',N'[quotaSalesperson].[SalesPersonQuotaHashKey] = [quota].[HashKey]',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quota].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+INNER JOIN latestQuota AS quotaDetail
+    ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1
+ORDER BY [quota].[HashKey];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quotaSalesperson].[SalesPersonQuotaHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson
+ORDER BY [quotaSalesperson].[SalesPersonQuotaHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.65.163',N'JoinMultiplicityExplosion:JoinPattern.65',N'r_JoinMultiplicityExplosion.JoinPattern.65.163',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -12406,6 +15237,26 @@ INNER JOIN latestQuota AS quotaDetail
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson
     ON quotaSalesperson.[SalesPersonQuotaHashKey] = quota.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (quotaSalesperson) row match several businessSalesperson rows?',1,0xE26D0EF3B711174F46850825AE9EF98FDFCC9D45D939C15C4A3EB0D06BB94199);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.65.163',1,N'join input (quotaSalesperson)',N'businessSalesperson',N'Left',N'[businessSalesperson].[HashKey] = [quotaSalesperson].[SalesPersonHashKey]',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quotaSalesperson].[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+INNER JOIN latestQuota AS quotaDetail
+    ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson
+    ON quotaSalesperson.[SalesPersonQuotaHashKey] = quota.[HashKey]
+ORDER BY [quotaSalesperson].[SalesPersonHashKey];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [businessSalesperson].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+ORDER BY [businessSalesperson].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.66.165',N'JoinMultiplicityExplosion:JoinPattern.66',N'r_JoinMultiplicityExplosion.JoinPattern.66.165',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -12510,6 +15361,28 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] 
 INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
     ON businessSalesperson.[HashKey] = quotaSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (businessSalesperson) row match several salesperson rows?',1,0xCD1B8AAACC166E3E696D470E5ABF2F0FBBB79176478E34F1AB43B3B58BCD271D);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.66.165',1,N'join input (businessSalesperson)',N'salesperson',N'Left',N'[salesperson].[BusinessEntityID] = [businessSalesperson].[BusinessEntityID]',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [businessSalesperson].[BusinessEntityID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+INNER JOIN latestQuota AS quotaDetail
+    ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson
+    ON quotaSalesperson.[SalesPersonQuotaHashKey] = quota.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = quotaSalesperson.[SalesPersonHashKey]
+ORDER BY [businessSalesperson].[BusinessEntityID];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [salesperson].[BusinessEntityID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+ORDER BY [salesperson].[BusinessEntityID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.67.167',N'JoinMultiplicityExplosion:JoinPattern.67',N'r_JoinMultiplicityExplosion.JoinPattern.67.167',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -12620,6 +15493,30 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSales
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (quota) row match several quotaPeriod rows?',1,0x0FA3AC3FD97010759CEB02BD5631729C8D3331688A5F2FEA42902D9BA741F924);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.67.167',1,N'join input (quota)',N'quotaPeriod',N'Left',N'[quotaPeriod].[CalendarDate] = CONVERT(date, [quota].[QuotaDate])',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quota].[QuotaDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+INNER JOIN latestQuota AS quotaDetail
+    ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson
+    ON quotaSalesperson.[SalesPersonQuotaHashKey] = quota.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = quotaSalesperson.[SalesPersonHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+ORDER BY [quota].[QuotaDate];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quotaPeriod].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS quotaPeriod
+ORDER BY [quotaPeriod].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.7.17',N'JoinMultiplicityExplosion:JoinPattern.7',N'r_JoinMultiplicityExplosion.JoinPattern.7.17',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -12715,6 +15612,28 @@ FROM latestAddress AS addressProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_
 FROM (SELECT [address].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one address row match several addressProfile rows?',1,0x6800F103756D28F7B16C0A82A0A079EF139AF70E0A05C957790C4CCF8C89C8D5);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.7.17',1,N'address',N'addressProfile',N'Left',N'[addressProfile].[HubHashKey] = [address].[HashKey] AND [addressProfile].[VersionRank] = 1',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [address].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+ORDER BY [address].[HashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [addressProfile].[HubHashKey], [addressProfile].[VersionRank]
+FROM latestAddress AS addressProfile
+ORDER BY [addressProfile].[HubHashKey], [addressProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.8.20',N'JoinMultiplicityExplosion:JoinPattern.8',N'r_JoinMultiplicityExplosion.JoinPattern.8.20',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -12816,6 +15735,30 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
 LEFT OUTER JOIN latestAddress AS addressProfile
     ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (address) row match several addressStateProvince rows?',1,0x663B35A4DC49F585D9E488EC4284AE8F774A2026BDFD0BD18639813B9E55C472);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.8.20',1,N'join input (address)',N'addressStateProvince',N'Left',N'[addressStateProvince].[AddressHashKey] = [address].[HashKey]',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [address].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+ORDER BY [address].[HashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [addressStateProvince].[AddressHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+ORDER BY [addressStateProvince].[AddressHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.9.23',N'JoinMultiplicityExplosion:JoinPattern.9',N'r_JoinMultiplicityExplosion.JoinPattern.9.23',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -12941,6 +15884,44 @@ LEFT OUTER JOIN latestAddress AS addressProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
     ON addressStateProvince.[AddressHashKey] = address.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] > 1
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should one join input (addressStateProvince) row match several stateProvinceProfile rows?',1,0x8C5D5D7DF2BBD6AEE8D1138A10F32B050A8613B7DB7152000DC063B8385D404E);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinMultiplicityExplosion.JoinPattern.9.23',1,N'join input (addressStateProvince)',N'stateProvinceProfile',N'Left',N'[stateProvinceProfile].[HubHashKey] = [addressStateProvince].[StateProvinceHashKey] AND [stateProvinceProfile].[VersionRank] = 1',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [addressStateProvince].[StateProvinceHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+ORDER BY [addressStateProvince].[StateProvinceHashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [stateProvinceProfile].[HubHashKey], [stateProvinceProfile].[VersionRank]
+FROM latestStateProvince AS stateProvinceProfile
+ORDER BY [stateProvinceProfile].[HubHashKey], [stateProvinceProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.1.37',N'JoinOrphan:JoinPattern.1',N'r_JoinOrphan.JoinPattern.1.37',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -13033,6 +16014,24 @@ LEFT OUTER JOIN latestCustomer AS customerProfile
 FROM (SELECT [customerPerson].[CustomerHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customerPerson row have a match in join input (customer)?',1,0x1B8A7BC61228823E57F80C7B592F03DB5E2D53B80BC79064CA80283C619329CE);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.1.37',1,N'join input (customer)',N'customerPerson',N'Right',N'[customerPerson].[CustomerHashKey] = [customer].[HashKey]',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+ORDER BY [customer].[HashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customerPerson].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+ORDER BY [customerPerson].[CustomerHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.10.25',N'JoinOrphan:JoinPattern.10',N'r_JoinOrphan.JoinPattern.10.25',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -13164,6 +16163,46 @@ LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
 FROM (SELECT [stateProvinceCountryRegion].[StateProvinceHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each stateProvinceCountryRegion row have a match in join input (addressStateProvince)?',1,0xBF8EC0DD49D8DF9C0964795702FD155D69AA7D51A3CE6A72903AD2E449919732);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.10.25',1,N'join input (addressStateProvince)',N'stateProvinceCountryRegion',N'Right',N'[stateProvinceCountryRegion].[StateProvinceHashKey] = [addressStateProvince].[StateProvinceHashKey]',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [addressStateProvince].[StateProvinceHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
+    ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1
+ORDER BY [addressStateProvince].[StateProvinceHashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [stateProvinceCountryRegion].[StateProvinceHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
+ORDER BY [stateProvinceCountryRegion].[StateProvinceHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.11.1',N'JoinOrphan:JoinPattern.11',N'r_JoinOrphan.JoinPattern.11.1',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -13256,6 +16295,26 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub) AS [dq_left] WHERE
 FROM (SELECT [profile].[HubHashKey] AS [k1], [profile].[VersionRank] AS [k2]
 FROM latestProduct AS profile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each profile row have a match in hub?',1,0xF5BEA96FA3A97AB2B80A82BECBBD1516CC6951484C251624AFE9CCABC8440DFC);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.11.1',1,N'hub',N'profile',N'Right',N'[profile].[HubHashKey] = [hub].[HashKey] AND [profile].[VersionRank] = 1',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [hub].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+ORDER BY [hub].[HashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [profile].[HubHashKey], [profile].[VersionRank]
+FROM latestProduct AS profile
+ORDER BY [profile].[HubHashKey], [profile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.12.4',N'JoinOrphan:JoinPattern.12',N'r_JoinOrphan.JoinPattern.12.4',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -13354,6 +16413,28 @@ LEFT OUTER JOIN latestProduct AS profile
 FROM (SELECT [assignment].[ProductHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each assignment row have a match in join input (hub)?',1,0x3DF5F15A9E077BD732CF72AA9A296FC293A07F7C2090E94A8B5C8D04728A1A85);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.12.4',1,N'join input (hub)',N'assignment',N'Right',N'[assignment].[ProductHashKey] = [hub].[HashKey]',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [hub].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+ORDER BY [hub].[HashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [assignment].[ProductHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+ORDER BY [assignment].[ProductHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.13.7',N'JoinOrphan:JoinPattern.13',N'r_JoinOrphan.JoinPattern.13.7',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -13473,6 +16554,40 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssign
 FROM (SELECT [subcategoryProfile].[HubHashKey] AS [k1], [subcategoryProfile].[VersionRank] AS [k2]
 FROM latestSubcategory AS subcategoryProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each subcategoryProfile row have a match in join input (assignment)?',1,0x2CA0664D73F8F4B3EC86481908FE7C620F997A301D6F69253BF80F7727F7D300);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.13.7',1,N'join input (assignment)',N'subcategoryProfile',N'Right',N'[subcategoryProfile].[HubHashKey] = [assignment].[ProductSubcategoryHashKey] AND [subcategoryProfile].[VersionRank] = 1',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [assignment].[ProductSubcategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+    ON assignment.[ProductHashKey] = hub.[HashKey]
+ORDER BY [assignment].[ProductSubcategoryHashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [subcategoryProfile].[HubHashKey], [subcategoryProfile].[VersionRank]
+FROM latestSubcategory AS subcategoryProfile
+ORDER BY [subcategoryProfile].[HubHashKey], [subcategoryProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.14.10',N'JoinOrphan:JoinPattern.14',N'r_JoinOrphan.JoinPattern.14.10',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -13598,6 +16713,42 @@ LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
 FROM (SELECT [categoryAssignment].[ProductSubcategoryHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each categoryAssignment row have a match in join input (assignment)?',1,0x67515175CCC300FDD133DC60FED6713DEBDA0A3566840F6B0D94C3153D51B969);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.14.10',1,N'join input (assignment)',N'categoryAssignment',N'Right',N'[categoryAssignment].[ProductSubcategoryHashKey] = [assignment].[ProductSubcategoryHashKey]',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [assignment].[ProductSubcategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+    ON assignment.[ProductHashKey] = hub.[HashKey]
+LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
+    ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1
+ORDER BY [assignment].[ProductSubcategoryHashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [categoryAssignment].[ProductSubcategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment
+ORDER BY [categoryAssignment].[ProductSubcategoryHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.15.13',N'JoinOrphan:JoinPattern.15',N'r_JoinOrphan.JoinPattern.15.13',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -13744,6 +16895,54 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCatego
 FROM (SELECT [categoryProfile].[HubHashKey] AS [k1], [categoryProfile].[VersionRank] AS [k2]
 FROM latestCategory AS categoryProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each categoryProfile row have a match in join input (categoryAssignment)?',1,0x7E109C1152DF90FC923C9B9F9759483E358E8738F8D1621627BDB5A6C9CA4ED1);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.15.13',1,N'join input (categoryAssignment)',N'categoryProfile',N'Right',N'[categoryProfile].[HubHashKey] = [categoryAssignment].[ProductCategoryHashKey] AND [categoryProfile].[VersionRank] = 1',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source),
+latestCategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source)
+SELECT DISTINCT [categoryAssignment].[ProductCategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+    ON assignment.[ProductHashKey] = hub.[HashKey]
+LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
+    ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment
+    ON categoryAssignment.[ProductSubcategoryHashKey] = assignment.[ProductSubcategoryHashKey]
+ORDER BY [categoryAssignment].[ProductCategoryHashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source),
+latestCategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source)
+SELECT DISTINCT [categoryProfile].[HubHashKey], [categoryProfile].[VersionRank]
+FROM latestCategory AS categoryProfile
+ORDER BY [categoryProfile].[HubHashKey], [categoryProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.16.168',N'JoinOrphan:JoinPattern.16',N'r_JoinOrphan.JoinPattern.16.168',N'',N'SELECT
     CAST(N''Missing referenced rows'' AS nvarchar(128)) AS [DQView],
@@ -13835,6 +17034,12 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS a
 RIGHT JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b ON a.[HashKey] = b.[SalesPersonHashKey]
 WHERE a.[HashKey] IS NULL
 ORDER BY b.[SalesPersonHashKey];',N'Should each BL_SalesPersonPerson row have a match in BH_SalesPerson?',0,0xEEBFC67A11ABC392DCA095B58A07A673A987BBEB86D8C34AB04F24D34C8925C6);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.16.168',1,N'[AdventureWorksBusinessVault].[dbo].[BH_SalesPerson]',N'[AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson]',N'Right',N'[AdventureWorksBusinessVault].[dbo].[BH_SalesPerson].[HashKey] = [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson].[SalesPersonHashKey]',N'SELECT DISTINCT a.[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS a
+ORDER BY a.[HashKey];',N'SELECT DISTINCT b.[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b
+ORDER BY b.[SalesPersonHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.17.49',N'JoinOrphan:JoinPattern.17',N'r_JoinOrphan.JoinPattern.17.49',N'WITH latestPerson AS (SELECT
     source.[HubHashKey],
@@ -13930,6 +17135,26 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS sa
 FROM (SELECT [person].[HubHashKey] AS [k1], [person].[VersionRank] AS [k2]
 FROM latestPerson AS person) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each person row have a match in join input (salespersonPerson)?',1,0x892CCE2BC88A8280F73BCEE614F6276B870D5E8383B105DFA23E9756F02D8948);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.17.49',1,N'join input (salespersonPerson)',N'person',N'Right',N'[person].[HubHashKey] = [salespersonPerson].[PersonHashKey] AND [person].[VersionRank] = 1',N'WITH latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [salespersonPerson].[PersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS salesperson
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS salespersonPerson
+    ON salespersonPerson.[SalesPersonHashKey] = salesperson.[HashKey]
+ORDER BY [salespersonPerson].[PersonHashKey];',N'WITH latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [person].[HubHashKey], [person].[VersionRank]
+FROM latestPerson AS person
+ORDER BY [person].[HubHashKey], [person].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.18.52',N'JoinOrphan:JoinPattern.18',N'r_JoinOrphan.JoinPattern.18.52',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
@@ -14019,6 +17244,24 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory) AS [d
 FROM (SELECT [profile].[HubHashKey] AS [k1], [profile].[VersionRank] AS [k2]
 FROM latestSalesTerritory AS profile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each profile row have a match in territory?',1,0x93F5F934B8A1D1F419A9F38946209DEEF2300C01BD4AE1BFC82AC44A0F14FA47);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.18.52',1,N'territory',N'profile',N'Right',N'[profile].[HubHashKey] = [territory].[HashKey] AND [profile].[VersionRank] = 1',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
+ORDER BY [territory].[HashKey];',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [profile].[HubHashKey], [profile].[VersionRank]
+FROM latestSalesTerritory AS profile
+ORDER BY [profile].[HubHashKey], [profile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.19.55',N'JoinOrphan:JoinPattern.19',N'r_JoinOrphan.JoinPattern.19.55',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
@@ -14114,6 +17357,26 @@ LEFT OUTER JOIN latestSalesTerritory AS profile
 FROM (SELECT [territoryCountryRegion].[SalesTerritoryHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each territoryCountryRegion row have a match in join input (territory)?',1,0xC11E6D04E65D26E43754480809F1A895BEFD91CB6A7E4163F587C8616B8BC64A);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.19.55',1,N'join input (territory)',N'territoryCountryRegion',N'Right',N'[territoryCountryRegion].[SalesTerritoryHashKey] = [territory].[HashKey]',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
+LEFT OUTER JOIN latestSalesTerritory AS profile
+    ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1
+ORDER BY [territory].[HashKey];',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territoryCountryRegion].[SalesTerritoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion
+ORDER BY [territoryCountryRegion].[SalesTerritoryHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.2.40',N'JoinOrphan:JoinPattern.2',N'r_JoinOrphan.JoinPattern.2.40',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -14233,6 +17496,40 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS custo
 FROM (SELECT [personProfile].[HubHashKey] AS [k1], [personProfile].[VersionRank] AS [k2]
 FROM latestPerson AS personProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each personProfile row have a match in join input (customerPerson)?',1,0x81001341784AE95684C2D608FA459C1A8B134FA8FE50A57549BF477B2DB66D6F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.2.40',1,N'join input (customerPerson)',N'personProfile',N'Right',N'[personProfile].[HubHashKey] = [customerPerson].[PersonHashKey] AND [personProfile].[VersionRank] = 1',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [customerPerson].[PersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+    ON customerPerson.[CustomerHashKey] = customer.[HashKey]
+ORDER BY [customerPerson].[PersonHashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [personProfile].[HubHashKey], [personProfile].[VersionRank]
+FROM latestPerson AS personProfile
+ORDER BY [personProfile].[HubHashKey], [personProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.20.58',N'JoinOrphan:JoinPattern.20',N'r_JoinOrphan.JoinPattern.20.58',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
@@ -14334,6 +17631,28 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryReg
 FROM (SELECT [countryRegion].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each countryRegion row have a match in join input (territoryCountryRegion)?',1,0x9C4E326BAB5CA7634C90A8B90305FF926FE09E3D7CF22C8A26AFE3F03B52BC51);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.20.58',1,N'join input (territoryCountryRegion)',N'countryRegion',N'Right',N'[countryRegion].[HashKey] = [territoryCountryRegion].[CountryRegionHashKey]',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territoryCountryRegion].[CountryRegionHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
+LEFT OUTER JOIN latestSalesTerritory AS profile
+    ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion
+    ON territoryCountryRegion.[SalesTerritoryHashKey] = territory.[HashKey]
+ORDER BY [territoryCountryRegion].[CountryRegionHashKey];',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [countryRegion].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
+ORDER BY [countryRegion].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.21.110',N'JoinOrphan:JoinPattern.21',N'r_JoinOrphan.JoinPattern.21.110',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -14429,6 +17748,28 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine) AS [d
 FROM (SELECT [lineDetail].[HubHashKey] AS [k1], [lineDetail].[VersionRank] AS [k2]
 FROM latestLine AS lineDetail) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each lineDetail row have a match in salesLine?',1,0xA3963E2F89A4A06556574D1331DAFFE71DD5669DFABBF6B4A557BCC1712AC34B);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.21.110',1,N'salesLine',N'lineDetail',N'Right',N'[lineDetail].[HubHashKey] = [salesLine].[HashKey] AND [lineDetail].[VersionRank] = 1',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesLine].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+ORDER BY [salesLine].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [lineDetail].[HubHashKey], [lineDetail].[VersionRank]
+FROM latestLine AS lineDetail
+ORDER BY [lineDetail].[HubHashKey], [lineDetail].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.22.112',N'JoinOrphan:JoinPattern.22',N'r_JoinOrphan.JoinPattern.22.112',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -14530,6 +17871,30 @@ INNER JOIN latestLine AS lineDetail
 FROM (SELECT [salesLineOrder].[SalesOrderLineHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesLineOrder row have a match in join input (salesLine)?',1,0xE45CC32211C092FFCB30CE104F67AE84A563EDD1A0ABBD4937E25C605BD22454);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.22.112',1,N'join input (salesLine)',N'salesLineOrder',N'Right',N'[salesLineOrder].[SalesOrderLineHashKey] = [salesLine].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesLine].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+ORDER BY [salesLine].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesLineOrder].[SalesOrderLineHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+ORDER BY [salesLineOrder].[SalesOrderLineHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.23.114',N'JoinOrphan:JoinPattern.23',N'r_JoinOrphan.JoinPattern.23.114',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -14637,6 +18002,32 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS 
 FROM (SELECT [salesOrder].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrder row have a match in join input (salesLineOrder)?',1,0x400E0F558DB45D312B5381630A65F361F3FFA83E49AD78F8EAAA40FCE1FF8C81);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.23.114',1,N'join input (salesLineOrder)',N'salesOrder',N'Right',N'[salesOrder].[HashKey] = [salesLineOrder].[SalesOrderHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesLineOrder].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+ORDER BY [salesLineOrder].[SalesOrderHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+ORDER BY [salesOrder].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.24.116',N'JoinOrphan:JoinPattern.24',N'r_JoinOrphan.JoinPattern.24.116',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -14768,6 +18159,46 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
 FROM (SELECT [orderDetail].[HubHashKey] AS [k1], [orderDetail].[VersionRank] AS [k2]
 FROM latestOrder AS orderDetail) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each orderDetail row have a match in join input (salesOrder)?',1,0x979D7C7444247B50C244360D8CC12ECBF089D48354143386F81D0FA65F736770);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.24.116',1,N'join input (salesOrder)',N'orderDetail',N'Right',N'[orderDetail].[HubHashKey] = [salesOrder].[HashKey] AND [orderDetail].[VersionRank] = 1',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDetail].[HubHashKey], [orderDetail].[VersionRank]
+FROM latestOrder AS orderDetail
+ORDER BY [orderDetail].[HubHashKey], [orderDetail].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.25.118',N'JoinOrphan:JoinPattern.25',N'r_JoinOrphan.JoinPattern.25.118',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -14905,6 +18336,48 @@ INNER JOIN latestOrder AS orderDetail
 FROM (SELECT [salesLineProduct].[SalesOrderLineHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesLineProduct row have a match in join input (salesLine)?',1,0x3B01A054996B52071C32B855613EB96B7755393BB9D0F7C93F836BE9A97A4A35);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.25.118',1,N'join input (salesLine)',N'salesLineProduct',N'Right',N'[salesLineProduct].[SalesOrderLineHashKey] = [salesLine].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesLine].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+ORDER BY [salesLine].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesLineProduct].[SalesOrderLineHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+ORDER BY [salesLineProduct].[SalesOrderLineHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.26.120',N'JoinOrphan:JoinPattern.26',N'r_JoinOrphan.JoinPattern.26.120',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -15048,6 +18521,50 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS sal
 FROM (SELECT [businessProduct].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessProduct row have a match in join input (salesLineProduct)?',1,0xF61F986ADBC98CBEE649E1A2FD7A0F3571CC25B158F6DAD9592A32485FD6F1D5);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.26.120',1,N'join input (salesLineProduct)',N'businessProduct',N'Right',N'[businessProduct].[HashKey] = [salesLineProduct].[ProductHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesLineProduct].[ProductHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+ORDER BY [salesLineProduct].[ProductHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessProduct].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+ORDER BY [businessProduct].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.27.122',N'JoinOrphan:JoinPattern.27',N'r_JoinOrphan.JoinPattern.27.122',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -15197,6 +18714,52 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
 FROM (SELECT [product].[ProductID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Product] AS product) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each product row have a match in join input (businessProduct)?',1,0x87A62B969E56A5EFA630C85C107E61746C17D5D6C40ED7CEA779EEDE5674736A);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.27.122',1,N'join input (businessProduct)',N'product',N'Right',N'[product].[ProductID] = [businessProduct].[ProductID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessProduct].[ProductID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+ORDER BY [businessProduct].[ProductID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [product].[ProductID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+ORDER BY [product].[ProductID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.28.124',N'JoinOrphan:JoinPattern.28',N'r_JoinOrphan.JoinPattern.28.124',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -15352,6 +18915,54 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
 FROM (SELECT [salesOrderCustomer].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderCustomer row have a match in join input (salesOrder)?',1,0xBA1AABA54B7D45139D14B5DC51D39393C5835586DB7B55DBB7B905B63A895282);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.28.124',1,N'join input (salesOrder)',N'salesOrderCustomer',N'Right',N'[salesOrderCustomer].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderCustomer].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+ORDER BY [salesOrderCustomer].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.29.126',N'JoinOrphan:JoinPattern.29',N'r_JoinOrphan.JoinPattern.29.126',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -15513,6 +19124,56 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesO
 FROM (SELECT [businessCustomer].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessCustomer row have a match in join input (salesOrderCustomer)?',1,0x84AF0A50935699E9BDA8AEF7666B9EB6E10E14EEEBFD7104461451EC5FE3C2E9);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.29.126',1,N'join input (salesOrderCustomer)',N'businessCustomer',N'Right',N'[businessCustomer].[HashKey] = [salesOrderCustomer].[CustomerHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderCustomer].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderCustomer].[CustomerHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessCustomer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+ORDER BY [businessCustomer].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.3.43',N'JoinOrphan:JoinPattern.3',N'r_JoinOrphan.JoinPattern.3.43',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -15638,6 +19299,42 @@ LEFT OUTER JOIN latestPerson AS personProfile
 FROM (SELECT [customerStore].[CustomerHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customerStore row have a match in join input (customer)?',1,0x512BBADF2936FC7B79DB749885B17A49921268C1FBFCB95C1C6368694A6EF616);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.3.43',1,N'join input (customer)',N'customerStore',N'Right',N'[customerStore].[CustomerHashKey] = [customer].[HashKey]',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [customer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+    ON customerPerson.[CustomerHashKey] = customer.[HashKey]
+LEFT OUTER JOIN latestPerson AS personProfile
+    ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1
+ORDER BY [customer].[HashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [customerStore].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore
+ORDER BY [customerStore].[CustomerHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.30.128',N'JoinOrphan:JoinPattern.30',N'r_JoinOrphan.JoinPattern.30.128',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -15805,6 +19502,58 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
 FROM (SELECT [customer].[CustomerID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customer row have a match in join input (businessCustomer)?',1,0x49983FF2687B64C52AB1749FBE816B31B7C18435584491DBAB8011DB822F1BEE);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.30.128',1,N'join input (businessCustomer)',N'customer',N'Right',N'[customer].[CustomerID] = [businessCustomer].[CustomerID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessCustomer].[CustomerID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+ORDER BY [businessCustomer].[CustomerID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [customer].[CustomerID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+ORDER BY [customer].[CustomerID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.31.130',N'JoinOrphan:JoinPattern.31',N'r_JoinOrphan.JoinPattern.31.130',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -15978,6 +19727,60 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
 FROM (SELECT [salesOrderSalesperson].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderSalesperson row have a match in join input (salesOrder)?',1,0xD695A3CE0513B77DCA7F7C99ABB1D6942CEA531E312DFA2B4CC3BEF036DD06BD);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.31.130',1,N'join input (salesOrder)',N'salesOrderSalesperson',N'Right',N'[salesOrderSalesperson].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+ORDER BY [salesOrderSalesperson].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.32.133',N'JoinOrphan:JoinPattern.32',N'r_JoinOrphan.JoinPattern.32.133',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -16157,6 +19960,62 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
 FROM (SELECT [businessSalesperson].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessSalesperson row have a match in join input (salesOrderSalesperson)?',1,0xEDBDEB8778F83B93CCB0B55FF891DF5F83AE126C115F019F4E63BE2A655CAA31);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.32.133',1,N'join input (salesOrderSalesperson)',N'businessSalesperson',N'Right',N'[businessSalesperson].[HashKey] = [salesOrderSalesperson].[SalesPersonHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderSalesperson].[SalesPersonHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+ORDER BY [businessSalesperson].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.33.136',N'JoinOrphan:JoinPattern.33',N'r_JoinOrphan.JoinPattern.33.136',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -16342,6 +20201,64 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
 FROM (SELECT [salesperson].[BusinessEntityID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesperson row have a match in join input (businessSalesperson)?',1,0x8292DD75BB6C4A7262A9571401B62A2EBE859C6261C284760E719A1B39D5A599);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.33.136',1,N'join input (businessSalesperson)',N'salesperson',N'Right',N'[salesperson].[BusinessEntityID] = [businessSalesperson].[BusinessEntityID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[BusinessEntityID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+ORDER BY [businessSalesperson].[BusinessEntityID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesperson].[BusinessEntityID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+ORDER BY [salesperson].[BusinessEntityID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.34',N'JoinOrphan:JoinPattern',N'r_JoinOrphan.JoinPattern.34',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -16428,6 +20345,22 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]
 FROM (SELECT [customerProfile].[HubHashKey] AS [k1], [customerProfile].[VersionRank] AS [k2]
 FROM latestCustomer AS customerProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customerProfile row have a match in customer?',1,0x18BA85A2B55C85E73EC5A0FC9D658CA7451CBAE65C0311FE3EA9FBD0BD8CD8C4);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.34',1,N'customer',N'customerProfile',N'Right',N'[customerProfile].[HubHashKey] = [customer].[HashKey] AND [customerProfile].[VersionRank] = 1',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+ORDER BY [customer].[HashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customerProfile].[HubHashKey], [customerProfile].[VersionRank]
+FROM latestCustomer AS customerProfile
+ORDER BY [customerProfile].[HubHashKey], [customerProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.34.139',N'JoinOrphan:JoinPattern.34',N'r_JoinOrphan.JoinPattern.34.139',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -16619,6 +20552,66 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
 FROM (SELECT [salesOrderTerritory].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderTerritory row have a match in join input (salesOrder)?',1,0xD7B2EDA74C57CB3FDB21FDE76058656CDAFEB4E76E23BD05E90E8B07443AA0CA);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.34.139',1,N'join input (salesOrder)',N'salesOrderTerritory',N'Right',N'[salesOrderTerritory].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+ORDER BY [salesOrderTerritory].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.35.142',N'JoinOrphan:JoinPattern.35',N'r_JoinOrphan.JoinPattern.35.142',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -16816,6 +20809,68 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
 FROM (SELECT [businessTerritory].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessTerritory row have a match in join input (salesOrderTerritory)?',1,0xDD3326A713F59576E0CEB9AB4D8496091BBEFDEF459BB47E3E20E6D1A92B4C48);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.35.142',1,N'join input (salesOrderTerritory)',N'businessTerritory',N'Right',N'[businessTerritory].[HashKey] = [salesOrderTerritory].[SalesTerritoryHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesTerritoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderTerritory].[SalesTerritoryHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+ORDER BY [businessTerritory].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.36.145',N'JoinOrphan:JoinPattern.36',N'r_JoinOrphan.JoinPattern.36.145',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -17019,6 +21074,70 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS busin
 FROM (SELECT [territory].[TerritoryID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each territory row have a match in join input (businessTerritory)?',1,0xE12D6789053180FA53D48E382960ECAAF0DEF832DBCC46FEA7908CDCC91EBF4B);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.36.145',1,N'join input (businessTerritory)',N'territory',N'Right',N'[territory].[TerritoryID] = [businessTerritory].[TerritoryID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[TerritoryID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+ORDER BY [businessTerritory].[TerritoryID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [territory].[TerritoryID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+ORDER BY [territory].[TerritoryID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.37.148',N'JoinOrphan:JoinPattern.37',N'r_JoinOrphan.JoinPattern.37.148',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -17228,6 +21347,72 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
 FROM (SELECT [salesOrderShipToAddress].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderShipToAddress row have a match in join input (salesOrder)?',1,0x5E0A35CCEF265B17D45C3D16DD5F092DF4C66F186AA5CB9B4B15B666C2B52B3B);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.37.148',1,N'join input (salesOrder)',N'salesOrderShipToAddress',N'Right',N'[salesOrderShipToAddress].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderShipToAddress].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+ORDER BY [salesOrderShipToAddress].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.38.150',N'JoinOrphan:JoinPattern.38',N'r_JoinOrphan.JoinPattern.38.150',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -17443,6 +21628,74 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS s
 FROM (SELECT [businessShipToAddress].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessShipToAddress row have a match in join input (salesOrderShipToAddress)?',1,0x41728D07FFC2A1ABA7549A7D63EF986E1ACF4BB62BEF9D1218605C39CA13794B);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.38.150',1,N'join input (salesOrderShipToAddress)',N'businessShipToAddress',N'Right',N'[businessShipToAddress].[HashKey] = [salesOrderShipToAddress].[ShipToAddressHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderShipToAddress].[ShipToAddressHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderShipToAddress].[ShipToAddressHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessShipToAddress].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+ORDER BY [businessShipToAddress].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.39.152',N'JoinOrphan:JoinPattern.39',N'r_JoinOrphan.JoinPattern.39.152',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -17664,6 +21917,76 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAdd
 FROM (SELECT [shipToGeography].[AddressID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each shipToGeography row have a match in join input (businessShipToAddress)?',1,0x10B9A13E3B627757AF2FCEBDF21B2BB5280210591616111DD9462D7B05814611);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.39.152',1,N'join input (businessShipToAddress)',N'shipToGeography',N'Right',N'[shipToGeography].[AddressID] = [businessShipToAddress].[AddressID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessShipToAddress].[AddressID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+ORDER BY [businessShipToAddress].[AddressID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [shipToGeography].[AddressID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+ORDER BY [shipToGeography].[AddressID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.4.46',N'JoinOrphan:JoinPattern.4',N'r_JoinOrphan.JoinPattern.4.46',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -17810,6 +22133,54 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS custom
 FROM (SELECT [storeProfile].[HubHashKey] AS [k1], [storeProfile].[VersionRank] AS [k2]
 FROM latestStore AS storeProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each storeProfile row have a match in join input (customerStore)?',1,0xECD3F5D30C7ADEBC2FD9792E4684574744ADDBE2D67525AE3B373EE5F81EF514);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.4.46',1,N'join input (customerStore)',N'storeProfile',N'Right',N'[storeProfile].[HubHashKey] = [customerStore].[StoreHashKey] AND [storeProfile].[VersionRank] = 1',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source),
+latestStore AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)
+SELECT DISTINCT [customerStore].[StoreHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+    ON customerPerson.[CustomerHashKey] = customer.[HashKey]
+LEFT OUTER JOIN latestPerson AS personProfile
+    ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore
+    ON customerStore.[CustomerHashKey] = customer.[HashKey]
+ORDER BY [customerStore].[StoreHashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source),
+latestStore AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)
+SELECT DISTINCT [storeProfile].[HubHashKey], [storeProfile].[VersionRank]
+FROM latestStore AS storeProfile
+ORDER BY [storeProfile].[HubHashKey], [storeProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.40.154',N'JoinOrphan:JoinPattern.40',N'r_JoinOrphan.JoinPattern.40.154',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -18037,6 +22408,78 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
 FROM (SELECT [orderDate].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each orderDate row have a match in join input (orderDetail)?',1,0x6379DE54C4AEF27BDA744FE0130A66A2A6CC8FD384B703B779368E7813F3CB00);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.40.154',1,N'join input (orderDetail)',N'orderDate',N'Right',N'[orderDate].[CalendarDate] = CONVERT(date, [orderDetail].[OrderDate])',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDetail].[OrderDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+ORDER BY [orderDetail].[OrderDate];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDate].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+ORDER BY [orderDate].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.41.156',N'JoinOrphan:JoinPattern.41',N'r_JoinOrphan.JoinPattern.41.156',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -18279,6 +22722,83 @@ END) AS [Matches]
 FROM (SELECT [channel].[ChannelCode] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each channel row have a match in join input (orderDetail)?',1,0x6A9FDBBCB2FC67E18C44D9A386AEE8B0651E79F31299ACAA33C266716702B535);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.41.156',1,N'join input (orderDetail)',N'channel',N'Right',N'[channel].[ChannelCode] = CASE
+    WHEN [orderDetail].[OnlineOrderFlag] = 1 THEN N''Online''
+    ELSE N''Store''
+END',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDetail].[OnlineOrderFlag]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, orderDetail.[OrderDate])
+ORDER BY [orderDetail].[OnlineOrderFlag];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [channel].[ChannelCode]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel
+ORDER BY [channel].[ChannelCode];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.42.61',N'JoinOrphan:JoinPattern.42',N'r_JoinOrphan.JoinPattern.42.61',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -18389,6 +22909,38 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder) AS [dq_l
 FROM (SELECT [detail].[HubHashKey] AS [k1], [detail].[VersionRank] AS [k2]
 FROM latestOrder AS detail) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each detail row have a match in salesOrder?',1,0x7D731753FA6EAD325FD9C84164A1374FCA65678900468B00C1D7C610832324F2);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.42.61',1,N'salesOrder',N'detail',N'Right',N'[detail].[HubHashKey] = [salesOrder].[HashKey] AND [detail].[VersionRank] = 1',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[HubHashKey], [detail].[VersionRank]
+FROM latestOrder AS detail
+ORDER BY [detail].[HubHashKey], [detail].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.43.63',N'JoinOrphan:JoinPattern.43',N'r_JoinOrphan.JoinPattern.43.63',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -18505,6 +23057,40 @@ INNER JOIN latestOrder AS detail
 FROM (SELECT [salesOrderCustomer].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderCustomer row have a match in join input (salesOrder)?',1,0xE142CFBDC03FD13F72D78C5559C81B705462B9C31D262587FFE9D22807652397);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.43.63',1,N'join input (salesOrder)',N'salesOrderCustomer',N'Right',N'[salesOrderCustomer].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderCustomer].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+ORDER BY [salesOrderCustomer].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.44.65',N'JoinOrphan:JoinPattern.44',N'r_JoinOrphan.JoinPattern.44.65',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -18627,6 +23213,42 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesO
 FROM (SELECT [businessCustomer].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessCustomer row have a match in join input (salesOrderCustomer)?',1,0x550CB1E205AF894965E4DDCEFD5D70E5182710CFE44E1523B0C54A85736443C7);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.44.65',1,N'join input (salesOrderCustomer)',N'businessCustomer',N'Right',N'[businessCustomer].[HashKey] = [salesOrderCustomer].[CustomerHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderCustomer].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderCustomer].[CustomerHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessCustomer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+ORDER BY [businessCustomer].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.45.67',N'JoinOrphan:JoinPattern.45',N'r_JoinOrphan.JoinPattern.45.67',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -18755,6 +23377,44 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
 FROM (SELECT [customer].[CustomerID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customer row have a match in join input (businessCustomer)?',1,0x71E3C4C79EABF7C0C5B6A86A9D53FAD4876D7F347BB6AA4435CE147E40E16E5B);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.45.67',1,N'join input (businessCustomer)',N'customer',N'Right',N'[customer].[CustomerID] = [businessCustomer].[CustomerID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessCustomer].[CustomerID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+ORDER BY [businessCustomer].[CustomerID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [customer].[CustomerID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+ORDER BY [customer].[CustomerID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.46.69',N'JoinOrphan:JoinPattern.46',N'r_JoinOrphan.JoinPattern.46.69',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -18889,6 +23549,46 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
 FROM (SELECT [salesOrderSalesperson].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderSalesperson row have a match in join input (salesOrder)?',1,0x4882A8AEF71CF68B68F95481BFBB058DA116C647E52E0EA26926CF851FA4D727);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.46.69',1,N'join input (salesOrder)',N'salesOrderSalesperson',N'Right',N'[salesOrderSalesperson].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+ORDER BY [salesOrderSalesperson].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.47.72',N'JoinOrphan:JoinPattern.47',N'r_JoinOrphan.JoinPattern.47.72',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -19029,6 +23729,48 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
 FROM (SELECT [businessSalesperson].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessSalesperson row have a match in join input (salesOrderSalesperson)?',1,0x44F93CAA77E5319B56B6D52B94F42000AEB747A37B3C82FA37EB43DC7AE91E20);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.47.72',1,N'join input (salesOrderSalesperson)',N'businessSalesperson',N'Right',N'[businessSalesperson].[HashKey] = [salesOrderSalesperson].[SalesPersonHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderSalesperson].[SalesPersonHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+ORDER BY [businessSalesperson].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.48.75',N'JoinOrphan:JoinPattern.48',N'r_JoinOrphan.JoinPattern.48.75',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -19175,6 +23917,50 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
 FROM (SELECT [salesperson].[BusinessEntityID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesperson row have a match in join input (businessSalesperson)?',1,0x03EADDA65AD920583A8F94B0F5C613CDD4B97936B38E91B0337A76BF3EADF8A7);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.48.75',1,N'join input (businessSalesperson)',N'salesperson',N'Right',N'[salesperson].[BusinessEntityID] = [businessSalesperson].[BusinessEntityID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[BusinessEntityID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+ORDER BY [businessSalesperson].[BusinessEntityID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesperson].[BusinessEntityID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+ORDER BY [salesperson].[BusinessEntityID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.49.78',N'JoinOrphan:JoinPattern.49',N'r_JoinOrphan.JoinPattern.49.78',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -19327,6 +24113,52 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
 FROM (SELECT [salesOrderTerritory].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderTerritory row have a match in join input (salesOrder)?',1,0x26BA454E9C744CEBB816CA7F75C2553E44201D9AB0ED8A9EF2CEA66E48ECA97D);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.49.78',1,N'join input (salesOrder)',N'salesOrderTerritory',N'Right',N'[salesOrderTerritory].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+ORDER BY [salesOrderTerritory].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.5.28',N'JoinOrphan:JoinPattern.5',N'r_JoinOrphan.JoinPattern.5.28',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -19464,6 +24296,48 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegi
 FROM (SELECT [countryRegion].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each countryRegion row have a match in join input (stateProvinceCountryRegion)?',1,0x44B01D27CD37773731E23CA1D39B26A88BC4B420A015F4CDC53DA8337E39CEED);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.5.28',1,N'join input (stateProvinceCountryRegion)',N'countryRegion',N'Right',N'[countryRegion].[HashKey] = [stateProvinceCountryRegion].[CountryRegionHashKey]',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [stateProvinceCountryRegion].[CountryRegionHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
+    ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
+    ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]
+ORDER BY [stateProvinceCountryRegion].[CountryRegionHashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [countryRegion].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
+ORDER BY [countryRegion].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.50.81',N'JoinOrphan:JoinPattern.50',N'r_JoinOrphan.JoinPattern.50.81',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -19622,6 +24496,54 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
 FROM (SELECT [businessTerritory].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessTerritory row have a match in join input (salesOrderTerritory)?',1,0x3195D6A8E5345FEDCB6716A1DE7377B50B642B89695E4CF4721191D11BE014E2);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.50.81',1,N'join input (salesOrderTerritory)',N'businessTerritory',N'Right',N'[businessTerritory].[HashKey] = [salesOrderTerritory].[SalesTerritoryHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesTerritoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderTerritory].[SalesTerritoryHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+ORDER BY [businessTerritory].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.51.84',N'JoinOrphan:JoinPattern.51',N'r_JoinOrphan.JoinPattern.51.84',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -19786,6 +24708,56 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS busin
 FROM (SELECT [territory].[TerritoryID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each territory row have a match in join input (businessTerritory)?',1,0xDE2997CAF9E4E26B19B12079890D2A1580FEB015AE1B168081DF7DAAA127D662);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.51.84',1,N'join input (businessTerritory)',N'territory',N'Right',N'[territory].[TerritoryID] = [businessTerritory].[TerritoryID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[TerritoryID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+ORDER BY [businessTerritory].[TerritoryID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [territory].[TerritoryID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+ORDER BY [territory].[TerritoryID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.52.87',N'JoinOrphan:JoinPattern.52',N'r_JoinOrphan.JoinPattern.52.87',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -19956,6 +24928,58 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
 FROM (SELECT [salesOrderBillToAddress].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderBillToAddress row have a match in join input (salesOrder)?',1,0x1883528D1594E63FFED178F646BDF2B8D9639E93C47A97877E3F7DC28E36D50A);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.52.87',1,N'join input (salesOrder)',N'salesOrderBillToAddress',N'Right',N'[salesOrderBillToAddress].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderBillToAddress].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+ORDER BY [salesOrderBillToAddress].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.53.89',N'JoinOrphan:JoinPattern.53',N'r_JoinOrphan.JoinPattern.53.89',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -20132,6 +25156,60 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS s
 FROM (SELECT [businessBillToAddress].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessBillToAddress row have a match in join input (salesOrderBillToAddress)?',1,0x370E5C8E62C5A4585D9BE486E39A4FB96C0F78DF38EC5C2943C7424D2C2899F8);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.53.89',1,N'join input (salesOrderBillToAddress)',N'businessBillToAddress',N'Right',N'[businessBillToAddress].[HashKey] = [salesOrderBillToAddress].[BillToAddressHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderBillToAddress].[BillToAddressHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderBillToAddress].[BillToAddressHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessBillToAddress].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+ORDER BY [businessBillToAddress].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.54.91',N'JoinOrphan:JoinPattern.54',N'r_JoinOrphan.JoinPattern.54.91',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -20314,6 +25392,62 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAdd
 FROM (SELECT [billToGeography].[AddressID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each billToGeography row have a match in join input (businessBillToAddress)?',1,0x28D5CABE5AEDCAFA97F19688901608BBD6C50E2307F6CC19D47D136333735B48);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.54.91',1,N'join input (businessBillToAddress)',N'billToGeography',N'Right',N'[billToGeography].[AddressID] = [businessBillToAddress].[AddressID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessBillToAddress].[AddressID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+ORDER BY [businessBillToAddress].[AddressID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [billToGeography].[AddressID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+ORDER BY [billToGeography].[AddressID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.55.93',N'JoinOrphan:JoinPattern.55',N'r_JoinOrphan.JoinPattern.55.93',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -20502,6 +25636,64 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
 FROM (SELECT [salesOrderShipToAddress].[SalesOrderHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesOrderShipToAddress row have a match in join input (salesOrder)?',1,0xD3A5A439EFA929B21810DAAB8F1616CEA53E4D3156112CDB77398EBCCEAD6CDE);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.55.93',1,N'join input (salesOrder)',N'salesOrderShipToAddress',N'Right',N'[salesOrderShipToAddress].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderShipToAddress].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+ORDER BY [salesOrderShipToAddress].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.56.95',N'JoinOrphan:JoinPattern.56',N'r_JoinOrphan.JoinPattern.56.95',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -20696,6 +25888,66 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS s
 FROM (SELECT [businessShipToAddress].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessShipToAddress row have a match in join input (salesOrderShipToAddress)?',1,0xE530F73CFB845F5F10397DB57964FD0B841EEF6A0CFC760411651831FCB64ACE);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.56.95',1,N'join input (salesOrderShipToAddress)',N'businessShipToAddress',N'Right',N'[businessShipToAddress].[HashKey] = [salesOrderShipToAddress].[ShipToAddressHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderShipToAddress].[ShipToAddressHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderShipToAddress].[ShipToAddressHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessShipToAddress].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+ORDER BY [businessShipToAddress].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.57.97',N'JoinOrphan:JoinPattern.57',N'r_JoinOrphan.JoinPattern.57.97',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -20896,6 +26148,68 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAdd
 FROM (SELECT [shipToGeography].[AddressID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each shipToGeography row have a match in join input (businessShipToAddress)?',1,0xF981119ABDDD855C26D64A4DAC13986F9CA720BF3A262E1ECCAD022925A24248);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.57.97',1,N'join input (businessShipToAddress)',N'shipToGeography',N'Right',N'[shipToGeography].[AddressID] = [businessShipToAddress].[AddressID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessShipToAddress].[AddressID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+ORDER BY [businessShipToAddress].[AddressID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [shipToGeography].[AddressID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+ORDER BY [shipToGeography].[AddressID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.58.99',N'JoinOrphan:JoinPattern.58',N'r_JoinOrphan.JoinPattern.58.99',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -21102,6 +26416,70 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
 FROM (SELECT [orderDate].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each orderDate row have a match in join input (detail)?',1,0x555A0A4C2A3672DF21585699A6AFEE0C02AC7AC494607DA8D933C17EA5F9D0FD);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.58.99',1,N'join input (detail)',N'orderDate',N'Right',N'[orderDate].[CalendarDate] = CONVERT(date, [detail].[OrderDate])',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[OrderDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+ORDER BY [detail].[OrderDate];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderDate].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+ORDER BY [orderDate].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.59.101',N'JoinOrphan:JoinPattern.59',N'r_JoinOrphan.JoinPattern.59.101',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -21314,6 +26692,72 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
 FROM (SELECT [dueDate].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each dueDate row have a match in join input (detail)?',1,0x29D431B792F7913DB1F84AAEDD9972D9A348ACC6C469296CF3B40D937F132AAC);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.59.101',1,N'join input (detail)',N'dueDate',N'Right',N'[dueDate].[CalendarDate] = CONVERT(date, [detail].[DueDate])',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[DueDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])
+ORDER BY [detail].[DueDate];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [dueDate].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
+ORDER BY [dueDate].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.6.31',N'JoinOrphan:JoinPattern.6',N'r_JoinOrphan.JoinPattern.6.31',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -21472,6 +26916,60 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countr
 FROM (SELECT [countryRegionProfile].[HubHashKey] AS [k1], [countryRegionProfile].[VersionRank] AS [k2]
 FROM latestCountryRegion AS countryRegionProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each countryRegionProfile row have a match in join input (countryRegion)?',1,0x9AEDA2E8CFF40542E2A7FF8A1E9AC79D8F2A44C732BCB66DADEFDA48DD150CB2);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.6.31',1,N'join input (countryRegion)',N'countryRegionProfile',N'Right',N'[countryRegionProfile].[HubHashKey] = [countryRegion].[HashKey] AND [countryRegionProfile].[VersionRank] = 1',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source),
+latestCountryRegion AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source)
+SELECT DISTINCT [countryRegion].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
+    ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
+    ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
+    ON countryRegion.[HashKey] = stateProvinceCountryRegion.[CountryRegionHashKey]
+ORDER BY [countryRegion].[HashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source),
+latestCountryRegion AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source)
+SELECT DISTINCT [countryRegionProfile].[HubHashKey], [countryRegionProfile].[VersionRank]
+FROM latestCountryRegion AS countryRegionProfile
+ORDER BY [countryRegionProfile].[HubHashKey], [countryRegionProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.60.103',N'JoinOrphan:JoinPattern.60',N'r_JoinOrphan.JoinPattern.60.103',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -21690,6 +27188,74 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
 FROM (SELECT [shipDate].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each shipDate row have a match in join input (detail)?',1,0xDA0F6C4A248C23C5ADA3E18D44C4151350C1575F66D35938FCBD05CCD52E9696);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.60.103',1,N'join input (detail)',N'shipDate',N'Right',N'[shipDate].[CalendarDate] = CONVERT(date, [detail].[ShipDate])',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[ShipDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
+    ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])
+ORDER BY [detail].[ShipDate];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [shipDate].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate
+ORDER BY [shipDate].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.61.106',N'JoinOrphan:JoinPattern.61',N'r_JoinOrphan.JoinPattern.61.106',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -21923,6 +27489,79 @@ END) AS [Matches]
 FROM (SELECT [channel].[ChannelCode] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each channel row have a match in join input (detail)?',1,0xB8007F34E6B2784E2EF8040ECB61F5F396C95E76C5DA1F5C6FDD5F1D1D2B25D8);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.61.106',1,N'join input (detail)',N'channel',N'Right',N'[channel].[ChannelCode] = CASE
+    WHEN [detail].[OnlineOrderFlag] = 1 THEN N''Online''
+    ELSE N''Store''
+END',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[OnlineOrderFlag]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
+    ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate
+    ON shipDate.[CalendarDate] = CONVERT(date, detail.[ShipDate])
+ORDER BY [detail].[OnlineOrderFlag];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [channel].[ChannelCode]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel
+ORDER BY [channel].[ChannelCode];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.62.108',N'JoinOrphan:JoinPattern.62',N'r_JoinOrphan.JoinPattern.62.108',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -22162,6 +27801,81 @@ END) AS [dq_left] WHERE [dq_right].[k1] = [dq_left].[k1]) AS [Matches]
 FROM (SELECT [orderStatus].[StatusCode] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_OrderStatus] AS orderStatus) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each orderStatus row have a match in join input (detail)?',1,0x404EC4F7DB1D040F9D5AC247642E1510A76F893B3856437CC7CF764F5B1E671F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.62.108',1,N'join input (detail)',N'orderStatus',N'Right',N'[orderStatus].[StatusCode] = [detail].[Status]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[Status]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
+    ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate
+    ON shipDate.[CalendarDate] = CONVERT(date, detail.[ShipDate])
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesChannel] AS channel
+    ON channel.[ChannelCode] = CASE
+    WHEN detail.[OnlineOrderFlag] = 1 THEN N''Online''
+    ELSE N''Store''
+END
+ORDER BY [detail].[Status];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [orderStatus].[StatusCode]
+FROM [AdventureWorksAnalytics].[dw].[Dim_OrderStatus] AS orderStatus
+ORDER BY [orderStatus].[StatusCode];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.63.158',N'JoinOrphan:JoinPattern.63',N'r_JoinOrphan.JoinPattern.63.158',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -22248,6 +27962,22 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota) AS [dq_
 FROM (SELECT [quotaDetail].[HubHashKey] AS [k1], [quotaDetail].[VersionRank] AS [k2]
 FROM latestQuota AS quotaDetail) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each quotaDetail row have a match in quota?',1,0xD60C69D3ED730800EF3505FEA75AB830E43BA415F2C6F8DF130C41F78CFDC28F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.63.158',1,N'quota',N'quotaDetail',N'Right',N'[quotaDetail].[HubHashKey] = [quota].[HashKey] AND [quotaDetail].[VersionRank] = 1',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quota].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+ORDER BY [quota].[HashKey];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quotaDetail].[HubHashKey], [quotaDetail].[VersionRank]
+FROM latestQuota AS quotaDetail
+ORDER BY [quotaDetail].[HubHashKey], [quotaDetail].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.64.160',N'JoinOrphan:JoinPattern.64',N'r_JoinOrphan.JoinPattern.64.160',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -22340,6 +28070,24 @@ INNER JOIN latestQuota AS quotaDetail
 FROM (SELECT [quotaSalesperson].[SalesPersonQuotaHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each quotaSalesperson row have a match in join input (quota)?',1,0xABD8C876C826ADF6E067B640616991FC2100D0366E690DEB3BFC2B17DAF2F529);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.64.160',1,N'join input (quota)',N'quotaSalesperson',N'Right',N'[quotaSalesperson].[SalesPersonQuotaHashKey] = [quota].[HashKey]',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quota].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+INNER JOIN latestQuota AS quotaDetail
+    ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1
+ORDER BY [quota].[HashKey];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quotaSalesperson].[SalesPersonQuotaHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson
+ORDER BY [quotaSalesperson].[SalesPersonQuotaHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.65.162',N'JoinOrphan:JoinPattern.65',N'r_JoinOrphan.JoinPattern.65.162',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -22438,6 +28186,26 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] 
 FROM (SELECT [businessSalesperson].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each businessSalesperson row have a match in join input (quotaSalesperson)?',1,0xF12A62A8F8D1C72609F24DA05E0C6B94A7A477697F91FEEF9931ED623A1E44D1);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.65.162',1,N'join input (quotaSalesperson)',N'businessSalesperson',N'Right',N'[businessSalesperson].[HashKey] = [quotaSalesperson].[SalesPersonHashKey]',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quotaSalesperson].[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+INNER JOIN latestQuota AS quotaDetail
+    ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson
+    ON quotaSalesperson.[SalesPersonQuotaHashKey] = quota.[HashKey]
+ORDER BY [quotaSalesperson].[SalesPersonHashKey];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [businessSalesperson].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+ORDER BY [businessSalesperson].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.66.164',N'JoinOrphan:JoinPattern.66',N'r_JoinOrphan.JoinPattern.66.164',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -22542,6 +28310,28 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSales
 FROM (SELECT [salesperson].[BusinessEntityID] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each salesperson row have a match in join input (businessSalesperson)?',1,0x7B9492581EC13380E0F5C25E35A2E589BE955400DAC9566F6DA7A73A102288BA);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.66.164',1,N'join input (businessSalesperson)',N'salesperson',N'Right',N'[salesperson].[BusinessEntityID] = [businessSalesperson].[BusinessEntityID]',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [businessSalesperson].[BusinessEntityID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+INNER JOIN latestQuota AS quotaDetail
+    ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson
+    ON quotaSalesperson.[SalesPersonQuotaHashKey] = quota.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = quotaSalesperson.[SalesPersonHashKey]
+ORDER BY [businessSalesperson].[BusinessEntityID];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [salesperson].[BusinessEntityID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+ORDER BY [salesperson].[BusinessEntityID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.67.166',N'JoinOrphan:JoinPattern.67',N'r_JoinOrphan.JoinPattern.67.166',N'WITH latestQuota AS (SELECT
     source.[HubHashKey],
@@ -22652,6 +28442,30 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
 FROM (SELECT [quotaPeriod].[CalendarDate] AS [k1]
 FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS quotaPeriod) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each quotaPeriod row have a match in join input (quota)?',1,0x65E41143F93B564960CE4FF65AA01323C83A12DCA4B04ED026112595643527E6);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.67.166',1,N'join input (quota)',N'quotaPeriod',N'Right',N'[quotaPeriod].[CalendarDate] = CONVERT(date, [quota].[QuotaDate])',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quota].[QuotaDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPersonQuota] AS quota
+INNER JOIN latestQuota AS quotaDetail
+    ON quotaDetail.[HubHashKey] = quota.[HashKey] AND quotaDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonQuotaSalesPerson] AS quotaSalesperson
+    ON quotaSalesperson.[SalesPersonQuotaHashKey] = quota.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = quotaSalesperson.[SalesPersonHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+ORDER BY [quota].[QuotaDate];',N'WITH latestQuota AS (SELECT
+    source.[HubHashKey],
+    source.[SalesQuota],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesPersonQuota_SalesPersonQuotaProfile] AS source)
+SELECT DISTINCT [quotaPeriod].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS quotaPeriod
+ORDER BY [quotaPeriod].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.7.16',N'JoinOrphan:JoinPattern.7',N'r_JoinOrphan.JoinPattern.7.16',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -22747,6 +28561,28 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address) AS [dq_left] W
 FROM (SELECT [addressProfile].[HubHashKey] AS [k1], [addressProfile].[VersionRank] AS [k2]
 FROM latestAddress AS addressProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each addressProfile row have a match in address?',1,0x150FC9B91BA4B1ADAE69DA938BC716F8DEA3AB1FB28D121F07686EC0F5CE8740);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.7.16',1,N'address',N'addressProfile',N'Right',N'[addressProfile].[HubHashKey] = [address].[HashKey] AND [addressProfile].[VersionRank] = 1',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [address].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+ORDER BY [address].[HashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [addressProfile].[HubHashKey], [addressProfile].[VersionRank]
+FROM latestAddress AS addressProfile
+ORDER BY [addressProfile].[HubHashKey], [addressProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.8.19',N'JoinOrphan:JoinPattern.8',N'r_JoinOrphan.JoinPattern.8.19',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -22848,6 +28684,30 @@ LEFT OUTER JOIN latestAddress AS addressProfile
 FROM (SELECT [addressStateProvince].[AddressHashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each addressStateProvince row have a match in join input (address)?',1,0xB38930F758C2569796E1D13DAD16C1815AE2EFA0C1C66780F1FFDF312A5410E2);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.8.19',1,N'join input (address)',N'addressStateProvince',N'Right',N'[addressStateProvince].[AddressHashKey] = [address].[HashKey]',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [address].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+ORDER BY [address].[HashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [addressStateProvince].[AddressHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+ORDER BY [addressStateProvince].[AddressHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'JoinOrphan.JoinPattern.9.22',N'JoinOrphan:JoinPattern.9',N'r_JoinOrphan.JoinPattern.9.22',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -22973,6 +28833,44 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS
 FROM (SELECT [stateProvinceProfile].[HubHashKey] AS [k1], [stateProvinceProfile].[VersionRank] AS [k2]
 FROM latestStateProvince AS stateProvinceProfile) AS [dq_right]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each stateProvinceProfile row have a match in join input (addressStateProvince)?',1,0x69EDCE0B12EF75D4B7FCD841D6B35950F7A31DDD5A14F3A9E4240FB7F79D42EA);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'JoinOrphan.JoinPattern.9.22',1,N'join input (addressStateProvince)',N'stateProvinceProfile',N'Right',N'[stateProvinceProfile].[HubHashKey] = [addressStateProvince].[StateProvinceHashKey] AND [stateProvinceProfile].[VersionRank] = 1',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [addressStateProvince].[StateProvinceHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+ORDER BY [addressStateProvince].[StateProvinceHashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [stateProvinceProfile].[HubHashKey], [stateProvinceProfile].[VersionRank]
+FROM latestStateProvince AS stateProvinceProfile
+ORDER BY [stateProvinceProfile].[HubHashKey], [stateProvinceProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'NonDeterministicRowSelection/TransformScript:13/FunctionCall:49',N'NonDeterministicRowSelection:Dim_Product:FunctionCall:49',N'r_NonDeterministicRowSelection/TransformScript:13/FunctionCall:49',N'',N'SELECT
     CAST(N''Ambiguous retained row'' AS nvarchar(128)) AS [DQView],
@@ -23995,6 +29893,24 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
 LEFT OUTER JOIN latestCustomer AS customerProfile
     ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (customer) row have a match in customerPerson?',1,0x2E6E32B3D5BA207AF81EF453A6CDD9CBD4699FF5B816A8CB471048C6DA45F943);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.1.39',1,N'join input (customer)',N'customerPerson',N'Left',N'[customerPerson].[CustomerHashKey] = [customer].[HashKey]',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+ORDER BY [customer].[HashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customerPerson].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+ORDER BY [customerPerson].[CustomerHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.10.27',N'OuterJoinNullExpansion:JoinPattern.10',N'r_OuterJoinNullExpansion.JoinPattern.10.27',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -24126,6 +30042,46 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS
 LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
     ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (addressStateProvince) row have a match in stateProvinceCountryRegion?',1,0xAAE923BFD0D0D60C52F95C8F6386567341696CE0ED4B381D92B2AF9755E17D65);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.10.27',1,N'join input (addressStateProvince)',N'stateProvinceCountryRegion',N'Left',N'[stateProvinceCountryRegion].[StateProvinceHashKey] = [addressStateProvince].[StateProvinceHashKey]',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [addressStateProvince].[StateProvinceHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
+    ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1
+ORDER BY [addressStateProvince].[StateProvinceHashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [stateProvinceCountryRegion].[StateProvinceHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
+ORDER BY [stateProvinceCountryRegion].[StateProvinceHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.11.3',N'OuterJoinNullExpansion:JoinPattern.11',N'r_OuterJoinNullExpansion.JoinPattern.11.3',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -24218,6 +30174,26 @@ FROM latestProduct AS profile) AS [dq_right] WHERE [dq_right].[k1] = [dq_left].[
 FROM (SELECT [hub].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each hub row have a match in profile?',1,0x467F9D10B20FAC80F26CD59A03F0C89616BAE9EB87D4C7AA54B25E1B0861F874);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.11.3',1,N'hub',N'profile',N'Left',N'[profile].[HubHashKey] = [hub].[HashKey] AND [profile].[VersionRank] = 1',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [hub].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+ORDER BY [hub].[HashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [profile].[HubHashKey], [profile].[VersionRank]
+FROM latestProduct AS profile
+ORDER BY [profile].[HubHashKey], [profile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.12.6',N'OuterJoinNullExpansion:JoinPattern.12',N'r_OuterJoinNullExpansion.JoinPattern.12.6',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -24316,6 +30292,28 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
 LEFT OUTER JOIN latestProduct AS profile
     ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (hub) row have a match in assignment?',1,0xE5C1B69CC588C876C263A3DEA0F37DA34EE71DDACDB276A9237A42C32D06290E);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.12.6',1,N'join input (hub)',N'assignment',N'Left',N'[assignment].[ProductHashKey] = [hub].[HashKey]',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [hub].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+ORDER BY [hub].[HashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source)
+SELECT DISTINCT [assignment].[ProductHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+ORDER BY [assignment].[ProductHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.13.9',N'OuterJoinNullExpansion:JoinPattern.13',N'r_OuterJoinNullExpansion.JoinPattern.13.9',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -24435,6 +30433,40 @@ LEFT OUTER JOIN latestProduct AS profile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
     ON assignment.[ProductHashKey] = hub.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (assignment) row have a match in subcategoryProfile?',1,0x6A86A6D64940C781E4CB4E1229D2DB740CA35045407C063BAB9FEE4822565AA4);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.13.9',1,N'join input (assignment)',N'subcategoryProfile',N'Left',N'[subcategoryProfile].[HubHashKey] = [assignment].[ProductSubcategoryHashKey] AND [subcategoryProfile].[VersionRank] = 1',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [assignment].[ProductSubcategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+    ON assignment.[ProductHashKey] = hub.[HashKey]
+ORDER BY [assignment].[ProductSubcategoryHashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [subcategoryProfile].[HubHashKey], [subcategoryProfile].[VersionRank]
+FROM latestSubcategory AS subcategoryProfile
+ORDER BY [subcategoryProfile].[HubHashKey], [subcategoryProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.14.12',N'OuterJoinNullExpansion:JoinPattern.14',N'r_OuterJoinNullExpansion.JoinPattern.14.12',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -24560,6 +30592,42 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssign
 LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
     ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (assignment) row have a match in categoryAssignment?',1,0x0CC7D0FE52AC39F9CE5704D6045F68E78EC5994DC58FF7419E104C3F20A933E8);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.14.12',1,N'join input (assignment)',N'categoryAssignment',N'Left',N'[categoryAssignment].[ProductSubcategoryHashKey] = [assignment].[ProductSubcategoryHashKey]',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [assignment].[ProductSubcategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+    ON assignment.[ProductHashKey] = hub.[HashKey]
+LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
+    ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1
+ORDER BY [assignment].[ProductSubcategoryHashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source)
+SELECT DISTINCT [categoryAssignment].[ProductSubcategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment
+ORDER BY [categoryAssignment].[ProductSubcategoryHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.15.15',N'OuterJoinNullExpansion:JoinPattern.15',N'r_OuterJoinNullExpansion.JoinPattern.15.15',N'WITH latestProduct AS (SELECT
     source.[HubHashKey],
@@ -24706,6 +30774,54 @@ LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment
     ON categoryAssignment.[ProductSubcategoryHashKey] = assignment.[ProductSubcategoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (categoryAssignment) row have a match in categoryProfile?',1,0x03D1299BC4D5DF9602333832DF90A135251C563F2CB8B5ECE647A827BB62D617);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.15.15',1,N'join input (categoryAssignment)',N'categoryProfile',N'Left',N'[categoryProfile].[HubHashKey] = [categoryAssignment].[ProductCategoryHashKey] AND [categoryProfile].[VersionRank] = 1',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source),
+latestCategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source)
+SELECT DISTINCT [categoryAssignment].[ProductCategoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Product] AS hub
+LEFT OUTER JOIN latestProduct AS profile
+    ON profile.[HubHashKey] = hub.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryAssignment] AS assignment
+    ON assignment.[ProductHashKey] = hub.[HashKey]
+LEFT OUTER JOIN latestSubcategory AS subcategoryProfile
+    ON subcategoryProfile.[HubHashKey] = assignment.[ProductSubcategoryHashKey] AND subcategoryProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_ProductSubcategoryCategory] AS categoryAssignment
+    ON categoryAssignment.[ProductSubcategoryHashKey] = assignment.[ProductSubcategoryHashKey]
+ORDER BY [categoryAssignment].[ProductCategoryHashKey];',N'WITH latestProduct AS (SELECT
+    source.[HubHashKey],
+    source.[ProductNumber],
+    source.[Name],
+    source.[Color],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Product_ProductProfile] AS source),
+latestSubcategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductSubcategory_ProductSubcategoryProfile] AS source),
+latestCategory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_ProductCategory_ProductCategoryProfile] AS source)
+SELECT DISTINCT [categoryProfile].[HubHashKey], [categoryProfile].[VersionRank]
+FROM latestCategory AS categoryProfile
+ORDER BY [categoryProfile].[HubHashKey], [categoryProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.16.170',N'OuterJoinNullExpansion:JoinPattern.16',N'r_OuterJoinNullExpansion.JoinPattern.16.170',N'',N'SELECT
     CAST(N''Unexpected NULLs from outer joins'' AS nvarchar(128)) AS [DQView],
@@ -24797,6 +30913,12 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS a
 LEFT JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b ON a.[HashKey] = b.[SalesPersonHashKey]
 WHERE b.[SalesPersonHashKey] IS NULL
 ORDER BY a.[HashKey];',N'Should each BH_SalesPerson row have a match in BL_SalesPersonPerson?',0,0x11F13665F79C188269850B8D860D6A08E988363F9809645B3D6B77D416D4D948);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.16.170',1,N'[AdventureWorksBusinessVault].[dbo].[BH_SalesPerson]',N'[AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson]',N'Left',N'[AdventureWorksBusinessVault].[dbo].[BH_SalesPerson].[HashKey] = [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson].[SalesPersonHashKey]',N'SELECT DISTINCT a.[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS a
+ORDER BY a.[HashKey];',N'SELECT DISTINCT b.[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS b
+ORDER BY b.[SalesPersonHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.17.51',N'OuterJoinNullExpansion:JoinPattern.17',N'r_OuterJoinNullExpansion.JoinPattern.17.51',N'WITH latestPerson AS (SELECT
     source.[HubHashKey],
@@ -24892,6 +31014,26 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS salesperson
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS salespersonPerson
     ON salespersonPerson.[SalesPersonHashKey] = salesperson.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salespersonPerson) row have a match in person?',1,0x8257169783D96E6769B0720EB247D8761C7D0613F105030527F718533B0B70D0);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.17.51',1,N'join input (salespersonPerson)',N'person',N'Left',N'[person].[HubHashKey] = [salespersonPerson].[PersonHashKey] AND [person].[VersionRank] = 1',N'WITH latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [salespersonPerson].[PersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS salesperson
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesPersonPerson] AS salespersonPerson
+    ON salespersonPerson.[SalesPersonHashKey] = salesperson.[HashKey]
+ORDER BY [salespersonPerson].[PersonHashKey];',N'WITH latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [person].[HubHashKey], [person].[VersionRank]
+FROM latestPerson AS person
+ORDER BY [person].[HubHashKey], [person].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.18.54',N'OuterJoinNullExpansion:JoinPattern.18',N'r_OuterJoinNullExpansion.JoinPattern.18.54',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
@@ -24981,6 +31123,24 @@ FROM latestSalesTerritory AS profile) AS [dq_right] WHERE [dq_right].[k1] = [dq_
 FROM (SELECT [territory].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each territory row have a match in profile?',1,0x188C9B2EAA261DE729F8D73431EDC51A70A4BCE3D6F1050F8B00F5FA57B5D15C);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.18.54',1,N'territory',N'profile',N'Left',N'[profile].[HubHashKey] = [territory].[HashKey] AND [profile].[VersionRank] = 1',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
+ORDER BY [territory].[HashKey];',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [profile].[HubHashKey], [profile].[VersionRank]
+FROM latestSalesTerritory AS profile
+ORDER BY [profile].[HubHashKey], [profile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.19.57',N'OuterJoinNullExpansion:JoinPattern.19',N'r_OuterJoinNullExpansion.JoinPattern.19.57',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
@@ -25076,6 +31236,26 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
 LEFT OUTER JOIN latestSalesTerritory AS profile
     ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (territory) row have a match in territoryCountryRegion?',1,0x695237F1B1DA4665E4452E5338E328D066731F529A17BC9E47AB9A9667B1D502);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.19.57',1,N'join input (territory)',N'territoryCountryRegion',N'Left',N'[territoryCountryRegion].[SalesTerritoryHashKey] = [territory].[HashKey]',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
+LEFT OUTER JOIN latestSalesTerritory AS profile
+    ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1
+ORDER BY [territory].[HashKey];',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territoryCountryRegion].[SalesTerritoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion
+ORDER BY [territoryCountryRegion].[SalesTerritoryHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.2.42',N'OuterJoinNullExpansion:JoinPattern.2',N'r_OuterJoinNullExpansion.JoinPattern.2.42',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -25195,6 +31375,40 @@ LEFT OUTER JOIN latestCustomer AS customerProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
     ON customerPerson.[CustomerHashKey] = customer.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (customerPerson) row have a match in personProfile?',1,0x8BFA89AA143C63A1699E8C57A71478A99C857AB0DA36EB07AF1594B7285D645C);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.2.42',1,N'join input (customerPerson)',N'personProfile',N'Left',N'[personProfile].[HubHashKey] = [customerPerson].[PersonHashKey] AND [personProfile].[VersionRank] = 1',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [customerPerson].[PersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+    ON customerPerson.[CustomerHashKey] = customer.[HashKey]
+ORDER BY [customerPerson].[PersonHashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [personProfile].[HubHashKey], [personProfile].[VersionRank]
+FROM latestPerson AS personProfile
+ORDER BY [personProfile].[HubHashKey], [personProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.20.60',N'OuterJoinNullExpansion:JoinPattern.20',N'r_OuterJoinNullExpansion.JoinPattern.20.60',N'WITH latestSalesTerritory AS (SELECT
     source.[HubHashKey],
@@ -25296,6 +31510,28 @@ LEFT OUTER JOIN latestSalesTerritory AS profile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion
     ON territoryCountryRegion.[SalesTerritoryHashKey] = territory.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (territoryCountryRegion) row have a match in countryRegion?',1,0x64DFCF2C6C1F57EF9E142E86BD96BD3C0B096E52BE67877A62E3FC1B81DCDDE7);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.20.60',1,N'join input (territoryCountryRegion)',N'countryRegion',N'Left',N'[countryRegion].[HashKey] = [territoryCountryRegion].[CountryRegionHashKey]',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [territoryCountryRegion].[CountryRegionHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS territory
+LEFT OUTER JOIN latestSalesTerritory AS profile
+    ON profile.[HubHashKey] = territory.[HashKey] AND profile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesTerritoryCountryRegion] AS territoryCountryRegion
+    ON territoryCountryRegion.[SalesTerritoryHashKey] = territory.[HashKey]
+ORDER BY [territoryCountryRegion].[CountryRegionHashKey];',N'WITH latestSalesTerritory AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    source.[GroupName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesTerritory_SalesTerritoryProfile] AS source)
+SELECT DISTINCT [countryRegion].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
+ORDER BY [countryRegion].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.3.45',N'OuterJoinNullExpansion:JoinPattern.3',N'r_OuterJoinNullExpansion.JoinPattern.3.45',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -25421,6 +31657,42 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS custo
 LEFT OUTER JOIN latestPerson AS personProfile
     ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (customer) row have a match in customerStore?',1,0x4C69EAF716A9FE9F0DA7B2D5F7DA241688AC3AC53CE440345039E4AFE073C548);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.3.45',1,N'join input (customer)',N'customerStore',N'Left',N'[customerStore].[CustomerHashKey] = [customer].[HashKey]',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [customer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+    ON customerPerson.[CustomerHashKey] = customer.[HashKey]
+LEFT OUTER JOIN latestPerson AS personProfile
+    ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1
+ORDER BY [customer].[HashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source)
+SELECT DISTINCT [customerStore].[CustomerHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore
+ORDER BY [customerStore].[CustomerHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.31.132',N'OuterJoinNullExpansion:JoinPattern.31',N'r_OuterJoinNullExpansion.JoinPattern.31.132',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -25594,6 +31866,60 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
     ON customer.[CustomerID] = businessCustomer.[CustomerID]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrder) row have a match in salesOrderSalesperson?',1,0x497F865773C558D4C4A46FBB4511B5B5DB6AB861A1FC02D4BE274E6FF08B9824);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.31.132',1,N'join input (salesOrder)',N'salesOrderSalesperson',N'Left',N'[salesOrderSalesperson].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+ORDER BY [salesOrderSalesperson].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.32.135',N'OuterJoinNullExpansion:JoinPattern.32',N'r_OuterJoinNullExpansion.JoinPattern.32.135',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -25773,6 +32099,62 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
     ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrderSalesperson) row have a match in businessSalesperson?',1,0x5615CB1EFA74767BFE2592C9DEDFDD7C22FA64B699E27A7BE8EC8C3F1B9CC406);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.32.135',1,N'join input (salesOrderSalesperson)',N'businessSalesperson',N'Left',N'[businessSalesperson].[HashKey] = [salesOrderSalesperson].[SalesPersonHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderSalesperson].[SalesPersonHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+ORDER BY [businessSalesperson].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.33.138',N'OuterJoinNullExpansion:JoinPattern.33',N'r_OuterJoinNullExpansion.JoinPattern.33.138',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -25958,6 +32340,64 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
     ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (businessSalesperson) row have a match in salesperson?',1,0x1A83D3537D415C8612AECFFAA5096B12A0EBA2597210DC69F36503B9C2F00A7D);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.33.138',1,N'join input (businessSalesperson)',N'salesperson',N'Left',N'[salesperson].[BusinessEntityID] = [businessSalesperson].[BusinessEntityID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[BusinessEntityID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+ORDER BY [businessSalesperson].[BusinessEntityID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesperson].[BusinessEntityID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+ORDER BY [salesperson].[BusinessEntityID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.34.141',N'OuterJoinNullExpansion:JoinPattern.34',N'r_OuterJoinNullExpansion.JoinPattern.34.141',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -26149,6 +32589,66 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
 LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrder) row have a match in salesOrderTerritory?',1,0x4708C17112618D773EA11DDA413C3524E210AE782CC0F0E116FEBE36BEFF023D);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.34.141',1,N'join input (salesOrder)',N'salesOrderTerritory',N'Left',N'[salesOrderTerritory].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+ORDER BY [salesOrderTerritory].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.35.144',N'OuterJoinNullExpansion:JoinPattern.35',N'r_OuterJoinNullExpansion.JoinPattern.35.144',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -26346,6 +32846,68 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
     ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrderTerritory) row have a match in businessTerritory?',1,0x3279405873CAE9417D065800D0E7FADE69FA442D5CFD67D946FD204527AB2D68);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.35.144',1,N'join input (salesOrderTerritory)',N'businessTerritory',N'Left',N'[businessTerritory].[HashKey] = [salesOrderTerritory].[SalesTerritoryHashKey]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesTerritoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderTerritory].[SalesTerritoryHashKey];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+ORDER BY [businessTerritory].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36',N'OuterJoinNullExpansion:JoinPattern',N'r_OuterJoinNullExpansion.JoinPattern.36',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -26432,6 +32994,22 @@ FROM latestCustomer AS customerProfile) AS [dq_right] WHERE [dq_right].[k1] = [d
 FROM (SELECT [customer].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each customer row have a match in customerProfile?',1,0xD8EA392FD72BB4A30D8DBD3EC1A9D80470C12EA8EA3971A2E206AD765C3D823A);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36',1,N'customer',N'customerProfile',N'Left',N'[customerProfile].[HubHashKey] = [customer].[HashKey] AND [customerProfile].[VersionRank] = 1',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customer].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+ORDER BY [customer].[HashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source)
+SELECT DISTINCT [customerProfile].[HubHashKey], [customerProfile].[VersionRank]
+FROM latestCustomer AS customerProfile
+ORDER BY [customerProfile].[HubHashKey], [customerProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36.147',N'OuterJoinNullExpansion:JoinPattern.36',N'r_OuterJoinNullExpansion.JoinPattern.36.147',N'WITH latestLine AS (SELECT
     source.[HubHashKey],
@@ -26635,6 +33213,70 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
     ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (businessTerritory) row have a match in territory?',1,0x76A7DB4AAF72033498BE635A20FA4AB5B8DC51A7D7CB082B5F9FE10DD37A7B01);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.36.147',1,N'join input (businessTerritory)',N'territory',N'Left',N'[territory].[TerritoryID] = [businessTerritory].[TerritoryID]',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[TerritoryID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrderLine] AS salesLine
+INNER JOIN latestLine AS lineDetail
+    ON lineDetail.[HubHashKey] = salesLine.[HashKey] AND lineDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineSalesOrder] AS salesLineOrder
+    ON salesLineOrder.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+    ON salesOrder.[HashKey] = salesLineOrder.[SalesOrderHashKey]
+INNER JOIN latestOrder AS orderDetail
+    ON orderDetail.[HubHashKey] = salesOrder.[HashKey] AND orderDetail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderLineProduct] AS salesLineProduct
+    ON salesLineProduct.[SalesOrderLineHashKey] = salesLine.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Product] AS businessProduct
+    ON businessProduct.[HashKey] = salesLineProduct.[ProductHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Product] AS product
+    ON product.[ProductID] = businessProduct.[ProductID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+ORDER BY [businessTerritory].[TerritoryID];',N'WITH latestLine AS (SELECT
+    source.[HubHashKey],
+    source.[OrderQuantity],
+    source.[UnitPrice],
+    source.[UnitPriceDiscount],
+    source.[LineTotal],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrderLine_SalesOrderLineDetail] AS source),
+latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[OnlineOrderFlag],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [territory].[TerritoryID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+ORDER BY [territory].[TerritoryID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.4.48',N'OuterJoinNullExpansion:JoinPattern.4',N'r_OuterJoinNullExpansion.JoinPattern.4.48',N'WITH latestCustomer AS (SELECT
     source.[HubHashKey],
@@ -26781,6 +33423,54 @@ LEFT OUTER JOIN latestPerson AS personProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore
     ON customerStore.[CustomerHashKey] = customer.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (customerStore) row have a match in storeProfile?',1,0x179E0841AAFF27C0DFCDDA406ADC3E6FFDB12254AE7D541B90DC3EBE0266D4D7);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.4.48',1,N'join input (customerStore)',N'storeProfile',N'Left',N'[storeProfile].[HubHashKey] = [customerStore].[StoreHashKey] AND [storeProfile].[VersionRank] = 1',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source),
+latestStore AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)
+SELECT DISTINCT [customerStore].[StoreHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS customer
+LEFT OUTER JOIN latestCustomer AS customerProfile
+    ON customerProfile.[HubHashKey] = customer.[HashKey] AND customerProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerPerson] AS customerPerson
+    ON customerPerson.[CustomerHashKey] = customer.[HashKey]
+LEFT OUTER JOIN latestPerson AS personProfile
+    ON personProfile.[HubHashKey] = customerPerson.[PersonHashKey] AND personProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_CustomerStore] AS customerStore
+    ON customerStore.[CustomerHashKey] = customer.[HashKey]
+ORDER BY [customerStore].[StoreHashKey];',N'WITH latestCustomer AS (SELECT
+    source.[HubHashKey],
+    source.[AccountNumber],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Customer_CustomerProfile] AS source),
+latestPerson AS (SELECT
+    source.[HubHashKey],
+    source.[FirstName],
+    source.[MiddleName],
+    source.[LastName],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Person_PersonProfile] AS source),
+latestStore AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Store_StoreProfile] AS source)
+SELECT DISTINCT [storeProfile].[HubHashKey], [storeProfile].[VersionRank]
+FROM latestStore AS storeProfile
+ORDER BY [storeProfile].[HubHashKey], [storeProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.46.71',N'OuterJoinNullExpansion:JoinPattern.46',N'r_OuterJoinNullExpansion.JoinPattern.46.71',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -26915,6 +33605,46 @@ INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
     ON customer.[CustomerID] = businessCustomer.[CustomerID]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrder) row have a match in salesOrderSalesperson?',1,0xC622E2932061F0306F7178513560D6AA2C37BD861CCA5EE0E1FA337FDD0465E2);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.46.71',1,N'join input (salesOrder)',N'salesOrderSalesperson',N'Left',N'[salesOrderSalesperson].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+ORDER BY [salesOrderSalesperson].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.47.74',N'OuterJoinNullExpansion:JoinPattern.47',N'r_OuterJoinNullExpansion.JoinPattern.47.74',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -27055,6 +33785,48 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
     ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrderSalesperson) row have a match in businessSalesperson?',1,0xAB223140FFC48B7C8EFE97C5AA2103AB129671DE752C5CB73CFA6335E6B6783C);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.47.74',1,N'join input (salesOrderSalesperson)',N'businessSalesperson',N'Left',N'[businessSalesperson].[HashKey] = [salesOrderSalesperson].[SalesPersonHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderSalesperson].[SalesPersonHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderSalesperson].[SalesPersonHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+ORDER BY [businessSalesperson].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.48.77',N'OuterJoinNullExpansion:JoinPattern.48',N'r_OuterJoinNullExpansion.JoinPattern.48.77',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -27201,6 +33973,50 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] A
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
     ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (businessSalesperson) row have a match in salesperson?',1,0xA2E2E714BE2F3B8CA697CC0CC7AD12CADFBDE90BF66F4CD38BF783323FF4F536);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.48.77',1,N'join input (businessSalesperson)',N'salesperson',N'Left',N'[salesperson].[BusinessEntityID] = [businessSalesperson].[BusinessEntityID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessSalesperson].[BusinessEntityID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+ORDER BY [businessSalesperson].[BusinessEntityID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesperson].[BusinessEntityID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+ORDER BY [salesperson].[BusinessEntityID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.49.80',N'OuterJoinNullExpansion:JoinPattern.49',N'r_OuterJoinNullExpansion.JoinPattern.49.80',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -27353,6 +34169,52 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS business
 LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
     ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrder) row have a match in salesOrderTerritory?',1,0xA5AA81D7E7EFD4149425BF812862192A59CB6F1AC0AE283E4147E4958E3C1264);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.49.80',1,N'join input (salesOrder)',N'salesOrderTerritory',N'Left',N'[salesOrderTerritory].[SalesOrderHashKey] = [salesOrder].[HashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrder].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+ORDER BY [salesOrder].[HashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesOrderHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+ORDER BY [salesOrderTerritory].[SalesOrderHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.5.30',N'OuterJoinNullExpansion:JoinPattern.5',N'r_OuterJoinNullExpansion.JoinPattern.5.30',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -27490,6 +34352,48 @@ LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
     ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (stateProvinceCountryRegion) row have a match in countryRegion?',1,0xEA56B3E6044A24730C9F259E9340C67B0CF83C4A73F66D10144E8785000FC673);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.5.30',1,N'join input (stateProvinceCountryRegion)',N'countryRegion',N'Left',N'[countryRegion].[HashKey] = [stateProvinceCountryRegion].[CountryRegionHashKey]',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [stateProvinceCountryRegion].[CountryRegionHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
+    ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
+    ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]
+ORDER BY [stateProvinceCountryRegion].[CountryRegionHashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [countryRegion].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
+ORDER BY [countryRegion].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.50.83',N'OuterJoinNullExpansion:JoinPattern.50',N'r_OuterJoinNullExpansion.JoinPattern.50.83',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -27648,6 +34552,54 @@ LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
     ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (salesOrderTerritory) row have a match in businessTerritory?',1,0x650B50784AF7BBE1C0146C13854436EB9EC965FB408344EF4365E3D92FCDB91D);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.50.83',1,N'join input (salesOrderTerritory)',N'businessTerritory',N'Left',N'[businessTerritory].[HashKey] = [salesOrderTerritory].[SalesTerritoryHashKey]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [salesOrderTerritory].[SalesTerritoryHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+ORDER BY [salesOrderTerritory].[SalesTerritoryHashKey];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+ORDER BY [businessTerritory].[HashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.51.86',N'OuterJoinNullExpansion:JoinPattern.51',N'r_OuterJoinNullExpansion.JoinPattern.51.86',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -27812,6 +34764,56 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
     ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (businessTerritory) row have a match in territory?',1,0xC29233AB7D2D92EA8A19E62757F402076AC9AD6AE12CBFF48A851C71F0B03C9F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.51.86',1,N'join input (businessTerritory)',N'territory',N'Left',N'[territory].[TerritoryID] = [businessTerritory].[TerritoryID]',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [businessTerritory].[TerritoryID]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+ORDER BY [businessTerritory].[TerritoryID];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [territory].[TerritoryID]
+FROM [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+ORDER BY [territory].[TerritoryID];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.6.33',N'OuterJoinNullExpansion:JoinPattern.6',N'r_OuterJoinNullExpansion.JoinPattern.6.33',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -27970,6 +34972,60 @@ LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegi
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
     ON countryRegion.[HashKey] = stateProvinceCountryRegion.[CountryRegionHashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (countryRegion) row have a match in countryRegionProfile?',1,0x16A9A118B0D30931359E7D3B65A2F464FA83C56E73BA53AF9626D7BFEB0E028F);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.6.33',1,N'join input (countryRegion)',N'countryRegionProfile',N'Left',N'[countryRegionProfile].[HubHashKey] = [countryRegion].[HashKey] AND [countryRegionProfile].[VersionRank] = 1',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source),
+latestCountryRegion AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source)
+SELECT DISTINCT [countryRegion].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+LEFT OUTER JOIN latestStateProvince AS stateProvinceProfile
+    ON stateProvinceProfile.[HubHashKey] = addressStateProvince.[StateProvinceHashKey] AND stateProvinceProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_StateProvinceCountryRegion] AS stateProvinceCountryRegion
+    ON stateProvinceCountryRegion.[StateProvinceHashKey] = addressStateProvince.[StateProvinceHashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_CountryRegion] AS countryRegion
+    ON countryRegion.[HashKey] = stateProvinceCountryRegion.[CountryRegionHashKey]
+ORDER BY [countryRegion].[HashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source),
+latestCountryRegion AS (SELECT
+    source.[HubHashKey],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_CountryRegion_CountryRegionProfile] AS source)
+SELECT DISTINCT [countryRegionProfile].[HubHashKey], [countryRegionProfile].[VersionRank]
+FROM latestCountryRegion AS countryRegionProfile
+ORDER BY [countryRegionProfile].[HubHashKey], [countryRegionProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.60.105',N'OuterJoinNullExpansion:JoinPattern.60',N'r_OuterJoinNullExpansion.JoinPattern.60.105',N'WITH latestOrder AS (SELECT
     source.[HubHashKey],
@@ -28188,6 +35244,74 @@ INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
 INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
     ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (detail) row have a match in shipDate?',1,0x9AF08E360140DB32E93F2055343B056898AE42B8D757EE88834FFB4B62ABA787);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.60.105',1,N'join input (detail)',N'shipDate',N'Left',N'[shipDate].[CalendarDate] = CONVERT(date, [detail].[ShipDate])',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [detail].[ShipDate]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_SalesOrder] AS salesOrder
+INNER JOIN latestOrder AS detail
+    ON detail.[HubHashKey] = salesOrder.[HashKey] AND detail.[VersionRank] = 1
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderCustomer] AS salesOrderCustomer
+    ON salesOrderCustomer.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Customer] AS businessCustomer
+    ON businessCustomer.[HashKey] = salesOrderCustomer.[CustomerHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Customer] AS customer
+    ON customer.[CustomerID] = businessCustomer.[CustomerID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesPerson] AS salesOrderSalesperson
+    ON salesOrderSalesperson.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesPerson] AS businessSalesperson
+    ON businessSalesperson.[HashKey] = salesOrderSalesperson.[SalesPersonHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_Salesperson] AS salesperson
+    ON salesperson.[BusinessEntityID] = businessSalesperson.[BusinessEntityID]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderSalesTerritory] AS salesOrderTerritory
+    ON salesOrderTerritory.[SalesOrderHashKey] = salesOrder.[HashKey]
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BH_SalesTerritory] AS businessTerritory
+    ON businessTerritory.[HashKey] = salesOrderTerritory.[SalesTerritoryHashKey]
+LEFT OUTER JOIN [AdventureWorksAnalytics].[dw].[Dim_SalesTerritory] AS territory
+    ON territory.[TerritoryID] = businessTerritory.[TerritoryID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderBillToAddress] AS salesOrderBillToAddress
+    ON salesOrderBillToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessBillToAddress
+    ON businessBillToAddress.[HashKey] = salesOrderBillToAddress.[BillToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS billToGeography
+    ON billToGeography.[AddressID] = businessBillToAddress.[AddressID]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BL_SalesOrderShipToAddress] AS salesOrderShipToAddress
+    ON salesOrderShipToAddress.[SalesOrderHashKey] = salesOrder.[HashKey]
+INNER JOIN [AdventureWorksBusinessVault].[dbo].[BH_Address] AS businessShipToAddress
+    ON businessShipToAddress.[HashKey] = salesOrderShipToAddress.[ShipToAddressHashKey]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Geography] AS shipToGeography
+    ON shipToGeography.[AddressID] = businessShipToAddress.[AddressID]
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS orderDate
+    ON orderDate.[CalendarDate] = CONVERT(date, detail.[OrderDate])
+INNER JOIN [AdventureWorksAnalytics].[dw].[Dim_Date] AS dueDate
+    ON dueDate.[CalendarDate] = CONVERT(date, detail.[DueDate])
+ORDER BY [detail].[ShipDate];',N'WITH latestOrder AS (SELECT
+    source.[HubHashKey],
+    source.[OrderDate],
+    source.[DueDate],
+    source.[ShipDate],
+    source.[Status],
+    source.[OnlineOrderFlag],
+    source.[SubTotal],
+    source.[TaxAmount],
+    source.[FreightAmount],
+    source.[TotalDue],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_SalesOrder_SalesOrderHeader] AS source)
+SELECT DISTINCT [shipDate].[CalendarDate]
+FROM [AdventureWorksAnalytics].[dw].[Dim_Date] AS shipDate
+ORDER BY [shipDate].[CalendarDate];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.18',N'OuterJoinNullExpansion:JoinPattern.7',N'r_OuterJoinNullExpansion.JoinPattern.7.18',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -28283,6 +35407,28 @@ FROM latestAddress AS addressProfile) AS [dq_right] WHERE [dq_right].[k1] = [dq_
 FROM (SELECT [address].[HashKey] AS [k1]
 FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each address row have a match in addressProfile?',1,0x83B191E4799217DC5B5A7B12824364275ADE7000D82DCA1916BBEA4D97B27800);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.18',1,N'address',N'addressProfile',N'Left',N'[addressProfile].[HubHashKey] = [address].[HashKey] AND [addressProfile].[VersionRank] = 1',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [address].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+ORDER BY [address].[HashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [addressProfile].[HubHashKey], [addressProfile].[VersionRank]
+FROM latestAddress AS addressProfile
+ORDER BY [addressProfile].[HubHashKey], [addressProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.21',N'OuterJoinNullExpansion:JoinPattern.8',N'r_OuterJoinNullExpansion.JoinPattern.8.21',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -28384,6 +35530,30 @@ FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
 LEFT OUTER JOIN latestAddress AS addressProfile
     ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (address) row have a match in addressStateProvince?',1,0x432C5D45E16DBFBB1D206D8C7ADBD1BCE20CAD4F4EB817903410B3F1CE72E1FA);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.21',1,N'join input (address)',N'addressStateProvince',N'Left',N'[addressStateProvince].[AddressHashKey] = [address].[HashKey]',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [address].[HashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+ORDER BY [address].[HashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source)
+SELECT DISTINCT [addressStateProvince].[AddressHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+ORDER BY [addressStateProvince].[AddressHashKey];');
 INSERT [MetaDQ].dbo.CheckCatalog (SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,MatchProbe,EvidenceQuery,CheckHint,PerInputRow,ReviewDefinitionHash)
 VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.24',N'OuterJoinNullExpansion:JoinPattern.9',N'r_OuterJoinNullExpansion.JoinPattern.9.24',N'WITH latestAddress AS (SELECT
     source.[HubHashKey],
@@ -28509,6 +35679,44 @@ LEFT OUTER JOIN latestAddress AS addressProfile
 LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
     ON addressStateProvince.[AddressHashKey] = address.[HashKey]) AS [dq_left]) AS m WHERE m.[Matches] = 0
 ) AS detail ORDER BY [SuspectCount] DESC, [KeyValues];',N'Should each join input (addressStateProvince) row have a match in stateProvinceProfile?',1,0x63E53F0B84A61275E431DB3D995A8F32B0A4041344BBC6E46A2B9FD80B015B0D);
+INSERT [MetaDQ].dbo.CheckJoin (SourceDatabaseName,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.24',1,N'join input (addressStateProvince)',N'stateProvinceProfile',N'Left',N'[stateProvinceProfile].[HubHashKey] = [addressStateProvince].[StateProvinceHashKey] AND [stateProvinceProfile].[VersionRank] = 1',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [addressStateProvince].[StateProvinceHashKey]
+FROM [AdventureWorksBusinessVault].[dbo].[BH_Address] AS address
+LEFT OUTER JOIN latestAddress AS addressProfile
+    ON addressProfile.[HubHashKey] = address.[HashKey] AND addressProfile.[VersionRank] = 1
+LEFT OUTER JOIN [AdventureWorksBusinessVault].[dbo].[BL_AddressStateProvince] AS addressStateProvince
+    ON addressStateProvince.[AddressHashKey] = address.[HashKey]
+ORDER BY [addressStateProvince].[StateProvinceHashKey];',N'WITH latestAddress AS (SELECT
+    source.[HubHashKey],
+    source.[AddressLine1],
+    source.[AddressLine2],
+    source.[City],
+    source.[PostalCode],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_Address_AddressProfile] AS source),
+latestStateProvince AS (SELECT
+    source.[HubHashKey],
+    source.[StateProvinceCode],
+    source.[Name],
+    ROW_NUMBER() OVER (PARTITION BY source.[HubHashKey] ORDER BY source.[LoadTimestamp] DESC, source.[AuditId] DESC) AS [VersionRank]
+FROM [AdventureWorksBusinessVault].[dbo].[BHS_StateProvince_StateProvinceProfile] AS source)
+SELECT DISTINCT [stateProvinceProfile].[HubHashKey], [stateProvinceProfile].[VersionRank]
+FROM latestStateProvince AS stateProvinceProfile
+ORDER BY [stateProvinceProfile].[HubHashKey], [stateProvinceProfile].[VersionRank];');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:13/FunctionCall:49',N'TransformScript:13',N'Dim_Product');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:13/FunctionCall:50',N'TransformScript:13',N'Dim_Product');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'ForcedUniqueness/TransformScript:13/FunctionCall:51',N'TransformScript:13',N'Dim_Product');
@@ -28709,7 +35917,7 @@ INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScri
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.7.18',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.8.21',N'TransformScript:14',N'Dim_Geography');
 INSERT [MetaDQ].dbo.CheckTransform (SourceDatabaseName,CandidateId,TransformScriptId,[Transform]) VALUES (@source,N'OuterJoinNullExpansion.JoinPattern.9.24',N'TransformScript:14',N'Dim_Geography');
-DECLARE @assessment bigint, @pack binary(32)=0x84C578D49C7271629DA84708F74A6A6D9CBC9AA6E07510D81B632A6A0B852159;
+DECLARE @assessment bigint, @pack binary(32)=0xCD3ADA7C23048E125A2769BCD85AE5ABA921BA9834193FD0A9961D5A385A643F;
 SELECT @assessment=AssessmentId FROM [MetaDQ].dbo.Assessment WHERE SourceDatabaseName=@source AND PackHash=@pack;
 IF @assessment IS NULL
 BEGIN

@@ -353,6 +353,22 @@ IF COL_LENGTH(N''dbo.CheckCatalog'', N''ReviewDefinitionHash'') IS NULL
 IF COL_LENGTH(N''dbo.RunCheck'', N''ReviewDefinitionHash'') IS NULL
     ALTER TABLE dbo.RunCheck ADD ReviewDefinitionHash binary(32) NULL;
 
+-- One check can measure more than one modeled comparison.
+IF OBJECT_ID(N''dbo.CheckJoin'', N''U'') IS NULL
+    CREATE TABLE dbo.CheckJoin (
+        SourceDatabaseName sysname NOT NULL, CandidateId nvarchar(256) COLLATE Latin1_General_100_BIN2 NOT NULL, JoinNo int NOT NULL,
+        LeftInput nvarchar(max) NOT NULL, RightInput nvarchar(max) NOT NULL, CheckedSide varchar(5) NOT NULL CHECK (CheckedSide IN (''Left'',''Right'')),
+        JoinCondition nvarchar(max) NOT NULL, LeftKeysSql nvarchar(max) NOT NULL, RightKeysSql nvarchar(max) NOT NULL,
+        PRIMARY KEY (SourceDatabaseName,CandidateId,JoinNo),
+        FOREIGN KEY (SourceDatabaseName,CandidateId) REFERENCES dbo.CheckCatalog(SourceDatabaseName,CandidateId) ON DELETE CASCADE);
+IF OBJECT_ID(N''dbo.RunCheckJoin'', N''U'') IS NULL
+    CREATE TABLE dbo.RunCheckJoin (
+        RunId bigint NOT NULL, CandidateId nvarchar(256) NOT NULL, JoinNo int NOT NULL,
+        LeftInput nvarchar(max) NOT NULL, RightInput nvarchar(max) NOT NULL, CheckedSide varchar(5) NOT NULL CHECK (CheckedSide IN (''Left'',''Right'')),
+        JoinCondition nvarchar(max) NOT NULL, LeftKeysSql nvarchar(max) NOT NULL, RightKeysSql nvarchar(max) NOT NULL,
+        PRIMARY KEY (RunId,CandidateId,JoinNo),
+        FOREIGN KEY (RunId,CandidateId) REFERENCES dbo.RunCheck(RunId,CandidateId) ON DELETE CASCADE);
+
 IF OBJECT_ID(N''dbo.FindingReview'', N''U'') IS NULL
 BEGIN
     CREATE TABLE [dbo].[FindingReview]
@@ -667,6 +683,10 @@ FROM ('';
              AND t.CandidateId=c.CandidateId AND t.TransformScriptId=@TransformScriptId));
         IF @@ROWCOUNT=0 AND @CandidateId IS NOT NULL
             THROW 51000, N''The selected check is not registered in this scope.'', 1;
+        INSERT dbo.RunCheckJoin(RunId,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
+        SELECT c.RunId,c.CandidateId,j.JoinNo,j.LeftInput,j.RightInput,j.CheckedSide,j.JoinCondition,j.LeftKeysSql,j.RightKeysSql
+        FROM dbo.RunCheck c JOIN dbo.CheckJoin j ON j.CandidateId=c.CandidateId COLLATE Latin1_General_100_BIN2
+        WHERE c.RunId=@runIdLocal AND j.SourceDatabaseName=@SourceDatabaseName;
         COMMIT TRANSACTION;
 
         -- The source batch returns the measurement. Persist its rows in MetaDQ separately.

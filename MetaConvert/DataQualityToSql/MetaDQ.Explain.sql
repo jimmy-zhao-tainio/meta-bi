@@ -47,6 +47,12 @@ BEGIN
     IF @Outcome IS NULL
         THROW 51000, N''Check not found for this run and database. Copy the command from MetaDQ.dbo.Dashboard.'', 1;
 
+    DECLARE @JoinCount int, @Checked nvarchar(max), @Compared nvarchar(max);
+    SELECT @JoinCount=COUNT(*),
+           @Checked=MAX(CASE CheckedSide WHEN ''Left'' THEN LeftInput ELSE RightInput END),
+           @Compared=MAX(CASE CheckedSide WHEN ''Left'' THEN RightInput ELSE LeftInput END)
+    FROM dbo.RunCheckJoin WHERE RunId=@RunId AND CandidateId=@CandidateId;
+
     IF @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'')
     BEGIN
         SELECT @PlacementId=TransformScriptId, @PlacementName=TransformName FROM dbo.RunLog WHERE RunId=@RunId;
@@ -142,6 +148,29 @@ BEGIN
     ELSE IF @Outcome = N''Execution error''
         SET @Decision = N''SQL Server stopped this check. Resolve the error below, then rerun the checks to obtain a result.'';
 
+    IF @JoinCount > 0 AND @Outcome=N''Suspect rows found''
+    BEGIN
+        IF @Kind IN (N''JoinOrphan'', N''ImpliedForeignKeyMissingReference'', N''OuterJoinNullExpansion'')
+        BEGIN
+            SET @Observed = CASE WHEN @JoinCount=1 THEN CONCAT(@Rows, CASE WHEN @Rows=1 THEN N'' row in '' ELSE N'' rows in '' END,
+                @Checked, CASE WHEN @Rows=1 THEN N'' has'' ELSE N'' have'' END, N'' no matching row in '',@Compared,N''.'')
+                ELSE CONCAT(@Rows,CASE WHEN @Rows=1 THEN N'' unmatched row occurrence across '' ELSE N'' unmatched row occurrences across '' END,
+                    @JoinCount,N'' join comparisons.'') END;
+            SET @Decision = CASE WHEN @Kind=N''ImpliedForeignKeyMissingReference'' THEN
+                N''The checked input holds the inferred reference. Compare its keys with the lookup to investigate missing lookup references.''
+                WHEN @Kind=N''OuterJoinNullExpansion'' THEN
+                N''The outer join keeps the checked rows. Review whether a match in the other input is required.''
+                WHEN @JoinCount=1 THEN CONCAT(N''If '',@Checked,N'' is the lookup, these keys are unreferenced by '',@Compared,
+                    N''. If '',@Compared,N'' is the lookup, the checked rows have missing lookup references.'')
+                ELSE N''For each comparison, a checked lookup row is unreferenced by the other input. A checked referencing row is missing its lookup match.'' END;
+        END
+        ELSE IF @JoinCount=1 AND @Kind=N''JoinMultiplicityExplosion'' AND @PerInputRow=1
+            SET @Observed=CONCAT(@Groups, CASE WHEN @Groups=1 THEN N'' row in '' ELSE N'' rows in '' END,@Checked,
+                N'' matched more than one row in '',@Compared,N'', producing '',@Rows,N'' joined rows.'');
+        ELSE IF @JoinCount=1 AND @Kind=N''ImpliedUniqueKeyViolation''
+            SET @Observed=CONCAT(@Groups,N'' repeated lookup key groups in '',@Checked,N''.'');
+    END;
+
     IF @Repeated IS NOT NULL
     BEGIN
         SET @Current = CASE WHEN @Matched = 0
@@ -179,7 +208,8 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
     IF @EvidenceQuery IS NOT NULL AND @Outcome <> N''Transform pattern identified''
         SET @EvidenceQuery = @context + @EvidenceQuery;
 
-    SELECT [Topic], [WhatToKnow]
+    ;WITH explanation AS (
+    SELECT [Position], 0 AS JoinNo, [Topic], [WhatToKnow]
     FROM (VALUES
         (0, N''Check'', CONVERT(nvarchar(max), @Title)),
         (1, N''Outcome'', @Outcome),
@@ -208,8 +238,22 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (18, N''Original review evidence'', CASE WHEN @ReviewRunId<>@RunId THEN
             CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '', @ReviewCheckNo, N'', @RunId = '', @ReviewRunId, N'';'') END)
     ) AS notes([Position], [Topic], [WhatToKnow])
+    UNION ALL
+    SELECT info.Position,j.JoinNo,
+        CASE WHEN @JoinCount=1 THEN info.Topic ELSE CONCAT(info.Topic,N'' ('',j.JoinNo,N'')'') END,info.WhatToKnow
+    FROM dbo.RunCheckJoin j
+    CROSS APPLY (VALUES
+        (19,N''Checked input'',CASE j.CheckedSide WHEN ''Left'' THEN j.LeftInput + N'' (left)'' ELSE j.RightInput + N'' (right)'' END),
+        (20,N''Compared input'',CASE j.CheckedSide WHEN ''Left'' THEN j.RightInput + N'' (right)'' ELSE j.LeftInput + N'' (left)'' END),
+        (21,N''Join condition'',j.JoinCondition),
+        (22,N''Left input keys'',@context+j.LeftKeysSql),
+        (23,N''Right input keys'',@context+j.RightKeysSql)
+    ) info(Position,Topic,WhatToKnow)
+    WHERE j.RunId=@RunId AND j.CandidateId=@CandidateId
+    )
+    SELECT [Topic],[WhatToKnow] FROM explanation
     WHERE NULLIF([WhatToKnow], N'''') IS NOT NULL
-    ORDER BY [Position];
+    ORDER BY JoinNo,[Position];
 
     IF @ShowSample=1 AND @EvidenceQuery IS NOT NULL
     BEGIN TRY
