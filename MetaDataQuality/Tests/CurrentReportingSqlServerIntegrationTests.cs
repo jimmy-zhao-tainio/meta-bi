@@ -31,8 +31,8 @@ public sealed class CurrentReportingSqlServerIntegrationTests : IAsyncLifetime
             Assert.Equal(measured, grafana["MeasuredChecks"]);
             Assert.Equal(2L, ssms["Checks"]);
             Assert.Equal(ssms["Checks"], grafana["TotalChecks"]);
-            Assert.Equal(findingCount, ssms["Findings"]);
-            Assert.Equal(ssms["Findings"], grafana["TotalFindings"]);
+            Assert.Equal(findingCount, ssms["Open findings"]);
+            Assert.Equal(ssms["Open findings"], grafana["TotalOpenFindings"]);
             var pending = dashboard.Tables[2].AsEnumerable().Where(r => Equals(r["Outcome"], "Not run")).ToArray();
             var panel = (await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable().ToArray();
             Assert.Equal(findingCount + pendingCount, panel.LongLength);
@@ -55,6 +55,43 @@ public sealed class CurrentReportingSqlServerIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, transform["Finding placements"]);
         Assert.Equal(0L, transform["Check placements not run"]);
         Assert.Equal(0L, (await Query("SELECT COUNT_BIG(*) FROM dbo.MonitoringRun")).Tables[0].Rows[0][0]);
+    }
+
+    [Fact]
+    public async Task SharedCheckStaysOpenUntilItsLastFlaggedPlacementIsReviewed()
+    {
+        await Register("shared", "t1", "Orders", 5);
+        await Execute($"INSERT dbo.CheckTransform VALUES (N'{database}',N'shared',N't2',N'Invoices');");
+        await Measure("t1");
+        await Measure("t2");
+
+        async Task AssertReport(long open, string ordersDecision, string invoicesDecision)
+        {
+            var dashboard = await Query("EXEC dbo.Dashboard");
+            var summary = dashboard.Tables[0].Rows[0];
+            var panel = (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0];
+            Assert.Equal(open, summary["Open findings"]);
+            Assert.Equal(open, panel["TotalOpenFindings"]);
+            Assert.Equal(open, summary["Checks awaiting review"]);
+            Assert.Equal(1L, summary["Checks with results"]);
+            var rows = dashboard.Tables[2].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(ordersDecision, rows["Orders"]["Review decision"]);
+            Assert.Equal(invoicesDecision, rows["Invoices"]["Review decision"]);
+            Assert.All(rows.Values, row =>
+            {
+                Assert.Equal("Suspect rows found", row["Outcome"]);
+                Assert.Equal("5 rows had no match.", row["Evidence"]);
+            });
+        }
+
+        await AssertReport(1, "Awaiting review", "Awaiting review");
+        await Execute("EXEC dbo.MarkNoIssue @RunId=1,@CheckNo=1,@Reason=N'Expected in Orders';");
+        await AssertReport(1, "Dismissed by reviewer", "Awaiting review");
+        var orders = await Query("EXEC dbo.Dashboard @Transform=N't1'");
+        Assert.Equal(0L, orders.Tables[0].Rows[0]["Open findings"]);
+        await Execute("EXEC dbo.MarkNoIssue @RunId=2,@CheckNo=1,@Reason=N'Expected in Invoices';");
+        await AssertReport(0, "Dismissed by reviewer", "Dismissed by reviewer");
     }
 
     [Fact]
@@ -269,8 +306,8 @@ public sealed class CurrentReportingSqlServerIntegrationTests : IAsyncLifetime
     {
         var grafana = (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0];
         var ssms = (await Query("EXEC dbo.Dashboard")).Tables[0].Rows[0];
-        Assert.Equal((object?)findings ?? DBNull.Value, grafana["TotalFindings"]);
-        Assert.Equal(grafana["TotalFindings"], ssms["Findings"]);
+        Assert.Equal((object?)findings ?? DBNull.Value, grafana["TotalOpenFindings"]);
+        Assert.Equal(grafana["TotalOpenFindings"], ssms["Open findings"]);
         Assert.Equal(errors, grafana["ExecutionErrors"]);
         Assert.Equal(errors, ssms["Checks with execution errors"]);
         Assert.Equal(unknown, grafana["UnknownChecks"]);

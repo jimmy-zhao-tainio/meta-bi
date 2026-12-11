@@ -27,7 +27,7 @@ For an existing installation with the previous dashboard, apply the [dashboard S
 
 ## Checks and outcomes
 
-Grafana and `MetaDQ.dbo.Dashboard` use the same summary. **Checks** counts the registered checks for each source. A check has a result once any of its placements has a valid outcome, including **No suspect rows**. **Findings** counts each check with suspect rows or a flagged transform pattern once per source, plus each target contract violation identified during binding. **Awaiting review** counts flagged checks with a pending review decision. Binding, validation and join comparison limitations have their own coverage counts.
+Grafana and `MetaDQ.dbo.Dashboard` use the same summary. **Checks** counts the registered checks for each source. A check has a result once any of its placements has a valid outcome, including **No suspect rows**. **Open findings** counts target contract violations plus distinct checks awaiting review. A shared check counts once per source while any flagged placement awaits review. Marking the last flagged placement **no issue** removes the check from this total and preserves its outcome, evidence and review decision. Binding, validation and join comparison limitations have their own coverage counts.
 
 Each placement uses its last valid result from a finished run within the same assessment. An execution error leaves that result and its review decision in place. A later clean result clears the finding. For sources with saved runs and no active registration, a scoped run applies to its recorded transformation. Whole-source runs use placement information from their saved assessment where available. Rows with unidentified placements carry a note. If any flagged placement awaits review, the check appears once under **awaiting review**. It moves to **marked no issue** when all its current flagged placements have that recorded decision.
 
@@ -37,7 +37,7 @@ A review decision applies to a check definition at one transformation placement.
 
 Use **Explain SQL** to inspect the latest observation and follow **Original review evidence** back to the reviewed measurement and reason. Applying the reporting SQL preserves saved decisions. Deploy a regenerated check pack to capture definition fingerprints for new runs.
 
-The sections below the headline give category counts for check findings, contract violations, and coverage diagnostics. Bars use the same scale across databases within each section.
+The sections below the headline show flagged checks (including checks marked no issue), target contract violations and coverage diagnostics. Bars use the same scale across databases within each section.
 
 In SSMS, run `EXEC MetaDQ.dbo.Dashboard;`. The final grid shows every registered check placement and its **Outcome**, as well as target contract violations. Findings appear first, followed by errors and unavailable results, then **Not run** and **No suspect rows**. **Explain SQL** opens saved evidence. Target contract violations carry their evidence in the row. Use `@SourceDatabaseName` or `@Transform` to filter the dashboard.
 

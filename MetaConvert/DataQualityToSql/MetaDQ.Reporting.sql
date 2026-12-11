@@ -436,9 +436,10 @@ WITH checks AS (
     HAVING GROUPING(buckets.Section)=1 OR names.Label IS NOT NULL
 ), counts AS (
     -- Source subtotals are disjoint, including when two databases register the same candidate ID.
-    SELECT categories.*,
+    SELECT categories.*,o.OpenFindingCount,
            COUNT_BIG(CASE WHEN Population=''Sources'' THEN 1 END) OVER () AS SourceCount,
            SUM(CASE WHEN Population=''Sources'' THEN FindingCount END) OVER () AS TotalFindings,
+           SUM(CASE WHEN Population=''Sources'' THEN o.OpenFindingCount END) OVER () AS TotalOpenFindings,
            SUM(CASE WHEN Population=''Sources'' THEN CheckCount END) OVER () AS TotalChecks,
            SUM(CASE WHEN Population=''Sources'' THEN MeasuredCount END) OVER () AS MeasuredChecks,
            SUM(CASE WHEN Population=''Sources'' THEN ContractCount END) OVER () AS ContractFindings,
@@ -453,6 +454,7 @@ WITH checks AS (
            SUM(CASE WHEN Population=''Sources'' THEN AssessedTransforms END) OVER () AS TotalAssessedTransforms,
            COUNT_BIG(CASE WHEN Population=''Sources'' AND AssessedTransforms IS NULL THEN 1 END) OVER () AS SourcesWithoutTransformCount
     FROM categories
+    CROSS APPLY (VALUES (CASE WHEN FindingCount IS NOT NULL THEN ContractCount + OpenCount END)) o(OpenFindingCount)
 )
 SELECT c.TotalFindings, COALESCE(c.ContractFindings,0) AS ContractFindings,
        COALESCE(c.BindingFindings,0) AS BindingFindings, COALESCE(c.OtherLimits,0) AS OtherLimits,
@@ -468,7 +470,8 @@ SELECT c.TotalFindings, COALESCE(c.ContractFindings,0) AS ContractFindings,
        COALESCE(c.ExecutionErrors,0) AS ExecutionErrors,COALESCE(c.UnknownChecks,0) AS UnknownChecks,
        COALESCE(c.UnavailableChecks,0) AS UnavailableChecks,c.ErrorCount,c.UnknownCount,c.UnavailableCount,c.CoverageCount,
        c.AssessedTransforms,c.TotalAssessedTransforms,COALESCE(c.SourcesWithoutTransformCount,0) AS SourcesWithoutTransformCount,
-       COALESCE(c.TotalChecks,0) AS TotalChecks,c.CheckCount,COALESCE(c.MeasuredChecks,0) AS MeasuredChecks,c.MeasuredCount
+       COALESCE(c.TotalChecks,0) AS TotalChecks,c.CheckCount,COALESCE(c.MeasuredChecks,0) AS MeasuredChecks,c.MeasuredCount,
+       c.TotalOpenFindings,c.OpenFindingCount
 FROM (VALUES(1)) emptyScope(n) LEFT JOIN counts c ON 1=1
 LEFT JOIN dbo.FindingTypeHelp h ON h.Label=c.Label AND c.Population<>''Sources''
 );
@@ -579,7 +582,7 @@ BEGIN
     IF @Help=1
     BEGIN
         SELECT [SQL],[What it does] FROM (VALUES
-            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Show checks, findings and outcomes by transformation. Use Explain SQL to inspect a saved result.''),
+            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Open findings count target contract violations and checks awaiting review. Each placement shows its outcome and review decision.''),
             (2,N''EXEC [MetaDQ].dbo.Diagnostics @SourceDatabaseName=N''''Source'''';'',N''Show diagnostic summaries, every assessed transformation, observation and check candidate. @Transform filters by ID or name.''),
             (3,N''EXEC [MetaDQ].dbo.Measure @SourceDatabaseName=N''''Source'''';'',N''Run all registered checks for a source. To run one check for one transformation, use the Run check command on its pending row.''),
             (4,N''SELECT * FROM [MetaDQ].dbo.ConformanceFindings;'',N''Historical observations, including the diagnostic, site and expected and observed evidence.''),
@@ -639,17 +642,17 @@ BEGIN
     BEGIN
         IF EXISTS (SELECT 1 FROM #summary WHERE SourceCount>1)
             SELECT Label AS [Source],CheckCount AS [Checks],MeasuredCount AS [Checks with results],
-                FindingCount AS [Findings],OpenCount AS [Checks awaiting review] FROM #summary
-            WHERE Population=N''Sources'' ORDER BY FindingCount DESC, Label;
+                OpenFindingCount AS [Open findings],OpenCount AS [Checks awaiting review] FROM #summary
+            WHERE Population=N''Sources'' ORDER BY OpenFindingCount DESC, Label;
 
-        SELECT status.Scope,status.[Source],status.[Checks],status.[Checks with results],status.[Findings],status.[Checks awaiting review],
+        SELECT status.Scope,status.[Source],status.[Checks],status.[Checks with results],status.[Open findings],status.[Checks awaiting review],
             status.[Transformations assessed],status.[Sources with unknown transform total],
             status.[Contract violations],status.[Binding diagnostics],status.[Other analysis limits],
             status.[Marked no issue],status.[Checks with execution errors],status.[Checks with unavailable results]
         FROM (
             SELECT TOP (1) 0 AS sortOrder,
                 CASE WHEN @SourceDatabaseName IS NULL THEN N''All sources'' ELSE N''Database'' END AS Scope,
-                @SourceDatabaseName AS [Source],TotalChecks AS [Checks],MeasuredChecks AS [Checks with results],TotalFindings AS [Findings],
+                @SourceDatabaseName AS [Source],TotalChecks AS [Checks],MeasuredChecks AS [Checks with results],TotalOpenFindings AS [Open findings],
                 TotalAssessedTransforms AS [Transformations assessed],SourcesWithoutTransformCount AS [Sources with unknown transform total],
                 OpenChecks AS [Checks awaiting review],
                 ContractFindings AS [Contract violations],BindingFindings AS [Binding diagnostics],
@@ -658,7 +661,7 @@ BEGIN
                 UnavailableChecks AS [Checks with unavailable results]
             FROM #summary WHERE SourceCount<>1
             UNION ALL
-            SELECT 1,N''Database'',SourceDatabaseName,CheckCount,MeasuredCount,FindingCount,AssessedTransforms,
+            SELECT 1,N''Database'',SourceDatabaseName,CheckCount,MeasuredCount,OpenFindingCount,AssessedTransforms,
                 CONVERT(bigint,CASE WHEN AssessedTransforms IS NULL THEN 1 ELSE 0 END),
                 OpenCount,ContractCount,BindingCount,
                 OtherLimitCount,DismissedCount,ErrorCount,UnavailableCount
@@ -667,7 +670,7 @@ BEGIN
         ORDER BY status.sortOrder,status.[Source];
 
         SELECT SourceDatabaseName AS [Source],CASE Population WHEN N''Structural'' THEN N''Target contract violations''
-                    WHEN N''Limitations'' THEN N''Coverage diagnostics'' ELSE Population END AS [Section],
+                    WHEN N''Limitations'' THEN N''Coverage diagnostics'' WHEN N''Check findings'' THEN N''Flagged checks'' ELSE Population END AS [Section],
             Label AS [Category], COALESCE(FindingCount,CoverageCount) AS [Count],
             CASE WHEN Population=N''Check findings'' THEN OpenCount END AS [Awaiting review],
             CASE WHEN Population=N''Check findings'' THEN DismissedCount END AS [Marked no issue]
@@ -675,14 +678,24 @@ BEGIN
         ORDER BY SourceDatabaseName, CASE Population WHEN N''Check findings'' THEN 1 WHEN N''Structural'' THEN 2 ELSE 3 END, [Count] DESC, Label;
     END
     ELSE
+    BEGIN
+        WITH scoped AS (
+            SELECT [Source],Checks,0 AS OpenFindings,0 AS FindingPlacements,0 AS PendingPlacements FROM #transformChecks
+            UNION ALL
+            SELECT [Source],NULL,
+                COUNT_BIG(CASE WHEN Outcome=N''Target contract violation'' THEN 1 END)
+                    + COUNT_BIG(DISTINCT CASE WHEN [Review decision]=N''Awaiting review'' THEN FindingId END),
+                COUNT_BIG(CASE WHEN DisplayOrder=0 THEN 1 END),COUNT_BIG(CASE WHEN DisplayOrder=2 THEN 1 END)
+            FROM #worklist GROUP BY [Source],AssessmentId
+        )
         SELECT @Transform AS [Transformation filter],COALESCE([Source],@SourceDatabaseName) AS [Source],
-            COALESCE(MAX(Checks),0) AS [Checks],COUNT_BIG(CASE WHEN DisplayOrder=0 THEN 1 END) AS [Finding placements],
-            COUNT_BIG(CASE WHEN DisplayOrder=2 THEN 1 END) AS [Check placements not run]
-        FROM (SELECT [Source],Checks,NULL AS DisplayOrder FROM #transformChecks
-              UNION ALL SELECT [Source],NULL,DisplayOrder FROM #worklist) scoped
+            COALESCE(MAX(Checks),0) AS [Checks],COALESCE(SUM(OpenFindings),0) AS [Open findings],
+            COALESCE(SUM(FindingPlacements),0) AS [Finding placements],COALESCE(SUM(PendingPlacements),0) AS [Check placements not run]
+        FROM scoped
         GROUP BY GROUPING SETS (([Source]),())
         HAVING GROUPING([Source])=0 OR COUNT_BIG(*)=0
         ORDER BY [Source];
+    END;
 
     SELECT [Source], [Transform], Finding AS [Check], Outcome, [Review decision], [Explain SQL], Evidence,
         AttemptNote AS [Latest attempt note],PlacementNote AS [Placement note],[Measure SQL] AS [Run check]
