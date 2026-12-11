@@ -198,50 +198,41 @@ public sealed class CurrentReportingSqlServerIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SavedHistoryUsesRecordedScopeAndReportsUnidentifiedPlacements()
+    public async Task RemovingRegistrationHidesCurrentPlacementsAndKeepsReviewedHistory()
     {
         await Register("shared", "t1", "Transform A", 5);
-        await Execute($"""
-            INSERT dbo.CheckTransform VALUES (N'{database}',N'shared',N't2',N'Transform B');
-            INSERT dbo.AssessmentTransform VALUES (1,1,N't1',N'Transform A',NULL),(1,2,N't2',N'Transform B',NULL);
-            INSERT dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,GenerationOutcome)
-                VALUES (1,1,N'shared',N'Shared',N'Generated measurement');
-            INSERT dbo.AssessmentPlacement VALUES (1,1,1),(1,1,2);
-            """);
-        await Measure();
+        await Execute($"INSERT dbo.CheckTransform VALUES (N'{database}',N'shared',N't2',N'Transform B');");
         await Measure("t1");
+        await Execute("EXEC dbo.MarkNoIssue @RunId=1,@CheckNo=1,@Reason=N'Expected in A';");
         await Execute("UPDATE dbo.TestMeasurement SET FindingGroupCount=0,TotalSuspectCount=0;");
         await Measure("t2");
-        await Execute("DELETE dbo.CheckTransform; DELETE dbo.CheckCatalog; DELETE dbo.CheckSource;");
-        var ssms = Assert.Single((await Query("EXEC dbo.Dashboard")).Tables[2].AsEnumerable());
-        var grafana = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable());
-        Assert.Equal("Transform A", ssms["Transform"]);
-        Assert.Equal(ssms["Transform"], grafana["Transform"]);
-        Assert.Equal($"EXEC [{database}].dbo.Explain @CheckNo = 1, @RunId = 2;", ssms["Explain SQL"]);
-        Assert.True(grafana.IsNull("PlacementNote"));
-        var filtered = (await Query("EXEC dbo.Dashboard @Transform=N't1'")).Tables[0];
-        Assert.Equal(1L, Assert.Single(filtered.AsEnumerable())["Finding placements"]);
 
-        await Execute($"""
-            INSERT dbo.RunLog(SourceDatabaseName,StartedAtUtc,CompletedAtUtc,Status,TransformName)
-            VALUES (N'{database}','20260101','20260101',N'Completed',N'Old transform'),
-                   (N'{database}','20260102','20260102',N'Completed',N'Old transform');
-            INSERT dbo.RunCheck(RunId,CandidateId,SummaryView,CompletedAtUtc)
-            VALUES (4,N'shared',N'r','20260101'),(5,N'shared',N'r','20260102');
-            INSERT dbo.FindingLog(RunId,CandidateId,CandidateKind,FindingGroupCount,TotalSuspectCount,OutputMode,
-                DQView,Issue,Relationship,TransformViews,GeneratedView,RecommendedAction,FindingTitle)
-            VALUES (4,N'shared',N'JoinOrphan',1,17,N'RuntimeCheck',N'r',N'issue',N'join',N'Old transform',N'r',N'review',N'Missing references'),
-                   (5,N'shared',N'JoinOrphan',0,0,N'RuntimeCheck',N'r',N'issue',N'join',N'Old transform',N'r',N'review',N'Missing references');
-            """);
-        await AssertDashboardTotals(2L, 0L, 0L);
-        var ambiguous = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable(), row => !row.IsNull("PlacementNote"));
-        var ambiguousSsms = Assert.Single((await Query("EXEC dbo.Dashboard")).Tables[2].AsEnumerable(), row => !row.IsNull("Placement note"));
-        Assert.Equal("Old transform", ambiguous["Transform"]);
-        Assert.Equal("17 rows had no match.", ambiguous["Evidence"]);
-        Assert.Equal(ambiguousSsms["Placement note"], ambiguous["PlacementNote"]);
-        Assert.Equal($"EXEC [{database}].dbo.Explain @CheckNo = 1, @RunId = 4;", ambiguousSsms["Explain SQL"]);
-        var unresolved = await Query("EXEC dbo.Dashboard @Transform=N'Old transform'");
-        Assert.Empty(unresolved.Tables[1].Rows);
+        var placements = (await Query("EXEC dbo.Dashboard")).Tables[2].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
+        Assert.Equal("Dismissed by reviewer", placements["Transform A"]["Review decision"]);
+        Assert.Equal("No suspect rows", placements["Transform B"]["Outcome"]);
+        string explain = (string)placements["Transform A"]["Explain SQL"];
+
+        await Execute("DELETE dbo.CheckTransform; DELETE dbo.CheckCatalog; DELETE dbo.CheckSource;");
+        Assert.Empty((await Query("EXEC dbo.Dashboard")).Tables[2].Rows);
+        Assert.Empty((await Query(GrafanaPanel(1).Sql)).Tables[0].Rows);
+        var summary = Assert.Single((await Query(GrafanaPanel(0).Sql)).Tables[0].AsEnumerable());
+        Assert.Equal(0L, summary["SourceCount"]);
+        Assert.True(summary.IsNull("TotalOpenFindings"));
+        foreach (var filter in new[] { "", ", @Transform=N't1'" })
+        {
+            var dashboard = await Query($"EXEC dbo.Dashboard @SourceDatabaseName=N'{database}'{filter};");
+            Assert.All(dashboard.Tables.Cast<DataTable>(), table => Assert.Empty(table.Rows));
+        }
+
+        var history = (await Query("SELECT * FROM dbo.MeasurementEvidence ORDER BY RunId")).Tables[0].AsEnumerable().ToArray();
+        Assert.Equal(new[] { "Suspect rows found", "No suspect rows" }, history.Select(row => (string)row["Outcome"]));
+        Assert.Equal("Dismissed by reviewer", history[0]["ReviewDisposition"]);
+        Assert.Equal("Expected in A", history[0]["ReviewReason"]);
+        Assert.Equal(new[] { "t1", "t2" }, (await Query("SELECT TransformScriptId FROM dbo.MeasurementRuns ORDER BY RunId"))
+            .Tables[0].AsEnumerable().Select(row => (string)row["TransformScriptId"]));
+        Assert.Equal(database, Assert.Single((await Query("SELECT * FROM dbo.AssessmentHistory")).Tables[0].AsEnumerable())["SourceDatabaseName"]);
+        var notes = (await Query(explain)).Tables[0].AsEnumerable().ToDictionary(row => (string)row["Topic"], row => row["WhatToKnow"]);
+        Assert.Equal("Expected in A", notes["Review reason"]);
     }
 
     [Fact]

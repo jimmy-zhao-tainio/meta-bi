@@ -279,26 +279,26 @@ public sealed class GrafanaReportingTests
             var workItems = totals.Tables[3].AsEnumerable().ToArray();
             Assert.Equal(4, workItems.Count(r => Equals(r["Outcome"], "Not run")));
             var findings = workItems.Where(r => !Equals(r["Outcome"], "Not run")).ToArray();
-            Assert.Equal(2, findings.Length);
+            Assert.Equal("Earlier pack", Assert.Single(findings)["Source"]);
             Assert.All(findings, r => Assert.StartsWith($"EXEC [{db}].dbo.Explain @CheckNo = 1, @RunId = ", (string)r["Explain SQL"]));
             var headline = totals.Tables[1].Rows[0];
             Assert.Equal("All sources", headline["Scope"]);
             Assert.True(headline.IsNull("Source"));
-            Assert.Equal(2L, headline["Open findings"]);
-            Assert.Equal(2L, headline["Checks awaiting review"]);
+            Assert.Equal(1L, headline["Open findings"]);
+            Assert.Equal(1L, headline["Checks awaiting review"]);
             Assert.Equal(1L, headline["Binding diagnostics"]);
             var chart = (await Query(monitorSql)).AsEnumerable().ToArray();
             Assert.All(chart, row => Assert.Equal(headline["Open findings"], row["TotalOpenFindings"]));
             var categoryCounts = totals.Tables[2].AsEnumerable().ToDictionary(r => ((string)r["Source"], (string)r["Category"]), r => (long)r["Count"]);
-            Assert.Equal(3, categoryCounts.Count);
+            Assert.Equal(2, categoryCounts.Count);
             Assert.Equal(1L, categoryCounts[("Other", "Ambiguous column qualifier")]);
             Assert.Equal(1L, categoryCounts[("Earlier pack", "Missing references")]);
-            Assert.Equal(1L, categoryCounts[("Saved only", "Missing references")]);
+            Assert.DoesNotContain(chart, row => Equals(row["SourceDatabaseName"], "Saved only"));
             foreach (var row in chart.Where(r => (string)r["Population"] != "Sources"))
                 Assert.Equal(categoryCounts[((string)row["SourceDatabaseName"], (string)row["Label"])],
                     row.IsNull("FindingCount") ? row["CoverageCount"] : row["FindingCount"]);
             var statuses = totals.Tables[1].AsEnumerable().Skip(1).ToDictionary(r => (string)r["Source"]);
-            Assert.Equal(4, statuses.Count);
+            Assert.Equal(3, statuses.Count);
             Assert.True(statuses["Example"].IsNull("Open findings"));
             Assert.Equal(1L, statuses["Other"]["Binding diagnostics"]);
             Assert.Equal(0L, statuses["Other"]["Checks awaiting review"]);
@@ -307,21 +307,18 @@ public sealed class GrafanaReportingTests
             Assert.Equal("Earlier pack", identified["Source"]);
             Assert.Equal(1L, identified["Finding placements"]);
             var bySource = totals.Tables[0].AsEnumerable().ToDictionary(r => (string)r["Source"]);
-            Assert.Equal(4, bySource.Count);
+            Assert.Equal(3, bySource.Count);
             Assert.True(bySource["Example"].IsNull("Open findings"));
             foreach (var row in chart.Where(r => (string)r["Population"] == "Sources"))
                 Assert.Equal(row["OpenFindingCount"], bySource[(string)row["Label"]]["Open findings"]);
-            foreach (var source in new[] { "Earlier pack", "Saved only" })
-            {
-                var scopedDashboard = ReadDashboard(source);
-                Assert.Equal(source, Assert.Single(scopedDashboard.Tables[2].AsEnumerable())["Source"]);
-                var scoped = scopedDashboard.Tables[0].Rows[0];
-                Assert.Equal(source, scoped["Source"]);
-                Assert.Equal(1L, statuses[source]["Checks awaiting review"]);
-                Assert.Equal(statuses[source]["Open findings"], scoped["Open findings"]);
-                Assert.Equal(1L, scoped["Open findings"]);
-                Assert.Equal(source == "Earlier pack" ? 1L : 0L, scoped["Checks with results"]);
-            }
+            var scoped = Assert.Single(ReadDashboard("Earlier pack").Tables[0].AsEnumerable());
+            Assert.Equal("Earlier pack", scoped["Source"]);
+            Assert.Equal(1L, scoped["Checks awaiting review"]);
+            Assert.Equal(1L, scoped["Open findings"]);
+            Assert.Equal(1L, scoped["Checks with results"]);
+            Assert.All(ReadDashboard("Saved only").Tables.Cast<DataTable>(), table => Assert.Empty(table.Rows));
+            var saved = Assert.Single((await Query("SELECT * FROM dbo.MeasurementEvidence WHERE SourceDatabaseName=N'Saved only'")).AsEnumerable());
+            Assert.Equal("Suspect rows found", saved["Outcome"]);
         }
         finally
         {

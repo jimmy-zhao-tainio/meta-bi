@@ -450,11 +450,17 @@ public sealed class StoredReviewSqlServerIntegrationTests
                     DELETE FROM [{logDatabase}].dbo.CheckCatalog WHERE SourceDatabaseName=N'{otherDatabase}';
                     DELETE FROM [{logDatabase}].dbo.CheckSource WHERE SourceDatabaseName=N'{otherDatabase}';
                     """);
-                await using var history = new SqlCommand(diagnosticDashboard + $" @SourceDatabaseName=N'{otherDatabase}'", master);
-                await using var savedResults = await history.ExecuteReaderAsync();
-                Assert.True(await savedResults.ReadAsync());
-                Assert.Equal(otherDatabase, savedResults.GetString(savedResults.GetOrdinal("Source")));
-                Assert.True(savedResults.GetInt32(savedResults.GetOrdinal("Checks with execution errors")) > 0);
+                await using (var diagnostics = new SqlCommand(diagnosticDashboard + $" @SourceDatabaseName=N'{otherDatabase}'", master))
+                await using (var current = await diagnostics.ExecuteReaderAsync())
+                {
+                    do { Assert.False(await current.ReadAsync()); } while (await current.NextResultAsync());
+                }
+                await using var history = new SqlCommand($"""
+                    SELECT COUNT(*) FROM [{logDatabase}].dbo.MeasurementEvidence
+                    WHERE SourceDatabaseName=N'{otherDatabase}' AND Outcome=N'Execution error'
+                    AND RunId=(SELECT MAX(RunId) FROM [{logDatabase}].dbo.MeasurementRuns WHERE SourceDatabaseName=N'{otherDatabase}');
+                    """, master);
+                Assert.Equal(4, await history.ExecuteScalarAsync());
             }
             finally
             {

@@ -23,13 +23,13 @@
 
 4. Import `overview.json`, select that data source and retain the supplied UID to replace the previous monitor. Earlier installations may have additional grants on diagnostic or historical views. Review those grants separately for the Grafana identity. [Grafana dashboard import](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/import-dashboards/)
 
-For an existing installation with the previous dashboard, apply the [dashboard SQL upgrade](../../MetaConvert/DataQualityToSql/Upgrades/MetaDQ.Dashboard.AllPlacements.sql) before importing the updated JSON.
+For an installation already showing **Open findings**, run the [registered sources upgrade](../../MetaConvert/DataQualityToSql/Upgrades/MetaDQ.Dashboard.RegisteredSources.sql) in SSMS. The existing Grafana dashboard picks up the change on refresh. If upgrading from the dashboard that omitted clean placements, apply the [all placements upgrade](../../MetaConvert/DataQualityToSql/Upgrades/MetaDQ.Dashboard.AllPlacements.sql) first and import the current dashboard JSON.
 
 ## Checks and outcomes
 
 Grafana and `MetaDQ.dbo.Dashboard` use the same summary. **Checks** counts the registered checks for each source. A check has a result once any of its placements has a valid outcome, including **No suspect rows**. **Open findings** counts target contract violations plus distinct checks awaiting review. A shared check counts once per source while any flagged placement awaits review. Marking the last flagged placement **no issue** removes the check from this total and preserves its outcome, evidence and review decision. Binding, validation and join comparison limitations have their own coverage counts.
 
-Each placement uses its last valid result from a finished run within the same assessment. An execution error leaves that result and its review decision in place. A later clean result clears the finding. For sources with saved runs and no active registration, a scoped run applies to its recorded transformation. Whole-source runs use placement information from their saved assessment where available. Rows with unidentified placements carry a note. If any flagged placement awaits review, the check appears once under **awaiting review**. It moves to **marked no issue** when all its current flagged placements have that recorded decision.
+Each placement uses its last valid result from a finished run within the same assessment. An execution error leaves that result and its review decision in place. A later clean result clears the finding. Both dashboards use the sources registered in `dbo.CheckSource`. After a source is unregistered, its assessments, runs, outcomes and review decisions remain available through `dbo.AssessmentHistory`, `dbo.MeasurementRuns` and `dbo.MeasurementEvidence`. If any flagged placement awaits review, the check appears once under **awaiting review**. It moves to **marked no issue** when all its current flagged placements have that recorded decision.
 
 The transformation count comes from the current binding assessments and includes every assessed transformation. Grafana shows the count when it is available.
 
