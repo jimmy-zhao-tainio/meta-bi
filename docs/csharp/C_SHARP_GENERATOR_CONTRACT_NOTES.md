@@ -39,8 +39,9 @@ meta export csharp-bindings --workspace <model-workspace> --out <new-directory>
 Keep the resulting `.bindings.cs` and `.access.cs` files in the consuming
 project's `Bindings` directory, outside the authored workspace's source set.
 They contain direct member access, not instance data or a replacement model.
-Regenerate and compile them when the modeled contract changes. A stale binding
-rejects a different model contract.
+Regenerate and compile them when the modeled contract changes. Use workspaces
+and bindings built from the same model. Bindings validate instance data and
+object references without checking for a different version of the model.
 
 `ITypedWorkspaceBinding<TModel>.Read` projects selected workspace data into a
 fresh graph with canonical object references. `Write` requires the actual generic

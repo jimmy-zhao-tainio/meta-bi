@@ -3,11 +3,11 @@
 namespace MetaTransformPattern;
 public sealed class MetaTransformPatternWorkspaceBinding : global::Meta.TypedModels.ITypedWorkspaceBinding<global::MetaTransformPattern.MetaTransformPatternModel>
 {
-    private const string ContractSignature = "6d6f64656c7c4d6574615472616e73666f726d5061747465726e0a656e746974797c5472616e73666f726d5061747465726e7c5472616e73666f726d5061747465726e4c6973740a70726f70657274797c5472616e73666f726d5061747465726e7c4465736372697074696f6e7c6e756c6c61626c650a70726f70657274797c5472616e73666f726d5061747465726e7c4e616d657c72657175697265640a656e746974797c5472616e73666f726d5061747465726e4974656d7c5472616e73666f726d5061747465726e4974656d4c6973740a72656c6174696f6e736869707c5472616e73666f726d5061747465726e4974656d7c5472616e73666f726d5061747465726e4974656d7c50726576696f75734974656d49647c6e756c6c61626c650a72656c6174696f6e736869707c5472616e73666f726d5061747465726e4974656d7c5472616e73666f726d5061747465726e7c5472616e73666f726d5061747465726e49647c72657175697265640a656e746974797c5472616e73666f726d5061747465726e506c616365686f6c6465727c5472616e73666f726d5061747465726e506c616365686f6c6465724c6973740a70726f70657274797c5472616e73666f726d5061747465726e506c616365686f6c6465727c4e616d657c72657175697265640a72656c6174696f6e736869707c5472616e73666f726d5061747465726e506c616365686f6c6465727c5472616e73666f726d5061747465726e7c5472616e73666f726d5061747465726e49647c72657175697265640a656e746974797c5472616e73666f726d5061747465726e506c616365686f6c6465724974656d7c5472616e73666f726d5061747465726e506c616365686f6c6465724974656d4c6973740a72656c6174696f6e736869707c5472616e73666f726d5061747465726e506c616365686f6c6465724974656d7c5472616e73666f726d5061747465726e4974656d7c5472616e73666f726d5061747465726e4974656d49647c72657175697265640a72656c6174696f6e736869707c5472616e73666f726d5061747465726e506c616365686f6c6465724974656d7c5472616e73666f726d5061747465726e506c616365686f6c6465727c5472616e73666f726d5061747465726e506c616365686f6c64657249647c72657175697265640a656e746974797c5472616e73666f726d5061747465726e546578747c5472616e73666f726d5061747465726e546578744c6973740a70726f70657274797c5472616e73666f726d5061747465726e546578747c53716c546578747c72657175697265640a72656c6174696f6e736869707c5472616e73666f726d5061747465726e546578747c5472616e73666f726d5061747465726e4974656d7c5472616e73666f726d5061747465726e4974656d49647c7265717569726564";
     public global::MetaTransformPattern.MetaTransformPatternModel Read(global::Meta.Operations.Domain.InMemoryWorkspace state)
     {
         global::System.ArgumentNullException.ThrowIfNull(state);
-        global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireContract(state.Model, ContractSignature);
+        if (!string.Equals(state.Model.Name, "MetaTransformPattern", global::System.StringComparison.Ordinal))
+            throw new global::System.InvalidOperationException("This binding requires the 'MetaTransformPattern' model.");
         global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireValid(state);
         var typed = new global::MetaTransformPattern.MetaTransformPatternModel();
         var index0 = new global::System.Collections.Generic.Dictionary<string, global::MetaTransformPattern.TransformPattern>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
@@ -101,10 +101,10 @@ public sealed class MetaTransformPatternWorkspaceBinding : global::Meta.TypedMod
     public global::Meta.Operations.Domain.InMemoryWorkspace Write(global::MetaTransformPattern.MetaTransformPatternModel model, global::Meta.Operations.Domain.GenericModel contract)
     {
         global::System.ArgumentNullException.ThrowIfNull(model);
-        global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireContract(contract, ContractSignature);
+        global::System.ArgumentNullException.ThrowIfNull(contract);
         var instance = new global::Meta.Operations.Domain.GenericInstance
         {
-            ModelName = contract.Name
+            ModelName = "MetaTransformPattern"
         };
         var index0 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TransformPatternList, row => row.Id, "TransformPattern");
         var index1 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TransformPatternItemList, row => row.Id, "TransformPatternItem");

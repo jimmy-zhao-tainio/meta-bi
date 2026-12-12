@@ -3,11 +3,11 @@
 namespace MetaDataTypeConversion;
 public sealed class MetaDataTypeConversionWorkspaceBinding : global::Meta.TypedModels.ITypedWorkspaceBinding<global::MetaDataTypeConversion.MetaDataTypeConversionModel>
 {
-    private const string ContractSignature = "6d6f64656c7c4d6574614461746154797065436f6e76657273696f6e0a656e746974797c436f6e76657273696f6e496d706c656d656e746174696f6e7c436f6e76657273696f6e496d706c656d656e746174696f6e4c6973740a70726f70657274797c436f6e76657273696f6e496d706c656d656e746174696f6e7c4465736372697074696f6e7c6e756c6c61626c650a70726f70657274797c436f6e76657273696f6e496d706c656d656e746174696f6e7c4e616d657c72657175697265640a72656c6174696f6e736869707c436f6e76657273696f6e496d706c656d656e746174696f6e7c53716c436f6e76657273696f6e536e69707065747c53716c436f6e76657273696f6e536e697070657449647c6e756c6c61626c650a656e746974797c44617461547970654d617070696e677c44617461547970654d617070696e674c6973740a70726f70657274797c44617461547970654d617070696e677c4e6f7465737c6e756c6c61626c650a70726f70657274797c44617461547970654d617070696e677c536f75726365446174615479706549647c72657175697265640a70726f70657274797c44617461547970654d617070696e677c546172676574446174615479706549647c72657175697265640a72656c6174696f6e736869707c44617461547970654d617070696e677c436f6e76657273696f6e496d706c656d656e746174696f6e7c436f6e76657273696f6e496d706c656d656e746174696f6e49647c72657175697265640a656e746974797c53716c436f6e76657273696f6e506172616d657465727c53716c436f6e76657273696f6e506172616d657465724c6973740a70726f70657274797c53716c436f6e76657273696f6e506172616d657465727c4e616d657c72657175697265640a656e746974797c53716c436f6e76657273696f6e506172616d6574657242696e64696e677c53716c436f6e76657273696f6e506172616d6574657242696e64696e674c6973740a70726f70657274797c53716c436f6e76657273696f6e506172616d6574657242696e64696e677c4e616d657c72657175697265640a72656c6174696f6e736869707c53716c436f6e76657273696f6e506172616d6574657242696e64696e677c53716c436f6e76657273696f6e506172616d657465727c53716c436f6e76657273696f6e506172616d6574657249647c72657175697265640a72656c6174696f6e736869707c53716c436f6e76657273696f6e506172616d6574657242696e64696e677c53716c436f6e76657273696f6e536e69707065747c53716c436f6e76657273696f6e536e697070657449647c72657175697265640a656e746974797c53716c436f6e76657273696f6e536e69707065747c53716c436f6e76657273696f6e536e69707065744c6973740a70726f70657274797c53716c436f6e76657273696f6e536e69707065747c5472616e73666f726d5363726970747c7265717569726564";
     public global::MetaDataTypeConversion.MetaDataTypeConversionModel Read(global::Meta.Operations.Domain.InMemoryWorkspace state)
     {
         global::System.ArgumentNullException.ThrowIfNull(state);
-        global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireContract(state.Model, ContractSignature);
+        if (!string.Equals(state.Model.Name, "MetaDataTypeConversion", global::System.StringComparison.Ordinal))
+            throw new global::System.InvalidOperationException("This binding requires the 'MetaDataTypeConversion' model.");
         global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireValid(state);
         var typed = new global::MetaDataTypeConversion.MetaDataTypeConversionModel();
         var index0 = new global::System.Collections.Generic.Dictionary<string, global::MetaDataTypeConversion.ConversionImplementation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
@@ -98,10 +98,10 @@ public sealed class MetaDataTypeConversionWorkspaceBinding : global::Meta.TypedM
     public global::Meta.Operations.Domain.InMemoryWorkspace Write(global::MetaDataTypeConversion.MetaDataTypeConversionModel model, global::Meta.Operations.Domain.GenericModel contract)
     {
         global::System.ArgumentNullException.ThrowIfNull(model);
-        global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireContract(contract, ContractSignature);
+        global::System.ArgumentNullException.ThrowIfNull(contract);
         var instance = new global::Meta.Operations.Domain.GenericInstance
         {
-            ModelName = contract.Name
+            ModelName = "MetaDataTypeConversion"
         };
         var index0 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ConversionImplementationList, row => row.Id, "ConversionImplementation");
         var index1 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.DataTypeMappingList, row => row.Id, "DataTypeMapping");

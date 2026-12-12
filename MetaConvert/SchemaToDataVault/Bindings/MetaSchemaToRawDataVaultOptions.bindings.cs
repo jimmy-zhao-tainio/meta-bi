@@ -3,11 +3,11 @@
 namespace MetaSchemaToRawDataVaultOptions;
 public sealed class MetaSchemaToRawDataVaultOptionsWorkspaceBinding : global::Meta.TypedModels.ITypedWorkspaceBinding<global::MetaSchemaToRawDataVaultOptions.MetaSchemaToRawDataVaultOptionsModel>
 {
-    private const string ContractSignature = "6d6f64656c7c4d657461536368656d61546f526177446174615661756c744f7074696f6e730a656e746974797c436f6e76657273696f6e4f7074696f6e737c436f6e76657273696f6e4f7074696f6e734c6973740a656e746974797c49676e6f7265644669656c644e616d657c49676e6f7265644669656c644e616d654c6973740a70726f70657274797c49676e6f7265644669656c644e616d657c56616c75657c72657175697265640a72656c6174696f6e736869707c49676e6f7265644669656c644e616d657c436f6e76657273696f6e4f7074696f6e737c436f6e76657273696f6e4f7074696f6e7349647c72657175697265640a656e746974797c49676e6f7265644669656c645375666669787c49676e6f7265644669656c645375666669784c6973740a70726f70657274797c49676e6f7265644669656c645375666669787c56616c75657c72657175697265640a72656c6174696f6e736869707c49676e6f7265644669656c645375666669787c436f6e76657273696f6e4f7074696f6e737c436f6e76657273696f6e4f7074696f6e7349647c72657175697265640a656e746974797c496e636c75646556696577734f7074696f6e7c496e636c75646556696577734f7074696f6e4c6973740a72656c6174696f6e736869707c496e636c75646556696577734f7074696f6e7c436f6e76657273696f6e4f7074696f6e737c436f6e76657273696f6e4f7074696f6e7349647c7265717569726564";
     public global::MetaSchemaToRawDataVaultOptions.MetaSchemaToRawDataVaultOptionsModel Read(global::Meta.Operations.Domain.InMemoryWorkspace state)
     {
         global::System.ArgumentNullException.ThrowIfNull(state);
-        global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireContract(state.Model, ContractSignature);
+        if (!string.Equals(state.Model.Name, "MetaSchemaToRawDataVaultOptions", global::System.StringComparison.Ordinal))
+            throw new global::System.InvalidOperationException("This binding requires the 'MetaSchemaToRawDataVaultOptions' model.");
         global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireValid(state);
         var typed = new global::MetaSchemaToRawDataVaultOptions.MetaSchemaToRawDataVaultOptionsModel();
         var index0 = new global::System.Collections.Generic.Dictionary<string, global::MetaSchemaToRawDataVaultOptions.ConversionOptions>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
@@ -80,10 +80,10 @@ public sealed class MetaSchemaToRawDataVaultOptionsWorkspaceBinding : global::Me
     public global::Meta.Operations.Domain.InMemoryWorkspace Write(global::MetaSchemaToRawDataVaultOptions.MetaSchemaToRawDataVaultOptionsModel model, global::Meta.Operations.Domain.GenericModel contract)
     {
         global::System.ArgumentNullException.ThrowIfNull(model);
-        global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireContract(contract, ContractSignature);
+        global::System.ArgumentNullException.ThrowIfNull(contract);
         var instance = new global::Meta.Operations.Domain.GenericInstance
         {
-            ModelName = contract.Name
+            ModelName = "MetaSchemaToRawDataVaultOptions"
         };
         var index0 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ConversionOptionsList, row => row.Id, "ConversionOptions");
         var index1 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.IgnoredFieldNameList, row => row.Id, "IgnoredFieldName");

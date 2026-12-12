@@ -3,11 +3,11 @@
 namespace MetaSqlScript;
 public sealed class MetaSqlScriptWorkspaceBinding : global::Meta.TypedModels.ITypedWorkspaceBinding<global::MetaSqlScript.MetaSqlScriptModel>
 {
-    private const string ContractSignature = "6d6f64656c7c4d65746153716c5363726970740a656e746974797c53716c5363726970747c53716c5363726970744c6973740a70726f70657274797c53716c5363726970747c4e616d657c72657175697265640a70726f70657274797c53716c5363726970747c53716c546578747c7265717569726564";
     public global::MetaSqlScript.MetaSqlScriptModel Read(global::Meta.Operations.Domain.InMemoryWorkspace state)
     {
         global::System.ArgumentNullException.ThrowIfNull(state);
-        global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireContract(state.Model, ContractSignature);
+        if (!string.Equals(state.Model.Name, "MetaSqlScript", global::System.StringComparison.Ordinal))
+            throw new global::System.InvalidOperationException("This binding requires the 'MetaSqlScript' model.");
         global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireValid(state);
         var typed = new global::MetaSqlScript.MetaSqlScriptModel();
         var index0 = new global::System.Collections.Generic.Dictionary<string, global::MetaSqlScript.SqlScript>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
@@ -29,10 +29,10 @@ public sealed class MetaSqlScriptWorkspaceBinding : global::Meta.TypedModels.ITy
     public global::Meta.Operations.Domain.InMemoryWorkspace Write(global::MetaSqlScript.MetaSqlScriptModel model, global::Meta.Operations.Domain.GenericModel contract)
     {
         global::System.ArgumentNullException.ThrowIfNull(model);
-        global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireContract(contract, ContractSignature);
+        global::System.ArgumentNullException.ThrowIfNull(contract);
         var instance = new global::Meta.Operations.Domain.GenericInstance
         {
-            ModelName = contract.Name
+            ModelName = "MetaSqlScript"
         };
         var index0 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SqlScriptList, row => row.Id, "SqlScript");
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index0))
