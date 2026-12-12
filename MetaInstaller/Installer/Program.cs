@@ -7,10 +7,16 @@ using Microsoft.Win32;
 
 var presenter = new ConsolePresenter();
 
-if (args.Length > 0 && IsHelpToken(args[0]))
+if (args.Length == 1 && IsHelpToken(args[0]))
 {
     PrintHelp(presenter);
     return 0;
+}
+
+if (args.Length != 0 && (args.Length != 2 || args[0] != "--directory" || string.IsNullOrWhiteSpace(args[1])))
+{
+    PrintHelp(presenter);
+    return 1;
 }
 
 try
@@ -21,7 +27,7 @@ try
     if (!Directory.Exists(payloadBinDir))
     {
         presenter.WriteFailure(
-            "Cannot install meta-bi CLIs.",
+            "Cannot install Meta and Meta-BI.",
             new[]
             {
                 $"Payload directory was not found: {payloadBinDir}",
@@ -32,6 +38,11 @@ try
 
     var tools = new[]
     {
+        new ToolSpec("meta.exe"),
+        new ToolSpec("meta-cli.exe"),
+        new ToolSpec("meta-mesh.exe"),
+        new ToolSpec("meta-weave.exe"),
+        new ToolSpec("meta-docs.exe"),
         new ToolSpec("meta-schema.exe"),
         new ToolSpec("meta-data-type.exe"),
         new ToolSpec("meta-data-type-conversion.exe"),
@@ -49,6 +60,7 @@ try
         new ToolSpec("meta-orchestration.exe"),
         new ToolSpec("meta-transform-script.exe"),
         new ToolSpec("meta-transform-binding.exe"),
+        new ToolSpec("meta-transform-pattern.exe"),
     };
 
     var missing = tools
@@ -57,7 +69,7 @@ try
     if (missing.Length > 0)
     {
         presenter.WriteFailure(
-            "Cannot install meta-bi CLIs.",
+            "Cannot install Meta and Meta-BI.",
             missing.Select(tool => $"Missing: {tool.FileName}")
                 .Concat(new[]
                 {
@@ -67,46 +79,53 @@ try
         return 1;
     }
 
-    var targetDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "meta",
-        "bin");
+    var useUserPath = args.Length == 0;
+    var targetDir = useUserPath
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "meta", "bin")
+        : Path.GetFullPath(args[1]);
+    var relativeTarget = Path.GetRelativePath(payloadBinDir, targetDir);
+    if (!Path.IsPathRooted(relativeTarget) && relativeTarget != ".." &&
+        !relativeTarget.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        throw new InvalidOperationException("Choose an installation directory outside the package payload.");
 
     Directory.CreateDirectory(targetDir);
     CopyPayloadRecursively(payloadBinDir, targetDir);
 
-    EnsureUserPathContains(targetDir);
-    BroadcastEnvironmentChange();
+    if (useUserPath)
+    {
+        EnsureUserPathContains(targetDir);
+        BroadcastEnvironmentChange();
+    }
 
     presenter.WriteOk(
-        "install meta bi",
+        "install Meta and Meta-BI",
         ("Target", targetDir),
         ("Tools", tools.Length.ToString()));
     Console.WriteLine();
     presenter.WriteKeyValueBlock(
         "Installed",
         tools.Select(tool => (tool.FileName, Path.Combine(targetDir, tool.FileName))));
-    presenter.WriteNext("restart cmd to pick up PATH changes");
+    if (useUserPath)
+        presenter.WriteNext("open a new terminal to pick up PATH changes");
     return 0;
 }
 catch (Exception ex)
 {
     presenter.WriteFailure(
-        "Cannot install meta-bi CLIs.",
+        "Cannot install Meta and Meta-BI.",
         new[]
         {
             ex.Message,
-            "Next: verify the installer payload and that the user PATH can be updated."
+            "Next: check the installer payload and write access to the installation directory."
         });
     return 1;
 }
 
 static void PrintHelp(ConsolePresenter presenter)
 {
-    presenter.WriteUsage("install-meta-bi.exe");
-    presenter.WriteInfo("Installs BI CLIs into %LOCALAPPDATA%\\meta\\bin.");
-    presenter.WriteInfo("Adds that directory to the user PATH if it is missing.");
-    presenter.WriteInfo("Copies all files from payload\\meta-bi\\bin beside install-meta-bi.exe.");
+    presenter.WriteUsage("install-meta-bi.exe [--directory <path>]");
+    presenter.WriteInfo("Installs Meta and Meta-BI into %LOCALAPPDATA%\\meta\\bin and adds it to the user PATH.");
+    presenter.WriteInfo("Use --directory to install directly into a different folder without changing PATH.");
     presenter.WriteNext("keep install-meta-bi.exe and payload\\meta-bi\\bin together");
 }
 

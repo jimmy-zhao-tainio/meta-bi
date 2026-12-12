@@ -77,7 +77,6 @@
         <Property name="NonExecutableReason" isRequired="false" />
         <Property name="Rationale" isRequired="false" />
         <Property name="SqlTemplate" isRequired="false" />
-        <Property name="Status" />
       </PropertyList>
     </Entity>
     <Entity name="DataQualityCandidateEvidence">
@@ -124,6 +123,11 @@
       <RelationshipList>
         <Relationship entity="DataQualityCandidate" />
         <Relationship entity="RowReduction" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="GenerationExclusion">
+      <RelationshipList>
+        <Relationship entity="DataQualityCandidate" />
       </RelationshipList>
     </Entity>
     <Entity name="GroupedExtremaReduction">

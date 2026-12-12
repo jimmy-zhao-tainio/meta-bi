@@ -2,6 +2,7 @@
 <MetaCli>
   <ExecutableCommandParameterList>
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-binding-workspace" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-binding-workspace" />
+    <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-candidate-kind" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-candidate-kind" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-output-connection-env" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-output-connection-env" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-output-csharp" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-output-csharp" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-output-sql" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-output-sql" />
@@ -11,9 +12,18 @@
     <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-show-cases" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-show-cases" />
     <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-top-cases" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-top-cases" />
     <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-workspace" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-workspace" />
-    <ExecutableCommandParameter Id="exec-promote:parameter:param-promote-all" ExecutableCommandId="exec-promote" ParameterId="param-promote-all" />
-    <ExecutableCommandParameter Id="exec-promote:parameter:param-promote-candidate-id" ExecutableCommandId="exec-promote" ParameterId="param-promote-candidate-id" />
-    <ExecutableCommandParameter Id="exec-promote:parameter:param-promote-candidate-kind" ExecutableCommandId="exec-promote" ParameterId="param-promote-candidate-kind" />
-    <ExecutableCommandParameter Id="exec-promote:parameter:param-promote-workspace" ExecutableCommandId="exec-promote" ParameterId="param-promote-workspace" />
+    <ExecutableCommandParameter Id="exec-run:parameter:param-run-connection-env" ExecutableCommandId="exec-run" ParameterId="param-run-connection-env" />
+    <ExecutableCommandParameter Id="exec-run:parameter:param-run-parallelism" ExecutableCommandId="exec-run" ParameterId="param-run-parallelism" />
+    <ExecutableCommandParameter Id="exec-run:parameter:param-run-source-database" ExecutableCommandId="exec-run" ParameterId="param-run-source-database" />
+    <ExecutableCommandParameter Id="exec-run:parameter:param-run-timeout-seconds" ExecutableCommandId="exec-run" ParameterId="param-run-timeout-seconds" />
+    <ExecutableCommandParameter Id="exec-phase:parameter:param-phase-name" ExecutableCommandId="exec-phase" ParameterId="param-phase-name" />
+    <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-application" ExecutableCommandId="exec-setup" ParameterId="param-setup-application" />
+    <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-configuration" ExecutableCommandId="exec-setup" ParameterId="param-setup-configuration" />
+    <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-connection-env" ExecutableCommandId="exec-setup" ParameterId="param-setup-connection-env" />
+    <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-database" ExecutableCommandId="exec-setup" ParameterId="param-setup-database" />
+    <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-interactive" ExecutableCommandId="exec-setup" ParameterId="param-setup-interactive" />
+    <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-key" ExecutableCommandId="exec-setup" ParameterId="param-setup-key" />
+    <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-reference" ExecutableCommandId="exec-setup" ParameterId="param-setup-reference" />
+    <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-target-view-suffix" ExecutableCommandId="exec-setup" ParameterId="param-setup-target-view-suffix" />
   </ExecutableCommandParameterList>
 </MetaCli>

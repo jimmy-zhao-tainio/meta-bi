@@ -52,6 +52,7 @@ public sealed partial class DataQualityToSqlConverter
                 $"{EvidenceText(occurrence.QualifiedJoinId)},{EvidenceText(occurrence.JoinPattern.UnsupportedReason!)});\n");
 
         var checks = generated.ToDictionary(c => c.Id, StringComparer.Ordinal);
+        var excluded = quality.GenerationExclusions.Select(e => e.DataQualityCandidate).ToHashSet();
         var placement = scope.ToLookup(t => t.CandidateId, StringComparer.Ordinal);
         var kinds = MetaDataQualityCandidateKindMap.Resolve(quality);
         var candidateNo = 0;
@@ -59,8 +60,8 @@ public sealed partial class DataQualityToSqlConverter
         {
             candidateNo++;
             var status = checks.TryGetValue(candidate.Id, out var check) ? GeneratedPurpose(check)
-                : CandidateStatuses.IsNonExecutable(candidate) ? "Cannot generate"
-                : CandidateStatuses.IsPending(candidate) ? "Awaiting promotion" : "No SQL produced";
+                : candidate.NonExecutableReason is not null ? "Cannot generate"
+                : excluded.Contains(candidate) ? "Outside generation scope" : "No SQL produced";
             sql.Append(
                 "INSERT [MetaDQ].dbo.AssessmentCandidate" +
                 "(AssessmentId,CandidateNo,CandidateId,CheckName,Kind,GenerationOutcome,Reason,Rationale,Assumptions,ReviewDefinitionHash) " +

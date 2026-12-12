@@ -385,7 +385,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         {
             Id = candidateId,
             Name = $"{kind}:{aggregate.Pattern.Id}",
-            Status = CandidateStatuses.Discovered,
             Rationale = rationale,
             Assumptions = assumptions,
         };

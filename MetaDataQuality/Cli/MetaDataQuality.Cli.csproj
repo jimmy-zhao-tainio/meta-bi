@@ -11,12 +11,25 @@
 
   <ItemGroup>
     <PackageReference Include="Meta.Core" Version="$(MetaFoundationPackageVersion)" />
+    <PackageReference Include="Meta.Integration" Version="$(MetaFoundationPackageVersion)" />
+    <PackageReference Include="Meta.TypedModels" Version="$(MetaFoundationPackageVersion)" />
+    <PackageReference Include="Meta.Operations" Version="$(MetaFoundationPackageVersion)" />
     <PackageReference Include="MetaCli.Core" Version="$(MetaFoundationPackageVersion)" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="$(MetaSqlClientVersion)" />
     <ProjectReference Include="..\Core\MetaDataQuality.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="meta-data-quality.MetaCli\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="MetaDataQuality.Tests" />
+    <Content Include="..\..\scripts\DataQuality\DataQuality.MetaMesh\workspace.meta;..\..\scripts\DataQuality\DataQuality.MetaMesh\model.xml;..\..\scripts\DataQuality\DataQuality.MetaMesh\application.gitignore"
+             Link="DataQuality\DataQuality.MetaMesh\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\scripts\DataQuality\DataQuality.MetaMesh\instances\*.xml"
+             Link="DataQuality\DataQuality.MetaMesh\instances\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Workspaces\MetaDataQualityApplication\workspace.meta;..\Workspaces\MetaDataQualityApplication\model.xml"
+             Link="DataQuality\MetaDataQualityApplication\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Workspaces\MetaDataQualityApplication\instances\*.xml"
+             Link="DataQuality\MetaDataQualityApplication\instances\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

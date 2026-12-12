@@ -5,21 +5,25 @@
 .DESCRIPTION
     Targets framework-dependent .NET 8 using the VS 2022 toolchain. Restore uses
     the existing NuGet cache and the supplied local package folders. Without an
-    explicit folder, it can use Visual Studio's offline package folder. Git and a
-    package server are unnecessary. This builds product projects and both
-    installers, excluding tests and demos. Run the CLIs from their Release output.
+    explicit folder, it can use Visual Studio's offline package folder. This builds
+    product projects and both installers, excluding tests and demos. The optional
+    -Package step needs Git to record both local source commits in the release.
 .EXAMPLE
     .\scripts\build-offline.ps1
     Uses sibling meta and meta-bi source trees plus the machine's local packages.
 .EXAMPLE
     .\scripts\build-offline.ps1 -MetaRoot F:\src\meta -PackageDirectory F:\NuGet
     Adds a folder of supplemental NuGet packages to the available sources.
+.EXAMPLE
+    .\scripts\build-offline.ps1 -PackageDirectory C:\NuGet -Package
+    Builds both products and creates one Meta-BI installer ZIP including Meta.
 #>
 [CmdletBinding()]
 param(
     [string] $MetaBiRoot,
     [string] $MetaRoot,
-    [string[]] $PackageDirectory = @()
+    [string[]] $PackageDirectory = @(),
+    [switch] $Package
 )
 $ErrorActionPreference = 'Stop'
 if (-not $MetaBiRoot) { $MetaBiRoot = Split-Path -Parent $PSScriptRoot }
@@ -110,6 +114,10 @@ try {
     Invoke-Dotnet build $solution -c Release --no-restore @options -p:UpdateMetaPublishDir=false -p:UpdateMetaDocsPublishDir=false -p:UpdateMetaWeavePublishDir=false `
         -p:UpdateInstallMetaPublishDir=false -p:UpdateInstallMetaBiPublishDir=false
     Write-Host "Built $($meta.Count) Meta projects, $($bi.Count) Meta-BI projects, and both installers."
+    if ($Package) {
+        & (Join-Path $MetaBiRoot 'MetaInstaller\Installer\package-offline.ps1') -MetaRepo $MetaRoot
+        if ($LASTEXITCODE) { throw "Packaging failed (exit $LASTEXITCODE)." }
+    }
 }
 finally {
     $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = $previousWorkloadCheck

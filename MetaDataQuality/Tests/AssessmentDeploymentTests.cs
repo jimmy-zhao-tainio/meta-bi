@@ -11,8 +11,10 @@ namespace MetaDataQuality.Tests;
 
 public sealed class AssessmentDeploymentTests
 {
-    [Fact, Trait("Category", "Integration")]
-    public async Task DashboardReconcilesBindingEvidenceAndGenerationEvenWithoutAMeasurement()
+    [Theory, Trait("Category", "Integration")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DashboardReconcilesBindingEvidenceAndGenerationEvenWithoutAMeasurement(bool existingStore)
     {
         var root = Directory.CreateTempSubdirectory("dq-assessment-").FullName;
         var suffix = Guid.NewGuid().ToString("N");
@@ -34,9 +36,9 @@ public sealed class AssessmentDeploymentTests
             return data;
         }
         var quality = DataQualityToSqlWeaveWitnessTests.CreateWitnessModel();
-        foreach (var c in quality.DataQualityCandidateList.Where(CandidateStatuses.IsPromoted)) c.Status = CandidateStatuses.Discovered;
-        var skipped = quality.DataQualityCandidateList.Count(CandidateStatuses.IsNonExecutable);
-        Assert.True(skipped > 0);
+        CheckScope.Only(quality);
+        var skipped = quality.DataQualityCandidateList.Where(c => c.NonExecutableReason is not null).ToArray();
+        Assert.NotEmpty(skipped);
         var binding = CreateBindingFixture();
         var workspace = Path.Combine(root, "Quality");
         async Task<string> Generate(string revision)
@@ -61,6 +63,12 @@ public sealed class AssessmentDeploymentTests
         {
             await Execute($"CREATE DATABASE [{source}];");
             await Execute($"ALTER DATABASE [{source}] SET READ_ONLY;");
+            if (existingStore)
+            {
+                // Reproduce the earlier column constraint and the saved outcome it allowed.
+                var previous = await Generate("previous");
+                await Deploy(previous.Replace("Outside generation scope", "Awaiting promotion", StringComparison.Ordinal));
+            }
             var pack = await Generate("first");
             await Deploy(pack);
             await Deploy(pack);
@@ -115,8 +123,8 @@ public sealed class AssessmentDeploymentTests
                 Assert.Equal(group.Select(r => r["TransformScriptId"]).Distinct().Count(), groups[group.Key]["Affected transformations"]);
             }
             var coverage = result.Tables[3].AsEnumerable().ToDictionary(r => (string)r["Generation outcome"]);
-            Assert.Equal(skipped, coverage["Cannot generate"]["Unique candidates"]);
-            Assert.Equal(quality.DataQualityCandidateList.Count - skipped, coverage["Awaiting promotion"]["Unique candidates"]);
+            Assert.Equal(skipped.Length, coverage["Cannot generate"]["Unique candidates"]);
+            Assert.Equal(quality.DataQualityCandidateList.Count - skipped.Length, coverage["Outside generation scope"]["Unique candidates"]);
             var allCandidates = result.Tables[8].AsEnumerable().ToArray();
             foreach (var group in allCandidates.GroupBy(r => (string)r["GenerationOutcome"]))
             {
@@ -124,7 +132,7 @@ public sealed class AssessmentDeploymentTests
                 Assert.Equal(group.LongCount(r => !r.IsNull("Transform")), coverage[group.Key]["Transform placements"]);
             }
             Assert.Equal(quality.DataQualityCandidateList.Select(c => c.Id).Order(), allCandidates.Select(r => (string)r["CandidateId"]).Distinct().Order());
-            foreach (var c in quality.DataQualityCandidateList.Where(CandidateStatuses.IsNonExecutable))
+            foreach (var c in skipped)
                 Assert.All(allCandidates.Where(r => (string)r["CandidateId"] == c.Id), r => Assert.Equal(c.NonExecutableReason,r["Reason"]));
             var focused = await Query($"EXEC [{store}].dbo.Dashboard @Transform=N'binding';");
             Assert.Empty(focused.Tables[1].Rows);
@@ -135,12 +143,22 @@ public sealed class AssessmentDeploymentTests
             var prior = summary["Assessment"];
             await Deploy(await Generate("second"));
             var history = await Query($"SELECT AssessmentId FROM [{store}].dbo.Assessment; SELECT AssessmentId FROM [{store}].dbo.RunLog; SELECT AssessmentId FROM [{store}].dbo.CheckSource;");
-            Assert.Equal(2, history.Tables[0].Rows.Count);
+            Assert.Equal(existingStore ? 3 : 2, history.Tables[0].Rows.Count);
             Assert.Equal(prior, Assert.Single(history.Tables[1].AsEnumerable())["AssessmentId"]);
             Assert.NotEqual(prior, Assert.Single(history.Tables[2].AsEnumerable())["AssessmentId"]);
             await Deploy(pack);
             var restored = await Query($"EXEC [{store}].dbo.Diagnostics;");
             Assert.Equal(prior, Assert.Single(restored.Tables[0].AsEnumerable())["Assessment"]);
+            if (existingStore)
+            {
+                var preserved = await Query($"""
+                    SELECT c.CandidateId FROM [{store}].dbo.AssessmentCandidate c
+                    JOIN [{store}].dbo.Assessment a ON a.AssessmentId=c.AssessmentId
+                    WHERE a.BindingAnalysisId=N'previous' AND c.GenerationOutcome=N'Awaiting promotion';
+                    """);
+                Assert.Equal(quality.GenerationExclusions.Select(e => e.DataQualityCandidate.Id).Order(),
+                    preserved.Tables[0].AsEnumerable().Select(r => (string)r["CandidateId"]).Order());
+            }
         }
         finally
         {

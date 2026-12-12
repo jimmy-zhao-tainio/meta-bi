@@ -2,18 +2,28 @@
 <MetaCli>
   <OptionList>
     <Option Id="opt-from-transform-workspace-binding-workspace" ParameterId="param-from-transform-workspace-binding-workspace" />
+    <Option Id="opt-from-transform-workspace-candidate-kind" ParameterId="param-from-transform-workspace-candidate-kind" />
     <Option Id="opt-from-transform-workspace-transform-workspace" ParameterId="param-from-transform-workspace-transform-workspace" />
     <Option Id="opt-inspect-show-candidate-ids" ParameterId="param-inspect-show-candidate-ids" />
     <Option Id="opt-inspect-show-cases" ParameterId="param-inspect-show-cases" />
     <Option Id="opt-inspect-top-cases" ParameterId="param-inspect-top-cases" />
     <Option Id="opt-inspect-workspace" ParameterId="param-inspect-workspace" />
-    <Option Id="opt-promote-all" ParameterId="param-promote-all" />
-    <Option Id="opt-promote-candidate-id" ParameterId="param-promote-candidate-id" />
-    <Option Id="opt-promote-candidate-kind" ParameterId="param-promote-candidate-kind" />
-    <Option Id="opt-promote-workspace" ParameterId="param-promote-workspace" />
+    <Option Id="opt-run-connection-env" ParameterId="param-run-connection-env" />
+    <Option Id="opt-run-parallelism" ParameterId="param-run-parallelism" />
+    <Option Id="opt-run-source-database" ParameterId="param-run-source-database" />
+    <Option Id="opt-run-timeout-seconds" ParameterId="param-run-timeout-seconds" />
     <Option Id="option-from-transform-workspace-output-connection-env" ParameterId="param-from-transform-workspace-output-connection-env" />
     <Option Id="option-from-transform-workspace-output-csharp" ParameterId="param-from-transform-workspace-output-csharp" />
     <Option Id="option-from-transform-workspace-output-sql" ParameterId="param-from-transform-workspace-output-sql" />
     <Option Id="option-from-transform-workspace-output-xml" ParameterId="param-from-transform-workspace-output-xml" />
+    <Option Id="opt-phase-name" ParameterId="param-phase-name" />
+    <Option Id="opt-setup-application" ParameterId="param-setup-application" />
+    <Option Id="opt-setup-configuration" ParameterId="param-setup-configuration" />
+    <Option Id="opt-setup-connection-env" ParameterId="param-setup-connection-env" />
+    <Option Id="opt-setup-database" ParameterId="param-setup-database" />
+    <Option Id="opt-setup-interactive" ParameterId="param-setup-interactive" />
+    <Option Id="opt-setup-key" ParameterId="param-setup-key" />
+    <Option Id="opt-setup-reference" ParameterId="param-setup-reference" />
+    <Option Id="opt-setup-target-view-suffix" ParameterId="param-setup-target-view-suffix" />
   </OptionList>
 </MetaCli>

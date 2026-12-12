@@ -34,7 +34,7 @@ winning position, bringing the pack to 200 checks.
 ## Earlier deployment
 
 The following investigation records the previous generator and its deployed SQL.
-Its recorded result was **167 promoted checks, 45 with findings**.
+Its recorded result was **167 checks, 45 with findings**.
 The individual findings and independent comparisons below explain what that
 deployment returned. Regenerating the pack uses the current evidence rules above.
 
@@ -52,7 +52,7 @@ Binding workspace. Discovery uses Binding to select validated scripts and
 resolve the populations at each join. Replayable comparisons supply evidence for
 join checks. A blocked comparison records a coverage diagnostic at its join.
 
-The mesh promotes orphan, multiplicity, and outer-join checks for this demo.
+Discovery generates the orphan, multiplicity, outer-join and ranked-row checks directly.
 `DataQualityToSqlConverter` executes the sanctioned
 `MetaConvert/Weaves/DataQualityToSql` weave to create MetaSql view definitions,
 then emits deployment SQL. The dashboard reads the saved results.
@@ -139,8 +139,8 @@ The user recalled surprise at the original zero-alert result and requested an
 investigation of that claim before choosing any acceptance change.
 
 The available file history begins at initial public commit `851bb3a`. That commit
-already contains both the README's “167 promoted Data Quality checks with no
-findings” claim and the verification script's zero-findings guard. There is no
+already contains the README's claim that 167 checks had no findings and the
+verification script's zero-findings guard. There is no
 earlier incremental history for these demo files in this repository, and no
 captured original DQ execution result was found in the checked-in demo artifacts.
 The local MetaDQ RunLog was also empty when inspected; that does not establish
@@ -183,7 +183,7 @@ and optional relationships. MetaDataQuality owns candidate discovery and the
 meaning of its generated checks. Binding and Pipeline must not acquire those
 decisions.
 
-The demo retains all 167 promoted checks and the 45 nonempty results as wanted
+The earlier deployment retained all 167 checks and the 45 nonempty results as
 review evidence. Source comparisons and independent grain/value checks explain
 the observed situations. This interpretation does not require changing
 MetaDataQuality or deciding its future production-scale execution design.

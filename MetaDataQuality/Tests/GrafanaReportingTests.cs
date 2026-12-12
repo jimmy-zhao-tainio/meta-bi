@@ -50,8 +50,8 @@ public sealed class GrafanaReportingTests
                     ? new[] { "Source", "Scope", "Source", "Source" }
                     : new[] { "Scope", "Source", "Source" };
                 Assert.Equal(expectedOrder, result.Tables.Cast<DataTable>().Select(t => t.Columns[0].ColumnName));
-                Assert.Equal(new[] { "Source", "Transform", "Check", "Outcome", "Review decision", "Explain SQL", "Evidence",
-                    "Latest attempt note", "Placement note", "Run check" },
+                Assert.Equal(new[] { "Source", "Transform", "Check", "Outcome", "Review decision", "Check SQL", "Evidence",
+                    "Latest attempt note", "Placement note" },
                     result.Tables[resultSets - 1].Columns.Cast<DataColumn>().Select(c => c.ColumnName));
                 return result;
             }
@@ -61,7 +61,7 @@ public sealed class GrafanaReportingTests
             var board = doc.RootElement;
             Assert.Empty(board.GetProperty("templating").GetProperty("list").EnumerateArray());
             Assert.Empty(board.GetProperty("links").EnumerateArray());
-            Assert.Equal("MetaDQ", board.GetProperty("title").GetString());
+            Assert.Equal("MetaDataQuality", board.GetProperty("title").GetString());
             var panels = board.GetProperty("panels").EnumerateArray().ToArray();
             Assert.Equal(2, panels.Length);
             var panel = panels[0];
@@ -70,6 +70,12 @@ public sealed class GrafanaReportingTests
             var summaryTemplate = panel.GetProperty("options").GetProperty("content").GetString()!;
             Assert.Contains("{{TotalOpenFindings}}", summaryTemplate);
             Assert.Contains("{{OpenFindingCount}}", summaryTemplate);
+            Assert.Contains("{{TimedOutChecks}}", summaryTemplate);
+            Assert.Contains("{{TimeoutCount}}", summaryTemplate);
+            var worklistTemplate = panels[1].GetProperty("options").GetProperty("content").GetString()!;
+            Assert.Contains("{{#if (eq IsTimedOut 1)}}", worklistTemplate);
+            Assert.Contains("{{#if (eq Outcome \"Not run\")}}", worklistTemplate);
+            Assert.Contains("{{CheckSql}}", worklistTemplate);
             var monitorSql = Assert.Single(panel.GetProperty("targets").EnumerateArray()).GetProperty("rawSql").GetString()!;
             Assert.DoesNotContain("viewPanel=", board.GetRawText());
             var empty = Assert.Single((await Query("SELECT * FROM dbo.MonitoringOverview")).AsEnumerable());
@@ -84,7 +90,7 @@ public sealed class GrafanaReportingTests
 
             var emptyDashboard = ReadDashboard();
             Assert.Empty(emptyDashboard.Tables[2].Rows);
-            Assert.True(emptyDashboard.Tables[2].Columns.Contains("Explain SQL"));
+            Assert.True(emptyDashboard.Tables[2].Columns.Contains("Check SQL"));
             Assert.True(emptyDashboard.Tables[0].Rows[0].IsNull("Open findings"));
             Assert.Empty(emptyDashboard.Tables[1].Rows);
 
@@ -109,7 +115,7 @@ public sealed class GrafanaReportingTests
                     (1,3,'error','Error','Generated measurement',NULL),(1,4,'pattern','Pattern','Generated pattern review',NULL),
                     (1,5,'skip2','Also skipped','Cannot generate',N'Row key <Månad> is unspecified.'),
                     (1,6,'unknown','Unknown','Cannot generate',' '),(1,7,'noquery','Missing definition','No SQL produced',NULL),
-                    (1,8,'pending','Pending','Awaiting promotion',NULL);
+                    (1,8,'excluded','Excluded','Outside generation scope',NULL);
                 INSERT dbo.AssessmentPlacement VALUES(1,1,1),(1,1,2),(1,2,1),(1,2,2);
                 INSERT dbo.RunLog(SourceDatabaseName,AssessmentId,Status,StartedAtUtc,CompletedAtUtc,TransformScriptId) VALUES
                     ('Example',1,'Completed','20260101','20260101',NULL),
@@ -152,14 +158,17 @@ public sealed class GrafanaReportingTests
             var shared = worklist.Where(row => Equals(row["Check"], "Missing references")).ToArray();
             Assert.Equal(new[] { "Transform one", "Transform two" }, shared.Select(row => (string)row["Transform"]));
             Assert.Equal(new[] { "Dismissed by reviewer", "Awaiting review" }, shared.Select(row => (string)row["Review decision"]));
-            Assert.Equal($"EXEC [{db}].dbo.Explain @CheckNo = 1, @RunId = 3;", shared[0]["Explain SQL"]);
-            Assert.Equal($"EXEC [{db}].dbo.Explain @CheckNo = 1, @RunId = 2;", shared[1]["Explain SQL"]);
+            Assert.Equal($"EXEC [{db}].dbo.[Check] @CheckNo = 1, @RunId = 3;", shared[0]["Check SQL"]);
+            Assert.Equal($"EXEC [{db}].dbo.[Check] @CheckNo = 1, @RunId = 2, @TransformScriptId = N't2';", shared[1]["Check SQL"]);
             var historicalSql = await Query("SELECT MeasurementSql FROM dbo.MeasurementEvidence WHERE RunId=1");
             Assert.Equal("  SELECT N'Månad';  ", historicalSql.Rows[0][0]);
             var categories = (await Query("SELECT Population, Category, Findings FROM dbo.MonitoringDistribution")).AsEnumerable();
             Assert.Equal(2L, Assert.Single(categories, r => (string)r["Category"] == "Data type mismatch")["Findings"]);
             Assert.Equal(1L, Assert.Single(categories, r => (string)r["Category"] == "Missing references" && (string)r["Population"] == "Suspect")["Findings"]);
             Assert.Equal(4, categories.Count(r => (string)r["Population"] == "Limitations"));
+            var excluded = Assert.Single(categories, r => (string)r["Population"] == "Excluded");
+            Assert.Equal("Outside generation scope", excluded["Category"]);
+            Assert.Equal(1L, excluded["Findings"]);
             var historicalAssessments = (await Query("SELECT * FROM dbo.MonitoringAssessment")).AsEnumerable();
             Assert.Contains(historicalAssessments, r => (long)r["AssessmentId"] == 2 && r.IsNull("Assessed"));
             var historicalRuns = (await Query("SELECT * FROM dbo.MonitoringRun ORDER BY RunId")).AsEnumerable();
@@ -189,7 +198,7 @@ public sealed class GrafanaReportingTests
             Assert.Equal(1L, overview["AwaitingReview"]);
             var locations = await Query(locationsSql);
             Assert.Equal(5, locations.Rows.Count);
-            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "AttemptNote", "PlacementNote", "ReviewStatus", "ReviewReason", "MeasureSql", "Outcome", "ReviewDecision" },
+            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "AttemptNote", "PlacementNote", "ReviewStatus", "ReviewReason", "CheckSql", "Outcome", "ReviewDecision", "IsTimedOut" },
                 locations.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
             var display = (await Query(monitorSql)).AsEnumerable().ToArray();
             var metrics = display[0];
@@ -280,7 +289,7 @@ public sealed class GrafanaReportingTests
             Assert.Equal(4, workItems.Count(r => Equals(r["Outcome"], "Not run")));
             var findings = workItems.Where(r => !Equals(r["Outcome"], "Not run")).ToArray();
             Assert.Equal("Earlier pack", Assert.Single(findings)["Source"]);
-            Assert.All(findings, r => Assert.StartsWith($"EXEC [{db}].dbo.Explain @CheckNo = 1, @RunId = ", (string)r["Explain SQL"]));
+            Assert.All(findings, r => Assert.StartsWith($"EXEC [{db}].dbo.[Check] @CheckNo = 1, @RunId = ", (string)r["Check SQL"]));
             var headline = totals.Tables[1].Rows[0];
             Assert.Equal("All sources", headline["Scope"]);
             Assert.True(headline.IsNull("Source"));

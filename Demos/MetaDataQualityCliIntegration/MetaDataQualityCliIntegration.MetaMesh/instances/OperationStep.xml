@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaMesh>
   <OperationStepList>
-    <OperationStep Id="operation-step:build-data-quality:convert-data-quality-to-sql" OperationId="operation:build-data-quality" PreviousStepId="operation-step:build-data-quality:promote-data-quality">
+    <OperationStep Id="operation-step:build-data-quality:convert-data-quality-to-sql" OperationId="operation:build-data-quality" PreviousStepId="operation-step:build-data-quality:inspect-data-quality">
       <Arguments>data-quality-to-sql --source-database MetaDataQualityCliIntegration --workspace "{mesh.root}\DataQualityWS" --out DataQualityViews.sql</Arguments>
       <Executable>meta-convert.exe</Executable>
       <Name>convert-data-quality-to-sql</Name>
@@ -49,12 +49,6 @@
       <Arguments>inspect --workspace "{mesh.root}\DataQualityWS"</Arguments>
       <Executable>meta-data-quality.exe</Executable>
       <Name>inspect-data-quality</Name>
-      <WorkingDirectory></WorkingDirectory>
-    </OperationStep>
-    <OperationStep Id="operation-step:build-data-quality:promote-data-quality" OperationId="operation:build-data-quality" PreviousStepId="operation-step:build-data-quality:inspect-data-quality">
-      <Arguments>promote --workspace "{mesh.root}\DataQualityWS" --all</Arguments>
-      <Executable>meta-data-quality.exe</Executable>
-      <Name>promote-data-quality</Name>
       <WorkingDirectory></WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:build-data-quality:run-review" OperationId="operation:build-data-quality" PreviousStepId="operation-step:build-data-quality:deploy-data-quality-sql">

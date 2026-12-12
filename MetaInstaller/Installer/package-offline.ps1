@@ -71,6 +71,7 @@ function New-ReleaseSourceReferences {
     $path
 }
 
+$metaCliProjects = @(Get-MetaReleaseCliProjects)
 $cliProjects = @(
     'MetaSchema\Cli\MetaSchema.Cli.csproj',
     'MetaDataType\Cli\MetaDataType.Cli.csproj',
@@ -118,9 +119,9 @@ $workspaces = @(
 )
 
 function Publish-CliProject {
-    param([string] $Project)
+    param([string] $Root, [string] $Project)
 
-    $projectPath = Join-Path $repoRoot $Project
+    $projectPath = Join-Path $Root $Project
     $projectStageName = ConvertTo-SafePathSegment -Value ([System.IO.Path]::ChangeExtension($Project, $null))
     $projectPublishDir = Join-Path $publishStagingRoot $projectStageName
     Remove-DirectoryUnderRoot -Path $projectPublishDir -Root $publishStagingRoot
@@ -170,6 +171,7 @@ if ($ReadyToRun -or $SelfContained -or $SingleFile) {
         $env:NUGET_CERT_REVOCATION_MODE = 'offline'
         $publishRestoreArgs = @(New-ReleaseRestoreArguments $restoreDirectory $PackageDirectory)
         $publishRestoreArgs += "-p:MetaSourceReferencesFile=$(New-ReleaseSourceReferences $restoreDirectory)"
+        $publishRestoreArgs += @('-p:UpdateMetaPublishDir=false', '-p:UpdateMetaDocsPublishDir=false', '-p:UpdateMetaWeavePublishDir=false')
 
         Remove-DirectoryUnderRoot -Path $outDir -Root $publishRoot
         Remove-DirectoryUnderRoot -Path $publishStagingRoot -Root $publishRoot
@@ -178,8 +180,11 @@ if ($ReadyToRun -or $SelfContained -or $SingleFile) {
         dotnet publish $installerProject -c Release -r win-x64 --self-contained $publishSelfContained -p:UseAppHost=true -p:PublishSingleFile=$installerPublishSingleFile -p:IncludeNativeLibrariesForSelfExtract=$installerIncludeNativeLibraries -p:PublishReadyToRun=$publishReadyToRun -p:UpdateInstallMetaBiPublishDir=false -o $outDir @publishRestoreArgs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
+        foreach ($project in $metaCliProjects) {
+            Publish-CliProject $metaRepoRoot $project
+        }
         foreach ($project in $cliProjects) {
-            Publish-CliProject $project
+            Publish-CliProject $repoRoot $project
         }
         Get-ChildItem -LiteralPath $outDir -Recurse -Filter '*.pdb' -File | Remove-Item -Force
     } finally {
@@ -189,9 +194,14 @@ if ($ReadyToRun -or $SelfContained -or $SingleFile) {
     }
 } else {
     $installerOutput = Get-ReleaseBuildOutput $installerProject
-    $cliOutputs = foreach ($project in $cliProjects) {
-        Get-ReleaseBuildOutput (Join-Path $repoRoot $project)
-    }
+    $cliOutputs = @(
+        foreach ($project in $metaCliProjects) {
+            Get-ReleaseBuildOutput (Join-Path $metaRepoRoot $project)
+        }
+        foreach ($project in $cliProjects) {
+            Get-ReleaseBuildOutput (Join-Path $repoRoot $project)
+        }
+    )
     Remove-DirectoryUnderRoot -Path $outDir -Root $publishRoot
     Copy-ReleaseFiles -SourceDirectory $installerOutput -DestinationDirectory $outDir -BuildOutput
     foreach ($output in $cliOutputs) {
@@ -199,22 +209,31 @@ if ($ReadyToRun -or $SelfContained -or $SingleFile) {
     }
 }
 
+Copy-MetaReleaseWorkspaces -MetaRoot $metaRepoRoot -DestinationDirectory $payloadDir
 foreach ($workspace in $workspaces) {
     Copy-SanctionedWorkspace -Source $workspace.Source -Target $workspace.Target
 }
 
-# Bundle the application template and its phase scripts. Local settings and exports stay outside the payload.
-$applicationSource = Join-Path $repoRoot 'scripts\DataQuality'
+# Both application templates ship with the compiled meta-data-quality CLI.
 $applicationTarget = Join-Path $payloadDir 'DataQuality'
-foreach ($entry in Get-Content -LiteralPath (Join-Path $applicationSource 'DataQuality.MetaMesh\files.txt')) {
-    $target = Join-Path $applicationTarget $entry
-    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
-    [IO.File]::Copy((Join-Path $applicationSource $entry), $target)
+foreach ($entry in @(
+    'DataQuality.MetaMesh\workspace.meta', 'DataQuality.MetaMesh\model.xml',
+    'DataQuality.MetaMesh\instances\OperationStep.xml', 'DataQuality.MetaMesh\application.gitignore',
+    'MetaDataQualityApplication\workspace.meta', 'MetaDataQualityApplication\model.xml',
+    'MetaDataQualityApplication\instances\Application.xml'
+)) {
+    if (!(Test-Path -LiteralPath (Join-Path $applicationTarget $entry) -PathType Leaf)) {
+        throw "Missing application template file '$entry'. Rebuild MetaDataQuality before packaging."
+    }
 }
-Copy-Item -LiteralPath (Join-Path $applicationSource 'meta-dq.ps1') -Destination $payloadDir
+if ((Test-Path -LiteralPath (Join-Path $payloadDir 'meta-dq.ps1')) -or
+    (Get-ChildItem -LiteralPath $applicationTarget -Recurse -File -Filter '*.ps1')) {
+    throw 'Unexpected application scripts in the product payload. Clean the old build outputs before packaging.'
+}
 Copy-Item -LiteralPath (Join-Path $repoRoot 'MetaDataQuality\Grafana') -Destination (Join-Path $payloadDir 'Grafana') -Recurse
+Write-ReleaseManifest -Path (Join-Path $payloadDir 'meta.release.xml') -Flavor $packageFlavor -Products @($meta)
 Write-ReleaseManifest -Path (Join-Path $payloadDir 'release.xml') -Flavor $packageFlavor -Products @($meta, $bi)
 
 New-ReleaseZip -SourceDirectory $outDir -DestinationPath $zipPath
 Write-Host "Zipped release: $zipPath"
-Write-Host 'Install the matching Meta package to supply meta-mesh and the other Meta CLIs.'
+Write-Host 'Extract the ZIP and run install-meta-bi.exe to install both Meta and Meta-BI.'

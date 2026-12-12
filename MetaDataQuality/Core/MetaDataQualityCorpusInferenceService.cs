@@ -11,14 +11,14 @@ public sealed class MetaDataQualityCorpusInferenceService
         ArgumentNullException.ThrowIfNull(model);
         var effectiveOptions = options ?? CorpusInferenceOptions.Conservative;
 
-        // A previous inference pass may have been promoted against different evidence.
-        // Its candidate and links must retire with the evidence that justified them.
+        // Retire inferred checks and their links with the evidence that justified them.
         var previousCandidates = model.DataQualityCandidateEvidenceList.Select(row => row.DataQualityCandidate).ToHashSet();
         previousCandidates.ExceptWith(model.JoinOrphanList.Select(row => row.DataQualityCandidate));
         previousCandidates.ExceptWith(model.JoinMultiplicityExplosionList.Select(row => row.DataQualityCandidate));
         previousCandidates.ExceptWith(model.OuterJoinNullExpansionList.Select(row => row.DataQualityCandidate));
         previousCandidates.ExceptWith(model.OutputDuplicateRiskList.Select(row => row.DataQualityCandidate));
         model.DataQualityCandidateJoinPatternLinkList.RemoveAll(link => previousCandidates.Contains(link.DataQualityCandidate));
+        model.GenerationExclusionList.RemoveAll(link => previousCandidates.Contains(link.DataQualityCandidate));
         model.DataQualityCandidateList.RemoveAll(previousCandidates.Contains);
 
         model.CorpusRelationshipList.Clear();

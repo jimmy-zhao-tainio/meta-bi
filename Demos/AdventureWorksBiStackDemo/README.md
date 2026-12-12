@@ -133,7 +133,7 @@ grains, source-to-warehouse measures, native Raw product types and exact values,
 deployed Data Quality results, and the latest task-level pipeline evidence.
 The live alignment loaded 31,465 orders, 121,317 lines and 163 quota rows through
 120 successful tasks. The Data Quality pack checks all 68 joins in the 20 warehouse transforms.
-The demo promotes 170 join checks and 30 ranked-row checks. Each ranked reduction has a check for competing rows and a check for ties at the winning position. A duplicate-output check requires a declared output population and uniqueness key.
+Discovery generates 170 join checks and 30 ranked-row checks. Each ranked reduction has a check for competing rows and a check for ties at the winning position. A duplicate-output check requires a declared output population and uniqueness key.
 `verify-stack` executes the deployed review once and reports the total checks,
 checks with findings and per-family finding groups. Findings do not automatically
 fail verification. Missing checks, SQL execution errors and failures in the
@@ -146,7 +146,7 @@ returned rows. All 68 fanout checks found zero input rows with multiple matches.
 Each check evaluates the inputs at the particular join. For example, a person
 profile can legitimately have no corresponding salesperson.
 From the demo directory, run `meta-data-quality inspect --workspace Runs/dq/DataQuality`
-to see the promoted checks alongside coverage diagnostics. The table below describes the earlier
+to see the generated checks alongside coverage diagnostics. The table below describes the earlier
 167-check pack for comparison.
 
 | Check family | Checks with findings | Observed situation |
@@ -168,9 +168,8 @@ Inspect the findings on the local SQL Server instance:
 EXEC MetaDQ.dbo.Dashboard @SourceDatabaseName = N'AdventureWorksAnalytics';
 ```
 
-Copy and run the SQL in the **Explain SQL** column for the assessment and
-evidence. The list comes from the most recent saved run. The runtime evidence
-is labelled with its scope and uses current data. See
+Use **Check SQL** to open the saved result or run one pending check.
+Choose **Investigate** for evidence from current data. See
 [DQ-REVIEW.md](DQ-REVIEW.md) for the individual findings and supporting probes.
 The former expectation of no findings is superseded by this interpretation;
 the verifier does not hardcode 45 as an allowed-failure threshold.

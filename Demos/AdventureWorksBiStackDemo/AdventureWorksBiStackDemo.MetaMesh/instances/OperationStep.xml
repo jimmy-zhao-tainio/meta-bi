@@ -2162,28 +2162,21 @@
     </OperationStep>
     <OperationStep Id="operation-step:create-data-quality:discover-data-quality" OperationId="operation:create-data-quality" PreviousStepId="operation-step:create-data-quality:clear-generated-workspaces">
       <Arguments>from-transform-workspace --transform-workspace {workspace:business-warehouse-transforms.location} --binding-workspace {workspace:business-warehouse-binding.location} --output-xml {mesh.root}\Runs\dq\DataQuality</Arguments>
-      <Description>Generate candidates only from strictly bound warehouse transforms.</Description>
+      <Description>Generate checks from the bound warehouse transforms.</Description>
       <Executable>meta-data-quality.exe</Executable>
       <Name>discover-data-quality</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:create-data-quality:inspect-data-quality" OperationId="operation:create-data-quality" PreviousStepId="operation-step:create-data-quality:discover-data-quality">
       <Arguments>inspect --workspace "{mesh.root}\Runs\dq\DataQuality"</Arguments>
-      <Description>Summarize generated check families and pending candidates.</Description>
+      <Description>Summarize generated check families and coverage.</Description>
       <Executable>meta-data-quality.exe</Executable>
       <Name>inspect-data-quality</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>
     </OperationStep>
-    <OperationStep Id="operation-step:create-data-quality:promote-data-quality" OperationId="operation:create-data-quality" PreviousStepId="operation-step:create-data-quality:inspect-data-quality">
-      <Arguments>promote --workspace "{mesh.root}\Runs\dq\DataQuality" --candidate-kind JoinOrphan --candidate-kind JoinMultiplicityExplosion --candidate-kind OuterJoinNullExpansion --candidate-kind ForcedUniqueness --candidate-kind NonDeterministicRowSelection</Arguments>
-      <Description>Promote the demo's join and ranked-row checks for SQL output.</Description>
-      <Executable>meta-data-quality.exe</Executable>
-      <Name>promote-data-quality</Name>
-      <WorkingDirectory>{mesh.root}</WorkingDirectory>
-    </OperationStep>
-    <OperationStep Id="operation-step:create-data-quality:render-data-quality-sql" OperationId="operation:create-data-quality" PreviousStepId="operation-step:create-data-quality:promote-data-quality">
+    <OperationStep Id="operation-step:create-data-quality:render-data-quality-sql" OperationId="operation:create-data-quality" PreviousStepId="operation-step:create-data-quality:inspect-data-quality">
       <Arguments>data-quality-to-sql --source-database AdventureWorksAnalytics --workspace "{mesh.root}\Runs\dq\DataQuality" --out "{mesh.root}\Runs\dq\DataQuality.sql"</Arguments>
-      <Description>Render the promoted checks, dashboard, and operational SQL.</Description>
+      <Description>Render the checks, dashboard, and operational SQL.</Description>
       <Executable>meta-convert.exe</Executable>
       <Name>render-data-quality-sql</Name>
       <WorkingDirectory>{mesh.root}</WorkingDirectory>

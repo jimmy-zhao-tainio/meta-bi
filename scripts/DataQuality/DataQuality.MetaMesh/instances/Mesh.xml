@@ -2,7 +2,7 @@
 <MetaMesh>
   <MeshList>
     <Mesh Id="mesh:default">
-      <Description>Import and bind a SQL Server transform corpus, then generate, deploy and measure its data quality checks.</Description>
+      <Description>Import and bind SQL Server transforms, then generate, deploy and run data quality checks.</Description>
       <Name>Data quality application</Name>
       <RootPath>..</RootPath>
     </Mesh>

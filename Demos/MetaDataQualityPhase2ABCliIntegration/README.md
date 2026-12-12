@@ -1,7 +1,7 @@
 # MetaDataQuality Phase 2A/2B CLI Integration
 
-This demo exercises Phase 2A/2B corpus inference from a generated
-`MetaTransformScript` workspace into a `MetaDataQuality` workspace.
+This demo exercises Phase 2A/2B corpus inference using one generated
+`MetaTransformScript` workspace and two `MetaDataQuality` workspaces.
 
 Run from the mesh folder:
 
@@ -11,22 +11,11 @@ meta-mesh run --operation cleanup
 meta-mesh run --operation build-phase2ab-data-quality
 ```
 
-The build operation:
+The build operation imports repeated transform examples into `TransformWS` to establish dominant and minority relationship patterns. It generates two SQL packs from that corpus.
 
-- imports repeated transform-script examples that establish dominant and minority relationship evidence;
-- generates a data-quality workspace from the transform workspace;
-- generates a pre-promotion SQL pack with no candidate views;
-- promotes all candidates once and generates the full SQL pack;
-- regenerates a second data-quality workspace and promotes only the supported implied candidate families:
-  - `ImpliedForeignKeyMissingReference`
-  - `ImpliedUniqueKeyViolation`
-- generates `DataQualityViews.sql` from the supported implied candidates.
+| Workspace | SQL pack | Checks |
+| --- | --- | --- |
+| `DataQualityWS` | `AllChecks.sql` | All supported checks |
+| `DataQualityWS_Supported` | `DataQualityViews.sql` | Only `ImpliedForeignKeyMissingReference` and `ImpliedUniqueKeyViolation` |
 
-Generated outputs are ignored:
-
-- `TransformWS`
-- `DataQualityWS`
-- `DataQualityWS_Supported`
-- `BeforePromote.sql`
-- `AllPromoted.sql`
-- `DataQualityViews.sql`
+The second `from-transform-workspace` step repeats `--candidate-kind` once per family to exclude other checks from that pack. The demo writes both packs without deploying or executing them. All generated workspaces and SQL files are ignored.

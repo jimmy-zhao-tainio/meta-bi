@@ -1,26 +1,25 @@
+using System.Diagnostics;
 using Meta.Core.Presentation;
 using Meta.Core.Presentation.Cli;
 using MetaCli.Core;
 using MetaDataQuality;
 using MetaDataQuality.Core;
+using MetaDataQuality.Cli.Application;
 
 internal sealed class MetaDataQualityCommandHandlers
 {
     private readonly ConsolePresenter presenter;
     private readonly MetaDataQualityWorkspaceService workspaceService;
     private readonly MetaDataQualityInspectionService inspectionService;
-    private readonly MetaDataQualityPromotionService promotionService;
 
     public MetaDataQualityCommandHandlers(
         ConsolePresenter presenter,
         MetaDataQualityWorkspaceService workspaceService,
-        MetaDataQualityInspectionService inspectionService,
-        MetaDataQualityPromotionService promotionService)
+        MetaDataQualityInspectionService inspectionService)
     {
         this.presenter = presenter;
         this.workspaceService = workspaceService;
         this.inspectionService = inspectionService;
-        this.promotionService = promotionService;
     }
 
     public async Task RunFromTransformWorkspaceAsync(
@@ -39,17 +38,16 @@ internal sealed class MetaDataQualityCommandHandlers
         {
             var result = workspaceService.CreateFromTransformWorkspace(
                 transformWorkspacePathValue,
-                bindingWorkspacePathValue);
+                bindingWorkspacePathValue,
+                invocation.Values("candidate-kind"));
             if (invocation.IsPresent("output-xml") || invocation.IsPresent("output-csharp"))
                 foreach (var source in result.Model.BindingAssessmentSourceList)
                     source.Workspace = Path.GetRelativePath(Path.GetFullPath(output), source.Workspace);
             await workspaces.CreateAsync("output", result.Model, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding()).ConfigureAwait(false);
 
             presenter.WriteInfo($"Workspace: {output}");
-            var candidates = result.Model.DataQualityCandidateList;
-            var nonExecutable = candidates.Count(CandidateStatuses.IsNonExecutable);
-            presenter.WriteInfo($"Views ready to create: {candidates.Count(CandidateStatuses.IsPending) + candidates.Count(CandidateStatuses.IsPromoted)}");
-            if (nonExecutable > 0) presenter.WriteInfo($"Check candidates skipped: {nonExecutable}. Run inspect for reasons.");
+            presenter.WriteInfo($"Checks ready for SQL: {result.CheckCount}");
+            if (result.NonExecutableCount > 0) presenter.WriteInfo($"Checks skipped: {result.NonExecutableCount}. Run inspect for reasons.");
             presenter.WriteInfo($"Relationships captured: {result.JoinPatternOccurrenceCount}");
             if (result.BindingWorkspaceProvided)
             {
@@ -72,6 +70,149 @@ internal sealed class MetaDataQualityCommandHandlers
         }
     }
 
+    public void SetupApplication(MetaCliInvocation invocation)
+    {
+        try
+        {
+            var directory = ApplicationSetup.Create(invocation, message => presenter.WriteInfo(message));
+            if (directory is null)
+            {
+                presenter.WriteInfo("Setup cancelled. No files created.");
+                return;
+            }
+            presenter.WriteInfo($"Created {directory}");
+            presenter.WriteInfo($"Set-Location -LiteralPath '{directory.Replace("'", "''")}'");
+            presenter.WriteInfo("meta-data-quality status");
+            presenter.WriteInfo("meta-data-quality import");
+        }
+        catch (Exception ex) when (ex is not MetaCliExitException)
+        {
+            Fail(ex.Message, "run meta-data-quality help setup for options.");
+        }
+    }
+
+    public async Task RunApplicationAsync(MetaCliInvocation invocation)
+    {
+        var root = Directory.GetCurrentDirectory();
+        var mesh = Path.Combine(root, ApplicationSetup.Mesh);
+        if (!File.Exists(Path.Combine(mesh, "workspace.meta")) ||
+            !File.Exists(Path.Combine(root, ApplicationSetup.Configuration, "workspace.meta")))
+            Fail("The current folder is missing a DataQuality application workspace.",
+                "run from the application folder or use meta-data-quality setup to create a new application.");
+
+        var command = ApplicationTools.Command(root, "meta-mesh",
+            ["run", "--workspace", mesh, "--operation", invocation.Command.Name, "--verbose"]);
+        try
+        {
+            using var process = Process.Start(command) ?? throw new InvalidOperationException("Cannot start meta-mesh.");
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+                throw new MetaCliExitException(process.ExitCode);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            Fail("Cannot start meta-mesh.", "install Meta and make meta-mesh available on PATH.", 4, [ex.Message]);
+        }
+    }
+
+    public async Task RunPhaseAsync(MetaCliInvocation invocation)
+    {
+        var root = Directory.GetCurrentDirectory();
+        var phase = invocation.Required("name");
+        using var stop = new CancellationTokenSource();
+        void Cancel(object? sender, ConsoleCancelEventArgs e)
+        {
+            e.Cancel = true;
+            stop.Cancel();
+        }
+
+        Console.CancelKeyPress += Cancel;
+        try
+        {
+            var settings = ApplicationSettings.Load(Path.Combine(root, ApplicationSetup.Configuration));
+            var operation = new ApplicationPhase(root, settings, message => presenter.WriteInfo(message));
+            await operation.ExecuteAsync(phase, stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Fail($"Operation {phase} interrupted.", "review the application reports before resuming.", 130);
+        }
+        catch (Exception ex) when (ex is not MetaCliExitException)
+        {
+            Fail(ex.Message, $"check the application configuration and the {phase} inputs.", 4);
+        }
+        finally
+        {
+            Console.CancelKeyPress -= Cancel;
+        }
+    }
+
+    public async Task RunChecksAsync(MetaCliInvocation invocation)
+    {
+        if (!invocation.IsPresent("connection-env"))
+        {
+            if (invocation.IsPresent("parallelism") || invocation.IsPresent("timeout-seconds") || invocation.IsPresent("source-database"))
+                Fail("Direct execution options require --connection-env.", "provide the connection variable or run without options to use application settings.");
+            await RunApplicationAsync(invocation);
+            return;
+        }
+        var variable = invocation.Required("connection-env");
+        if (variable.Contains('='))
+            Fail("--connection-env requires an environment variable name.", "store the connection string in an environment variable and supply its name.");
+        var connectionString = Environment.GetEnvironmentVariable(variable);
+        if (string.IsNullOrWhiteSpace(connectionString))
+            Fail($"The environment variable {variable} is empty or missing.", "set it to the check store connection string.");
+        var source = invocation.Optional("source-database");
+        if (source is { Length: > 128 } || (source is not null && string.IsNullOrWhiteSpace(source)))
+            Fail("Invalid source database name.", "supply a name of 1 to 128 characters.");
+        var parallelism = ReadPositiveInt(invocation.Required("parallelism"), "--parallelism", "run");
+        var timeoutSeconds = ReadPositiveInt(invocation.Required("timeout-seconds"), "--timeout-seconds", "run");
+        // CancellationTokenSource.CancelAfter accepts a delay of at most 2^32 - 2 milliseconds.
+        if (timeoutSeconds > (uint.MaxValue - 1) / 1000)
+            Fail("The check timeout is too large.", "set --timeout-seconds to at most 4294967.");
+
+        using var stop = new CancellationTokenSource();
+        void Cancel(object? sender, ConsoleCancelEventArgs e)
+        {
+            e.Cancel = true;
+            stop.Cancel();
+        }
+
+        Console.CancelKeyPress += Cancel;
+        try
+        {
+            var runner = new SqlCheckRunner(connectionString!);
+            List<string> sources = source is null ? await runner.RegisteredSourcesAsync(stop.Token) : [source];
+            if (sources.Count == 0)
+                Fail("No sources are registered.", "deploy checks to the selected store first.", 4);
+
+            var failed = false;
+            foreach (var database in sources)
+            {
+                presenter.WriteInfo($"{database} | running up to {parallelism} checks at once, {timeoutSeconds}s per check");
+                var result = await runner.RunAsync(database, parallelism, timeoutSeconds, stop.Token);
+                var successful = result.Finished - result.Errors - result.TimedOut;
+                presenter.WriteInfo($"{database} | run {result.RunId} | {successful} succeeded, " +
+                                    $"{result.Errors} errors, {result.TimedOut} timed out, {result.Skipped} skipped after earlier timeouts");
+                failed |= result.Errors > 0 || result.TimedOut > 0 || result.Status == "Failed";
+            }
+            if (failed)
+                Fail("Some checks did not complete successfully.", "review them in dbo.Dashboard. Timed-out checks require a manual retry.", 4);
+        }
+        catch (Exception ex) when (ex is not MetaCliExitException)
+        {
+            if (stop.IsCancellationRequested)
+                Fail("Check run interrupted.", "review the saved results in dbo.Dashboard.", 130);
+            if (ex is ArgumentException or FormatException)
+                Fail("Invalid check store connection string.", $"check the value of {variable}.");
+            Fail("Cannot run registered checks.", "check the store connection and deployment.", 4, [ex.Message]);
+        }
+        finally
+        {
+            Console.CancelKeyPress -= Cancel;
+        }
+    }
+
     public void RunInspect(MetaCliInvocation invocation, MetaDataQualityModel model)
     {
         var workspacePath = ResolveWorkspacePath(invocation);
@@ -84,7 +225,7 @@ internal sealed class MetaDataQualityCommandHandlers
         try
         {
             var result = inspectionService.Inspect(model, workspacePath);
-            presenter.WriteInfo($"Views ready to create: {result.PendingCount + result.PromotedCount}");
+            presenter.WriteInfo($"Checks ready for SQL: {result.CheckCount}");
             if (result.BindingAssessment is { } assessment)
             {
                 presenter.WriteInfo($"Transforms assessed: {assessment.Attempted} (validated: {assessment.Validated})");
@@ -103,9 +244,9 @@ internal sealed class MetaDataQualityCommandHandlers
                 presenter.WriteInfo("Binding assessment evidence unavailable.");
             foreach (var group in result.NonExecutableFindings)
             {
-                presenter.WriteInfo($"Check candidates skipped ({group.CandidateIds.Count}): {group.Reason}");
+                presenter.WriteInfo($"Checks skipped ({group.CandidateIds.Count}): {group.Reason}");
                 if (showCandidateIds)
-                    presenter.WriteInfo($"  Candidate ids: {string.Join(", ", group.CandidateIds)}");
+                    presenter.WriteInfo($"  Check ids: {string.Join(", ", group.CandidateIds)}");
             }
             foreach (var group in result.UnsupportedJoinPatterns.GroupBy(pattern => pattern.Reason, StringComparer.Ordinal)
                          .OrderBy(group => group.Key, StringComparer.Ordinal))
@@ -113,10 +254,6 @@ internal sealed class MetaDataQualityCommandHandlers
                 presenter.WriteInfo($"Joins without a generated comparison ({group.Count()}): {group.Key}");
                 if (showCases)
                     presenter.WriteInfo($"  Join pattern ids: {string.Join(", ", group.Take(topCases).Select(pattern => pattern.JoinPatternId))}");
-            }
-            if (result.PromotedCount > 0)
-            {
-                presenter.WriteInfo($"Promoted for SQL: {result.PromotedCount}");
             }
 
             if (result.CheckFamilies.Count > 0)
@@ -142,28 +279,28 @@ internal sealed class MetaDataQualityCommandHandlers
                 presenter.WriteInfo($"  Relationships observed: {result.CorpusInference.RelationshipCount}");
                 presenter.WriteInfo($"  Dominant relationship patterns: {result.CorpusInference.DominantRelationshipPatternCount}");
                 presenter.WriteInfo($"  Column equivalence edges: {result.CorpusInference.ColumnEquivalenceEdgeCount}");
-                presenter.WriteInfo($"  Minority join-pattern candidates: {FormatStatusSummary(result.CorpusInference.MinorityJoinPattern)}");
-                presenter.WriteInfo($"  Incomplete-composite candidates: {FormatStatusSummary(result.CorpusInference.IncompleteComposite)}");
-                presenter.WriteInfo($"  Suspicious-extra-predicate candidates: {FormatStatusSummary(result.CorpusInference.SuspiciousExtraPredicate)}");
-                presenter.WriteInfo($"  Missing-common-filter candidates: {FormatStatusSummary(result.CorpusInference.MissingCommonFilter)}");
-                presenter.WriteInfo($"  Minority column-equivalence candidates: {FormatStatusSummary(result.CorpusInference.MinorityColumnEquivalence)}");
-                presenter.WriteInfo($"  Optionality-drift (inner vs usually optional): {FormatStatusSummary(result.CorpusInference.InnerAgainstUsuallyOptional)}");
-                presenter.WriteInfo($"  Optionality-drift (left vs usually mandatory): {FormatStatusSummary(result.CorpusInference.LeftAgainstUsuallyMandatory)}");
-                presenter.WriteInfo($"  Implied fanout-risk candidates: {FormatStatusSummary(result.CorpusInference.ImpliedJoinFanout)}");
-                presenter.WriteInfo($"  Implied output-duplicate-risk candidates: {FormatStatusSummary(result.CorpusInference.ImpliedOutputDuplicate)}");
+                presenter.WriteInfo($"  Minority join-pattern checks: {FormatCheckSummary(result.CorpusInference.MinorityJoinPattern)}");
+                presenter.WriteInfo($"  Incomplete-composite checks: {FormatCheckSummary(result.CorpusInference.IncompleteComposite)}");
+                presenter.WriteInfo($"  Suspicious-extra-predicate checks: {FormatCheckSummary(result.CorpusInference.SuspiciousExtraPredicate)}");
+                presenter.WriteInfo($"  Missing-common-filter checks: {FormatCheckSummary(result.CorpusInference.MissingCommonFilter)}");
+                presenter.WriteInfo($"  Minority column-equivalence checks: {FormatCheckSummary(result.CorpusInference.MinorityColumnEquivalence)}");
+                presenter.WriteInfo($"  Optionality-drift (inner vs usually optional): {FormatCheckSummary(result.CorpusInference.InnerAgainstUsuallyOptional)}");
+                presenter.WriteInfo($"  Optionality-drift (left vs usually mandatory): {FormatCheckSummary(result.CorpusInference.LeftAgainstUsuallyMandatory)}");
+                presenter.WriteInfo($"  Implied fanout-risk checks: {FormatCheckSummary(result.CorpusInference.ImpliedJoinFanout)}");
+                presenter.WriteInfo($"  Implied output-duplicate-risk checks: {FormatCheckSummary(result.CorpusInference.ImpliedOutputDuplicate)}");
             }
 
-            if (result.PendingCount > 0)
+            if (result.OutsideScopeCount > 0)
             {
                 presenter.WriteInfo(string.Empty);
-                presenter.WriteInfo($"Pending candidates: {result.PendingCount}");
+                presenter.WriteInfo($"Outside generation scope: {result.OutsideScopeCount}");
             }
 
-            if (showCases && result.PendingSituations.Count > 0)
+            if (showCases && result.CheckSituations.Count > 0)
             {
                 presenter.WriteInfo(string.Empty);
                 presenter.WriteInfo("Relationship Cases:");
-                var visible = result.PendingSituations.Take(topCases).ToArray();
+                var visible = result.CheckSituations.Take(topCases).ToArray();
                 for (var i = 0; i < visible.Length; i++)
                 {
                     var situation = visible[i];
@@ -173,13 +310,13 @@ internal sealed class MetaDataQualityCommandHandlers
                     presenter.WriteInfo($"     Checks: {string.Join(", ", situation.ViewLabels)}");
                     if (showCandidateIds)
                     {
-                        presenter.WriteInfo($"     Candidate ids: {string.Join(", ", situation.PendingCandidateIds)}");
+                        presenter.WriteInfo($"     Check ids: {string.Join(", ", situation.CandidateIds)}");
                     }
                 }
 
-                if (result.PendingSituations.Count > visible.Length)
+                if (result.CheckSituations.Count > visible.Length)
                 {
-                    presenter.WriteInfo($"  Showing {visible.Length} of {result.PendingSituations.Count} relationships. Increase with --top-cases.");
+                    presenter.WriteInfo($"  Showing {visible.Length} of {result.CheckSituations.Count} relationships. Increase with --top-cases.");
                 }
             }
             if (showCases && result.RowReductions.Count > 0)
@@ -188,13 +325,8 @@ internal sealed class MetaDataQualityCommandHandlers
                 foreach (var item in result.RowReductions.Take(topCases))
                 {
                     presenter.WriteInfo($"  {item.Transform}: {item.Operation} over {item.Input} ({item.CandidateIds.Count} checks)");
-                    if (showCandidateIds) presenter.WriteInfo($"    Candidate ids: {string.Join(", ", item.CandidateIds)}");
+                    if (showCandidateIds) presenter.WriteInfo($"    Check ids: {string.Join(", ", item.CandidateIds)}");
                 }
-            }
-            if (showCases && result.PendingCount == 0)
-            {
-                presenter.WriteInfo(string.Empty);
-                presenter.WriteInfo("  No generated candidates remain to promote.");
             }
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
@@ -202,52 +334,6 @@ internal sealed class MetaDataQualityCommandHandlers
             Fail(
                 "Cannot inspect data-quality workspace.",
                 "check the workspace path and retry.",
-                4,
-                new[]
-                {
-                    $"  Workspace: {workspacePath}",
-                    $"  {ex.Message}",
-                });
-        }
-    }
-
-    public void RunPromote(MetaCliInvocation invocation, MetaDataQualityModel model)
-    {
-        var workspacePath = ResolveWorkspacePath(invocation);
-        var candidateIds = invocation.Values("candidate-id");
-        var candidateKinds = invocation.Values("candidate-kind");
-        var promoteAll = invocation.Flag("all");
-
-        try
-        {
-            var result = promotionService.Promote(model, candidateIds, promoteAll, candidateKinds);
-
-            if (result.NonExecutableCount > 0)
-                presenter.WriteInfo($"Check candidates skipped: {result.NonExecutableCount}. Run inspect for reasons.");
-            presenter.WriteInfo($"Candidates promoted this run: {result.PromotedThisRunCount}");
-            presenter.WriteInfo($"Candidates promoted for SQL: {result.TotalPromotedCount}");
-        }
-        catch (MetaDataQualityCandidateNotFoundException ex)
-        {
-            Fail(
-                ex.Message,
-                "run meta-data-quality inspect --workspace <path> and retry.",
-                4,
-                new[] { $"  Workspace: {workspacePath}" });
-        }
-        catch (MetaDataQualityCandidateKindNotFoundException ex)
-        {
-            Fail(
-                ex.Message,
-                "run meta-data-quality help promote and retry.",
-                4,
-                new[] { $"  Workspace: {workspacePath}" });
-        }
-        catch (Exception ex) when (ex is not MetaCliExitException)
-        {
-            Fail(
-                "Cannot promote data-quality candidates.",
-                "check the workspace and candidate ids, then retry.",
                 4,
                 new[]
                 {
@@ -273,18 +359,18 @@ internal sealed class MetaDataQualityCommandHandlers
         throw new MetaCliExitException(exitCode);
     }
 
-    private int ReadPositiveInt(string value, string parameterName)
+    private int ReadPositiveInt(string value, string parameterName, string command = "inspect")
     {
         if (int.TryParse(value, out var result) && result > 0)
         {
             return result;
         }
 
-        Fail($"{parameterName} must be a positive integer.", "run meta-data-quality help inspect and retry.");
+        Fail($"{parameterName} must be a positive integer.", $"run meta-data-quality help {command} and retry.");
         throw new MetaCliExitException(2);
     }
 
-    private static string FormatStatusSummary(MetaDataQualityCandidateStatusSummary summary)
+    private static string FormatCheckSummary(MetaDataQualityCheckSummary summary)
     {
         if (summary.Total == 0)
         {
@@ -292,6 +378,7 @@ internal sealed class MetaDataQualityCommandHandlers
         }
 
         var nonExecutable = summary.NonExecutable > 0 ? $", skipped {summary.NonExecutable}" : string.Empty;
-        return $"{summary.Total} (waiting {summary.Waiting}, promoted {summary.Promoted}{nonExecutable})";
+        var excluded = summary.OutsideScope > 0 ? $", outside scope {summary.OutsideScope}" : string.Empty;
+        return $"{summary.CheckCount}{excluded}{nonExecutable}";
     }
 }

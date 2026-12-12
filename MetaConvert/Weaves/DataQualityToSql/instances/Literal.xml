@@ -782,170 +782,8 @@ x</Value>
     <Literal Id="Literal:2164" ValueExpressionId="ValueExpression:2175">
       <Value>, </Value>
     </Literal>
-    <Literal Id="Literal:2989" ValueExpressionId="ValueExpression:3000">
-      <Value>MinorityJoinPattern</Value>
-    </Literal>
-    <Literal Id="Literal:2990" ValueExpressionId="ValueExpression:3001">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:2991" ValueExpressionId="ValueExpression:3002">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:2992" ValueExpressionId="ValueExpression:3003">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:2993" ValueExpressionId="ValueExpression:3004">
-      <Value>IncompleteCompositeJoin</Value>
-    </Literal>
-    <Literal Id="Literal:2994" ValueExpressionId="ValueExpression:3005">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:2995" ValueExpressionId="ValueExpression:3006">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:2996" ValueExpressionId="ValueExpression:3007">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:2997" ValueExpressionId="ValueExpression:3008">
-      <Value>SuspiciousExtraJoinPredicate</Value>
-    </Literal>
-    <Literal Id="Literal:2998" ValueExpressionId="ValueExpression:3009">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:2999" ValueExpressionId="ValueExpression:3010">
-      <Value></Value>
-    </Literal>
     <Literal Id="Literal:3" ValueExpressionId="ValueExpression:3">
       <Value>]]</Value>
-    </Literal>
-    <Literal Id="Literal:3000" ValueExpressionId="ValueExpression:3011">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3001" ValueExpressionId="ValueExpression:3012">
-      <Value>MissingCommonFilter</Value>
-    </Literal>
-    <Literal Id="Literal:3002" ValueExpressionId="ValueExpression:3013">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3003" ValueExpressionId="ValueExpression:3014">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3004" ValueExpressionId="ValueExpression:3015">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3005" ValueExpressionId="ValueExpression:3016">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3006" ValueExpressionId="ValueExpression:3017">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3007" ValueExpressionId="ValueExpression:3018">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3008" ValueExpressionId="ValueExpression:3019">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3009" ValueExpressionId="ValueExpression:3020">
-      <Value>MinorityColumnEquivalence</Value>
-    </Literal>
-    <Literal Id="Literal:3010" ValueExpressionId="ValueExpression:3021">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3011" ValueExpressionId="ValueExpression:3022">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3012" ValueExpressionId="ValueExpression:3023">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3013" ValueExpressionId="ValueExpression:3024">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3014" ValueExpressionId="ValueExpression:3025">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3015" ValueExpressionId="ValueExpression:3026">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3016" ValueExpressionId="ValueExpression:3027">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3017" ValueExpressionId="ValueExpression:3028">
-      <Value>InnerJoinAgainstUsuallyOptionalRelationship</Value>
-    </Literal>
-    <Literal Id="Literal:3018" ValueExpressionId="ValueExpression:3029">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3019" ValueExpressionId="ValueExpression:3030">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3020" ValueExpressionId="ValueExpression:3031">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3021" ValueExpressionId="ValueExpression:3032">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3022" ValueExpressionId="ValueExpression:3033">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3023" ValueExpressionId="ValueExpression:3034">
-      <Value>LeftJoinAgainstUsuallyMandatoryRelationship</Value>
-    </Literal>
-    <Literal Id="Literal:3024" ValueExpressionId="ValueExpression:3035">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3025" ValueExpressionId="ValueExpression:3036">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3026" ValueExpressionId="ValueExpression:3037">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3027" ValueExpressionId="ValueExpression:3038">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3028" ValueExpressionId="ValueExpression:3039">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3029" ValueExpressionId="ValueExpression:3040">
-      <Value>ImpliedJoinFanoutRisk</Value>
-    </Literal>
-    <Literal Id="Literal:3030" ValueExpressionId="ValueExpression:3041">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3031" ValueExpressionId="ValueExpression:3042">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3032" ValueExpressionId="ValueExpression:3043">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3033" ValueExpressionId="ValueExpression:3044">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3034" ValueExpressionId="ValueExpression:3045">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3035" ValueExpressionId="ValueExpression:3046">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3036" ValueExpressionId="ValueExpression:3047">
-      <Value>ImpliedOutputDuplicateRisk</Value>
-    </Literal>
-    <Literal Id="Literal:3037" ValueExpressionId="ValueExpression:3048">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3038" ValueExpressionId="ValueExpression:3049">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3039" ValueExpressionId="ValueExpression:3050">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3040" ValueExpressionId="ValueExpression:3051">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3041" ValueExpressionId="ValueExpression:3052">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3042" ValueExpressionId="ValueExpression:3053">
-      <Value>Promoted</Value>
     </Literal>
     <Literal Id="Literal:3043" ValueExpressionId="ValueExpression:3054">
       <Value></Value>
@@ -955,72 +793,6 @@ x</Value>
     </Literal>
     <Literal Id="Literal:3045" ValueExpressionId="ValueExpression:3056">
       <Value>, </Value>
-    </Literal>
-    <Literal Id="Literal:3046" ValueExpressionId="ValueExpression:3057">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3047" ValueExpressionId="ValueExpression:3058">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3048" ValueExpressionId="ValueExpression:3059">
-      <Value>Promoted </Value>
-    </Literal>
-    <Literal Id="Literal:3049" ValueExpressionId="ValueExpression:3060">
-      <Value> candidate.</Value>
-    </Literal>
-    <Literal Id="Literal:3050" ValueExpressionId="ValueExpression:3061">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3051" ValueExpressionId="ValueExpression:3062">
-      <Value>Low</Value>
-    </Literal>
-    <Literal Id="Literal:3052" ValueExpressionId="ValueExpression:3063">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3053" ValueExpressionId="ValueExpression:3064">
-      <Value>No confidence reason provided.</Value>
-    </Literal>
-    <Literal Id="Literal:3054" ValueExpressionId="ValueExpression:3065">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3055" ValueExpressionId="ValueExpression:3066">
-      <Value>No diversity summary provided.</Value>
-    </Literal>
-    <Literal Id="Literal:3056" ValueExpressionId="ValueExpression:3067">
-      <Value> &lt;-&gt; </Value>
-    </Literal>
-    <Literal Id="Literal:3057" ValueExpressionId="ValueExpression:3068">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3058" ValueExpressionId="ValueExpression:3069">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3059" ValueExpressionId="ValueExpression:3070">
-      <Value> | </Value>
-    </Literal>
-    <Literal Id="Literal:3060" ValueExpressionId="ValueExpression:3071">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3061" ValueExpressionId="ValueExpression:3072">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3062" ValueExpressionId="ValueExpression:3073">
-      <Value> | </Value>
-    </Literal>
-    <Literal Id="Literal:3063" ValueExpressionId="ValueExpression:3074">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3064" ValueExpressionId="ValueExpression:3075">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3065" ValueExpressionId="ValueExpression:3076">
-      <Value> | </Value>
-    </Literal>
-    <Literal Id="Literal:3066" ValueExpressionId="ValueExpression:3077">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3067" ValueExpressionId="ValueExpression:3078">
-      <Value>(unknown transform view)</Value>
     </Literal>
     <Literal Id="Literal:3068" ValueExpressionId="ValueExpression:3079">
       <Value>SELECT</Value>
@@ -1770,9 +1542,6 @@ x</Value>
     <Literal Id="Literal:3306" ValueExpressionId="ValueExpression:3317">
       <Value> AS bigint) AS [EffectiveTransformCount]</Value>
     </Literal>
-    <Literal Id="Literal:3308" ValueExpressionId="ValueExpression:3319">
-      <Value>Promoted</Value>
-    </Literal>
     <Literal Id="Literal:3309" ValueExpressionId="ValueExpression:3320">
       <Value>Review:</Value>
     </Literal>
@@ -1926,101 +1695,8 @@ x</Value>
     <Literal Id="Literal:337" ValueExpressionId="ValueExpression:343">
       <Value>dq</Value>
     </Literal>
-    <Literal Id="Literal:3735" ValueExpressionId="ValueExpression:3746">
-      <Value>ImpliedForeignKeyMissingReference</Value>
-    </Literal>
-    <Literal Id="Literal:3736" ValueExpressionId="ValueExpression:3747">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3737" ValueExpressionId="ValueExpression:3748">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3738" ValueExpressionId="ValueExpression:3749">
-      <Value>ImpliedUniqueKeyViolation</Value>
-    </Literal>
-    <Literal Id="Literal:3739" ValueExpressionId="ValueExpression:3750">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3740" ValueExpressionId="ValueExpression:3751">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3741" ValueExpressionId="ValueExpression:3752">
-      <Value>JoinOrphan</Value>
-    </Literal>
-    <Literal Id="Literal:3742" ValueExpressionId="ValueExpression:3753">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3743" ValueExpressionId="ValueExpression:3754">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3744" ValueExpressionId="ValueExpression:3755">
-      <Value>JoinMultiplicityExplosion</Value>
-    </Literal>
-    <Literal Id="Literal:3745" ValueExpressionId="ValueExpression:3756">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3746" ValueExpressionId="ValueExpression:3757">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3747" ValueExpressionId="ValueExpression:3758">
-      <Value>OuterJoinNullExpansion</Value>
-    </Literal>
-    <Literal Id="Literal:3748" ValueExpressionId="ValueExpression:3759">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:3749" ValueExpressionId="ValueExpression:3760">
-      <Value>LeftOuter</Value>
-    </Literal>
-    <Literal Id="Literal:3750" ValueExpressionId="ValueExpression:3761">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:3751" ValueExpressionId="ValueExpression:3762">
-      <Value>1</Value>
-    </Literal>
     <Literal Id="Literal:4" ValueExpressionId="ValueExpression:4">
       <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:4165" ValueExpressionId="ValueExpression:4176">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:4166" ValueExpressionId="ValueExpression:4177">
-      <Value>JoinOrphan</Value>
-    </Literal>
-    <Literal Id="Literal:4167" ValueExpressionId="ValueExpression:4178">
-      <Value>JoinOrphan</Value>
-    </Literal>
-    <Literal Id="Literal:4168" ValueExpressionId="ValueExpression:4179">
-      <Value>JoinOrphan</Value>
-    </Literal>
-    <Literal Id="Literal:4169" ValueExpressionId="ValueExpression:4180">
-      <Value>Missing referenced rows</Value>
-    </Literal>
-    <Literal Id="Literal:4170" ValueExpressionId="ValueExpression:4181">
-      <Value>JoinMultiplicityExplosion</Value>
-    </Literal>
-    <Literal Id="Literal:4171" ValueExpressionId="ValueExpression:4182">
-      <Value>Row multiplication</Value>
-    </Literal>
-    <Literal Id="Literal:4172" ValueExpressionId="ValueExpression:4183">
-      <Value>OuterJoinNullExpansion</Value>
-    </Literal>
-    <Literal Id="Literal:4173" ValueExpressionId="ValueExpression:4184">
-      <Value>Unexpected NULLs from outer joins</Value>
-    </Literal>
-    <Literal Id="Literal:4174" ValueExpressionId="ValueExpression:4185">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:4175" ValueExpressionId="ValueExpression:4186">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:4176" ValueExpressionId="ValueExpression:4187">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:4177" ValueExpressionId="ValueExpression:4188">
-      <Value>OuterJoinNullExpansion</Value>
-    </Literal>
-    <Literal Id="Literal:4178" ValueExpressionId="ValueExpression:4189">
-      <Value>LeftOuter</Value>
     </Literal>
     <Literal Id="Literal:4179" ValueExpressionId="ValueExpression:4190">
       <Value> AND </Value>
@@ -2046,98 +1722,8 @@ x</Value>
     <Literal Id="Literal:42" ValueExpressionId="ValueExpression:42">
       <Value>, </Value>
     </Literal>
-    <Literal Id="Literal:4589" ValueExpressionId="ValueExpression:4600">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:4590" ValueExpressionId="ValueExpression:4601">
-      <Value>Promoted </Value>
-    </Literal>
-    <Literal Id="Literal:4591" ValueExpressionId="ValueExpression:4602">
-      <Value> candidate.</Value>
-    </Literal>
-    <Literal Id="Literal:4592" ValueExpressionId="ValueExpression:4603">
-      <Value>ImpliedForeignKeyMissingReference</Value>
-    </Literal>
-    <Literal Id="Literal:4593" ValueExpressionId="ValueExpression:4604">
-      <Value>ImpliedUniqueKeyViolation</Value>
-    </Literal>
-    <Literal Id="Literal:4594" ValueExpressionId="ValueExpression:4605">
-      <Value> -&gt; </Value>
-    </Literal>
-    <Literal Id="Literal:4595" ValueExpressionId="ValueExpression:4606">
-      <Value> -&gt; </Value>
-    </Literal>
-    <Literal Id="Literal:4596" ValueExpressionId="ValueExpression:4607">
-      <Value>; </Value>
-    </Literal>
-    <Literal Id="Literal:4597" ValueExpressionId="ValueExpression:4608">
-      <Value>ImpliedForeignKeyMissingReference</Value>
-    </Literal>
-    <Literal Id="Literal:4598" ValueExpressionId="ValueExpression:4609">
-      <Value> references </Value>
-    </Literal>
-    <Literal Id="Literal:4599" ValueExpressionId="ValueExpression:4610">
-      <Value> references </Value>
-    </Literal>
-    <Literal Id="Literal:4600" ValueExpressionId="ValueExpression:4611">
-      <Value>; </Value>
-    </Literal>
-    <Literal Id="Literal:4601" ValueExpressionId="ValueExpression:4612">
-      <Value>ImpliedUniqueKeyViolation</Value>
-    </Literal>
-    <Literal Id="Literal:4602" ValueExpressionId="ValueExpression:4613">
-      <Value> expected unique for </Value>
-    </Literal>
-    <Literal Id="Literal:4603" ValueExpressionId="ValueExpression:4614">
-      <Value> relationship</Value>
-    </Literal>
-    <Literal Id="Literal:4604" ValueExpressionId="ValueExpression:4615">
-      <Value> expected unique for </Value>
-    </Literal>
-    <Literal Id="Literal:4605" ValueExpressionId="ValueExpression:4616">
-      <Value> relationship</Value>
-    </Literal>
-    <Literal Id="Literal:4606" ValueExpressionId="ValueExpression:4617">
-      <Value>; </Value>
-    </Literal>
-    <Literal Id="Literal:4607" ValueExpressionId="ValueExpression:4618">
-      <Value>, </Value>
-    </Literal>
-    <Literal Id="Literal:4608" ValueExpressionId="ValueExpression:4619">
-      <Value>ImpliedForeignKeyMissingReference</Value>
-    </Literal>
-    <Literal Id="Literal:4609" ValueExpressionId="ValueExpression:4620">
-      <Value>ImpliedUniqueKeyViolation</Value>
-    </Literal>
-    <Literal Id="Literal:4610" ValueExpressionId="ValueExpression:4621">
-      <Value>; </Value>
-    </Literal>
-    <Literal Id="Literal:4611" ValueExpressionId="ValueExpression:4622">
-      <Value>ImpliedForeignKeyMissingReference</Value>
-    </Literal>
-    <Literal Id="Literal:4612" ValueExpressionId="ValueExpression:4623">
-      <Value>ImpliedUniqueKeyViolation</Value>
-    </Literal>
-    <Literal Id="Literal:4613" ValueExpressionId="ValueExpression:4624">
-      <Value>; </Value>
-    </Literal>
     <Literal Id="Literal:5" ValueExpressionId="ValueExpression:5">
       <Value>.</Value>
-    </Literal>
-    <Literal Id="Literal:5012" ValueExpressionId="ValueExpression:5023">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:5013" ValueExpressionId="ValueExpression:5024">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:5014" ValueExpressionId="ValueExpression:5025">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:5015" ValueExpressionId="ValueExpression:5026">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:5016" ValueExpressionId="ValueExpression:5027">
-      <Value></Value>
     </Literal>
     <Literal Id="Literal:5017" ValueExpressionId="ValueExpression:5028">
       <Value>0|</Value>
@@ -3497,60 +3083,6 @@ x</Value>
     <Literal Id="Literal:5430" ValueExpressionId="ValueExpression:5441">
       <Value>]</Value>
     </Literal>
-    <Literal Id="Literal:5431" ValueExpressionId="ValueExpression:5442">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:5432" ValueExpressionId="ValueExpression:5443">
-      <Value>ForcedUniqueness</Value>
-    </Literal>
-    <Literal Id="Literal:5433" ValueExpressionId="ValueExpression:5444">
-      <Value>Multiple rows per retained key</Value>
-    </Literal>
-    <Literal Id="Literal:5434" ValueExpressionId="ValueExpression:5445">
-      <Value>InputRows</Value>
-    </Literal>
-    <Literal Id="Literal:5435" ValueExpressionId="ValueExpression:5446">
-      <Value>&gt; 1</Value>
-    </Literal>
-    <Literal Id="Literal:5436" ValueExpressionId="ValueExpression:5447">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:5437" ValueExpressionId="ValueExpression:5448">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:5438" ValueExpressionId="ValueExpression:5449">
-      <Value>NonDeterministicRowSelection</Value>
-    </Literal>
-    <Literal Id="Literal:5439" ValueExpressionId="ValueExpression:5450">
-      <Value>Ambiguous retained row</Value>
-    </Literal>
-    <Literal Id="Literal:5440" ValueExpressionId="ValueExpression:5451">
-      <Value>FirstPlaceRows</Value>
-    </Literal>
-    <Literal Id="Literal:5441" ValueExpressionId="ValueExpression:5452">
-      <Value>&gt; 1</Value>
-    </Literal>
-    <Literal Id="Literal:5442" ValueExpressionId="ValueExpression:5453">
-      <Value>Promoted</Value>
-    </Literal>
-    <Literal Id="Literal:5443" ValueExpressionId="ValueExpression:5454">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:5444" ValueExpressionId="ValueExpression:5455">
-      <Value>ConflictingDiscardedValues</Value>
-    </Literal>
-    <Literal Id="Literal:5445" ValueExpressionId="ValueExpression:5456">
-      <Value>Conflicting values in reduced groups</Value>
-    </Literal>
-    <Literal Id="Literal:5446" ValueExpressionId="ValueExpression:5457">
-      <Value>ConflictingRows</Value>
-    </Literal>
-    <Literal Id="Literal:5447" ValueExpressionId="ValueExpression:5458">
-      <Value>&gt; 0</Value>
-    </Literal>
-    <Literal Id="Literal:5448" ValueExpressionId="ValueExpression:5459">
-      <Value>Promoted</Value>
-    </Literal>
     <Literal Id="Literal:5449" ValueExpressionId="ValueExpression:5460">
       <Value>JoinOrphan</Value>
     </Literal>
@@ -4764,75 +4296,6 @@ x</Value>
     <Literal Id="Literal:5835" ValueExpressionId="ValueExpression:5846">
       <Value> </Value>
     </Literal>
-    <Literal Id="Literal:5836" ValueExpressionId="ValueExpression:5847">
-      <Value>v_</Value>
-    </Literal>
-    <Literal Id="Literal:5837" ValueExpressionId="ValueExpression:5848">
-      <Value>OutputDuplicateRisk</Value>
-    </Literal>
-    <Literal Id="Literal:5838" ValueExpressionId="ValueExpression:5849">
-      <Value>[</Value>
-    </Literal>
-    <Literal Id="Literal:5839" ValueExpressionId="ValueExpression:5850">
-      <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:5840" ValueExpressionId="ValueExpression:5851">
-      <Value>]]</Value>
-    </Literal>
-    <Literal Id="Literal:5841" ValueExpressionId="ValueExpression:5852">
-      <Value>].[</Value>
-    </Literal>
-    <Literal Id="Literal:5842" ValueExpressionId="ValueExpression:5853">
-      <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:5843" ValueExpressionId="ValueExpression:5854">
-      <Value>]]</Value>
-    </Literal>
-    <Literal Id="Literal:5844" ValueExpressionId="ValueExpression:5855">
-      <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:5845" ValueExpressionId="ValueExpression:5856">
-      <Value>v.[</Value>
-    </Literal>
-    <Literal Id="Literal:5846" ValueExpressionId="ValueExpression:5857">
-      <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:5847" ValueExpressionId="ValueExpression:5858">
-      <Value>]]</Value>
-    </Literal>
-    <Literal Id="Literal:5848" ValueExpressionId="ValueExpression:5859">
-      <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:5849" ValueExpressionId="ValueExpression:5860">
-      <Value>, </Value>
-    </Literal>
-    <Literal Id="Literal:5850" ValueExpressionId="ValueExpression:5861">
-      <Value>N'</Value>
-    </Literal>
-    <Literal Id="Literal:5851" ValueExpressionId="ValueExpression:5862">
-      <Value>'</Value>
-    </Literal>
-    <Literal Id="Literal:5852" ValueExpressionId="ValueExpression:5863">
-      <Value>''</Value>
-    </Literal>
-    <Literal Id="Literal:5853" ValueExpressionId="ValueExpression:5864">
-      <Value>=', CONVERT(nvarchar(max), v.[</Value>
-    </Literal>
-    <Literal Id="Literal:5854" ValueExpressionId="ValueExpression:5865">
-      <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:5855" ValueExpressionId="ValueExpression:5866">
-      <Value>]]</Value>
-    </Literal>
-    <Literal Id="Literal:5856" ValueExpressionId="ValueExpression:5867">
-      <Value>])</Value>
-    </Literal>
-    <Literal Id="Literal:5857" ValueExpressionId="ValueExpression:5868">
-      <Value>, N'; ', </Value>
-    </Literal>
-    <Literal Id="Literal:5858" ValueExpressionId="ValueExpression:5869">
-      <Value>Promoted</Value>
-    </Literal>
     <Literal Id="Literal:6041" ValueExpressionId="ValueExpression:6052">
       <Value>    [dq_match].[MatchCount] AS [SuspectCount]</Value>
     </Literal>
@@ -4875,9 +4338,6 @@ x</Value>
     <Literal Id="Literal:6254" ValueExpressionId="ValueExpression:6265">
       <Value> HAVING COUNT_BIG(*) &gt; 1</Value>
     </Literal>
-    <Literal Id="Literal:6284" ValueExpressionId="ValueExpression:6295">
-      <Value>Promoted</Value>
-    </Literal>
     <Literal Id="Literal:6564" ValueExpressionId="ValueExpression:6575">
       <Value>OutputDuplicateRisk</Value>
     </Literal>
@@ -4892,6 +4352,465 @@ x</Value>
     </Literal>
     <Literal Id="Literal:6637" ValueExpressionId="ValueExpression:6648">
       <Value>OutputDuplicateRisk</Value>
+    </Literal>
+    <Literal Id="Literal:6638" ValueExpressionId="ValueExpression:6649">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6639" ValueExpressionId="ValueExpression:6650">
+      <Value>ImpliedForeignKeyMissingReference</Value>
+    </Literal>
+    <Literal Id="Literal:6640" ValueExpressionId="ValueExpression:6651">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6641" ValueExpressionId="ValueExpression:6652">
+      <Value>ImpliedUniqueKeyViolation</Value>
+    </Literal>
+    <Literal Id="Literal:6642" ValueExpressionId="ValueExpression:6653">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6643" ValueExpressionId="ValueExpression:6654">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6644" ValueExpressionId="ValueExpression:6655">
+      <Value>OutputDuplicateRisk</Value>
+    </Literal>
+    <Literal Id="Literal:6645" ValueExpressionId="ValueExpression:6656">
+      <Value>[</Value>
+    </Literal>
+    <Literal Id="Literal:6646" ValueExpressionId="ValueExpression:6657">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:6647" ValueExpressionId="ValueExpression:6658">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:6648" ValueExpressionId="ValueExpression:6659">
+      <Value>].[</Value>
+    </Literal>
+    <Literal Id="Literal:6649" ValueExpressionId="ValueExpression:6660">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:6650" ValueExpressionId="ValueExpression:6661">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:6651" ValueExpressionId="ValueExpression:6662">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:6652" ValueExpressionId="ValueExpression:6663">
+      <Value>v.[</Value>
+    </Literal>
+    <Literal Id="Literal:6653" ValueExpressionId="ValueExpression:6664">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:6654" ValueExpressionId="ValueExpression:6665">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:6655" ValueExpressionId="ValueExpression:6666">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:6656" ValueExpressionId="ValueExpression:6667">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:6657" ValueExpressionId="ValueExpression:6668">
+      <Value>N'</Value>
+    </Literal>
+    <Literal Id="Literal:6658" ValueExpressionId="ValueExpression:6669">
+      <Value>'</Value>
+    </Literal>
+    <Literal Id="Literal:6659" ValueExpressionId="ValueExpression:6670">
+      <Value>''</Value>
+    </Literal>
+    <Literal Id="Literal:6660" ValueExpressionId="ValueExpression:6671">
+      <Value>=', CONVERT(nvarchar(max), v.[</Value>
+    </Literal>
+    <Literal Id="Literal:6661" ValueExpressionId="ValueExpression:6672">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:6662" ValueExpressionId="ValueExpression:6673">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:6663" ValueExpressionId="ValueExpression:6674">
+      <Value>])</Value>
+    </Literal>
+    <Literal Id="Literal:6664" ValueExpressionId="ValueExpression:6675">
+      <Value>, N'; ', </Value>
+    </Literal>
+    <Literal Id="Literal:6665" ValueExpressionId="ValueExpression:6676">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6666" ValueExpressionId="ValueExpression:6677">
+      <Value>ForcedUniqueness</Value>
+    </Literal>
+    <Literal Id="Literal:6667" ValueExpressionId="ValueExpression:6678">
+      <Value>Multiple rows per retained key</Value>
+    </Literal>
+    <Literal Id="Literal:6668" ValueExpressionId="ValueExpression:6679">
+      <Value>InputRows</Value>
+    </Literal>
+    <Literal Id="Literal:6669" ValueExpressionId="ValueExpression:6680">
+      <Value>&gt; 1</Value>
+    </Literal>
+    <Literal Id="Literal:6670" ValueExpressionId="ValueExpression:6681">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6671" ValueExpressionId="ValueExpression:6682">
+      <Value>NonDeterministicRowSelection</Value>
+    </Literal>
+    <Literal Id="Literal:6672" ValueExpressionId="ValueExpression:6683">
+      <Value>Ambiguous retained row</Value>
+    </Literal>
+    <Literal Id="Literal:6673" ValueExpressionId="ValueExpression:6684">
+      <Value>FirstPlaceRows</Value>
+    </Literal>
+    <Literal Id="Literal:6674" ValueExpressionId="ValueExpression:6685">
+      <Value>&gt; 1</Value>
+    </Literal>
+    <Literal Id="Literal:6675" ValueExpressionId="ValueExpression:6686">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6676" ValueExpressionId="ValueExpression:6687">
+      <Value>ConflictingDiscardedValues</Value>
+    </Literal>
+    <Literal Id="Literal:6677" ValueExpressionId="ValueExpression:6688">
+      <Value>Conflicting values in reduced groups</Value>
+    </Literal>
+    <Literal Id="Literal:6678" ValueExpressionId="ValueExpression:6689">
+      <Value>ConflictingRows</Value>
+    </Literal>
+    <Literal Id="Literal:6679" ValueExpressionId="ValueExpression:6690">
+      <Value>&gt; 0</Value>
+    </Literal>
+    <Literal Id="Literal:6680" ValueExpressionId="ValueExpression:6691">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6681" ValueExpressionId="ValueExpression:6692">
+      <Value>JoinOrphan</Value>
+    </Literal>
+    <Literal Id="Literal:6682" ValueExpressionId="ValueExpression:6693">
+      <Value>JoinOrphan</Value>
+    </Literal>
+    <Literal Id="Literal:6683" ValueExpressionId="ValueExpression:6694">
+      <Value>JoinOrphan</Value>
+    </Literal>
+    <Literal Id="Literal:6684" ValueExpressionId="ValueExpression:6695">
+      <Value>Missing referenced rows</Value>
+    </Literal>
+    <Literal Id="Literal:6685" ValueExpressionId="ValueExpression:6696">
+      <Value>JoinMultiplicityExplosion</Value>
+    </Literal>
+    <Literal Id="Literal:6686" ValueExpressionId="ValueExpression:6697">
+      <Value>Row multiplication</Value>
+    </Literal>
+    <Literal Id="Literal:6687" ValueExpressionId="ValueExpression:6698">
+      <Value>OuterJoinNullExpansion</Value>
+    </Literal>
+    <Literal Id="Literal:6688" ValueExpressionId="ValueExpression:6699">
+      <Value>Unexpected NULLs from outer joins</Value>
+    </Literal>
+    <Literal Id="Literal:6689" ValueExpressionId="ValueExpression:6700">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6690" ValueExpressionId="ValueExpression:6701">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6691" ValueExpressionId="ValueExpression:6702">
+      <Value>OuterJoinNullExpansion</Value>
+    </Literal>
+    <Literal Id="Literal:6692" ValueExpressionId="ValueExpression:6703">
+      <Value>LeftOuter</Value>
+    </Literal>
+    <Literal Id="Literal:6693" ValueExpressionId="ValueExpression:6704">
+      <Value>JoinOrphan</Value>
+    </Literal>
+    <Literal Id="Literal:6694" ValueExpressionId="ValueExpression:6705">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6695" ValueExpressionId="ValueExpression:6706">
+      <Value>JoinMultiplicityExplosion</Value>
+    </Literal>
+    <Literal Id="Literal:6696" ValueExpressionId="ValueExpression:6707">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6697" ValueExpressionId="ValueExpression:6708">
+      <Value>OuterJoinNullExpansion</Value>
+    </Literal>
+    <Literal Id="Literal:6698" ValueExpressionId="ValueExpression:6709">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6699" ValueExpressionId="ValueExpression:6710">
+      <Value>LeftOuter</Value>
+    </Literal>
+    <Literal Id="Literal:6700" ValueExpressionId="ValueExpression:6711">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6701" ValueExpressionId="ValueExpression:6712">
+      <Value>MinorityJoinPattern</Value>
+    </Literal>
+    <Literal Id="Literal:6702" ValueExpressionId="ValueExpression:6713">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6703" ValueExpressionId="ValueExpression:6714">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6704" ValueExpressionId="ValueExpression:6715">
+      <Value>IncompleteCompositeJoin</Value>
+    </Literal>
+    <Literal Id="Literal:6705" ValueExpressionId="ValueExpression:6716">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6706" ValueExpressionId="ValueExpression:6717">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6707" ValueExpressionId="ValueExpression:6718">
+      <Value>SuspiciousExtraJoinPredicate</Value>
+    </Literal>
+    <Literal Id="Literal:6708" ValueExpressionId="ValueExpression:6719">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6709" ValueExpressionId="ValueExpression:6720">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6710" ValueExpressionId="ValueExpression:6721">
+      <Value>MissingCommonFilter</Value>
+    </Literal>
+    <Literal Id="Literal:6711" ValueExpressionId="ValueExpression:6722">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6712" ValueExpressionId="ValueExpression:6723">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6713" ValueExpressionId="ValueExpression:6724">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6714" ValueExpressionId="ValueExpression:6725">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6715" ValueExpressionId="ValueExpression:6726">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6716" ValueExpressionId="ValueExpression:6727">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6717" ValueExpressionId="ValueExpression:6728">
+      <Value>MinorityColumnEquivalence</Value>
+    </Literal>
+    <Literal Id="Literal:6718" ValueExpressionId="ValueExpression:6729">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6719" ValueExpressionId="ValueExpression:6730">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6720" ValueExpressionId="ValueExpression:6731">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6721" ValueExpressionId="ValueExpression:6732">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6722" ValueExpressionId="ValueExpression:6733">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6723" ValueExpressionId="ValueExpression:6734">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6724" ValueExpressionId="ValueExpression:6735">
+      <Value>InnerJoinAgainstUsuallyOptionalRelationship</Value>
+    </Literal>
+    <Literal Id="Literal:6725" ValueExpressionId="ValueExpression:6736">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6726" ValueExpressionId="ValueExpression:6737">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6727" ValueExpressionId="ValueExpression:6738">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6728" ValueExpressionId="ValueExpression:6739">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6729" ValueExpressionId="ValueExpression:6740">
+      <Value>LeftJoinAgainstUsuallyMandatoryRelationship</Value>
+    </Literal>
+    <Literal Id="Literal:6730" ValueExpressionId="ValueExpression:6741">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6731" ValueExpressionId="ValueExpression:6742">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6732" ValueExpressionId="ValueExpression:6743">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6733" ValueExpressionId="ValueExpression:6744">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6734" ValueExpressionId="ValueExpression:6745">
+      <Value>ImpliedJoinFanoutRisk</Value>
+    </Literal>
+    <Literal Id="Literal:6735" ValueExpressionId="ValueExpression:6746">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6736" ValueExpressionId="ValueExpression:6747">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6737" ValueExpressionId="ValueExpression:6748">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6738" ValueExpressionId="ValueExpression:6749">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6739" ValueExpressionId="ValueExpression:6750">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6740" ValueExpressionId="ValueExpression:6751">
+      <Value>ImpliedOutputDuplicateRisk</Value>
+    </Literal>
+    <Literal Id="Literal:6741" ValueExpressionId="ValueExpression:6752">
+      <Value>v_</Value>
+    </Literal>
+    <Literal Id="Literal:6742" ValueExpressionId="ValueExpression:6753">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6743" ValueExpressionId="ValueExpression:6754">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6744" ValueExpressionId="ValueExpression:6755">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6745" ValueExpressionId="ValueExpression:6756">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6746" ValueExpressionId="ValueExpression:6757">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6747" ValueExpressionId="ValueExpression:6758">
+      <Value> check.</Value>
+    </Literal>
+    <Literal Id="Literal:6748" ValueExpressionId="ValueExpression:6759">
+      <Value>ImpliedForeignKeyMissingReference</Value>
+    </Literal>
+    <Literal Id="Literal:6749" ValueExpressionId="ValueExpression:6760">
+      <Value>ImpliedUniqueKeyViolation</Value>
+    </Literal>
+    <Literal Id="Literal:6750" ValueExpressionId="ValueExpression:6761">
+      <Value> -&gt; </Value>
+    </Literal>
+    <Literal Id="Literal:6751" ValueExpressionId="ValueExpression:6762">
+      <Value> -&gt; </Value>
+    </Literal>
+    <Literal Id="Literal:6752" ValueExpressionId="ValueExpression:6763">
+      <Value>; </Value>
+    </Literal>
+    <Literal Id="Literal:6753" ValueExpressionId="ValueExpression:6764">
+      <Value>ImpliedForeignKeyMissingReference</Value>
+    </Literal>
+    <Literal Id="Literal:6754" ValueExpressionId="ValueExpression:6765">
+      <Value> references </Value>
+    </Literal>
+    <Literal Id="Literal:6755" ValueExpressionId="ValueExpression:6766">
+      <Value> references </Value>
+    </Literal>
+    <Literal Id="Literal:6756" ValueExpressionId="ValueExpression:6767">
+      <Value>; </Value>
+    </Literal>
+    <Literal Id="Literal:6757" ValueExpressionId="ValueExpression:6768">
+      <Value>ImpliedUniqueKeyViolation</Value>
+    </Literal>
+    <Literal Id="Literal:6758" ValueExpressionId="ValueExpression:6769">
+      <Value> expected unique for </Value>
+    </Literal>
+    <Literal Id="Literal:6759" ValueExpressionId="ValueExpression:6770">
+      <Value> relationship</Value>
+    </Literal>
+    <Literal Id="Literal:6760" ValueExpressionId="ValueExpression:6771">
+      <Value> expected unique for </Value>
+    </Literal>
+    <Literal Id="Literal:6761" ValueExpressionId="ValueExpression:6772">
+      <Value> relationship</Value>
+    </Literal>
+    <Literal Id="Literal:6762" ValueExpressionId="ValueExpression:6773">
+      <Value>; </Value>
+    </Literal>
+    <Literal Id="Literal:6763" ValueExpressionId="ValueExpression:6774">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:6764" ValueExpressionId="ValueExpression:6775">
+      <Value>ImpliedForeignKeyMissingReference</Value>
+    </Literal>
+    <Literal Id="Literal:6765" ValueExpressionId="ValueExpression:6776">
+      <Value>ImpliedUniqueKeyViolation</Value>
+    </Literal>
+    <Literal Id="Literal:6766" ValueExpressionId="ValueExpression:6777">
+      <Value>; </Value>
+    </Literal>
+    <Literal Id="Literal:6767" ValueExpressionId="ValueExpression:6778">
+      <Value>ImpliedForeignKeyMissingReference</Value>
+    </Literal>
+    <Literal Id="Literal:6768" ValueExpressionId="ValueExpression:6779">
+      <Value>ImpliedUniqueKeyViolation</Value>
+    </Literal>
+    <Literal Id="Literal:6769" ValueExpressionId="ValueExpression:6780">
+      <Value>; </Value>
+    </Literal>
+    <Literal Id="Literal:6770" ValueExpressionId="ValueExpression:6781">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6771" ValueExpressionId="ValueExpression:6782">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6772" ValueExpressionId="ValueExpression:6783">
+      <Value> check.</Value>
+    </Literal>
+    <Literal Id="Literal:6773" ValueExpressionId="ValueExpression:6784">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6774" ValueExpressionId="ValueExpression:6785">
+      <Value>Low</Value>
+    </Literal>
+    <Literal Id="Literal:6775" ValueExpressionId="ValueExpression:6786">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6776" ValueExpressionId="ValueExpression:6787">
+      <Value>No confidence reason provided.</Value>
+    </Literal>
+    <Literal Id="Literal:6777" ValueExpressionId="ValueExpression:6788">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6778" ValueExpressionId="ValueExpression:6789">
+      <Value>No diversity summary provided.</Value>
+    </Literal>
+    <Literal Id="Literal:6779" ValueExpressionId="ValueExpression:6790">
+      <Value> &lt;-&gt; </Value>
+    </Literal>
+    <Literal Id="Literal:6780" ValueExpressionId="ValueExpression:6791">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6781" ValueExpressionId="ValueExpression:6792">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6782" ValueExpressionId="ValueExpression:6793">
+      <Value> | </Value>
+    </Literal>
+    <Literal Id="Literal:6783" ValueExpressionId="ValueExpression:6794">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6784" ValueExpressionId="ValueExpression:6795">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6785" ValueExpressionId="ValueExpression:6796">
+      <Value> | </Value>
+    </Literal>
+    <Literal Id="Literal:6786" ValueExpressionId="ValueExpression:6797">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6787" ValueExpressionId="ValueExpression:6798">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6788" ValueExpressionId="ValueExpression:6799">
+      <Value> | </Value>
+    </Literal>
+    <Literal Id="Literal:6789" ValueExpressionId="ValueExpression:6800">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6790" ValueExpressionId="ValueExpression:6801">
+      <Value>(unknown transform view)</Value>
     </Literal>
     <Literal Id="Literal:721" ValueExpressionId="ValueExpression:730">
       <Value>CREATE OR ALTER VIEW [dq].[</Value>

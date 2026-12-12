@@ -65,7 +65,7 @@ The warehouse owns presentation grain and additive behavior. It contains:
 
 ### Data Quality
 
-MetaDataQuality derives candidates from the bound Business-to-Warehouse transforms. The generated checks provide modeled evidence for missing references, duplicate-looking fact grains, nullability mismatches, and other supported transform findings. Promotion is explicit and generated SQL is deployed separately from warehouse construction.
+MetaDataQuality generates checks from the bound Business-to-Warehouse transforms. The checks cover missing references, multiple join matches and ranked row selection. DQ inspection also reports binding and validation evidence such as nullability mismatches. The demo deploys the generated SQL separately from warehouse construction.
 
 ### Analytics
 
@@ -171,7 +171,7 @@ A clean run must prove:
 - orchestration is inferred from pipeline and binding evidence;
 - repeat execution does not duplicate hubs, links, or unchanged satellites;
 - warehouse fact counts and core measures reconcile to AdventureWorks source queries;
-- DQ SQL is generated from promoted modeled candidates;
+- DQ SQL is generated directly from the discovered checks.
 - DQ findings remain visible as review evidence; the recorded sample has 45 nonempty checks out of 167, rather than an expectation of no findings (see [README.md](README.md#data-quality-findings));
 - the analytics and Tabular workspaces expose the requested business questions;
 - any unavailable external Tabular runtime is reported as an environment limitation, not represented as a successful deployment.

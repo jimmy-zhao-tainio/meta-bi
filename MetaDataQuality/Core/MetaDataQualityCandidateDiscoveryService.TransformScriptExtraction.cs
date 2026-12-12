@@ -70,7 +70,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private readonly Dictionary<string, JoinTableReferenceFirstTableReferenceLink> joinFirstByJoinId;
         private readonly Dictionary<string, JoinTableReferenceSecondTableReferenceLink> joinSecondByJoinId;
         private readonly Dictionary<string, QualifiedJoin> qualifiedJoinByJoinId;
-        private readonly Dictionary<string, UnqualifiedJoin> unqualifiedJoinByJoinId;
         private readonly Dictionary<string, QualifiedJoinSearchConditionLink> qualifiedJoinPredicateByJoinId;
 
         private readonly Dictionary<string, JoinParenthesisTableReference> joinParenthesisByTableReferenceId;
@@ -205,7 +204,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             joinFirstByJoinId = ToFirstMap(model.JoinTableReferenceFirstTableReferenceLinkList, static item => item.JoinTableReference.Id);
             joinSecondByJoinId = ToFirstMap(model.JoinTableReferenceSecondTableReferenceLinkList, static item => item.JoinTableReference.Id);
             qualifiedJoinByJoinId = ToFirstMap(model.QualifiedJoinList, static item => item.JoinTableReference.Id);
-            unqualifiedJoinByJoinId = ToFirstMap(model.UnqualifiedJoinList, static item => item.JoinTableReference.Id);
             qualifiedJoinPredicateByJoinId = ToFirstMap(model.QualifiedJoinSearchConditionLinkList, static item => item.QualifiedJoin.Id);
 
             joinParenthesisByTableReferenceId = ToFirstMap(model.JoinParenthesisTableReferenceList, static item => item.TableReference.Id);
@@ -1379,11 +1377,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         FilterPredicates = filters.Predicates,
                         HasCompleteFilterEvidence = filters.IsComplete,
                     });
-                }
-
-                if (unqualifiedJoinByJoinId.TryGetValue(joinBase.Id, out _))
-                {
-                    // Recognized but not promoted in stage 1.
                 }
 
                 ScanJoinChildTableReference(

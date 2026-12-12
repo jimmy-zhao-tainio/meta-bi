@@ -21,7 +21,6 @@ public sealed class CliTests
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("from-transform-workspace", result.Output, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("inspect", result.Output, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("promote", result.Output, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("select", result.Output, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -37,10 +36,11 @@ public sealed class CliTests
         Assert.Contains("--transform-workspace <path>", result.Output, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--output-xml <path>", result.Output, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--binding-workspace <path>", result.Output, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("--candidate-kind", result.Output, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public async Task FromTransformWorkspace_And_Promote_Works()
+    public async Task FromTransformWorkspace_GeneratesAllJoinChecksByDefaultAndHonorsFamilyFilters()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var transformWorkspacePath = Path.Combine(rootPath, "transform");
@@ -58,7 +58,6 @@ public sealed class CliTests
                 $"from-transform-workspace --transform-workspace \"{transformWorkspacePath}\" --output-xml \"{qualityWorkspacePath}\"");
 
             Assert.Equal(0, generated.ExitCode);
-            Assert.Contains("Views ready to create:", generated.Output, StringComparison.Ordinal);
             Assert.Contains("Relationships captured:", generated.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("Ok", generated.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("Run This First:", generated.Output, StringComparison.Ordinal);
@@ -67,120 +66,65 @@ public sealed class CliTests
             Assert.True(File.Exists(Path.Combine(qualityWorkspacePath, "model.xml")));
 
             var model = TypedWorkspaceXmlSerializer.Load<MetaDataQualityModel>(qualityWorkspacePath, new global::MetaDataQuality.MetaDataQualityWorkspaceBinding(), searchUpward: false);
-            Assert.NotEmpty(model.DataQualityCandidateList);
-            Assert.NotEmpty(model.OuterJoinNullExpansionList);
+            Assert.Equal(3, model.DataQualityCandidateList.Count);
+            Assert.Single(model.JoinOrphanList);
+            Assert.Single(model.JoinMultiplicityExplosionList);
+            Assert.Single(model.OuterJoinNullExpansionList);
             Assert.NotEmpty(model.CorpusRelationshipList);
+            Assert.Empty(model.GenerationExclusionList);
 
-            var inspect = RunCli($"inspect --workspace \"{qualityWorkspacePath}\"");
+            var pack = Path.Combine(rootPath, "checks.sql");
+            var converted = new DataQualityToSqlConverter().Convert(qualityWorkspacePath, pack);
+            Assert.Equal(3, converted.CandidateViewCount);
+            Assert.Contains("Checks ready for SQL: 3", generated.Output, StringComparison.Ordinal);
+            var sql = File.ReadAllText(pack);
+            var inspect = RunCli($"inspect --workspace \"{qualityWorkspacePath}\" --show-cases --show-candidate-ids");
             Assert.Equal(0, inspect.ExitCode);
+            Assert.Contains("Relationship Cases:", inspect.Output, StringComparison.Ordinal);
+            Assert.Contains("Checks ready for SQL: 3", inspect.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("Outside generation scope", inspect.Output, StringComparison.Ordinal);
+            foreach (var check in model.DataQualityCandidateList)
+            {
+                Assert.Contains(check.Id, sql, StringComparison.Ordinal);
+                Assert.Contains(check.Id, inspect.Output, StringComparison.Ordinal);
+            }
             Assert.DoesNotContain("Loaded MetaDataQuality workspace", inspect.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("Why These Views Exist:", inspect.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("Run This First:", inspect.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("Review The Results:", inspect.Output, StringComparison.Ordinal);
             Assert.Contains("Corpus Inference:", inspect.Output, StringComparison.Ordinal);
-            foreach (var group in model.DataQualityCandidateList.Where(CandidateStatuses.IsNonExecutable)
-                         .GroupBy(candidate => candidate.NonExecutableReason))
-                Assert.Contains($"Check candidates skipped ({group.Count()}): {group.Key}", inspect.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("Checks skipped", inspect.Output, StringComparison.Ordinal);
 
             var inspectFromCurrentDirectory = RunCli("inspect", workingDirectory: qualityWorkspacePath);
             Assert.Equal(0, inspectFromCurrentDirectory.ExitCode);
             Assert.Contains("Corpus Inference:", inspectFromCurrentDirectory.Output, StringComparison.Ordinal);
 
-            var firstCandidate = model.DataQualityCandidateList[0];
-            var promoted = RunCli($"promote --candidate-id \"{firstCandidate.Id}\"", workingDirectory: qualityWorkspacePath);
-            Assert.True(promoted.ExitCode == 0, promoted.Output);
-            Assert.Contains("Candidates promoted this run: 1", promoted.Output, StringComparison.Ordinal);
-            Assert.DoesNotContain("Ok", promoted.Output, StringComparison.Ordinal);
-            Assert.DoesNotContain("Next:", promoted.Output, StringComparison.Ordinal);
+            Assert.Contains("Checks ready for SQL: 3", inspectFromCurrentDirectory.Output, StringComparison.Ordinal);
 
-            var reloaded = TypedWorkspaceXmlSerializer.Load<MetaDataQualityModel>(qualityWorkspacePath, new global::MetaDataQuality.MetaDataQualityWorkspaceBinding(), searchUpward: false);
-            var promotedRow = Assert.Single(
-                reloaded.DataQualityCandidateList,
-                item => string.Equals(item.Id, firstCandidate.Id, StringComparison.Ordinal));
-            Assert.Equal("Promoted", promotedRow.Status);
-        }
-        finally
-        {
-            DeleteDirectoryIfExists(rootPath);
-        }
-    }
+            var limited = Path.Combine(rootPath, "limited");
+            var scoped = RunCli($"from-transform-workspace --transform-workspace \"{transformWorkspacePath}\" --output-xml \"{limited}\" " +
+                "--candidate-kind JoinOrphan --candidate-kind OuterJoinNullExpansion");
+            Assert.True(scoped.ExitCode == 0, scoped.Output);
+            Assert.Contains("Checks ready for SQL: 2", scoped.Output, StringComparison.Ordinal);
+            var scopedModel = TypedWorkspaceXmlSerializer.Load<MetaDataQualityModel>(limited,
+                new global::MetaDataQuality.MetaDataQualityWorkspaceBinding(), searchUpward: false);
+            var exclusion = Assert.Single(scopedModel.GenerationExclusionList);
+            Assert.Same(scopedModel.JoinMultiplicityExplosionList.Single().DataQualityCandidate, exclusion.DataQualityCandidate);
+            var scopedPack = Path.Combine(rootPath, "limited.sql");
+            Assert.Equal(2, new DataQualityToSqlConverter().Convert(limited, scopedPack).CandidateViewCount);
+            var scopedInspection = RunCli($"inspect --workspace \"{limited}\" --show-candidate-ids");
+            Assert.True(scopedInspection.ExitCode == 0, scopedInspection.Output);
+            Assert.Contains(model.JoinOrphanList.Single().DataQualityCandidate.Id, scopedInspection.Output);
+            Assert.Contains(model.OuterJoinNullExpansionList.Single().DataQualityCandidate.Id, scopedInspection.Output);
+            Assert.DoesNotContain(model.JoinMultiplicityExplosionList.Single().DataQualityCandidate.Id, scopedInspection.Output);
+            Assert.Contains("Outside generation scope: 1", scopedInspection.Output);
 
-    [Fact]
-    public void Promote_ByCandidateKind_PromotesMatchingFamilies()
-    {
-        var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
-        var qualityWorkspacePath = Path.Combine(rootPath, "quality");
-
-        try
-        {
-            var model = MetaDataQualityModel.CreateEmpty();
-            var plainCandidate = AddCandidate(model, "candidate-local", "Local candidate");
-            model.JoinOrphanList.Add(new JoinOrphan
-            {
-                Id = "join-orphan-local",
-                DataQualityCandidate = plainCandidate,
-                EqualityPredicateCount = "1",
-            });
-
-            var relationship = new CorpusRelationship
-            {
-                Id = "relationship-customer-order",
-                CanonicalSideAObjectName = "sales.Customer",
-                CanonicalSideBObjectName = "sales.Order",
-                CanonicalUndirectedSignature = "sales.Customer|sales.Order",
-                OccurrenceCount = "8",
-                TransformCount = "8",
-            };
-            model.CorpusRelationshipList.Add(relationship);
-            var dominantPattern = new CorpusRelationshipPattern
-            {
-                Id = "pattern-customer-order",
-                CorpusRelationship = relationship,
-                CanonicalKeyPartSetSignature = "CustomerId=CustomerId",
-                IsDominant = "true",
-                KeyPartCount = "1",
-                OccurrenceCount = "8",
-                OccurrenceRatio = "1",
-                RepresentativeDirectionalSignature = "sales.Customer -> sales.Order",
-                TransformCount = "8",
-            };
-            model.CorpusRelationshipPatternList.Add(dominantPattern);
-
-            var impliedForeignKeyCandidate = AddCandidate(model, "candidate-implied-fk", "Implied FK candidate");
-            model.ImpliedForeignKeyMissingReferenceList.Add(new ImpliedForeignKeyMissingReference
-            {
-                Id = "implied-fk-candidate",
-                DataQualityCandidate = impliedForeignKeyCandidate,
-                DominantPattern = dominantPattern,
-            });
-            var impliedUniqueCandidate = AddCandidate(model, "candidate-implied-unique", "Implied unique candidate");
-            model.ImpliedUniqueKeyViolationList.Add(new ImpliedUniqueKeyViolation
-            {
-                Id = "implied-unique-candidate",
-                DataQualityCandidate = impliedUniqueCandidate,
-                DominantPattern = dominantPattern,
-            });
-
-            TypedWorkspaceXmlSerializer.Save(model, qualityWorkspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
-            MetaCliWorkspace.DescribeXml(qualityWorkspacePath);
-
-            var promoted = RunCli(
-                "promote --candidate-kind ImpliedForeignKeyMissingReference --candidate-kind ImpliedUniqueKeyViolation",
-                workingDirectory: qualityWorkspacePath);
-
-            Assert.True(promoted.ExitCode == 0, promoted.Output);
-            Assert.Contains("Candidates promoted this run: 2", promoted.Output, StringComparison.Ordinal);
-
-            var reloaded = TypedWorkspaceXmlSerializer.Load<MetaDataQualityModel>(qualityWorkspacePath, new global::MetaDataQuality.MetaDataQualityWorkspaceBinding(), searchUpward: false);
-            Assert.Equal(
-                CandidateStatuses.Discovered,
-                reloaded.DataQualityCandidateList.Single(row => string.Equals(row.Id, plainCandidate.Id, StringComparison.Ordinal)).Status);
-            Assert.Equal(
-                CandidateStatuses.Promoted,
-                reloaded.DataQualityCandidateList.Single(row => string.Equals(row.Id, impliedForeignKeyCandidate.Id, StringComparison.Ordinal)).Status);
-            Assert.Equal(
-                CandidateStatuses.Promoted,
-                reloaded.DataQualityCandidateList.Single(row => string.Equals(row.Id, impliedUniqueCandidate.Id, StringComparison.Ordinal)).Status);
+            var invalid = Path.Combine(rootPath, "invalid");
+            var rejected = RunCli($"from-transform-workspace --transform-workspace \"{transformWorkspacePath}\" --output-xml \"{invalid}\" " +
+                "--candidate-kind JoinOrphan --candidate-kind UnknownFamily");
+            Assert.NotEqual(0, rejected.ExitCode);
+            Assert.Contains("UnknownFamily", rejected.Output, StringComparison.Ordinal);
+            Assert.False(File.Exists(Path.Combine(invalid, "workspace.meta")));
         }
         finally
         {
@@ -786,10 +730,6 @@ LEFT OUTER JOIN dbo.[Order] o
 
             var discovery = new MetaDataQualityCandidateDiscoveryService()
                 .DiscoverFromTransformWorkspace(transformWorkspacePath);
-            foreach (var candidate in discovery.Model.DataQualityCandidateList)
-            {
-                candidate.Status = CandidateStatuses.Promoted;
-            }
 
             TypedWorkspaceXmlSerializer.Save(discovery.Model, qualityWorkspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
 
@@ -800,7 +740,7 @@ LEFT OUTER JOIN dbo.[Order] o
             Assert.True(result.CandidateViewCount > 0);
             Assert.Equal(1, result.DashboardViewCount);
             Assert.Equal(14, result.OperationalTableCount);
-            Assert.Equal(7, result.OperationalProcedureCount);
+            Assert.Equal(10, result.OperationalProcedureCount);
             Assert.DoesNotContain("CREATE OR ALTER VIEW [dq].[", sql, StringComparison.Ordinal);
             Assert.Contains("CREATE OR ALTER PROCEDURE dbo.Dashboard", sql, StringComparison.Ordinal);
             Assert.Contains("CREATE DATABASE [MetaDQ]", sql, StringComparison.Ordinal);
@@ -854,10 +794,6 @@ LEFT OUTER JOIN dbo.[Order] o
 
             var discovery = new MetaDataQualityCandidateDiscoveryService()
                 .DiscoverFromTransformWorkspace(transformWorkspacePath);
-            foreach (var candidate in discovery.Model.DataQualityCandidateList)
-            {
-                candidate.Status = CandidateStatuses.Promoted;
-            }
 
             var keyPart = Assert.Single(discovery.Model.JoinPatternKeyPartList);
             Assert.Equal("CustomerId", keyPart.FirstJoinInputColumnName);
@@ -898,7 +834,7 @@ LEFT OUTER JOIN dbo.[Order] o
             Assert.Equal(0, result.CandidateViewCount);
             Assert.Equal(1, result.DashboardViewCount);
             Assert.Equal(14, result.OperationalTableCount);
-            Assert.Equal(7, result.OperationalProcedureCount);
+            Assert.Equal(10, result.OperationalProcedureCount);
             Assert.Equal(2, result.ScriptCount);
             Assert.Contains("CREATE OR ALTER PROCEDURE dbo.Dashboard", sql, StringComparison.Ordinal);
             Assert.DoesNotContain("INSERT [MetaDQ].dbo.CheckCatalog", sql, StringComparison.Ordinal);
@@ -931,7 +867,7 @@ LEFT OUTER JOIN dbo.[Order] o
 
             var inspect = RunCli($"inspect --workspace \"{qualityWorkspace}\" --show-cases");
             Assert.True(inspect.ExitCode == 0, inspect.Output);
-            Assert.Contains("Views ready to create: 0", inspect.Output, StringComparison.Ordinal);
+            Assert.Contains("Checks ready for SQL: 0", inspect.Output, StringComparison.Ordinal);
             Assert.Contains($"Joins without a generated comparison (1): {pattern.UnsupportedReason}", inspect.Output, StringComparison.Ordinal);
             Assert.Contains($"Join pattern ids: {pattern.Id}", inspect.Output, StringComparison.Ordinal);
         }
@@ -942,25 +878,20 @@ LEFT OUTER JOIN dbo.[Order] o
     }
 
     [Fact]
-    public void InspectAndPromotion_ExcludePromotedCandidateWithNonExecutableReason()
+    public void Inspect_SeparatesNonExecutableChecksFromFamilyExclusions()
     {
         var model = MetaDataQualityModel.CreateEmpty();
         AddJoinPatternForCli(model, "Pattern", [("a.Id", "b.Id")]);
-        AddDiscoveredJoinOrphanCandidateForCli(model, "Pattern");
+        AddJoinOrphanCheckForCli(model, "Pattern");
         var candidate = Assert.Single(model.DataQualityCandidateList);
-        candidate.Status = CandidateStatuses.Promoted;
         candidate.NonExecutableReason = "The check requires a modeled output population.";
 
         var inspection = new MetaDataQualityInspectionService().Inspect(model);
-        Assert.Equal(0, inspection.PendingCount);
-        Assert.Equal(0, inspection.PromotedCount);
+        Assert.Equal(0, inspection.OutsideScopeCount);
+        Assert.Equal(0, inspection.CheckCount);
         var finding = Assert.Single(inspection.NonExecutableFindings);
         Assert.Equal(candidate.NonExecutableReason, finding.Reason);
         Assert.Equal(candidate.Id, Assert.Single(finding.CandidateIds));
-
-        var promotion = new MetaDataQualityPromotionService().Promote(model, [], true, []);
-        Assert.Equal(0, promotion.TotalPromotedCount);
-        Assert.Equal(1, promotion.NonExecutableCount);
     }
 
     [Fact]
@@ -1050,7 +981,7 @@ LEFT OUTER JOIN dbo.[Order] o
                 scriptName: "Script.Scalar.Cli",
                 leftTable: "sales.ExpressionSource",
                 rightTable: "sales.CalendarException");
-            AddDiscoveredJoinOrphanCandidateForCli(model, "JoinPattern.Scalar.Cli");
+            AddJoinOrphanCheckForCli(model, "JoinPattern.Scalar.Cli");
             TypedWorkspaceXmlSerializer.Save(model, qualityWorkspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
             MetaCliWorkspace.DescribeXml(qualityWorkspacePath);
 
@@ -1075,24 +1006,6 @@ LEFT OUTER JOIN dbo.[Order] o
         {
             Directory.Delete(path, recursive: true);
         }
-    }
-
-    private static DataQualityCandidate AddCandidate(
-        MetaDataQualityModel model,
-        string id,
-        string name)
-    {
-        var candidate = new DataQualityCandidate
-        {
-            Id = id,
-            Name = name,
-            Status = CandidateStatuses.Discovered,
-            Rationale = "Test candidate.",
-            Assumptions = string.Empty,
-            SqlTemplate = "SELECT 1;",
-        };
-        model.DataQualityCandidateList.Add(candidate);
-        return candidate;
     }
 
     private static void AddJoinPatternForCli(
@@ -1220,7 +1133,7 @@ LEFT OUTER JOIN dbo.[Order] o
         });
     }
 
-    private static void AddDiscoveredJoinOrphanCandidateForCli(
+    private static void AddJoinOrphanCheckForCli(
         MetaDataQualityModel model,
         string patternId)
     {
@@ -1229,7 +1142,6 @@ LEFT OUTER JOIN dbo.[Order] o
         {
             Id = $"{patternId}.Candidate.JoinOrphan",
             Name = $"JoinOrphan:{patternId}",
-            Status = CandidateStatuses.Discovered,
             Rationale = "Test candidate.",
             Assumptions = string.Empty,
             SqlTemplate = "SELECT 1;",

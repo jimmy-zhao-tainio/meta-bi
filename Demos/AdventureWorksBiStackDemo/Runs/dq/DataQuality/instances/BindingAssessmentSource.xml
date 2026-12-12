@@ -2,6 +2,7 @@
 <MetaDataQuality>
   <BindingAssessmentSourceList>
     <BindingAssessmentSource Id="binding">
+      <BindingAnalysisId>b0591660ac8641c0bd7936089030ff1b</BindingAnalysisId>
       <Workspace>..\..\dw\Binding</Workspace>
     </BindingAssessmentSource>
   </BindingAssessmentSourceList>

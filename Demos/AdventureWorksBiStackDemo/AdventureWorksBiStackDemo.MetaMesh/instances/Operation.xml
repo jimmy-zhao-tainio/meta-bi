@@ -22,7 +22,7 @@
       <Name>create-business-warehouse-transforms</Name>
     </Operation>
     <Operation Id="operation:create-data-quality" MeshId="mesh:default">
-      <Description>Generate, inspect, promote, and render Data Quality checks from the bound Business-to-warehouse transforms.</Description>
+      <Description>Generate, inspect, and render Data Quality checks from the bound Business-to-warehouse transforms.</Description>
       <Name>create-data-quality</Name>
     </Operation>
     <Operation Id="operation:create-dimensional-warehouse" MeshId="mesh:default">

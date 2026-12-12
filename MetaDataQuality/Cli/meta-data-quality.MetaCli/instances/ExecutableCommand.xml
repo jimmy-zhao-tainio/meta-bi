@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaCli>
   <ExecutableCommandList>
+    <ExecutableCommand Id="exec-deploy" CommandId="cmd-deploy" />
     <ExecutableCommand Id="exec-from-transform-workspace" CommandId="cmd-from-transform-workspace" />
     <ExecutableCommand Id="exec-help" CommandId="cmd-help" />
+    <ExecutableCommand Id="exec-import" CommandId="cmd-import" />
     <ExecutableCommand Id="exec-inspect" CommandId="cmd-inspect" />
-    <ExecutableCommand Id="exec-promote" CommandId="cmd-promote" />
+    <ExecutableCommand Id="exec-phase" CommandId="cmd-phase" />
+    <ExecutableCommand Id="exec-run" CommandId="cmd-run" />
+    <ExecutableCommand Id="exec-setup" CommandId="cmd-setup" />
+    <ExecutableCommand Id="exec-status" CommandId="cmd-status" />
   </ExecutableCommandList>
 </MetaCli>

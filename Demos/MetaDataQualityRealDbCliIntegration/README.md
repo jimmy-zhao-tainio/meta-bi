@@ -30,18 +30,18 @@ meta-mesh run --operation build-real-db-data-quality
 What this demo proves:
 
 - source SQL view definitions in `SourceViews` are parsed into a `MetaTransformScript` workspace
-- `meta-data-quality` discovers both transform-scope and corpus-scope candidates
-- Phase 2A candidates appear (review-only semantic outliers):
+- `meta-data-quality from-transform-workspace` uses repeated `--candidate-kind` options to limit this demo to seven corpus-level families. The dashboard labels individual join checks **Outside generation scope**. They do not run.
+- Phase 2A identifies unusual transform patterns for review.
   - `MinorityJoinPattern`
   - `IncompleteCompositeJoin`
   - `SuspiciousExtraJoinPredicate`
-- Phase 2B candidates appear and are runtime-check SQL when promoted:
+- Phase 2B generates SQL that measures the source rows.
   - `ImpliedForeignKeyMissingReference`
   - `ImpliedUniqueKeyViolation`
-- Phase 2C candidates appear (review-only optionality drift):
+- Phase 2C identifies unusual join optionality for review.
   - `InnerJoinAgainstUsuallyOptionalRelationship`
   - `LeftJoinAgainstUsuallyMandatoryRelationship` may appear depending on corpus shape
-- mixed promoted runtime-check and review-only semantic families convert in one run
+- one SQL pack contains both runtime checks and transform patterns for review
 - the saved dashboard labels review-only findings as `Review transform pattern` and leaves their runtime counts blank
 - generated SQL runs against a real SQL Server database and returns real findings from seeded bad rows
 
@@ -60,13 +60,12 @@ Important semantics:
 
 - Phase 2A and 2C families are semantic review findings in SQL output.
 - Phase 2B implied families are runtime-check SQL findings.
-- unsupported promoted families (if introduced later without SQL mode support) fail fast by design.
 - semantic review findings are informational and do not execute row-level source-data suspect-row checks.
 - runtime checks execute against rows in `MetaDataQualityRealDbDemo`.
 
 The dashboard `EXEC MetaDQ.dbo.Dashboard;` shows the transform, check and
-outcome. Run the SQL in the **Explain SQL** column for the interpretation and
-evidence rows.
+outcome. Use **Check SQL** to open the saved result or run one pending check.
+Choose **Investigate** for live evidence.
 
 Detailed evidence from `MetaDQ.dbo.Findings @RunId = …`:
 
@@ -81,14 +80,14 @@ Detailed evidence from `MetaDQ.dbo.Findings @RunId = …`:
 How to read the detailed results:
 
 - `OutputMode` tells you whether a row is a runtime data check (`RuntimeCheck`) or a corpus semantic review (`SemanticReviewFinding`).
-- `FindingTitle` and `FindingCategory` summarize what kind of issue was promoted.
+- `FindingTitle` and `FindingCategory` summarize the type of finding.
 - `RelationshipLabel` gives plain relationship wording:
   - implied FK: `A references B`
   - implied unique: `B expected unique for A relationship`
 - `FindingGroupCount` is the number of finding groups returned by the view.
 - `SuspectRowCount` is the number of physical rows represented by those groups.
   For duplicate-key checks, one group can represent many duplicate rows.
-- `EvidenceSummary` explains corpus-strength context for the promoted candidate.
+- `EvidenceSummary` describes the evidence for the check across the corpus.
 - `RecommendedAction` is reviewer-facing next step text.
 - `ReviewQuery` / `DetailQuery` opens the detail finding rows.
 - `TransformViewQuery` / `SupportingTransformQuery` opens transform views that supplied evidence.

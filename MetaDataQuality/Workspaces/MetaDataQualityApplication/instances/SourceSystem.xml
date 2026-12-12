@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataQualityApplication>
+  <SourceSystemList>
+    <SourceSystem Id="Sales:Reference" DatabaseSystemId="Reference" TransformImportId="Sales" />
+  </SourceSystemList>
+</MetaDataQualityApplication>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataQualityApplication>
+  <TargetMappingList>
+    <TargetMapping Id="Sales:1" TransformImportId="Sales">
+      <Pattern>^(dbo\.Summary.+)_LoadView$</Pattern>
+      <Replacement>$1</Replacement>
+    </TargetMapping>
+    <TargetMapping Id="Sales:2" PreviousMappingId="Sales:1" TransformImportId="Sales">
+      <Pattern>^(.+)_LoadView$</Pattern>
+      <Replacement>${1}_Live</Replacement>
+    </TargetMapping>
+  </TargetMappingList>
+</MetaDataQualityApplication>

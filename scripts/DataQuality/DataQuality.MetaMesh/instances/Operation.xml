@@ -2,7 +2,7 @@
 <MetaMesh>
   <OperationList>
     <Operation Id="operation:setup" MeshId="mesh:default">
-      <Description>Create a configured application folder or reuse an existing settings file.</Description>
+      <Description>Choose local databases using Windows authentication. For unattended setup use meta-data-quality setup --database &lt;name&gt;.</Description>
       <Name>setup</Name>
     </Operation>
     <Operation Id="operation:sync" MeshId="mesh:default">
@@ -26,7 +26,7 @@
       <Name>bind</Name>
     </Operation>
     <Operation Id="operation:generate" MeshId="mesh:default">
-      <Description>Discover, inspect and promote DQ candidates and generate review SQL.</Description>
+      <Description>Generate and inspect checks, then write the SQL pack for each configured DQ system.</Description>
       <Name>generate</Name>
     </Operation>
     <Operation Id="operation:import" MeshId="mesh:default">
@@ -34,7 +34,7 @@
       <Name>import</Name>
     </Operation>
     <Operation Id="operation:inspect" MeshId="mesh:default">
-      <Description>Show candidate checks and binding findings for the configured DQ systems.</Description>
+      <Description>Show generated checks and binding findings for the configured DQ systems.</Description>
       <Name>inspect</Name>
     </Operation>
     <Operation Id="operation:deploy" MeshId="mesh:default">
@@ -42,7 +42,7 @@
       <Name>deploy</Name>
     </Operation>
     <Operation Id="operation:run" MeshId="mesh:default">
-      <Description>Execute the deployed checks against current data and save the findings.</Description>
+      <Description>Run checks in parallel using the configured per-check timeout and skip checks awaiting a manual retry.</Description>
       <Name>run</Name>
     </Operation>
     <Operation Id="operation:status" MeshId="mesh:default">

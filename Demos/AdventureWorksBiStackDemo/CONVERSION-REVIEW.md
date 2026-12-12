@@ -76,11 +76,11 @@ by SalesOrderHashKey and flags counts greater than one. It reports normal
 multiple-lines-per-order reuse, while the fact has 121,317 rows and 121,317 distinct
 SalesOrderID/SalesOrderDetailID grains. Such observations are retained for review;
 they do not automatically establish a faulty transform. The complete modeled
-SQL verification operation passes without changing DQ discovery, generated
-checks or promotion policy.
+SQL verification operation passes without changing DQ discovery or generated
+checks.
 
-The subsequent [DQ investigation](DQ-REVIEW.md) traces the actual discovery,
-promotion and generation path. All 45 alerts are explained by lookup reuse,
+The subsequent [DQ investigation](DQ-REVIEW.md) traces discovery and SQL
+generation. All 45 alerts are explained by lookup reuse,
 reverse-direction coverage checks or nullable source relationships. Fifteen
 forward-reference probes found no missing lookups or duplicate lookup keys.
 The findings remain visible and wanted. The review records the current demo

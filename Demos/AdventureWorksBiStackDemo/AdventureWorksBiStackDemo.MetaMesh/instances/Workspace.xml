@@ -42,7 +42,7 @@
       <Name>business-warehouse-transforms</Name>
     </Workspace>
     <Workspace Id="workspace:data-quality" MeshId="mesh:default">
-      <Description>Generated and promoted Data Quality evidence for the bound Business-to-warehouse transforms.</Description>
+      <Description>Data Quality checks and coverage for the bound Business-to-warehouse transforms.</Description>
       <ModelName>MetaDataQuality</ModelName>
       <Name>data-quality</Name>
     </Workspace>

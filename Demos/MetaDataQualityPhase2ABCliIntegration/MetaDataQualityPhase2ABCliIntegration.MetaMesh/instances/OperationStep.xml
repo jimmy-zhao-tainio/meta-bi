@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaMesh>
   <OperationStepList>
-    <OperationStep Id="operation-step:build-phase2ab-data-quality:convert-all-promoted-candidates" OperationId="operation:build-phase2ab-data-quality" PreviousStepId="operation-step:build-phase2ab-data-quality:promote-all-candidates">
-      <Arguments>data-quality-to-sql --workspace "{mesh.root}\DataQualityWS" --out AllPromoted.sql</Arguments>
+    <OperationStep Id="operation-step:build-phase2ab-data-quality:convert-all-checks" OperationId="operation:build-phase2ab-data-quality" PreviousStepId="operation-step:build-phase2ab-data-quality:inspect-data-quality">
+      <Arguments>data-quality-to-sql --workspace "{mesh.root}\DataQualityWS" --out AllChecks.sql</Arguments>
       <Executable>meta-convert.exe</Executable>
-      <Name>convert-all-promoted-candidates</Name>
+      <Name>convert-all-checks</Name>
       <WorkingDirectory></WorkingDirectory>
     </OperationStep>
-    <OperationStep Id="operation-step:build-phase2ab-data-quality:convert-before-promote" OperationId="operation:build-phase2ab-data-quality" PreviousStepId="operation-step:build-phase2ab-data-quality:inspect-data-quality">
-      <Arguments>data-quality-to-sql --workspace "{mesh.root}\DataQualityWS" --out BeforePromote.sql</Arguments>
-      <Executable>meta-convert.exe</Executable>
-      <Name>convert-before-promote</Name>
-      <WorkingDirectory></WorkingDirectory>
-    </OperationStep>
-    <OperationStep Id="operation-step:build-phase2ab-data-quality:convert-supported-data-quality" OperationId="operation:build-phase2ab-data-quality" PreviousStepId="operation-step:build-phase2ab-data-quality:promote-supported-implied-candidates">
+    <OperationStep Id="operation-step:build-phase2ab-data-quality:convert-supported-data-quality" OperationId="operation:build-phase2ab-data-quality" PreviousStepId="operation-step:build-phase2ab-data-quality:discover-supported-data-quality">
       <Arguments>data-quality-to-sql --workspace "{mesh.root}\DataQualityWS_Supported" --out DataQualityViews.sql</Arguments>
       <Executable>meta-convert.exe</Executable>
       <Name>convert-supported-data-quality</Name>
@@ -25,8 +19,8 @@
       <Name>discover-data-quality</Name>
       <WorkingDirectory></WorkingDirectory>
     </OperationStep>
-    <OperationStep Id="operation-step:build-phase2ab-data-quality:discover-supported-data-quality" OperationId="operation:build-phase2ab-data-quality" PreviousStepId="operation-step:build-phase2ab-data-quality:convert-all-promoted-candidates">
-      <Arguments>from-transform-workspace --transform-workspace "{mesh.root}\TransformWS" --output-xml "{mesh.root}\DataQualityWS_Supported"</Arguments>
+    <OperationStep Id="operation-step:build-phase2ab-data-quality:discover-supported-data-quality" OperationId="operation:build-phase2ab-data-quality" PreviousStepId="operation-step:build-phase2ab-data-quality:convert-all-checks">
+      <Arguments>from-transform-workspace --transform-workspace "{mesh.root}\TransformWS" --output-xml "{mesh.root}\DataQualityWS_Supported" --candidate-kind ImpliedForeignKeyMissingReference --candidate-kind ImpliedUniqueKeyViolation</Arguments>
       <Executable>meta-data-quality.exe</Executable>
       <Name>discover-supported-data-quality</Name>
       <WorkingDirectory></WorkingDirectory>
@@ -157,54 +151,22 @@
       <Name>inspect-supported-data-quality</Name>
       <WorkingDirectory></WorkingDirectory>
     </OperationStep>
-    <OperationStep Id="operation-step:build-phase2ab-data-quality:promote-all-candidates" OperationId="operation:build-phase2ab-data-quality" PreviousStepId="operation-step:build-phase2ab-data-quality:convert-before-promote">
-      <Arguments>promote --workspace "{mesh.root}\DataQualityWS" --all</Arguments>
-      <Executable>meta-data-quality.exe</Executable>
-      <Name>promote-all-candidates</Name>
-      <WorkingDirectory></WorkingDirectory>
-    </OperationStep>
-    <OperationStep Id="operation-step:build-phase2ab-data-quality:promote-supported-implied-candidates" OperationId="operation:build-phase2ab-data-quality" PreviousStepId="operation-step:build-phase2ab-data-quality:discover-supported-data-quality">
-      <Arguments>promote --workspace "{mesh.root}\DataQualityWS_Supported" --candidate-kind ImpliedForeignKeyMissingReference --candidate-kind ImpliedUniqueKeyViolation</Arguments>
-      <Executable>meta-data-quality.exe</Executable>
-      <Name>promote-supported-implied-candidates</Name>
-      <WorkingDirectory></WorkingDirectory>
-    </OperationStep>
-    <OperationStep Id="operation-step:cleanup:remove-all-promoted-sql" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-before-promote-sql">
-      <Arguments>/c if exist AllPromoted.sql del /q AllPromoted.sql</Arguments>
+    <OperationStep Id="operation-step:cleanup:remove-all-checks-sql" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-supported-sql">
+      <Arguments>/c if exist AllChecks.sql del /q AllChecks.sql</Arguments>
       <Executable>cmd.exe</Executable>
-      <Name>remove-all-promoted-sql</Name>
-    </OperationStep>
-    <OperationStep Id="operation-step:cleanup:remove-before-promote-sql" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-supported-data-quality-workspace">
-      <Arguments>/c if exist BeforePromote.sql del /q BeforePromote.sql</Arguments>
-      <Executable>cmd.exe</Executable>
-      <Name>remove-before-promote-sql</Name>
+      <Name>remove-all-checks-sql</Name>
     </OperationStep>
     <OperationStep Id="operation-step:cleanup:remove-data-quality-workspace" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-transform-workspace">
       <Arguments>/c if exist DataQualityWS rmdir /s /q DataQualityWS</Arguments>
       <Executable>cmd.exe</Executable>
       <Name>remove-data-quality-workspace</Name>
     </OperationStep>
-    <OperationStep Id="operation-step:cleanup:remove-old-before-promote-output" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-supported-sql">
-      <Arguments>/c if exist before-promote.output del /q before-promote.output</Arguments>
-      <Executable>cmd.exe</Executable>
-      <Name>remove-old-before-promote-output</Name>
-    </OperationStep>
-    <OperationStep Id="operation-step:cleanup:remove-old-implied-candidate-list" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-old-unsupported-output">
-      <Arguments>/c if exist implied-candidate-ids.txt del /q implied-candidate-ids.txt</Arguments>
-      <Executable>cmd.exe</Executable>
-      <Name>remove-old-implied-candidate-list</Name>
-    </OperationStep>
-    <OperationStep Id="operation-step:cleanup:remove-old-unsupported-output" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-old-before-promote-output">
-      <Arguments>/c if exist unsupported.output del /q unsupported.output</Arguments>
-      <Executable>cmd.exe</Executable>
-      <Name>remove-old-unsupported-output</Name>
-    </OperationStep>
     <OperationStep Id="operation-step:cleanup:remove-supported-data-quality-workspace" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-data-quality-workspace">
       <Arguments>/c if exist DataQualityWS_Supported rmdir /s /q DataQualityWS_Supported</Arguments>
       <Executable>cmd.exe</Executable>
       <Name>remove-supported-data-quality-workspace</Name>
     </OperationStep>
-    <OperationStep Id="operation-step:cleanup:remove-supported-sql" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-all-promoted-sql">
+    <OperationStep Id="operation-step:cleanup:remove-supported-sql" OperationId="operation:cleanup" PreviousStepId="operation-step:cleanup:remove-supported-data-quality-workspace">
       <Arguments>/c if exist DataQualityViews.sql del /q DataQualityViews.sql</Arguments>
       <Executable>cmd.exe</Executable>
       <Name>remove-supported-sql</Name>

@@ -73,15 +73,13 @@ public sealed class BindingAssessmentTests
             Assert.True(create.ExitCode == 0, create.Output);
             var inspect = CliTestRunner.RunStandardCli("meta-data-quality", $"inspect --workspace \"{PathOf("quality")}\" --show-cases");
             Assert.True(inspect.ExitCode == 0, inspect.Output);
-            Assert.Contains("Views ready to create: 0", inspect.Output);
+            Assert.Contains("Checks ready for SQL: 0", inspect.Output);
             Assert.Contains("Transforms assessed: 2", inspect.Output);
             Assert.Contains("Target contract violations: 2", inspect.Output);
             Assert.Contains("Assessment limitations: 1", inspect.Output);
             Assert.Contains("field-Label", inspect.Output);
             Assert.Contains("283", inspect.Output);
             Assert.Contains("255", inspect.Output);
-            var promote = CliTestRunner.RunStandardCli("meta-data-quality", $"promote --workspace \"{PathOf("quality")}\" --all");
-            Assert.True(promote.ExitCode == 0, promote.Output);
             var generated = new MetaConvert.DataQualityToSql.DataQualityToSqlConverter().Convert(PathOf("quality"), PathOf("checks.sql"));
             Assert.Equal(0, generated.CandidateViewCount);
 

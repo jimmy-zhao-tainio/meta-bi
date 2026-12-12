@@ -5,6 +5,11 @@
       <Description>Binding workspace supplying target assessments and validated scripts for runtime check discovery.</Description>
       <Name>binding-workspace</Name>
     </Parameter>
+    <Parameter Id="param-from-transform-workspace-candidate-kind" ValueShapeId="shape-text">
+      <Description>Limit SQL generation to this check family. Repeat to include more families. Defaults to all executable checks.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>candidate-kind</Name>
+    </Parameter>
     <Parameter Id="param-from-transform-workspace-output-connection-env" ValueShapeId="shape-text">
       <Description>Environment variable containing the output SQL workspace connection string.</Description>
       <Name>output-connection-env</Name>
@@ -27,39 +32,78 @@
       <Name>transform-workspace</Name>
     </Parameter>
     <Parameter Id="param-inspect-show-candidate-ids" ValueShapeId="shape-flag">
-      <Description>Include candidate ids in adjustment output. Implies --show-cases.</Description>
+      <Description>Include check ids in the output. Implies --show-cases.</Description>
       <Name>show-candidate-ids</Name>
     </Parameter>
     <Parameter Id="param-inspect-show-cases" ValueShapeId="shape-flag">
-      <Description>Show target assessment evidence and candidate adjustment cases.</Description>
+      <Description>Show target assessment evidence, relationships and row reductions.</Description>
       <Name>show-cases</Name>
     </Parameter>
     <Parameter Id="param-inspect-top-cases" ValueShapeId="shape-count">
       <DefaultValue>20</DefaultValue>
-      <Description>Show up to n candidate cases. Implies --show-cases.</Description>
+      <Description>Show up to n cases. Implies --show-cases.</Description>
       <Name>top-cases</Name>
     </Parameter>
     <Parameter Id="param-inspect-workspace" ValueShapeId="shape-path">
       <Description>MetaDataQuality workspace. Defaults to the current directory.</Description>
       <Name>workspace</Name>
     </Parameter>
-    <Parameter Id="param-promote-all" ValueShapeId="shape-flag">
-      <Description>Promote every generated data-quality candidate.</Description>
-      <Name>all</Name>
+    <Parameter Id="param-run-connection-env" ValueShapeId="shape-text">
+      <Description>Environment variable holding the SQL Server connection string for direct execution. The database defaults to MetaDQ. Required with other options.</Description>
+      <Name>connection-env</Name>
     </Parameter>
-    <Parameter Id="param-promote-candidate-id" ValueShapeId="shape-text">
-      <Description>Promote one generated candidate. May be provided more than once.</Description>
+    <Parameter Id="param-run-parallelism" ValueShapeId="shape-count">
+      <DefaultValue>4</DefaultValue>
+      <Description>Maximum number of checks running at once.</Description>
+      <Name>parallelism</Name>
+    </Parameter>
+    <Parameter Id="param-run-source-database" ValueShapeId="shape-text">
+      <Description>Limit the run to one source. By default all registered sources run in sequence.</Description>
+      <Name>source-database</Name>
+    </Parameter>
+    <Parameter Id="param-run-timeout-seconds" ValueShapeId="shape-count">
+      <DefaultValue>1800</DefaultValue>
+      <Description>Time limit in seconds for each check after it starts.</Description>
+      <Name>timeout-seconds</Name>
+    </Parameter>
+    <Parameter Id="param-phase-name" ValueShapeId="shape-text">
+      <Description>Application operation selected by the MetaMesh workspace.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-setup-application" ValueShapeId="shape-path">
+      <Description>Path of a new application folder. Defaults to DataQuality under the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-setup-configuration" ValueShapeId="shape-path">
+      <Description>Reuse an existing MetaDataQualityApplication workspace.</Description>
+      <Name>configuration</Name>
+    </Parameter>
+    <Parameter Id="param-setup-connection-env" ValueShapeId="shape-text">
+      <Description>Use a connection from this environment variable instead of local Windows authentication. For a single database only.</Description>
+      <Name>connection-env</Name>
+    </Parameter>
+    <Parameter Id="param-setup-database" ValueShapeId="shape-text">
+      <Description>Include this database without prompting. Repeat for the whole chain. Local databases without views or inline table-valued functions supply schemas only.</Description>
       <IsRepeatable>true</IsRepeatable>
-      <Name>candidate-id</Name>
+      <Name>database</Name>
     </Parameter>
-    <Parameter Id="param-promote-candidate-kind" ValueShapeId="shape-text">
-      <Description>Promote generated candidates of one candidate family. May be provided more than once.</Description>
+    <Parameter Id="param-setup-interactive" ValueShapeId="shape-flag">
+      <Description>Choose local databases in a terminal. This is the default when no databases or configuration are supplied.</Description>
+      <Name>interactive</Name>
+    </Parameter>
+    <Parameter Id="param-setup-key" ValueShapeId="shape-text">
+      <Description>Local system key for --database. Defaults to the database name when suitable.</Description>
+      <Name>key</Name>
+    </Parameter>
+    <Parameter Id="param-setup-reference" ValueShapeId="shape-text">
+      <Description>Additional local database whose schema is needed by the selected views and functions. Repeat for more databases.</Description>
       <IsRepeatable>true</IsRepeatable>
-      <Name>candidate-kind</Name>
+      <Name>reference</Name>
     </Parameter>
-    <Parameter Id="param-promote-workspace" ValueShapeId="shape-path">
-      <Description>MetaDataQuality workspace. Defaults to the current directory.</Description>
-      <Name>workspace</Name>
+    <Parameter Id="param-setup-target-view-suffix" ValueShapeId="shape-text">
+      <Description>Map a view ending in this suffix to the corresponding target table.</Description>
+      <Name>target-view-suffix</Name>
     </Parameter>
   </ParameterList>
 </MetaCli>

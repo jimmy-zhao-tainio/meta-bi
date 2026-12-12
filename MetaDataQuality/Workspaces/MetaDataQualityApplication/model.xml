@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Model name="MetaDataQualityApplication">
+  <EntityList>
+    <Entity name="Application">
+      <PropertyList>
+        <Property name="CheckTimeoutSeconds" />
+        <Property name="DeployTimeoutSeconds" />
+        <Property name="Parallelism" />
+      </PropertyList>
+    </Entity>
+    <Entity name="CheckGeneration">
+      <RelationshipList>
+        <Relationship entity="TransformImport" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DatabaseSystem">
+      <PropertyList>
+        <Property name="ConnectionEnvironmentVariable" isRequired="false" />
+        <Property name="DefaultSchema" />
+        <Property name="ExpectedDatabase" isRequired="false" />
+        <Property name="SystemName" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Application" />
+        <Relationship entity="DatabaseSystem" role="PreviousSystem" isRequired="false" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="IgnoredTargetColumn">
+      <PropertyList>
+        <Property name="Name" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="IgnoredTargetColumn" role="PreviousColumn" isRequired="false" />
+        <Relationship entity="TransformImport" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="LocalWindowsAuthentication">
+      <RelationshipList>
+        <Relationship entity="DatabaseSystem" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="OptionalImport">
+      <RelationshipList>
+        <Relationship entity="TransformImport" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="SourceSystem">
+      <RelationshipList>
+        <Relationship entity="DatabaseSystem" />
+        <Relationship entity="SourceSystem" role="PreviousSource" isRequired="false" />
+        <Relationship entity="TransformImport" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TargetMapping">
+      <PropertyList>
+        <Property name="Pattern" />
+        <Property name="Replacement" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TargetMapping" role="PreviousMapping" isRequired="false" />
+        <Relationship entity="TransformImport" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TransformImport">
+      <RelationshipList>
+        <Relationship entity="DatabaseSystem" />
+      </RelationshipList>
+    </Entity>
+  </EntityList>
+</Model>

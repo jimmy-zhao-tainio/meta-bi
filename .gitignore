@@ -85,12 +85,7 @@ Metadata.code-workspace
 /Demos/MetaDataQualityPhase2ABCliIntegration/TransformWS/
 /Demos/MetaDataQualityPhase2ABCliIntegration/DataQualityWS/
 /Demos/MetaDataQualityPhase2ABCliIntegration/DataQualityWS_Supported/
-/Demos/MetaDataQualityPhase2ABCliIntegration/BeforePromote.sql
-/Demos/MetaDataQualityPhase2ABCliIntegration/AllPromoted.sql
-/Demos/MetaDataQualityPhase2ABCliIntegration/DataQualityViews.sql
-/Demos/MetaDataQualityPhase2ABCliIntegration/before-promote.output
-/Demos/MetaDataQualityPhase2ABCliIntegration/unsupported.output
-/Demos/MetaDataQualityPhase2ABCliIntegration/implied-candidate-ids.txt
+/Demos/MetaDataQualityPhase2ABCliIntegration/*.sql
 /Demos/MetaPipelineSqlServerCliIntegration/SchemaWS/
 /Demos/MetaPipelineSqlServerCliIntegration/TransformWS/
 /Demos/MetaPipelineSqlServerCliIntegration/BindingWS/

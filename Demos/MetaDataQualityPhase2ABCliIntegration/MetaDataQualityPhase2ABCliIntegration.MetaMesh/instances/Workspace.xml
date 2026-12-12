@@ -2,12 +2,12 @@
 <MetaMesh>
   <WorkspaceList>
     <Workspace Id="workspace:data-quality" MeshId="mesh:default">
-      <Description>Generated MetaDataQuality workspace with all candidates available for promotion.</Description>
+      <Description>All checks generated from the transform corpus.</Description>
       <ModelName>MetaDataQuality</ModelName>
       <Name>data-quality</Name>
     </Workspace>
     <Workspace Id="workspace:data-quality-supported" MeshId="mesh:default">
-      <Description>Generated MetaDataQuality workspace with only supported implied candidates promoted.</Description>
+      <Description>Only implied reference and unique-key checks from the same corpus.</Description>
       <ModelName>MetaDataQuality</ModelName>
       <Name>data-quality-supported</Name>
     </Workspace>

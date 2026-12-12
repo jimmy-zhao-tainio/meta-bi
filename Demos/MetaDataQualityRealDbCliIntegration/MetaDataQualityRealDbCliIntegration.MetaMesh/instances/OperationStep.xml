@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaMesh>
   <OperationStepList>
-    <OperationStep Id="operation-step:build-real-db-data-quality:convert-data-quality-to-sql" OperationId="operation:build-real-db-data-quality" PreviousStepId="operation-step:build-real-db-data-quality:promote-sql-capable-candidates">
+    <OperationStep Id="operation-step:build-real-db-data-quality:convert-data-quality-to-sql" OperationId="operation:build-real-db-data-quality" PreviousStepId="operation-step:build-real-db-data-quality:inspect-data-quality">
       <Arguments>data-quality-to-sql --source-database MetaDataQualityRealDbDemo --workspace "{mesh.root}\MetaDataQuality.Workspace" --out DataQualityViews.sql</Arguments>
       <Executable>meta-convert.exe</Executable>
       <Name>convert-data-quality-to-sql</Name>
@@ -159,7 +159,7 @@
       <WorkingDirectory></WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:build-real-db-data-quality:infer-data-quality" OperationId="operation:build-real-db-data-quality" PreviousStepId="operation-step:build-real-db-data-quality:import-source-views">
-      <Arguments>from-transform-workspace --transform-workspace "{mesh.root}\MetaTransformScript.Workspace" --output-xml "{mesh.root}\MetaDataQuality.Workspace"</Arguments>
+      <Arguments>from-transform-workspace --transform-workspace "{mesh.root}\MetaTransformScript.Workspace" --output-xml "{mesh.root}\MetaDataQuality.Workspace" --candidate-kind ImpliedForeignKeyMissingReference --candidate-kind ImpliedUniqueKeyViolation --candidate-kind MinorityJoinPattern --candidate-kind IncompleteCompositeJoin --candidate-kind SuspiciousExtraJoinPredicate --candidate-kind InnerJoinAgainstUsuallyOptionalRelationship --candidate-kind LeftJoinAgainstUsuallyMandatoryRelationship</Arguments>
       <Executable>meta-data-quality.exe</Executable>
       <Name>infer-data-quality</Name>
       <WorkingDirectory></WorkingDirectory>
@@ -168,12 +168,6 @@
       <Arguments>inspect --workspace "{mesh.root}\MetaDataQuality.Workspace" --show-cases --show-candidate-ids</Arguments>
       <Executable>meta-data-quality.exe</Executable>
       <Name>inspect-data-quality</Name>
-      <WorkingDirectory></WorkingDirectory>
-    </OperationStep>
-    <OperationStep Id="operation-step:build-real-db-data-quality:promote-sql-capable-candidates" OperationId="operation:build-real-db-data-quality" PreviousStepId="operation-step:build-real-db-data-quality:inspect-data-quality">
-      <Arguments>promote --workspace "{mesh.root}\MetaDataQuality.Workspace" --candidate-kind ImpliedForeignKeyMissingReference --candidate-kind ImpliedUniqueKeyViolation --candidate-kind MinorityJoinPattern --candidate-kind IncompleteCompositeJoin --candidate-kind SuspiciousExtraJoinPredicate --candidate-kind InnerJoinAgainstUsuallyOptionalRelationship --candidate-kind LeftJoinAgainstUsuallyMandatoryRelationship</Arguments>
-      <Executable>meta-data-quality.exe</Executable>
-      <Name>promote-sql-capable-candidates</Name>
       <WorkingDirectory></WorkingDirectory>
     </OperationStep>
     <OperationStep Id="operation-step:build-real-db-data-quality:run-metadq" OperationId="operation:build-real-db-data-quality" PreviousStepId="operation-step:build-real-db-data-quality:deploy-data-quality-sql">

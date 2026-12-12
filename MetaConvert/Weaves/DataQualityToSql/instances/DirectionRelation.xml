@@ -5,28 +5,29 @@
     <DirectionRelation Id="forward/candidate_views" DirectionId="forward" SelectStatementId="SelectStatement:10" />
     <DirectionRelation Id="forward/dashboard_branches" DirectionId="forward" SelectStatementId="SelectStatement:36" />
     <DirectionRelation Id="forward/dashboard_views" DirectionId="forward" SelectStatementId="SelectStatement:68" />
-    <DirectionRelation Id="forward/implied_runtime_contexts" DirectionId="forward" SelectStatementId="SelectStatement:76" />
+    <DirectionRelation Id="forward/eligible_candidates" DirectionId="forward" SelectStatementId="SelectStatement:95" />
+    <DirectionRelation Id="forward/implied_runtime_contexts" DirectionId="forward" SelectStatementId="SelectStatement:99" />
     <DirectionRelation Id="forward/implied_runtime_orientations" DirectionId="forward" SelectStatementId="SelectStatement:74" />
     <DirectionRelation Id="forward/implied_runtime_ranked_orientations" DirectionId="forward" SelectStatementId="SelectStatement:52" />
     <DirectionRelation Id="forward/join_check_contexts" DirectionId="forward" SelectStatementId="SelectStatement:79" />
     <DirectionRelation Id="forward/numeric_evidence" DirectionId="forward" SelectStatementId="SelectStatement:28" />
-    <DirectionRelation Id="forward/output_key_checks" DirectionId="forward" SelectStatementId="SelectStatement:94" />
+    <DirectionRelation Id="forward/output_key_checks" DirectionId="forward" SelectStatementId="SelectStatement:100" />
     <DirectionRelation Id="forward/pattern_occurrences" DirectionId="forward" SelectStatementId="SelectStatement:4" />
-    <DirectionRelation Id="forward/reduction_checks" DirectionId="forward" SelectStatementId="SelectStatement:92" />
+    <DirectionRelation Id="forward/reduction_checks" DirectionId="forward" SelectStatementId="SelectStatement:101" />
     <DirectionRelation Id="forward/rendered_object_identifiers" DirectionId="forward" SelectStatementId="SelectStatement:1" />
-    <DirectionRelation Id="forward/rowset_runtime_candidates" DirectionId="forward" SelectStatementId="SelectStatement:83" />
+    <DirectionRelation Id="forward/rowset_runtime_candidates" DirectionId="forward" SelectStatementId="SelectStatement:102" />
     <DirectionRelation Id="forward/runtime_branches" DirectionId="forward" SelectStatementId="SelectStatement:93" />
-    <DirectionRelation Id="forward/runtime_candidates" DirectionId="forward" SelectStatementId="SelectStatement:77" />
+    <DirectionRelation Id="forward/runtime_candidates" DirectionId="forward" SelectStatementId="SelectStatement:103" />
     <DirectionRelation Id="forward/runtime_dashboard_branches" DirectionId="forward" SelectStatementId="SelectStatement:91" />
-    <DirectionRelation Id="forward/runtime_dashboard_candidates" DirectionId="forward" SelectStatementId="SelectStatement:87" />
+    <DirectionRelation Id="forward/runtime_dashboard_candidates" DirectionId="forward" SelectStatementId="SelectStatement:105" />
     <DirectionRelation Id="forward/runtime_key_parts" DirectionId="forward" SelectStatementId="SelectStatement:69" />
     <DirectionRelation Id="forward/runtime_lookup_key_parts" DirectionId="forward" SelectStatementId="SelectStatement:48" />
     <DirectionRelation Id="forward/runtime_lookup_patterns" DirectionId="forward" SelectStatementId="SelectStatement:49" />
     <DirectionRelation Id="forward/runtime_patterns" DirectionId="forward" SelectStatementId="SelectStatement:84" />
     <DirectionRelation Id="forward/runtime_views" DirectionId="forward" SelectStatementId="SelectStatement:24" />
     <DirectionRelation Id="forward/semantic_branches" DirectionId="forward" SelectStatementId="SelectStatement:65" />
-    <DirectionRelation Id="forward/semantic_candidate_types" DirectionId="forward" SelectStatementId="SelectStatement:60" />
-    <DirectionRelation Id="forward/semantic_candidates" DirectionId="forward" SelectStatementId="SelectStatement:64" />
+    <DirectionRelation Id="forward/semantic_candidates" DirectionId="forward" SelectStatementId="SelectStatement:106" />
+    <DirectionRelation Id="forward/semantic_candidate_types" DirectionId="forward" SelectStatementId="SelectStatement:104" />
     <DirectionRelation Id="forward/semantic_context_patterns" DirectionId="forward" SelectStatementId="SelectStatement:61" />
     <DirectionRelation Id="forward/semantic_dashboard_branches" DirectionId="forward" SelectStatementId="SelectStatement:35" />
     <DirectionRelation Id="forward/semantic_runtime_contexts" DirectionId="forward" SelectStatementId="SelectStatement:62" />

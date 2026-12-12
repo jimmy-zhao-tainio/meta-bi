@@ -1,7 +1,11 @@
 /*
 !/.gitignore
 !/README.md
-!/data-quality-settings.ps1
+!/DataQuality.MetaDataQualityApplication/
+/DataQuality.MetaDataQualityApplication/*
+!/DataQuality.MetaDataQualityApplication/workspace.meta
+!/DataQuality.MetaDataQualityApplication/model.xml
+!/DataQuality.MetaDataQualityApplication/instances/
 !/DataQuality.MetaMesh/
 /DataQuality.MetaMesh/*
 !/DataQuality.MetaMesh/workspace.meta

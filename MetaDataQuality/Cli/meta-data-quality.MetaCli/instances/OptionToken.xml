@@ -4,6 +4,9 @@
     <OptionToken Id="token-from-transform-workspace-binding-workspace" OptionId="opt-from-transform-workspace-binding-workspace">
       <Token>--binding-workspace</Token>
     </OptionToken>
+    <OptionToken Id="token-from-transform-workspace-candidate-kind" OptionId="opt-from-transform-workspace-candidate-kind">
+      <Token>--candidate-kind</Token>
+    </OptionToken>
     <OptionToken Id="token-from-transform-workspace-output-connection-env" OptionId="option-from-transform-workspace-output-connection-env">
       <Token>--output-connection-env</Token>
     </OptionToken>
@@ -31,17 +34,44 @@
     <OptionToken Id="token-inspect-workspace" OptionId="opt-inspect-workspace">
       <Token>--workspace</Token>
     </OptionToken>
-    <OptionToken Id="token-promote-all" OptionId="opt-promote-all">
-      <Token>--all</Token>
+    <OptionToken Id="token-run-connection-env" OptionId="opt-run-connection-env">
+      <Token>--connection-env</Token>
     </OptionToken>
-    <OptionToken Id="token-promote-candidate-id" OptionId="opt-promote-candidate-id">
-      <Token>--candidate-id</Token>
+    <OptionToken Id="token-run-parallelism" OptionId="opt-run-parallelism">
+      <Token>--parallelism</Token>
     </OptionToken>
-    <OptionToken Id="token-promote-candidate-kind" OptionId="opt-promote-candidate-kind">
-      <Token>--candidate-kind</Token>
+    <OptionToken Id="token-run-source-database" OptionId="opt-run-source-database">
+      <Token>--source-database</Token>
     </OptionToken>
-    <OptionToken Id="token-promote-workspace" OptionId="opt-promote-workspace">
-      <Token>--workspace</Token>
+    <OptionToken Id="token-run-timeout-seconds" OptionId="opt-run-timeout-seconds">
+      <Token>--timeout-seconds</Token>
+    </OptionToken>
+    <OptionToken Id="token-phase-name" OptionId="opt-phase-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-setup-application" OptionId="opt-setup-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-setup-configuration" OptionId="opt-setup-configuration">
+      <Token>--configuration</Token>
+    </OptionToken>
+    <OptionToken Id="token-setup-connection-env" OptionId="opt-setup-connection-env">
+      <Token>--connection-env</Token>
+    </OptionToken>
+    <OptionToken Id="token-setup-database" OptionId="opt-setup-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-setup-interactive" OptionId="opt-setup-interactive">
+      <Token>--interactive</Token>
+    </OptionToken>
+    <OptionToken Id="token-setup-key" OptionId="opt-setup-key">
+      <Token>--key</Token>
+    </OptionToken>
+    <OptionToken Id="token-setup-reference" OptionId="opt-setup-reference">
+      <Token>--reference</Token>
+    </OptionToken>
+    <OptionToken Id="token-setup-target-view-suffix" OptionId="opt-setup-target-view-suffix">
+      <Token>--target-view-suffix</Token>
     </OptionToken>
   </OptionTokenList>
 </MetaCli>

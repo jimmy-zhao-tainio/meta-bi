@@ -28,13 +28,12 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 """);
             var model = DataQualityToSqlWeaveWitnessTests.CreateWitnessModel();
             var check = Assert.Single(model.ImpliedForeignKeyMissingReferenceList).DataQualityCandidate;
-            foreach (var other in model.DataQualityCandidateList.Where(c => c != check && c.Status == CandidateStatuses.Promoted))
-                other.Status = CandidateStatuses.Discovered;
+            CheckScope.Only(model, check);
 
             var store = await InstallCatalogAsync(Materialize(model, root), connection);
             await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
             var notes = new Dictionary<string, string>();
-            await using (var command = new SqlCommand($"EXEC [{store}].dbo.Explain @RunId=1,@CheckNo=1;", connection))
+            await using (var command = new SqlCommand($"EXEC [{store}].dbo.[Check] @RunId=1,@CheckNo=1;", connection))
             await using (var reader = await command.ExecuteReaderAsync())
                 while (await reader.ReadAsync()) notes.Add(reader.GetString(0), reader.GetString(1));
 
@@ -74,11 +73,11 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 : $"SELECT l.RowId FROM ({left}) l JOIN ({right}) r ON {predicate};";
             var model = await DiscoverAsync(root, sql);
             var candidate = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            CheckScope.Only(model, candidate);
             var store = await InstallCatalogAsync(Materialize(model, root), connection);
             await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
             var notes = new Dictionary<string, string>();
-            await using (var command = new SqlCommand($"EXEC [{store}].dbo.Explain @RunId=1,@CheckNo=1;", connection))
+            await using (var command = new SqlCommand($"EXEC [{store}].dbo.[Check] @RunId=1,@CheckNo=1,@Investigate=1;", connection))
             await using (var reader = await command.ExecuteReaderAsync())
             {
                 while (await reader.ReadAsync()) notes.Add(reader.GetString(0), reader.GetString(1));
@@ -170,8 +169,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             var orphan = Assert.Single(model.JoinOrphanList, row => candidates.Contains(row.DataQualityCandidate)).DataQualityCandidate;
             Assert.Empty(model.OutputDuplicateRiskList);
             Assert.Contains(model.JoinMultiplicityExplosionList, row => candidates.Contains(row.DataQualityCandidate));
-            var promotion = new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
-            Assert.Equal(1, promotion.TotalPromotedCount);
+            CheckScope.Only(model, orphan);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ($"i.{outputColumn}=9", 1L) }, await ReadDetailsAsync(connection, view));
             var store = connection.Database + "_Review";
@@ -220,8 +218,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Equal(new[] { schemaName, "AllowedCodes" }, model.JoinPatternKeyPartInputObjectIdentifierPartList
                 .Where(part => part.JoinPatternKeyPart == key && part.InputSide == "First")
                 .OrderBy(part => part.Ordinal, StringComparer.Ordinal).Select(part => part.Value));
-            var promoted = new MetaDataQualityPromotionService().Promote(model, [orphan.DataQualityCandidate.Id], false, []);
-            Assert.Equal(1, promoted.PromotedThisRunCount);
+            CheckScope.Only(model, orphan.DataQualityCandidate);
             var artifact = Materialize(model, root);
             var deployedView = await RegisterSingleCheckAsync(artifact, connection, schemaName);
             await using var command = new SqlCommand(deployedView.Detail, connection);
@@ -252,7 +249,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.All(saved.ColumnReferenceList, reference => Assert.Same(reference.TableSource.Rowset, reference.Column.Rowset));
 
             var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
-            Assert.Equal(1, new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []).PromotedThisRunCount);
+            CheckScope.Only(model, orphan);
             var check = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ("RowId=11", 1L), ("RowId=12", 1L), ("RowId=13", 1L) }, await ReadDetailsAsync(connection, check));
         });
@@ -280,9 +277,11 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Equal(3, model.JoinOrphanList.Count);
             Assert.Equal(3, model.JoinMultiplicityExplosionList.Count);
             Assert.Equal(3, model.OuterJoinNullExpansionList.Count);
-            var promoted = new MetaDataQualityPromotionService().Promote(model, [], false,
-                [CandidateKinds.JoinOrphan, CandidateKinds.JoinMultiplicityExplosion, CandidateKinds.OuterJoinNullExpansion]);
-            Assert.Equal(9, promoted.PromotedThisRunCount);
+            var checks = model.JoinOrphanList.Select(row => row.DataQualityCandidate)
+                .Concat(model.JoinMultiplicityExplosionList.Select(row => row.DataQualityCandidate))
+                .Concat(model.OuterJoinNullExpansionList.Select(row => row.DataQualityCandidate)).ToArray();
+            Assert.Equal(9, checks.Length);
+            CheckScope.Only(model, checks);
             var artifact = Materialize(model, root);
             Assert.Equal(9, artifact.CandidateViewCount);
             var store = await InstallCatalogAsync(artifact, connection);
@@ -313,7 +312,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Null(Assert.Single(model.JoinPatternOccurrenceList).JoinPattern.UnsupportedReason);
             Assert.Equal(filteredCte ? 0 : 1, model.PhysicalJoinComparisonList.Count);
             var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
-            Assert.Equal(1, new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []).PromotedThisRunCount);
+            CheckScope.Only(model, orphan);
             var check = await RegisterSingleCheckAsync(Materialize(model, root), connection);
 
             if (caseSensitive && spelling != "Code")
@@ -348,7 +347,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Empty(model.PhysicalJoinComparisonList);
             Assert.Empty(model.CorpusRelationshipList);
             var candidate = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            CheckScope.Only(model, candidate);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ("i.RowId=11", 1L), ("i.RowId=12", 1L) }, await ReadDetailsAsync(connection, view));
         });
@@ -374,7 +373,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             var candidate = fanout
                 ? Assert.Single(model.JoinMultiplicityExplosionList, row => links.Contains(row.DataQualityCandidate)).DataQualityCandidate
                 : Assert.Single(model.OuterJoinNullExpansionList, row => links.Contains(row.DataQualityCandidate)).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            CheckScope.Only(model, candidate);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(fanout ? new[] { ("a.Code=1", 2L) } : new[] { ("a.Code=2", 1L), ("a.Code=<NULL>", 1L) },
                 await ReadDetailsAsync(connection, view));
@@ -394,7 +393,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 """);
             Assert.Empty(model.PhysicalJoinComparisonList);
             var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
+            CheckScope.Only(model, orphan);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ("i.Code=2", 1L), ("i.Code=9", 1L) }, await ReadDetailsAsync(connection, view));
         });
@@ -418,8 +417,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Equal(new[] { 14 }, await ReadIntsAsync(connection, sql));
             var model = await DiscoverAsync(root, sql);
             var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
-            Assert.True(CandidateStatuses.IsPending(orphan), orphan.NonExecutableReason);
-            new MetaDataQualityPromotionService().Promote(model, [orphan.Id], false, []);
+            CheckScope.Only(model, orphan);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { ("i.Code=1", 1L), ("i.Code=2", 1L), ("i.Code=9", 1L) },
                 await ReadDetailsAsync(connection, view));
@@ -494,8 +492,10 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 SELECT r.RowId FROM ranked r WHERE 1 = r.pick;
                 """);
             Assert.Same(Assert.Single(model.RowReductionList), Assert.Single(model.RankedRowReductionList).RowReduction);
+            var reduction = Assert.Single(new MetaDataQualityInspectionService().Inspect(model).RowReductions);
+            Assert.Equal(model.DataQualityCandidateList.Select(c => c.Id).Order(StringComparer.Ordinal), reduction.CandidateIds);
             var candidate = Assert.Single(model.DataQualityCandidateList, c => c.Name.StartsWith(kind + ":", StringComparison.Ordinal));
-            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            CheckScope.Only(model, candidate);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             var rows = await ReadDetailsAsync(connection, view);
             Assert.Contains(("Code=2", expected), rows);
@@ -541,7 +541,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                     : $"SELECT ({lookup}) AS RowId FROM driving d");
             var model = await DiscoverAsync(root, inputs + selection, nullableTarget: form == "scalar");
             var candidate = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [candidate.Id], false, []);
+            CheckScope.Only(model, candidate);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             var rows = await ReadDetailsAsync(connection, view);
             (string, long)[] expectedRows = groups switch
@@ -574,7 +574,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 SELECT p.RowId FROM picked p;
                 """);
             var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [tie.Id], false, []);
+            CheckScope.Only(model, tie);
             var rows = await ReadDetailsAsync(connection, await RegisterSingleCheckAsync(Materialize(model, root), connection));
             Assert.Equal(new[] { (expectedKey, count) }, rows);
         });
@@ -594,7 +594,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                  FROM dbo.SourceRows s) d ON d.Population = a.Code AND d.rn = 1;
                 """);
             var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [tie.Id], false, []);
+            CheckScope.Only(model, tie);
             var rows = await ReadDetailsAsync(connection, await RegisterSingleCheckAsync(Materialize(model, root), connection));
             Assert.Equal(new[] { ("Population=3", 3L) }, rows);
         });
@@ -615,7 +615,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 : $"SELECT d.RowId FROM dbo.AllowedCodes a {form} ({subquery}) AS d WHERE a.Code=1;", nullableTarget: true);
             Assert.Same(Assert.Single(model.RowReductionList), Assert.Single(model.CorrelatedTopRowReductionList).RowReduction);
             var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [tie.Id], false, []);
+            CheckScope.Only(model, tie);
             var view = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             var rows = await ReadDetailsAsync(connection, view);
             Assert.Equal(new[] { ("Code=1", 2L) }, rows);
@@ -647,7 +647,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             Assert.Same(Assert.Single(model.RowReductionList), Assert.Single(model.GroupedExtremaReductionList).RowReduction);
             Assert.Empty(model.NonDeterministicRowSelectionList);
             var conflict = Assert.Single(model.ConflictingDiscardedValuesList).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [conflict.Id], false, []);
+            CheckScope.Only(model, conflict);
             var rows = await ReadDetailsAsync(connection, await RegisterSingleCheckAsync(Materialize(model, root), connection));
             Assert.Equal(new[] { ("Population=2", 2L), ("Population=3", 3L) }, rows);
         });
@@ -688,7 +688,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             var model = await DiscoverAsync(root, $"SELECT s.RowId FROM dbo.IncomingCodes i JOIN dbo.SourceRows s ON {predicate};");
             var check = Assert.Single(model.JoinMultiplicityExplosionList).DataQualityCandidate;
             Assert.Single(model.JoinPatternOccurrenceSignalList, row => row.SignalKind == CandidateKinds.JoinMultiplicityExplosion);
-            new MetaDataQualityPromotionService().Promote(model, [check.Id], false, []);
+            CheckScope.Only(model, check);
             var queries = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             var details = await ReadDetailsAsync(connection, queries);
             Assert.Equal(inputs, details.Length);
@@ -732,7 +732,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 return;
             }
             var check = Assert.Single(model.OutputDuplicateRiskList).DataQualityCandidate;
-            new MetaDataQualityPromotionService().Promote(model, [check.Id], false, []);
+            CheckScope.Only(model, check);
             var queries = await RegisterSingleCheckAsync(Materialize(model, root), connection);
             Assert.Equal(new[] { composite ? ("Code=7; RowId=1", 2L) : ("Code=7", 3L) }, await ReadDetailsAsync(connection, queries));
             var store = connection.Database + "_Review";
@@ -838,7 +838,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
 
     private static DataQualityToSqlResult Materialize(global::MetaDataQuality.MetaDataQualityModel model, string root)
     {
-        var workspace = Path.Combine(root, "promoted");
+        var workspace = Path.Combine(root, "checks");
         SaveQuality(model, workspace);
         return new DataQualityToSqlConverter().Convert(workspace, Path.Combine(root, "sql"));
     }

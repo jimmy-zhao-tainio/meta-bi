@@ -19,8 +19,8 @@ local instance. Cleanup operations describe which resources they preserve.
 | [BusinessDataVaultCliIntegration](BusinessDataVaultCliIntegration) | Authored Business Vault generation, deployment and empty verification diff. |
 | [RawDataVaultFromMetaSchemaCliIntegration](RawDataVaultFromMetaSchemaCliIntegration) | Customer/Orders SQL schema extraction followed by Raw Vault generation and deployment. |
 | [MetaDataWarehouseCliIntegration](MetaDataWarehouseCliIntegration) | Warehouse model authoring and SQL deployment. |
-| [MetaDataQualityCliIntegration](MetaDataQualityCliIntegration) | DQ discovery, promotion and SQL generation. |
-| [MetaDataQualityPhase2ABCliIntegration](MetaDataQualityPhase2ABCliIntegration) | Broader transform-derived DQ generation coverage. |
+| [MetaDataQualityCliIntegration](MetaDataQualityCliIntegration) | Automatic DQ check generation, SQL deployment and review. |
+| [MetaDataQualityPhase2ABCliIntegration](MetaDataQualityPhase2ABCliIntegration) | Full and family-specific SQL packs from the same transform corpus. |
 | [MetaDataQualityRealDbCliIntegration](MetaDataQualityRealDbCliIntegration) | DQ checks executed on a local SQL database. |
 | [MetaAnalyticsCliIntegration](MetaAnalyticsCliIntegration) | Analytics model authoring after explicit workspace preparation. |
 | [MetaTabularDeployCliIntegration](MetaTabularDeployCliIntegration) | Tabular metadata deployment; processing is deliberately skipped. |

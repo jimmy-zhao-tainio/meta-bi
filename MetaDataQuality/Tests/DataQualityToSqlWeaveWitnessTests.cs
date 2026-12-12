@@ -5,7 +5,6 @@ using Meta.Surfaces.Xml;
 using MetaBi.Tests.Common;
 using MetaConvert.DataQualityToSql;
 using MetaDataQuality.Core;
-using MetaDataQuality.Tests.Reference;
 using MetaSql;
 using MetaWeave.Core;
 using MetaWeaveScript.Execution;
@@ -24,14 +23,14 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
             Guid.NewGuid().ToString("N"));
         var sourcePath = Path.Combine(rootPath, "source");
         var outputPath = Path.Combine(rootPath, "output");
-        var oraclePath = Path.Combine(rootPath, "oracle.sql");
 
         try
         {
             var source = CreateWitnessModel();
             TypedWorkspaceXmlSerializer.Save(source, sourcePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
 
-            var probe = await ExecuteDirectWeaveAsync(source);
+            var saved = await TypedWorkspaceModelMapper.LoadAsync(sourcePath, new MetaDataQualityWorkspaceBinding());
+            var probe = await ExecuteDirectWeaveAsync(saved);
             var result = probe.Result;
 
             Assert.True(result.IsSuccess, FormatIssues(result));
@@ -118,18 +117,8 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
                 actual.ViewList,
                 view => Assert.StartsWith("CREATE OR ALTER VIEW", view.DefinitionSql, StringComparison.Ordinal));
 
-            new LegacyDataQualityToSqlOracle().Convert(sourcePath, oraclePath);
-            var oracleSql = File.ReadAllText(oraclePath);
-            AssertRuntimeSemantics(oracleSql);
-            AssertSemanticReviewSemantics(oracleSql);
-            AssertOuterJoinNullSemantics(oracleSql);
-            AssertImpliedForeignKeySemantics(oracleSql);
-            AssertImpliedUniqueKeySemantics(oracleSql);
-            foreach (var witness in semanticFamilyWitnesses)
-            {
-                AssertSemanticFamilySemantics(oracleSql, witness);
-            }
-            AssertReviewResultSemantics(oracleSql);
+            var reloaded = await TypedWorkspaceModelMapper.LoadStateAsync(outputPath);
+            Assert.Null(InMemoryWorkspaceComparer.FindDifference(result.OutputWorkspace!, reloaded));
 
             var weaveBytes = Directory.EnumerateFiles(probe.WeavePath, "*", SearchOption.AllDirectories)
                 .Sum(static path => new FileInfo(path).Length);
@@ -192,12 +181,8 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
             Assert.Equal(14, CountOccurrences(sql, "INSERT [MetaDQ].dbo.CheckCatalog"));
             Assert.Contains("CREATE OR ALTER PROCEDURE dbo.Dashboard", sql, StringComparison.Ordinal);
 
-            var state = await TypedWorkspaceModelMapper.LoadStateAsync(sourcePath);
-            var physicalOnlyContract = state.Model.Clone();
-            physicalOnlyContract.Entities.RemoveAll(entity => entity.Name == "RowsetJoinComparison");
-            var physicalOnlyPath = Path.Combine(rootPath, "physical-only");
-            await WorkspaceSurface.CreateAsync(new InMemoryWorkspace(physicalOnlyContract, state.Instance), physicalOnlyPath, "xml");
-            var split = new DataQualityToSqlConverter().Convert(physicalOnlyPath, splitOutputPath);
+            Assert.Empty(source.RowsetJoinComparisonList);
+            var split = new DataQualityToSqlConverter().Convert(sourcePath, splitOutputPath);
             Assert.Equal(packaged.CandidateViewCount, split.CandidateViewCount);
             Assert.Equal(
                 split.ScriptCount,
@@ -222,12 +207,47 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task AdventureWorksDiscovery_ReproducesTheSavedCheckWorkspaceWithoutPromotion()
+    {
+        var runs = Path.Combine(CliTestRunner.FindRepositoryRoot(), "Demos", "AdventureWorksBiStackDemo", "Runs");
+        var transforms = Path.Combine(runs, "dw", "Transforms");
+        var binding = Path.Combine(runs, "dw", "Binding");
+        var saved = Path.Combine(runs, "dq", "DataQuality");
+        var root = Directory.CreateTempSubdirectory("dq-discovery-");
+        try
+        {
+            var fresh = Path.Combine(root.FullName, "DataQuality");
+            var result = CliTestRunner.RunStandardCli("meta-data-quality",
+                $"from-transform-workspace --transform-workspace \"{transforms}\" --binding-workspace \"{binding}\" --output-xml \"{fresh}\"");
+            Assert.True(result.ExitCode == 0, result.Output);
+            Assert.Contains("Checks ready for SQL: 200", result.Output);
+            Assert.Contains("Transform scripts scanned: 20/20", result.Output);
+
+            var expected = await TypedWorkspaceModelMapper.LoadStateAsync(saved);
+            var actual = await TypedWorkspaceModelMapper.LoadStateAsync(fresh);
+            // Both relative references must point at the same binding before comparing the full snapshots.
+            foreach (var (workspace, path) in new[] { (expected, saved), (actual, fresh) })
+            {
+                var source = Assert.Single(workspace.Instance.RecordsByEntity["BindingAssessmentSource"]);
+                var location = Assert.IsType<string>(source.Values["Workspace"]);
+                Assert.Equal(binding, Path.GetFullPath(location, path));
+                source.Values["Workspace"] = binding;
+            }
+            Assert.Null(InMemoryWorkspaceComparer.FindDifference(expected, actual));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task AdventureWorksSavedWorkspace_ReproducesChecksForEveryBoundJoin()
     {
         var savedOutput = Path.Combine(CliTestRunner.FindRepositoryRoot(),
             "Demos", "AdventureWorksBiStackDemo", "Runs", "dq");
         var workspace = Path.Combine(savedOutput, "DataQuality");
-        var model = TypedWorkspaceModelMapper.Load(workspace, new DataQualityWorkspaceReader(), searchUpward: false);
+        var model = TypedWorkspaceModelMapper.Load(workspace, new MetaDataQualityWorkspaceBinding(), searchUpward: false);
         var physical = Assert.Single(model.PhysicalJoinComparisonList).JoinPattern;
         Assert.Equal("LeftOuter", physical.QualifiedJoinType);
         var key = Assert.Single(model.JoinPatternKeyPartList, row => row.JoinPattern == physical);
@@ -236,13 +256,14 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         Assert.Equal("AdventureWorksBusinessVault.dbo.BL_SalesPersonPerson", key.SecondJoinInputObjectName);
         Assert.Equal("SalesPersonHashKey", key.SecondJoinInputColumnName);
 
-        var promoted = model.DataQualityCandidateList.Where(row => row.Status == CandidateStatuses.Promoted).ToHashSet();
-        Assert.Equal(200, promoted.Count);
-        Assert.Equal(68, model.JoinOrphanList.Count(row => promoted.Contains(row.DataQualityCandidate)));
-        Assert.Equal(68, model.JoinMultiplicityExplosionList.Count(row => promoted.Contains(row.DataQualityCandidate)));
-        Assert.Equal(34, model.OuterJoinNullExpansionList.Count(row => promoted.Contains(row.DataQualityCandidate)));
-        var links = model.DataQualityCandidateJoinPatternLinkList.Where(link => promoted.Contains(link.DataQualityCandidate)).ToArray();
-        Assert.Equal(170, links.Length);
+        Assert.Equal(200, model.DataQualityCandidateList.Count);
+        Assert.Empty(model.GenerationExclusionList);
+        Assert.All(model.DataQualityCandidateList, c => Assert.Null(c.NonExecutableReason));
+        Assert.Equal(68, model.JoinOrphanList.Count);
+        Assert.Equal(68, model.JoinMultiplicityExplosionList.Count);
+        Assert.Equal(34, model.OuterJoinNullExpansionList.Count);
+        var links = model.DataQualityCandidateJoinPatternLinkList;
+        Assert.Equal(170, links.Count);
         Assert.Equal(3, links.Count(link => link.JoinPattern == physical));
         Assert.Equal(67, model.RowsetJoinComparisonList.Count);
         var supported = model.RowsetJoinComparisonList.Select(row => row.JoinPatternOccurrence.JoinPattern).Append(physical).ToHashSet();
@@ -250,9 +271,8 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         Assert.True(supported.SetEquals(links.Select(link => link.JoinPattern)));
         Assert.Single(model.RowsetJoinComparisonList, row => row.JoinPatternOccurrence.TransformScriptName == "Dim_Salesperson"
             && row.SecondInputName == "person");
-        Assert.Equal(15, model.ForcedUniquenessList.Count(row => promoted.Contains(row.DataQualityCandidate)));
-        Assert.Equal(15, model.NonDeterministicRowSelectionList.Count(row => promoted.Contains(row.DataQualityCandidate)));
-        Assert.Equal(promoted.Count, model.DataQualityCandidateList.Count);
+        Assert.Equal(15, model.ForcedUniquenessList.Count);
+        Assert.Equal(15, model.NonDeterministicRowSelectionList.Count);
         Assert.Empty(model.OutputDuplicateRiskList);
         Assert.Empty(model.ImpliedOutputDuplicateRiskList);
 
@@ -271,8 +291,11 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         }
     }
 
-    [Fact]
-    public async Task ProductionConverter_RejectsLegacyPromotedCandidatesWithoutPhysicalProof()
+    [Theory]
+    [InlineData("PhysicalJoinComparison")]
+    [InlineData("RowsetJoinComparison")]
+    [InlineData("GenerationExclusion")]
+    public async Task ProductionConverter_RejectsIncompleteCheckContracts(string missingEntity)
     {
         var rootPath = Path.Combine(
             Path.GetTempPath(),
@@ -282,25 +305,23 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
 
         try
         {
-            var workspacePath = Path.Combine(rootPath, "legacy-quality");
-            var legacyContract = MetaDataQualityModels.LoadContract().Clone();
-            legacyContract.Entities.RemoveAll(entity => entity.Name is "PhysicalJoinComparison" or "CompleteOccurrenceFilterScope");
-            legacyContract.FindEntity("DataQualityCandidate")!.Properties.RemoveAll(property => property.Name == "NonExecutableReason");
-            legacyContract.FindEntity("JoinPattern")!.Properties.RemoveAll(property => property.Name == "UnsupportedReason");
-            var instance = new GenericInstance { ModelName = legacyContract.Name };
+            var workspacePath = Path.Combine(rootPath, "incomplete-quality");
+            var contract = MetaDataQualityModels.LoadContract().Clone();
+            contract.Entities.RemoveAll(entity => entity.Name == missingEntity);
+            var instance = new GenericInstance { ModelName = contract.Name };
             instance.GetOrCreateEntityRecords("DataQualityCandidate").Add(new GenericRecord
             {
-                Id = "JoinOrphan.Legacy",
-                Values = { ["Name"] = "JoinOrphan:Legacy", ["Status"] = CandidateStatuses.Promoted },
+                Id = "JoinOrphan.Test",
+                Values = { ["Name"] = "JoinOrphan:Test" },
             });
-            await WorkspaceSurface.CreateAsync(new InMemoryWorkspace(legacyContract, instance), workspacePath, "xml");
+            await WorkspaceSurface.CreateAsync(new InMemoryWorkspace(contract, instance), workspacePath, "xml");
             var source = await TypedWorkspaceModelMapper.LoadStateAsync(workspacePath);
             Assert.Single(source.Instance.RecordsByEntity["DataQualityCandidate"]);
-            Assert.Null(source.Model.FindEntity("PhysicalJoinComparison"));
+            Assert.Null(source.Model.FindEntity(missingEntity));
             var error = Assert.Throws<InvalidOperationException>(() =>
                 new DataQualityToSqlConverter().Convert(workspacePath, productionPath));
-            Assert.Contains("predates physical join evidence", error.Message, StringComparison.Ordinal);
-            Assert.Contains("Recreate it from its transform and binding workspaces", error.Message, StringComparison.Ordinal);
+            Assert.Contains("SourceEntityNotFound", error.Message, StringComparison.Ordinal);
+            Assert.Contains(missingEntity, error.Message, StringComparison.Ordinal);
             Assert.False(File.Exists(productionPath));
         }
         finally
@@ -326,7 +347,7 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         var dashboard = Assert.Single(
             ToMetaSql(probe.Result).ViewList,
             view => view.Name == "r_JoinOrphan.JoinPattern.CustomerOrder.1");
-        Assert.Contains("Promoted JoinOrphan candidate.", dashboard.DefinitionSql, StringComparison.Ordinal);
+        Assert.Contains("JoinOrphan check.", dashboard.DefinitionSql, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -492,7 +513,7 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
     [InlineData("ContradictoryInputs")]
     [InlineData("TiedLookupDirection")]
     [InlineData("IndistinguishableLookupRoles")]
-    public async Task DirectWeave_RejectsPromotedChecksWithUnsupportedSemantics(string scenario)
+    public async Task DirectWeave_RejectsChecksWithUnsupportedSemantics(string scenario)
     {
         var source = CreateWitnessModel();
         var outer = Assert.Single(source.OuterJoinNullExpansionList);
@@ -518,7 +539,6 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
                 break;
             case "OutputDuplicateRisk":
                 var duplicate = Assert.Single(source.OutputDuplicateRiskList).DataQualityCandidate;
-                duplicate.Status = CandidateStatuses.Promoted;
                 duplicate.NonExecutableReason = null;
                 break;
             case "IncompletePredicate":
@@ -592,7 +612,6 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         {
             Id = "JoinOrphan.JoinPattern.CustomerOrder.1",
             Name = "JoinOrphan:JoinPattern.CustomerOrder",
-            Status = CandidateStatuses.Promoted,
             Rationale = "Check for orders whose customer reference is missing.",
         };
         model.DataQualityCandidateList.Add(runtimeCandidate);
@@ -625,7 +644,6 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         {
             Id = "JoinMultiplicityExplosion.JoinPattern.ProductOrderLine.1",
             Name = "JoinMultiplicityExplosion:JoinPattern.ProductOrderLine",
-            Status = CandidateStatuses.Promoted,
             Rationale = "Check for relationship fanout at product grain.",
         };
         model.DataQualityCandidateList.Add(groupedCandidate);
@@ -649,7 +667,6 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         {
             Id = "OuterJoinNullExpansion.JoinPattern.OrderShipment.1",
             Name = "OuterJoinNullExpansion:JoinPattern.OrderShipment",
-            Status = CandidateStatuses.Promoted,
             Rationale = "Check for orders without a matching shipment.",
         };
         model.DataQualityCandidateList.Add(outerNullCandidate);
@@ -674,7 +691,6 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         {
             Id = "OutputDuplicateRisk.JoinPattern.SalesOrderCustomer.1",
             Name = "OutputDuplicateRisk:JoinPattern.SalesOrderCustomer",
-            Status = CandidateStatuses.NonExecutable,
             NonExecutableReason = "Output uniqueness requires a modeled output population and key.",
             Rationale = "Check for duplicate output at sales-order grain.",
         };
@@ -726,7 +742,6 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         {
             Id = "MinorityJoinPattern.CustomerOrder",
             Name = "Minority join pattern",
-            Status = CandidateStatuses.Promoted,
             Rationale = "The observed join differs from the dominant relationship pattern.",
         };
 
@@ -947,14 +962,12 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         {
             Id = "ImpliedForeignKeyMissingReference.AccountInvoice",
             Name = "Implied foreign-key missing reference",
-            Status = CandidateStatuses.Promoted,
             Rationale = "Check the inferred invoice-to-account reference.",
         };
         var impliedUniqueCandidate = new DataQualityCandidate
         {
             Id = "ImpliedUniqueKeyViolation.AccountInvoice",
             Name = "Implied unique-key violation",
-            Status = CandidateStatuses.Promoted,
             Rationale = "Check the inferred account lookup key.",
         };
         model.DataQualityCandidateList.AddRange([impliedForeignKeyCandidate, impliedUniqueCandidate]);
@@ -1229,7 +1242,6 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         {
             Id = id,
             Name = id,
-            Status = CandidateStatuses.Promoted,
             Rationale = rationale,
         };
         model.DataQualityCandidateList.Add(candidate);

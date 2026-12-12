@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataQualityApplication>
+  <ApplicationList>
+    <Application Id="default">
+      <CheckTimeoutSeconds>1800</CheckTimeoutSeconds>
+      <DeployTimeoutSeconds>120</DeployTimeoutSeconds>
+      <Parallelism>4</Parallelism>
+    </Application>
+  </ApplicationList>
+</MetaDataQualityApplication>

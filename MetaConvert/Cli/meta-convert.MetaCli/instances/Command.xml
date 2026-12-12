@@ -17,7 +17,7 @@
       <Token>business-datavault-to-sql</Token>
     </Command>
     <Command Id="cmd-data-quality-to-sql" ApplicationId="app-meta-convert">
-      <Description>Convert promoted MetaDataQuality candidates to SQL data-quality views.</Description>
+      <Description>Generate deployment SQL for the checks in a MetaDataQuality workspace.</Description>
       <Name>data-quality-to-sql</Name>
       <Token>data-quality-to-sql</Token>
     </Command>

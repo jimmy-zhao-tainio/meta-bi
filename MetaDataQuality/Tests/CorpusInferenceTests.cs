@@ -38,13 +38,15 @@ public sealed class CorpusInferenceTests
         Assert.NotEmpty(previousIds);
         service.Apply(model);
         Assert.Equal(previousIds, model.DataQualityCandidateList.Select(row => row.Id));
-        new MetaDataQualityPromotionService().Promote(model, [], true, []);
 
+        CheckScope.Only(model);
+        Assert.NotEmpty(model.GenerationExclusionList);
         model.PhysicalJoinComparisonList.Clear();
         service.Apply(model);
         Assert.Empty(model.CorpusRelationshipList);
         Assert.Empty(model.DataQualityCandidateEvidenceList);
         Assert.Empty(model.DataQualityCandidateList);
+        Assert.Empty(model.GenerationExclusionList);
         Assert.Single(model.JoinPatternList);
     }
 
@@ -183,9 +185,9 @@ public sealed class CorpusInferenceTests
         Assert.Equal(2, model.CorpusRelationshipList.Count);
         Assert.Equal(2, model.ImpliedForeignKeyMissingReferenceList.Count);
         Assert.Equal(2, model.ImpliedUniqueKeyViolationList.Count);
-        var result = new MetaDataQualityPromotionService().Promote(model, [], true, []);
-        Assert.Equal(0, result.NonExecutableCount);
-        Assert.Equal(4, result.TotalPromotedCount);
+        Assert.Equal(4, model.DataQualityCandidateList.Count);
+        Assert.Empty(model.GenerationExclusionList);
+        Assert.All(model.DataQualityCandidateList, check => Assert.Null(check.NonExecutableReason));
 
         var root = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         try
@@ -394,7 +396,8 @@ public sealed class CorpusInferenceTests
 
         var candidate = model.DataQualityCandidateList.Single(
             row => string.Equals(row.Id, detail.DataQualityCandidate.Id, StringComparison.Ordinal));
-        Assert.Equal(CandidateStatuses.Discovered, candidate.Status);
+        Assert.Null(candidate.NonExecutableReason);
+        Assert.Empty(model.GenerationExclusionList);
 
         var evidence = model.DataQualityCandidateEvidenceList.Single(
             row => string.Equals(row.DataQualityCandidate.Id, candidate.Id, StringComparison.Ordinal));
@@ -451,7 +454,8 @@ public sealed class CorpusInferenceTests
 
         var candidate = model.DataQualityCandidateList.Single(
             row => string.Equals(row.Id, detail.DataQualityCandidate.Id, StringComparison.Ordinal));
-        Assert.Equal(CandidateStatuses.Discovered, candidate.Status);
+        Assert.Null(candidate.NonExecutableReason);
+        Assert.Empty(model.GenerationExclusionList);
 
         var evidence = model.DataQualityCandidateEvidenceList.Single(
             row => string.Equals(row.DataQualityCandidate.Id, candidate.Id, StringComparison.Ordinal));
@@ -615,7 +619,7 @@ public sealed class CorpusInferenceTests
     }
 
     [Fact]
-    public void DataQualityToSql_SupportsPromotedSemanticAndImpliedFamilies()
+    public void DataQualityToSql_GeneratesSemanticAndImpliedFamiliesByDefault()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var workspacePath = Path.Combine(rootPath, "DataQualityWS");
@@ -664,16 +668,13 @@ public sealed class CorpusInferenceTests
             Assert.NotEmpty(model.ImpliedForeignKeyMissingReferenceList);
             Assert.NotEmpty(model.ImpliedUniqueKeyViolationList);
 
-            foreach (var candidate in model.DataQualityCandidateList)
-            {
-                candidate.Status = CandidateStatuses.Promoted;
-            }
+            Assert.Empty(model.GenerationExclusionList);
 
             Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(model, workspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
 
             var result = new DataQualityToSqlConverter().Convert(workspacePath, outputPath);
             var sql = File.ReadAllText(outputPath);
-            Assert.True(result.CandidateViewCount >= 2);
+            Assert.Equal(model.DataQualityCandidateList.Count, result.CandidateViewCount);
             Assert.Contains("SemanticReviewFinding", sql, StringComparison.Ordinal);
             Assert.Contains("RuntimeCheck", sql, StringComparison.Ordinal);
             Assert.Contains("EvidenceOccurrenceCount", sql, StringComparison.Ordinal);
@@ -766,23 +767,13 @@ public sealed class CorpusInferenceTests
                 rightTable: "sales.Customer");
 
             new MetaDataQualityCorpusInferenceService().Apply(model);
-            Assert.Single(model.ImpliedUniqueKeyViolationList);
-
-            foreach (var candidate in model.DataQualityCandidateList)
-            {
-                candidate.Status = CandidateStatuses.Discovered;
-            }
-
-            var impliedUniqueCandidateId = model.ImpliedUniqueKeyViolationList[0].DataQualityCandidate.Id;
-            var impliedUniqueCandidate = model.DataQualityCandidateList.Single(
-                row => string.Equals(row.Id, impliedUniqueCandidateId, StringComparison.Ordinal));
-            impliedUniqueCandidate.Status = CandidateStatuses.Promoted;
+            CheckScope.Only(model, Assert.Single(model.ImpliedUniqueKeyViolationList).DataQualityCandidate);
 
             Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(model, workspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
 
             var result = new DataQualityToSqlConverter().Convert(workspacePath, outputPath);
             var sql = File.ReadAllText(outputPath);
-            Assert.True(result.CandidateViewCount >= 1);
+            Assert.Equal(1, result.CandidateViewCount);
             Assert.Contains("FROM [sales].[Customer] AS [dq_lookup]", sql, StringComparison.Ordinal);
             Assert.DoesNotContain("FROM [sales].[Invoice] AS [dq_lookup]", sql, StringComparison.Ordinal);
             Assert.Contains("expected unique for", sql, StringComparison.Ordinal);
@@ -795,7 +786,7 @@ public sealed class CorpusInferenceTests
     }
 
     [Fact]
-    public void DataQualityToSql_PromotedOptionalityDriftCandidates_RenderSemanticReviewFindings()
+    public void DataQualityToSql_OptionalityDriftCandidates_RenderSemanticReviewFindings()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var workspacePath = Path.Combine(rootPath, "DataQualityWS");
@@ -842,20 +833,13 @@ public sealed class CorpusInferenceTests
 
             new MetaDataQualityCorpusInferenceService().Apply(model, BuildOptionalityOnlyThresholds());
             var detail = Assert.Single(model.InnerJoinAgainstUsuallyOptionalRelationshipList);
+            Assert.Contains(detail.DataQualityCandidate, model.DataQualityCandidateList);
 
-            foreach (var candidate in model.DataQualityCandidateList)
-            {
-                candidate.Status = CandidateStatuses.Discovered;
-            }
-
-            var promotedCandidate = model.DataQualityCandidateList.Single(
-                row => string.Equals(row.Id, detail.DataQualityCandidate.Id, StringComparison.Ordinal));
-            promotedCandidate.Status = CandidateStatuses.Promoted;
             Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(model, workspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
 
             var result = new DataQualityToSqlConverter().Convert(workspacePath, outputPath);
             var sql = File.ReadAllText(outputPath);
-            Assert.True(result.CandidateViewCount >= 1);
+            Assert.Equal(model.DataQualityCandidateList.Count, result.CandidateViewCount);
             Assert.Contains("SemanticReviewFinding", sql, StringComparison.Ordinal);
             Assert.Contains("Inner join against usually optional side (semantic review)", sql, StringComparison.Ordinal);
             Assert.Contains("CAST(NULL AS bigint) AS [RowsReturned]", sql, StringComparison.Ordinal);
@@ -959,7 +943,7 @@ public sealed class CorpusInferenceTests
     }
 
     [Fact]
-    public void DataQualityToSql_PromotedImpliedFanout_RendersPatternEvidence()
+    public void DataQualityToSql_ImpliedFanout_RendersPatternEvidence()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var workspacePath = Path.Combine(rootPath, "DataQualityWS");
@@ -991,21 +975,9 @@ public sealed class CorpusInferenceTests
             AddOccurrenceSignalsForPattern(model, "JoinPattern.CustomerOrder.Dominant.ForSql", CandidateKinds.OutputDuplicateRisk);
 
             new MetaDataQualityCorpusInferenceService().Apply(model);
-            Assert.Single(model.ImpliedJoinFanoutRiskList);
+            var fanout = Assert.Single(model.ImpliedJoinFanoutRiskList);
             Assert.Empty(model.ImpliedOutputDuplicateRiskList);
-
-            foreach (var candidate in model.DataQualityCandidateList)
-            {
-                candidate.Status = CandidateStatuses.Discovered;
-            }
-
-            var promotedIds = model.ImpliedJoinFanoutRiskList
-                .Select(static row => row.DataQualityCandidate.Id)
-                .ToHashSet(StringComparer.Ordinal);
-            foreach (var candidate in model.DataQualityCandidateList.Where(candidate => promotedIds.Contains(candidate.Id)))
-            {
-                candidate.Status = CandidateStatuses.Promoted;
-            }
+            CheckScope.Only(model, fanout.DataQualityCandidate);
 
             Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(model, workspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
 
@@ -1126,7 +1098,7 @@ public sealed class CorpusInferenceTests
     }
 
     [Fact]
-    public void DataQualityToSql_PromotedMinorityColumnEquivalence_RendersSemanticReviewFinding()
+    public void DataQualityToSql_MinorityColumnEquivalence_RendersSemanticReviewFinding()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var workspacePath = Path.Combine(rootPath, "DataQualityWS");
@@ -1174,20 +1146,13 @@ public sealed class CorpusInferenceTests
 
             new MetaDataQualityCorpusInferenceService().Apply(model, BuildColumnEquivalenceOnlyThresholds());
             var minority = Assert.Single(model.MinorityColumnEquivalenceList);
+            Assert.Contains(minority.DataQualityCandidate, model.DataQualityCandidateList);
 
-            foreach (var candidate in model.DataQualityCandidateList)
-            {
-                candidate.Status = CandidateStatuses.Discovered;
-            }
-
-            model.DataQualityCandidateList
-                .Single(candidate => string.Equals(candidate.Id, minority.DataQualityCandidate.Id, StringComparison.Ordinal))
-                .Status = CandidateStatuses.Promoted;
             Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(model, workspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
 
             var result = new DataQualityToSqlConverter().Convert(workspacePath, outputPath);
             var sql = File.ReadAllText(outputPath);
-            Assert.True(result.CandidateViewCount >= 1);
+            Assert.Equal(model.DataQualityCandidateList.Count, result.CandidateViewCount);
             Assert.Contains("Minority column equivalence (semantic review)", sql, StringComparison.Ordinal);
             Assert.Contains("SemanticReviewFinding", sql, StringComparison.Ordinal);
         }
@@ -1262,7 +1227,7 @@ public sealed class CorpusInferenceTests
     }
 
     [Fact]
-    public void DataQualityToSql_PromotedMissingCommonFilter_RendersSemanticReviewFinding()
+    public void DataQualityToSql_MissingCommonFilter_RendersSemanticReviewFinding()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var workspacePath = Path.Combine(rootPath, "DataQualityWS");
@@ -1318,20 +1283,13 @@ public sealed class CorpusInferenceTests
 
             new MetaDataQualityCorpusInferenceService().Apply(model, BuildCommonFilterOnlyThresholds());
             var missingCommonFilter = Assert.Single(model.MissingCommonFilterList);
+            Assert.Contains(missingCommonFilter.DataQualityCandidate, model.DataQualityCandidateList);
 
-            foreach (var candidate in model.DataQualityCandidateList)
-            {
-                candidate.Status = CandidateStatuses.Discovered;
-            }
-
-            model.DataQualityCandidateList
-                .Single(candidate => string.Equals(candidate.Id, missingCommonFilter.DataQualityCandidate.Id, StringComparison.Ordinal))
-                .Status = CandidateStatuses.Promoted;
             Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(model, workspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
 
             var result = new DataQualityToSqlConverter().Convert(workspacePath, outputPath);
             var sql = File.ReadAllText(outputPath);
-            Assert.True(result.CandidateViewCount >= 1);
+            Assert.Equal(model.DataQualityCandidateList.Count, result.CandidateViewCount);
             Assert.Contains("Missing common filter (semantic review)", sql, StringComparison.Ordinal);
             Assert.Contains("SemanticReviewFinding", sql, StringComparison.Ordinal);
         }

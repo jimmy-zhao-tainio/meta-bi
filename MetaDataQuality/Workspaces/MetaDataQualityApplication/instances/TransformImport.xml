@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataQualityApplication>
+  <TransformImportList>
+    <TransformImport Id="Sales" DatabaseSystemId="Sales" />
+  </TransformImportList>
+</MetaDataQualityApplication>

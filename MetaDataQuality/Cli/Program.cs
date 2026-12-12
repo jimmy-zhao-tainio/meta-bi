@@ -22,19 +22,23 @@ internal static class Program
         var handlers = new MetaDataQualityCommandHandlers(
             Presenter,
             new MetaDataQualityWorkspaceService(),
-            new MetaDataQualityInspectionService(),
-            new MetaDataQualityPromotionService());
+            new MetaDataQualityInspectionService());
 
         Environment.ExitCode = 0;
         var runtime = new MetaCliRuntime<MetaDataQualityModel>(CommandWorkspacePath,
-                new DataQualityWorkspaceReader(), MetaDataQualityModels.LoadContract, ApplicationId)
+                new MetaDataQualityWorkspaceBinding(), MetaDataQualityModels.LoadContract, ApplicationId)
             .UseDefaultHelp()
+            .Bind("exec-deploy", handlers.RunApplicationAsync)
             .Bind(
                 "exec-from-transform-workspace",
                 [MetaCliWorkspace.Create("output", "output-xml", "output-csharp", "output-sql", "output-connection-env")],
                 handlers.RunFromTransformWorkspaceAsync)
+            .Bind("exec-import", handlers.RunApplicationAsync)
             .Bind("exec-inspect", handlers.RunInspect)
-            .Bind("exec-promote", handlers.RunPromote);
+            .Bind("exec-phase", handlers.RunPhaseAsync)
+            .Bind("exec-run", handlers.RunChecksAsync)
+            .Bind("exec-setup", handlers.SetupApplication)
+            .Bind("exec-status", handlers.RunApplicationAsync);
 
         runtime.Run(args);
         return Environment.ExitCode;

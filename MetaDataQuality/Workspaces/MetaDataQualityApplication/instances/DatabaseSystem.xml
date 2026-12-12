@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaDataQualityApplication>
+  <DatabaseSystemList>
+    <DatabaseSystem Id="Reference" ApplicationId="default">
+      <ConnectionEnvironmentVariable>DQ_REFERENCE_SQL</ConnectionEnvironmentVariable>
+      <DefaultSchema>dbo</DefaultSchema>
+      <SystemName>ReferenceDb</SystemName>
+    </DatabaseSystem>
+    <DatabaseSystem Id="Sales" ApplicationId="default" PreviousSystemId="Reference">
+      <ConnectionEnvironmentVariable>DQ_SALES_SQL</ConnectionEnvironmentVariable>
+      <DefaultSchema>dbo</DefaultSchema>
+      <SystemName>SalesDb</SystemName>
+    </DatabaseSystem>
+  </DatabaseSystemList>
+</MetaDataQualityApplication>

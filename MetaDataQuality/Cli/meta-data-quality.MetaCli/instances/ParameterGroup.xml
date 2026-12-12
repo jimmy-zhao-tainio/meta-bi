@@ -6,11 +6,5 @@
       <IsRequired>true</IsRequired>
       <Name>target</Name>
     </ParameterGroup>
-    <ParameterGroup Id="group-promote-selection" ExecutableCommandId="exec-promote">
-      <AllowsMultiple>false</AllowsMultiple>
-      <Description>Choose all candidates, explicit candidate ids, or candidate families.</Description>
-      <IsRequired>true</IsRequired>
-      <Name>selection</Name>
-    </ParameterGroup>
   </ParameterGroupList>
 </MetaCli>

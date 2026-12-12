@@ -188,7 +188,7 @@ internal sealed class MetaConvertCommandHandlers
         {
             return Fail(
                 "Cannot convert data-quality workspace to SQL.",
-                "check the workspace, promoted candidates, and output path, then retry.",
+                "check the data-quality workspace and output path, then retry.",
                 4,
                 new[]
                 {

@@ -56,7 +56,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             var candidate = new DataQualityCandidate
             {
                 Id = $"{CandidateKinds.OutputDuplicateRisk}.{quality.ViewOutputPrimaryKeyList.Count + 1}",
-                Name = $"{CandidateKinds.OutputDuplicateRisk}:{view.Name}", Status = CandidateStatuses.Discovered,
+                Name = $"{CandidateKinds.OutputDuplicateRisk}:{view.Name}",
                 Rationale = $"Find repeated values of the {target.ResolvedSqlIdentifier} primary key in the final view output."
             };
             var risk = new OutputDuplicateRisk { Id = candidate.Id, DataQualityCandidate = candidate };

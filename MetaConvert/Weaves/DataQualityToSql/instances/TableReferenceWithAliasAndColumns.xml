@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <TableReferenceWithAliasAndColumnsList>
-    <TableReferenceWithAliasAndColumns Id="TableReferenceWithAliasAndColumns:2" TableReferenceWithAliasId="TableReferenceWithAlias:380" />
     <TableReferenceWithAliasAndColumns Id="TableReferenceWithAliasAndColumns:3" TableReferenceWithAliasId="TableReferenceWithAlias:390" />
+    <TableReferenceWithAliasAndColumns Id="TableReferenceWithAliasAndColumns:4" TableReferenceWithAliasId="TableReferenceWithAlias:577" />
   </TableReferenceWithAliasAndColumnsList>
 </MetaWeave>

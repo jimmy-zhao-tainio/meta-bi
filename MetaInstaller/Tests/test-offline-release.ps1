@@ -1,30 +1,42 @@
 #requires -Version 5.1
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string] $MetaRelease,
-    [Parameter(Mandatory)][string] $MetaBiRelease,
+    [Parameter(Mandatory)][string] $Release,
     [string] $RuntimeRoot = "$env:ProgramFiles\dotnet",
     [string] $SqlConnectionEnv,
     [switch] $ImportOnly
 )
 
 $ErrorActionPreference = 'Stop'
-$metaReleasePath = (Resolve-Path -LiteralPath $MetaRelease).ProviderPath
-$biReleasePath = (Resolve-Path -LiteralPath $MetaBiRelease).ProviderPath
+$releasePath = (Resolve-Path -LiteralPath $Release).ProviderPath
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('meta-release-test-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
 [void][IO.Directory]::CreateDirectory($fixture)
 $install = Join-Path $fixture 'Installed Meta'
 $bin = Join-Path $install 'bin'
 $app = Join-Path $fixture "DQ team's application"
 $mesh = Join-Path $app 'DataQuality.MetaMesh'
-$metaStage = Join-Path $fixture 'meta-release'
-$biStage = Join-Path $fixture 'meta-bi-release'
+$configuration = Join-Path $app 'DataQuality.MetaDataQualityApplication'
+$stage = Join-Path $fixture 'meta-bi-release'
+$installer = Join-Path $stage 'install-meta-bi.exe'
 $git = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue
 
 function Invoke-InstalledCommand {
     param([string] $File, [string[]] $Arguments)
     & $File @Arguments
     if ($LASTEXITCODE) { throw "$([IO.Path]::GetFileName($File)) $($Arguments[0]) failed (exit $LASTEXITCODE)." }
+}
+
+function Invoke-ApplicationCommand {
+    param([string] $Operation)
+    Push-Location -LiteralPath $app
+    try { Invoke-InstalledCommand "$bin\meta-data-quality.exe" @($Operation) }
+    finally { Pop-Location }
+}
+
+function Get-ApplicationSnapshot {
+    foreach ($file in Get-ChildItem -LiteralPath $mesh, $configuration -File -Recurse) {
+        "$($file.FullName) $((Get-FileHash -LiteralPath $file.FullName).Hash)"
+    }
 }
 
 function Invoke-FixtureSql {
@@ -41,13 +53,11 @@ function Invoke-FixtureSql {
 
 $environment = @{}
 $overrides = @{
-    PATH = "$bin;$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+    PATH = "$bin;$env:SystemRoot\System32;$env:SystemRoot"
     DOTNET_ROOT = $RuntimeRoot
     DOTNET_ROOT_X64 = $RuntimeRoot
     DOTNET_HOST_PATH = $null
     NUGET_PACKAGES = (Join-Path $fixture 'empty-cache')
-    META_BIN_PATH = $null
-    META_DQ_INSTALLED_BIN = $null
     META_RELEASE_TEST_SQL = $null
 }
 $database = 'MetaReleaseTest_' + [guid]::NewGuid().ToString('N')
@@ -84,65 +94,96 @@ FROM dbo.Item AS i INNER JOIN dbo.Reference AS r ON i.RefId = r.RefId;
     }
     Push-Location -LiteralPath $fixture
     try {
-        Expand-Archive -LiteralPath $metaReleasePath -DestinationPath $metaStage
-        Expand-Archive -LiteralPath $biReleasePath -DestinationPath $biStage
-        Invoke-InstalledCommand "$metaStage\install-meta.exe" @('--help') | Out-Null
-        Invoke-InstalledCommand "$biStage\install-meta-bi.exe" @('--help') | Out-Null
-        # Use the same payload overlay as the installers in a disposable directory.
-        [void][IO.Directory]::CreateDirectory($bin)
-        Copy-Item -Path "$metaStage\payload\meta\bin\*" -Destination $bin -Force -Recurse
-        Copy-Item -Path "$biStage\payload\meta-bi\bin\*" -Destination $bin -Force -Recurse
+        Expand-Archive -LiteralPath $releasePath -DestinationPath $stage
+        $installers = @(Get-ChildItem -LiteralPath $stage -Filter 'install-*.exe' -File -Recurse)
+        if ($installers.Count -ne 1 -or $installers[0].FullName -ne $installer) {
+            throw 'The combined release must contain one install-meta-bi.exe at the archive root.'
+        }
+        # Older installers ignore unknown arguments and could change the current user's installation.
+        $help = Invoke-InstalledCommand $installer @('--help') | Out-String
+        if ($help -notmatch '--directory') { throw 'This installer does not support a disposable installation directory.' }
+        Invoke-InstalledCommand $installer @('--directory', $bin)
         $foundation = [xml](Get-Content -LiteralPath "$bin\meta.release.xml" -Raw)
         $manifest = [xml](Get-Content -LiteralPath "$bin\release.xml" -Raw)
         $biFoundation = @($manifest.MetaRelease.Product | Where-Object name -EQ 'meta')
-        if (@($manifest.MetaRelease.Product).Count -ne 2 -or
-            @($manifest.MetaRelease.Product | Where-Object { !$_.version -or $_.commit -notmatch '^[0-9a-f]{40,64}$' }).Count -or
-            $biFoundation.Count -ne 1 -or $foundation.MetaRelease.Product.commit -ne $biFoundation[0].commit -or
+        $bi = @($manifest.MetaRelease.Product | Where-Object name -EQ 'meta-bi')
+        if (@($manifest.MetaRelease.Product).Count -ne 2 -or $biFoundation.Count -ne 1 -or $bi.Count -ne 1 -or
+            @($manifest.MetaRelease.Product | Where-Object { !$_.version -or !$_.foundationVersion -or $_.commit -notmatch '^[0-9a-f]{40,64}$' }).Count -or
+            @($foundation.MetaRelease.Product).Count -ne 1 -or $foundation.MetaRelease.Product.name -ne 'meta' -or
+            $foundation.MetaRelease.Product.commit -ne $biFoundation[0].commit -or
+            $foundation.MetaRelease.Product.version -ne $biFoundation[0].version -or
+            $foundation.MetaRelease.Product.foundationVersion -ne $biFoundation[0].foundationVersion -or
+            $bi[0].foundationVersion -ne $biFoundation[0].foundationVersion -or
             $foundation.MetaRelease.flavor -ne $manifest.MetaRelease.flavor) {
-            throw 'Meta and Meta-BI packages disagree on the Meta source revision or use different release flavors.'
+            throw 'Missing or inconsistent Meta and Meta-BI release metadata.'
         }
+        $expectedTools = @(
+            'meta', 'meta-cli', 'meta-docs', 'meta-mesh', 'meta-weave',
+            'meta-analytics', 'meta-convert', 'meta-data-quality', 'meta-data-type', 'meta-data-type-conversion',
+            'meta-data-warehouse', 'meta-datavault-business', 'meta-datavault-raw', 'meta-lineage',
+            'meta-multi-dimensional', 'meta-orchestration', 'meta-pipeline', 'meta-schema', 'meta-sql', 'meta-tabular',
+            'meta-transform-binding', 'meta-transform-pattern', 'meta-transform-script'
+        )
         $tools = @(Get-ChildItem -LiteralPath $bin -Filter 'meta*.exe' -File)
+        foreach ($name in $expectedTools) {
+            if ($name -notin $tools.BaseName) { throw "Missing installed CLI $name.exe." }
+        }
         foreach ($tool in $tools) {
             Invoke-InstalledCommand $tool.FullName @('help') | Out-Null
         }
         Write-Host "Started $($tools.Count) product CLIs from the combined payload."
-        Invoke-InstalledCommand "$bin\meta.exe" @('status', '--workspace', "$bin\MetaMesh")
+        $workspaces = @(
+            'MetaCli', 'MetaDocs', 'MetaMesh', 'MetaWeave',
+            'MetaSchema', 'MetaDataType', 'MetaDataTypeConversion', 'MetaRawDataVault', 'MetaBusinessDataVault',
+            'MetaDataVaultImplementation', 'MetaDataWarehouse', 'MetaDataWarehouseImplementation', 'MetaAnalytics',
+            'MetaTabular', 'MetaMultiDimensional', 'MetaSql', 'MetaSqlDeployManifest', 'MetaTransformScript',
+            'MetaTransformPattern', 'MetaTransformPatternInstance', 'MetaSqlScript', 'MetaTransformBinding',
+            'MetaPipeline', 'MetaOrchestration', 'MetaDataQuality', 'MetaLineage'
+        )
+        foreach ($name in $workspaces) {
+            if (!(Test-Path -LiteralPath "$bin\$name\workspace.meta" -PathType Leaf)) { throw "Missing installed workspace $name." }
+        }
+        foreach ($name in @('MetaMesh', 'MetaDataQuality')) {
+            Invoke-InstalledCommand "$bin\meta.exe" @('status', '--workspace', "$bin\$name")
+        }
         if (!(Test-Path -LiteralPath "$bin\Grafana\overview.json" -PathType Leaf)) { throw 'Missing Grafana dashboard.' }
 
-        $config = Join-Path $fixture 'data-quality-settings.ps1'
-        @'
-@{ Systems = @{ Fixture = @{
-    SystemName = '__DATABASE__'
-    ExpectedDatabase = '__DATABASE__'
-    ConnectionEnv = 'META_RELEASE_TEST_SQL'
-    TargetViewSuffix = '_Load'
-    GenerateDataQuality = $true
-} } }
-'@.Replace('__DATABASE__', $database) | Set-Content -LiteralPath $config -Encoding UTF8
-        & "$bin\DataQuality\DataQuality.MetaMesh\setup.ps1" -ApplicationDirectory $app -SettingsPath $config
-        if (Get-ChildItem -LiteralPath $app -Recurse -File | Where-Object Extension -In '.cmd', '.exe' |
+        if ((Test-Path -LiteralPath "$bin\meta-dq.ps1") -or
+            (Get-ChildItem -LiteralPath "$bin\DataQuality" -Recurse -File -Filter '*.ps1')) {
+            throw 'The installed MetaDataQuality application still contains PowerShell scripts.'
+        }
+        Invoke-InstalledCommand "$bin\meta-data-quality.exe" @(
+            'setup', '--application', $app, '--database', $database,
+            '--connection-env', 'META_RELEASE_TEST_SQL', '--key', 'Fixture', '--target-view-suffix', '_Load'
+        )
+        foreach ($path in @("$mesh\instances\OperationStep.xml", "$configuration\instances\DatabaseSystem.xml", "$app\.gitignore")) {
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Setup did not create '$path'." }
+        }
+        if (Get-ChildItem -LiteralPath $app -Recurse -File | Where-Object Extension -In '.ps1', '.cmd', '.exe', '.dll' |
             Select-Object -First 1) {
-            throw 'Application setup copied product scripts.'
+            throw 'Application setup copied scripts or product binaries.'
         }
-        if (Get-ChildItem -LiteralPath $app -Recurse -File -Filter '*.ps1' | Where-Object Name -NE 'data-quality-settings.ps1') {
-            throw 'Application setup copied product scripts.'
-        }
-        $configHash = (Get-FileHash -LiteralPath "$app\data-quality-settings.ps1").Hash
-        $workspaceHash = (Get-FileHash -LiteralPath "$mesh\instances\OperationStep.xml").Hash
-        Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', 'status', '--verbose')
+        $snapshot = @(Get-ApplicationSnapshot)
+        Invoke-ApplicationCommand 'status'
 
-        Copy-Item -Path "$metaStage\payload\meta\bin\*" -Destination $bin -Force -Recurse
-        Copy-Item -Path "$biStage\payload\meta-bi\bin\*" -Destination $bin -Force -Recurse
-        if ((Get-FileHash -LiteralPath "$app\data-quality-settings.ps1").Hash -ne $configHash -or
-            (Get-FileHash -LiteralPath "$mesh\instances\OperationStep.xml").Hash -ne $workspaceHash) {
-            throw 'Refreshing the product payload modified the application.'
+        # A previous split installation used the same bin directory for both products.
+        # Require the upgrade to restore missing tools from each side of the bundle.
+        Remove-Item -LiteralPath "$bin\meta-mesh.exe", "$bin\meta-data-quality.exe"
+        Invoke-InstalledCommand $installer @('--directory', $bin)
+        foreach ($name in @('meta-mesh.exe', 'meta-data-quality.exe')) {
+            if ((Get-FileHash -LiteralPath "$bin\$name").Hash -ne
+                (Get-FileHash -LiteralPath "$stage\payload\meta-bi\bin\$name").Hash) {
+                throw "Upgrade did not restore $name."
+            }
         }
-        Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', 'status', '--verbose')
+        if (Compare-Object -ReferenceObject $snapshot -DifferenceObject @(Get-ApplicationSnapshot) -CaseSensitive) {
+            throw 'Upgrading the combined installation modified the application.'
+        }
+        Invoke-ApplicationCommand 'status'
 
         if ($SqlConnectionEnv) {
-            foreach ($operation in @('import', 'inspect')) {
-                Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', $operation, '--verbose')
-            }
+            Invoke-ApplicationCommand 'import'
+            Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', 'inspect', '--verbose')
             if (!(Test-Path -LiteralPath "$app\DataQualityViews-Fixture.sql" -PathType Leaf)) { throw 'Import did not generate the SQL pack.' }
             if ($git) {
                 Invoke-InstalledCommand $git.Source @('-C', $app, 'init', '--quiet')
@@ -155,9 +196,8 @@ FROM dbo.Item AS i INNER JOIN dbo.Reference AS r ON i.RefId = r.RefId;
                     throw 'A MetaDQ database appeared during fixture setup. Use a disposable SQL Server instance.'
                 }
                 $ownsStore = $true
-                foreach ($operation in @('deploy', 'run')) {
-                    Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', $operation, '--verbose')
-                }
+                Invoke-ApplicationCommand 'deploy'
+                Invoke-ApplicationCommand 'run'
                 $checks = Invoke-FixtureSql MetaDQ "SELECT COUNT(*) FROM dbo.RunCheck AS c JOIN dbo.RunLog AS r ON r.RunId = c.RunId WHERE r.SourceDatabaseName = N'$database' AND r.Status = N'Completed' AND c.CompletedAtUtc IS NOT NULL AND c.ErrorMessage IS NULL;"
                 $findings = Invoke-FixtureSql MetaDQ "SELECT FindingCount FROM dbo.DashboardSummary(N'$database') WHERE Population = N'Sources';"
                 $orphan = Invoke-FixtureSql MetaDQ "SELECT COUNT(*) FROM dbo.FindingLog AS f JOIN dbo.RunLog AS r ON r.RunId = f.RunId WHERE r.SourceDatabaseName = N'$database' AND f.CandidateKind = N'JoinOrphan' AND f.FindingGroupCount = 1 AND f.TotalSuspectCount = 1;"

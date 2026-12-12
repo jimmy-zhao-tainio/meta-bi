@@ -18,7 +18,9 @@ public sealed class MetaDataQualityInspectionService
             .Concat(model.CorrelatedTopRowReductionList.Select(r => (r.RowReduction.Id, $"TOP (1) ({r.MetaTransformScriptTopRowFilterId})")))
             .Concat(model.GroupedExtremaReductionList.Select(r => (r.RowReduction.Id, $"grouped MIN/MAX ({r.MetaTransformScriptGroupByClauseId})")))
             .ToDictionary(r => r.Item1, r => r.Item2, StringComparer.Ordinal);
-        var candidateById = model.DataQualityCandidateList.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        var excluded = model.GenerationExclusions.Select(e => e.DataQualityCandidate).ToHashSet();
+        bool Included(DataQualityCandidate check) => check.NonExecutableReason is null && !excluded.Contains(check);
+        var checkIds = model.DataQualityCandidateList.Where(Included).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         var occurrencesByPatternId = model.JoinPatternOccurrenceList
             .GroupBy(item => item.JoinPattern.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
@@ -33,19 +35,19 @@ public sealed class MetaDataQualityInspectionService
             .ToDictionary(group => group.Key, group => group.Select(item => item.DataQualityCandidate.Id).Distinct(StringComparer.Ordinal).ToArray(), StringComparer.Ordinal);
         var situations = BuildJoinSituations(
             model,
-            candidateById,
+            checkIds,
             candidateTypes,
             occurrencesByPatternId,
             baseTablesByOccurrenceId,
             keyPartsByPatternId,
             candidateIdsByPattern);
-        var pendingSituations = situations
-            .Where(static item => item.WaitingCount > 0)
-            .OrderByDescending(static item => item.WaitingCount)
+        var checkSituations = situations
+            .Where(static item => item.CandidateIds.Length > 0)
+            .OrderByDescending(static item => item.CandidateIds.Length)
             .ThenBy(static item => item.JoinDescription, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         var viewFamilies = model.DataQualityCandidateList
-            .Where(item => !CandidateStatuses.IsNonExecutable(item))
+            .Where(Included)
             .Select(item => candidateTypes.TryGetValue(item.Id, out var kind) ? kind : "(untyped)")
             .Select(ToHumanCheckLabel)
             .GroupBy(static label => label, StringComparer.OrdinalIgnoreCase)
@@ -54,55 +56,35 @@ public sealed class MetaDataQualityInspectionService
             .Select(group => new MetaDataQualityCheckFamily(group.Key, group.Count()))
             .ToArray();
         var dominantCorpusPatternCount = model.CorpusRelationshipPatternList.Count(static row => IsTrueFlag(row.IsDominant));
-        var minoritySummary = SummarizeCandidateStatuses(
-            model.MinorityJoinPatternList.Select(static row => row.DataQualityCandidate.Id),
-            candidateById);
-        var incompleteSummary = SummarizeCandidateStatuses(
-            model.IncompleteCompositeJoinList.Select(static row => row.DataQualityCandidate.Id),
-            candidateById);
-        var extraSummary = SummarizeCandidateStatuses(
-            model.SuspiciousExtraJoinPredicateList.Select(static row => row.DataQualityCandidate.Id),
-            candidateById);
-        var missingCommonFilterSummary = SummarizeCandidateStatuses(
-            model.MissingCommonFilterList.Select(static row => row.DataQualityCandidate.Id),
-            candidateById);
-        var minorityColumnEquivalenceSummary = SummarizeCandidateStatuses(
-            model.MinorityColumnEquivalenceList.Select(static row => row.DataQualityCandidate.Id),
-            candidateById);
-        var innerAgainstOptionalSummary = SummarizeCandidateStatuses(
-            model.InnerJoinAgainstUsuallyOptionalRelationshipList.Select(static row => row.DataQualityCandidate.Id),
-            candidateById);
-        var leftAgainstMandatorySummary = SummarizeCandidateStatuses(
-            model.LeftJoinAgainstUsuallyMandatoryRelationshipList.Select(static row => row.DataQualityCandidate.Id),
-            candidateById);
-        var impliedJoinFanoutSummary = SummarizeCandidateStatuses(
-            model.ImpliedJoinFanoutRiskList.Select(static row => row.DataQualityCandidate.Id),
-            candidateById);
-        var impliedOutputDuplicateSummary = SummarizeCandidateStatuses(
-            model.ImpliedOutputDuplicateRiskList.Select(static row => row.DataQualityCandidate.Id),
-            candidateById);
+        MetaDataQualityCheckSummary Summarize(IEnumerable<DataQualityCandidate> candidates)
+        {
+            var checks = candidates.Distinct().ToArray();
+            return new(checks.Count(Included), checks.Count(c => c.NonExecutableReason is null && excluded.Contains(c)),
+                checks.Count(c => c.NonExecutableReason is not null));
+        }
 
+        var totals = Summarize(model.DataQualityCandidateList);
         return new MetaDataQualityInspectionResult(
             model.DataQualityCandidateList.Count,
-            model.DataQualityCandidateList.Count(CandidateStatuses.IsPromoted),
-            model.DataQualityCandidateList.Count(CandidateStatuses.IsPending),
+            totals.CheckCount,
+            totals.OutsideScope,
             viewFamilies,
             situations.Count,
             new MetaDataQualityCorpusInferenceSummary(
                 model.CorpusRelationshipList.Count,
                 dominantCorpusPatternCount,
                 model.CorpusColumnEquivalenceList.Count,
-                minoritySummary,
-                incompleteSummary,
-                extraSummary,
-                missingCommonFilterSummary,
-                minorityColumnEquivalenceSummary,
-                innerAgainstOptionalSummary,
-                leftAgainstMandatorySummary,
-                impliedJoinFanoutSummary,
-                impliedOutputDuplicateSummary),
-            pendingSituations,
-            model.DataQualityCandidateList.Where(CandidateStatuses.IsNonExecutable)
+                Summarize(model.MinorityJoinPatternList.Select(row => row.DataQualityCandidate)),
+                Summarize(model.IncompleteCompositeJoinList.Select(row => row.DataQualityCandidate)),
+                Summarize(model.SuspiciousExtraJoinPredicateList.Select(row => row.DataQualityCandidate)),
+                Summarize(model.MissingCommonFilterList.Select(row => row.DataQualityCandidate)),
+                Summarize(model.MinorityColumnEquivalenceList.Select(row => row.DataQualityCandidate)),
+                Summarize(model.InnerJoinAgainstUsuallyOptionalRelationshipList.Select(row => row.DataQualityCandidate)),
+                Summarize(model.LeftJoinAgainstUsuallyMandatoryRelationshipList.Select(row => row.DataQualityCandidate)),
+                Summarize(model.ImpliedJoinFanoutRiskList.Select(row => row.DataQualityCandidate)),
+                Summarize(model.ImpliedOutputDuplicateRiskList.Select(row => row.DataQualityCandidate))),
+            checkSituations,
+            model.DataQualityCandidateList.Where(c => c.NonExecutableReason is not null)
                 .GroupBy(candidate => string.IsNullOrWhiteSpace(candidate.NonExecutableReason)
                     ? "No runtime comparison is available."
                     : candidate.NonExecutableReason, StringComparer.Ordinal)
@@ -115,7 +97,7 @@ public sealed class MetaDataQualityInspectionService
             RowReductions = model.ForcedUniquenessList.Select(x => (x.RowReduction, x.DataQualityCandidate))
                 .Concat(model.NonDeterministicRowSelectionList.Select(x => (x.RowReduction, x.DataQualityCandidate)))
                 .Concat(model.ConflictingDiscardedValuesList.Select(x => (x.RowReduction, x.DataQualityCandidate)))
-                .Where(x => CandidateStatuses.IsPending(x.DataQualityCandidate))
+                .Where(x => Included(x.DataQualityCandidate))
                 .GroupBy(x => x.RowReduction)
                 .OrderBy(g => g.Key.TransformScriptName, StringComparer.Ordinal).ThenBy(g => g.Key.Id, StringComparer.Ordinal)
                 .Select(g => new RowReductionSituation(g.Key.TransformScriptName, g.Key.InputName, reductionOperations.GetValueOrDefault(g.Key.Id, g.Key.MetaTransformScriptQuerySpecificationId),
@@ -198,7 +180,7 @@ public sealed class MetaDataQualityInspectionService
 
     private static List<MetaDataQualityJoinSituation> BuildJoinSituations(
         MetaDataQualityModel model,
-        IReadOnlyDictionary<string, DataQualityCandidate> candidateById,
+        IReadOnlySet<string> checkIds,
         IReadOnlyDictionary<string, string> candidateTypes,
         IReadOnlyDictionary<string, JoinPatternOccurrence[]> occurrencesByPatternId,
         IReadOnlyDictionary<string, JoinPatternOccurrenceBaseTable[]> baseTablesByOccurrenceId,
@@ -236,10 +218,10 @@ public sealed class MetaDataQualityInspectionService
             }
 
             var candidateIds = candidateIdsByPattern.TryGetValue(patternId, out var links)
-                ? links.Where(candidateById.ContainsKey).Distinct(StringComparer.Ordinal).OrderBy(static id => id, StringComparer.Ordinal).ToArray()
+                ? links.Where(checkIds.Contains)
+                    .Distinct(StringComparer.Ordinal).OrderBy(static id => id, StringComparer.Ordinal).ToArray()
                 : [];
             var viewLabels = candidateIds
-                .Where(id => !CandidateStatuses.IsNonExecutable(candidateById[id]))
                 .Select(id => candidateTypes.TryGetValue(id, out var type) ? type : "(untyped)")
                 .Select(ToHumanCheckLabel)
                 .Where(static label => !string.IsNullOrWhiteSpace(label))
@@ -247,18 +229,13 @@ public sealed class MetaDataQualityInspectionService
                 .OrderBy(CheckLabelSortOrder)
                 .ThenBy(static label => label, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
-            var pendingCandidateIds = candidateIds
-                .Where(id => CandidateStatuses.IsPending(candidateById[id]))
-                .ToArray();
-            var waitingCount = pendingCandidateIds.Length;
 
             result.Add(new MetaDataQualityJoinSituation(
                 joinDescription,
                 ResolveJoinOnText(keyPartsByPatternId, patternId),
                 FormatQualifiedJoinType(pattern.QualifiedJoinType),
                 viewLabels.Length == 0 ? ["(none)"] : viewLabels,
-                waitingCount,
-                pendingCandidateIds));
+                candidateIds));
         }
 
         return result;
@@ -304,36 +281,6 @@ public sealed class MetaDataQualityInspectionService
 
     private static bool IsTrueFlag(string value) =>
         string.Equals(value?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
-
-    private static MetaDataQualityCandidateStatusSummary SummarizeCandidateStatuses(
-        IEnumerable<string> candidateIds,
-        IReadOnlyDictionary<string, DataQualityCandidate> candidateById)
-    {
-        var total = 0;
-        var promoted = 0;
-        var nonExecutable = 0;
-        foreach (var candidateId in candidateIds
-                     .Where(static id => !string.IsNullOrWhiteSpace(id))
-                     .Distinct(StringComparer.Ordinal))
-        {
-            if (!candidateById.TryGetValue(candidateId, out var candidate))
-            {
-                continue;
-            }
-
-            total++;
-            if (CandidateStatuses.IsNonExecutable(candidate))
-            {
-                nonExecutable++;
-            }
-            else if (CandidateStatuses.IsPromoted(candidate))
-            {
-                promoted++;
-            }
-        }
-
-        return new MetaDataQualityCandidateStatusSummary(total, promoted) { NonExecutable = nonExecutable };
-    }
 
     private static string ToHumanCheckLabel(string candidateType)
     {
@@ -387,12 +334,12 @@ public sealed class MetaDataQualityInspectionService
 
 public sealed record MetaDataQualityInspectionResult(
     int CandidateCount,
-    int PromotedCount,
-    int PendingCount,
+    int CheckCount,
+    int OutsideScopeCount,
     IReadOnlyList<MetaDataQualityCheckFamily> CheckFamilies,
     int RelationshipSituationCount,
     MetaDataQualityCorpusInferenceSummary CorpusInference,
-    IReadOnlyList<MetaDataQualityJoinSituation> PendingSituations,
+    IReadOnlyList<MetaDataQualityJoinSituation> CheckSituations,
     IReadOnlyList<NonExecutableFindingGroup> NonExecutableFindings)
 {
     public BindingAssessmentInspection? BindingAssessment { get; init; }
@@ -412,29 +359,24 @@ public sealed record MetaDataQualityCorpusInferenceSummary(
     int RelationshipCount,
     int DominantRelationshipPatternCount,
     int ColumnEquivalenceEdgeCount,
-    MetaDataQualityCandidateStatusSummary MinorityJoinPattern,
-    MetaDataQualityCandidateStatusSummary IncompleteComposite,
-    MetaDataQualityCandidateStatusSummary SuspiciousExtraPredicate,
-    MetaDataQualityCandidateStatusSummary MissingCommonFilter,
-    MetaDataQualityCandidateStatusSummary MinorityColumnEquivalence,
-    MetaDataQualityCandidateStatusSummary InnerAgainstUsuallyOptional,
-    MetaDataQualityCandidateStatusSummary LeftAgainstUsuallyMandatory,
-    MetaDataQualityCandidateStatusSummary ImpliedJoinFanout,
-    MetaDataQualityCandidateStatusSummary ImpliedOutputDuplicate);
+    MetaDataQualityCheckSummary MinorityJoinPattern,
+    MetaDataQualityCheckSummary IncompleteComposite,
+    MetaDataQualityCheckSummary SuspiciousExtraPredicate,
+    MetaDataQualityCheckSummary MissingCommonFilter,
+    MetaDataQualityCheckSummary MinorityColumnEquivalence,
+    MetaDataQualityCheckSummary InnerAgainstUsuallyOptional,
+    MetaDataQualityCheckSummary LeftAgainstUsuallyMandatory,
+    MetaDataQualityCheckSummary ImpliedJoinFanout,
+    MetaDataQualityCheckSummary ImpliedOutputDuplicate);
 
 public sealed record MetaDataQualityJoinSituation(
     string JoinDescription,
     string JoinCondition,
     string JoinType,
     string[] ViewLabels,
-    int WaitingCount,
-    string[] PendingCandidateIds);
+    string[] CandidateIds);
 
-public sealed record MetaDataQualityCandidateStatusSummary(
-    int Total,
-    int Promoted)
+public sealed record MetaDataQualityCheckSummary(int CheckCount, int OutsideScope, int NonExecutable)
 {
-    public int NonExecutable { get; init; }
-
-    public int Waiting => Math.Max(Total - Promoted - NonExecutable, 0);
+    public int Total => CheckCount + OutsideScope + NonExecutable;
 }

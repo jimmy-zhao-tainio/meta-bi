@@ -2,7 +2,7 @@
 <MetaMesh>
   <OperationList>
     <Operation Id="operation:build-phase2ab-data-quality" MeshId="mesh:default">
-      <Description>Create transform evidence, infer data-quality candidates, and generate SQL for supported implied candidates.</Description>
+      <Description>Generate SQL for all checks and for a second pack limited to implied reference and unique-key checks.</Description>
       <Name>build-phase2ab-data-quality</Name>
     </Operation>
     <Operation Id="operation:cleanup" MeshId="mesh:default">

@@ -2,92 +2,76 @@
 
 ## Build from local sources
 
-Run from the Meta-BI checkout with the paired Meta checkout beside it. The example uses an offline feed at `C:\NuGet`.
+Run from the Meta-BI checkout with the Meta checkout beside it. Supply the offline NuGet folder once, using a local or network path.
 
 ```powershell
-$ErrorActionPreference = 'Stop'
-
-.\scripts\build-offline.ps1 -PackageDirectory C:\NuGet
-
-..\meta\Meta\Installer\package-offline.ps1
-if ($LASTEXITCODE) { throw 'Meta packaging failed.' }
-
-.\MetaInstaller\Installer\package-offline.ps1 -MetaRepo ..\meta
-if ($LASTEXITCODE) { throw 'Meta-BI packaging failed.' }
+.\scripts\build-offline.ps1 -PackageDirectory C:\NuGet -Package
 ```
 
-The offline build compiles both installers and the product CLIs using the same restore. Run the packagers from those same revisions after the build succeeds. The default commands archive the existing framework-dependent Release outputs with their required workspaces and data-quality application tooling. Meta-BI builds against the selected Meta checkout and records both source commits in `release.xml`.
+Distribute the single `meta-bi-offline-win-x64-*-framework-dependent-shared.zip` under `MetaInstaller\Installer\bin\publish`. It includes Meta, Meta-BI, their workspaces, the DataQuality application templates and Grafana. Packaging reads both Git commits into `release.xml`.
 
-Distribute the two zips from the same build:
-
-- `Meta\Installer\bin\publish\meta-offline-win-x64-*-framework-dependent-shared.zip` in the Meta checkout
-- `MetaInstaller\Installer\bin\publish\meta-bi-offline-win-x64-*-framework-dependent-shared.zip` in the Meta-BI checkout
-
-The default needs the .NET 8 x64 Runtime on the target server.
+If you already built both checkouts at these revisions, run `.\MetaInstaller\Installer\package-offline.ps1` to package their Release outputs directly.
 
 ## Install or upgrade
 
-Copy both zips to the server. Run in PowerShell as the account that will use the tools.
+The target needs the .NET 8 x64 Runtime. Stop jobs using the tools. Extract the ZIP and run `install-meta-bi.exe` as the account that will use both products. For example, with the selected ZIP in `C:\ReleaseInbox` run
 
 ```powershell
-$metaZip = Get-ChildItem C:\ReleaseInbox\meta-offline-*.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-$biZip = Get-ChildItem C:\ReleaseInbox\meta-bi-offline-*.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$release = Get-ChildItem C:\ReleaseInbox\meta-bi-offline-*.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $stage = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
-Expand-Archive -LiteralPath $metaZip.FullName -DestinationPath "$stage\meta"
-Expand-Archive -LiteralPath $biZip.FullName -DestinationPath "$stage\meta-bi"
-& "$stage\meta\install-meta.exe"
-if ($LASTEXITCODE) { throw 'Meta installation failed.' }
-& "$stage\meta-bi\install-meta-bi.exe"
+Expand-Archive -LiteralPath $release.FullName -DestinationPath $stage
+& "$stage\install-meta-bi.exe"
 if ($LASTEXITCODE) { throw 'Meta-BI installation failed.' }
 $env:PATH = "$env:LOCALAPPDATA\meta\bin;$env:PATH"
 ```
 
-Stop jobs using that installation before installing a newer pair. Both installers copy into `%LOCALAPPDATA%\meta\bin` and add it to user PATH. Keep applications outside that directory.
+The installer updates `%LOCALAPPDATA%\meta\bin` and adds it to user PATH. To install directly into another directory without changing PATH, use `install-meta-bi.exe --directory C:\Tools\Meta\bin`. Keep applications outside the installation.
 
-## Create the standalone DQ repository
+## Create the standalone MetaDataQuality repository
 
-Run on the application authoring machine with the installed `bin` on PATH. Use a new directory and follow the setup prompts. For existing credential-free settings, supply their path when prompted. Keep connection values in environment variables or the scheduler's secret configuration.
+Put the installed `bin` on PATH. Run `meta-data-quality setup` in a terminal to select local databases and a new application folder. Setup uses Windows authentication on the local default SQL Server instance. For unattended setup or PowerShell ISE, pass the database names directly.
 
 ```powershell
-$bin = Split-Path (Get-Command meta-mesh.exe -CommandType Application).Source
-& "$bin\meta-mesh.exe" run --workspace "$bin\DataQuality\DataQuality.MetaMesh" --operation setup --verbose
-$app = 'C:\Apps\data-quality' # Folder entered during setup
+$app = 'C:\Apps\data-quality'
+meta-data-quality setup --application $app --database SalesDb
+if ($LASTEXITCODE) { throw 'Application setup failed.' }
 git -C $app init
-git -C $app add -- .gitignore data-quality-settings.ps1 DataQuality.MetaMesh
+git -C $app add -- .gitignore DataQuality.MetaMesh DataQuality.MetaDataQualityApplication
 ```
 
-The application repository holds the workspace, settings and optional authored rules. Its ignore rules exclude SQL exports, generated workspaces, packs and logs. Existing applications can migrate by reusing their settings in a new application folder. The app folder stays separate from the product installation.
+The repository owns the MetaMesh operations and the application configuration. Its ignore rules exclude SQL exports, generated workspaces, packs and logs. For older script-based applications, recreate the configuration in a fresh folder. Setup does not import the old settings scripts.
 
 ## Run the application
 
-On the server, supply the environment variables named in `data-quality-settings.ps1` and set the application path.
+Run under a Windows account with access to the selected databases. Scheduled jobs use the scheduler's configured account.
 
 ```powershell
-$mesh = 'C:\Apps\data-quality\DataQuality.MetaMesh'
-meta-mesh run --workspace $mesh --operation import --verbose
+Set-Location 'C:\Apps\data-quality'
+meta-data-quality status
+meta-data-quality import
 if ($LASTEXITCODE) { throw 'Import, bind, or generation failed.' }
-meta-mesh run --workspace $mesh --operation inspect --verbose
+meta-mesh run --workspace .\DataQuality.MetaMesh --operation inspect --verbose
 if ($LASTEXITCODE) { throw 'Inspection failed.' }
 ```
 
 After reviewing the generated pack, deploy it. Schedule `run` to execute the registered checks.
 
 ```powershell
-meta-mesh run --workspace $mesh --operation deploy --verbose
+meta-data-quality deploy
 if ($LASTEXITCODE) { throw 'Deployment failed.' }
-meta-mesh run --workspace $mesh --operation run --verbose
-if ($LASTEXITCODE) { throw 'Measurement failed.' }
+meta-data-quality run
+if ($LASTEXITCODE) { throw 'Check the run in MetaDQ.dbo.Dashboard.' }
 ```
 
-The Grafana dashboard and import instructions ship in `bin\Grafana`.
+The default is four concurrent checks and a 30-minute timeout per check. [Application settings and manual retry instructions](../../scripts/DataQuality/README.md) cover scheduling and review. The Grafana dashboard and import instructions ship in `bin\Grafana`.
 
 ## QA smoke test
 
-Copy `MetaInstaller\Tests\test-offline-release.ps1` alongside the zips. To test deployment and measurement, use a disposable SQL Server instance with no `MetaDQ` database.
+Copy `MetaInstaller\Tests\test-offline-release.ps1` alongside the ZIP. To test deployment and execution, use a disposable SQL Server instance with no `MetaDQ` database.
 
 ```powershell
 $env:META_QA_SQL = 'Server=qa-test;Database=master;Integrated Security=true;Encrypt=true'
-.\test-offline-release.ps1 -MetaRelease $metaZip.FullName -MetaBiRelease $biZip.FullName -SqlConnectionEnv META_QA_SQL
+.\test-offline-release.ps1 -Release $release.FullName -SqlConnectionEnv META_QA_SQL
 ```
 
-Omit `-SqlConnectionEnv` to test the package payloads and application setup without SQL Server. Use `-ImportOnly` to test import, binding and SQL generation against a server that already hosts MetaDQ.
+Omit `-SqlConnectionEnv` to test installation, upgrade and application setup without SQL Server. Use `-ImportOnly` to test import, binding and SQL generation against a server that already hosts MetaDQ.

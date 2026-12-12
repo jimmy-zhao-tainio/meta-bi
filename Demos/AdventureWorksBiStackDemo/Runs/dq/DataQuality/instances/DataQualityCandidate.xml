@@ -5,1201 +5,1001 @@
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Product:FunctionCall:49</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:13/FunctionCall:50">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Product:FunctionCall:50</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:13/FunctionCall:51">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Product:FunctionCall:51</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:14/FunctionCall:54">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Geography:FunctionCall:54</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:14/FunctionCall:55">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Geography:FunctionCall:55</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:14/FunctionCall:56">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Geography:FunctionCall:56</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:15/FunctionCall:59">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Customer:FunctionCall:59</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:15/FunctionCall:60">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Customer:FunctionCall:60</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:15/FunctionCall:61">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Customer:FunctionCall:61</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:16/FunctionCall:65">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_Salesperson:FunctionCall:65</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:17/FunctionCall:69">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Dim_SalesTerritory:FunctionCall:69</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:18/FunctionCall:72">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Fact_SalesOrder:FunctionCall:72</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:19/FunctionCall:75">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Fact_SalesLine:FunctionCall:75</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:19/FunctionCall:76">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Fact_SalesLine:FunctionCall:76</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="ForcedUniqueness/TransformScript:20/FunctionCall:79">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>ForcedUniqueness:Fact_SalespersonQuota:FunctionCall:79</Name>
       <Rationale>Shows input groups with more than one eligible row before reduction.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.1.38">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.1</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.10.26">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.10</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.11.2">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.11</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.12.5">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.12</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.13.8">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.13</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.14.11">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.14</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.15.14">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.15</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.16.169">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.16</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.17.50">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.17</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.18.53">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.18</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.19.56">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.19</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.2.41">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.2</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.20.59">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.20</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.21.111">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.21</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.22.113">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.22</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.23.115">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.23</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.24.117">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.24</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.25.119">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.25</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.26.121">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.26</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.27.123">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.27</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.28.125">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.28</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.29.127">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.29</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.3.44">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.3</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.30.129">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.30</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.31.131">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.31</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.32.134">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.32</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.33.137">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.33</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.34.140">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.34</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.35">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.35.143">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.35</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.36.146">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.36</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.37.149">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.37</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.38.151">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.38</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.39.153">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.39</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.4.47">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.4</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.40.155">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.40</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.41.157">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.41</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.42.62">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.42</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.43.64">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.43</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.44.66">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.44</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.45.68">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.45</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.46.70">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.46</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.47.73">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.47</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.48.76">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.48</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.49.79">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.49</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.5.29">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.5</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.50.82">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.50</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.51.85">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.51</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.52.88">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.52</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.53.90">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.53</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.54.92">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.54</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.55.94">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.55</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.56.96">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.56</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.57.98">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.57</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.58.100">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.58</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.59.102">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.59</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.6.32">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.6</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.60.104">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.60</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.61.107">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.61</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.62.109">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.62</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.63.159">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.63</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.64.161">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.64</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.65.163">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.65</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.66.165">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.66</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.67.167">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.67</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.7.17">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.7</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.8.20">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.8</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinMultiplicityExplosion.JoinPattern.9.23">
       <Assumptions>Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.</Assumptions>
       <Name>JoinMultiplicityExplosion:JoinPattern.9</Name>
       <Rationale>Find left input rows with more than one matching right input row at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.1.37">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.1</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.10.25">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.10</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.11.1">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.11</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.12.4">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.12</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.13.7">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.13</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.14.10">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.14</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.15.13">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.15</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.16.168">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.16</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.17.49">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.17</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.18.52">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.18</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.19.55">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.19</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.2.40">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.2</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.20.58">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.20</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.21.110">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.21</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.22.112">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.22</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.23.114">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.23</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.24.116">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.24</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.25.118">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.25</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.26.120">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.26</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.27.122">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.27</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.28.124">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.28</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.29.126">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.29</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.3.43">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.3</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.30.128">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.30</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.31.130">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.31</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.32.133">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.32</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.33.136">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.33</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.34">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.34.139">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.34</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.35.142">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.35</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.36.145">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.36</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.37.148">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.37</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.38.150">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.38</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.39.152">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.39</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.4.46">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.4</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.40.154">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.40</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.41.156">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.41</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.42.61">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.42</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.43.63">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.43</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.44.65">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.44</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.45.67">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.45</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.46.69">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.46</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.47.72">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.47</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.48.75">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.48</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.49.78">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.49</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.5.28">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.5</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.50.81">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.50</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.51.84">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.51</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.52.87">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.52</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.53.89">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.53</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.54.91">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.54</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.55.93">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.55</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.56.95">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.56</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.57.97">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.57</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.58.99">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.58</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.59.101">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.59</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.6.31">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.6</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.60.103">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.60</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.61.106">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.61</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.62.108">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.62</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.63.158">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.63</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.64.160">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.64</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.65.162">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.65</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.66.164">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.66</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.67.166">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.67</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.7.16">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.7</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.8.19">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.8</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="JoinOrphan.JoinPattern.9.22">
       <Assumptions>A required reference in this direction needs confirmation. Later query filters can change the output population.</Assumptions>
       <Name>JoinOrphan:JoinPattern.9</Name>
       <Rationale>Find rows in the right input that have no matching left input at this join.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:13/FunctionCall:49">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Product:FunctionCall:49</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:13/FunctionCall:50">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Product:FunctionCall:50</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:13/FunctionCall:51">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Product:FunctionCall:51</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:14/FunctionCall:54">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Geography:FunctionCall:54</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:14/FunctionCall:55">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Geography:FunctionCall:55</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:14/FunctionCall:56">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Geography:FunctionCall:56</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:15/FunctionCall:59">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Customer:FunctionCall:59</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:15/FunctionCall:60">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Customer:FunctionCall:60</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:15/FunctionCall:61">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Customer:FunctionCall:61</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:16/FunctionCall:65">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_Salesperson:FunctionCall:65</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:17/FunctionCall:69">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Dim_SalesTerritory:FunctionCall:69</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:18/FunctionCall:72">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Fact_SalesOrder:FunctionCall:72</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:19/FunctionCall:75">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:75</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:19/FunctionCall:76">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Fact_SalesLine:FunctionCall:76</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="NonDeterministicRowSelection/TransformScript:20/FunctionCall:79">
       <Assumptions>Evidence describes the input to the reduction. Multiple input rows may be intentional.</Assumptions>
       <Name>NonDeterministicRowSelection:Fact_SalespersonQuota:FunctionCall:79</Name>
       <Rationale>Counts keys with more than one possible first row and shows how many rows could win for each key.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.1.39">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.1</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.10.27">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.10</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.11.3">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.11</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.12.6">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.12</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.13.9">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.13</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.14.12">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.14</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.15.15">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.15</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.16.170">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.16</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.17.51">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.17</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.18.54">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.18</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.19.57">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.19</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.2.42">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.2</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.20.60">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.20</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.3.45">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.3</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.31.132">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.31</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.32.135">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.32</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.33.138">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.33</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.34.141">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.34</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.35.144">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.35</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.36">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.36.147">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.36</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.4.48">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.4</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.46.71">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.46</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.47.74">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.47</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.48.77">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.48</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.49.80">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.49</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.5.30">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.5</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.50.83">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.50</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.51.86">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.51</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.6.33">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.6</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.60.105">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.60</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.7.18">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.7</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.8.21">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.8</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
     <DataQualityCandidate Id="OuterJoinNullExpansion.JoinPattern.9.24">
       <Assumptions>Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.</Assumptions>
       <Name>OuterJoinNullExpansion:JoinPattern.9</Name>
       <Rationale>Find preserved rows for which this outer join supplies NULLs on the other side.</Rationale>
-      <Status>Promoted</Status>
     </DataQualityCandidate>
   </DataQualityCandidateList>
 </MetaDataQuality>

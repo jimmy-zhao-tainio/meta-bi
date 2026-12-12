@@ -9,25 +9,95 @@ WHERE t.Outcome IS NOT NULL
 GROUP BY a.SourceDatabaseName,a.RegisteredAtUtc,t.AssessmentId,t.TransformNo,t.TransformScriptId,t.[Transform],t.Outcome;
 ';
 GO
+
 EXEC [MetaDQ].sys.sp_executesql N'
-CREATE OR ALTER PROCEDURE [dbo].[Explain]
-    @CheckNo bigint,
-    @RunId bigint = NULL,
-    @TransformScriptId nvarchar(512) = NULL
+CREATE OR ALTER PROCEDURE [dbo].[Check]
+    @SourceDatabaseName sysname = NULL,
+    @Transform nvarchar(512) = NULL,
+    @IncludeClean bit = 0,
+    @RunId bigint = NULL OUTPUT,
+    @CandidateId nvarchar(256) = NULL,
+    @CheckNo bigint = NULL,
+    @TransformScriptId nvarchar(512) = NULL,
+    @Run bit = 0,
+    @Investigate bit = 0
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    IF @RunId IS NULL
-        SELECT @RunId = MAX(RunId) FROM dbo.RunLog;
+    SET @Run=ISNULL(@Run,0);
+    DECLARE @LatestAttemptRunId bigint, @LatestAttemptOutcome nvarchar(64), @RetrySql nvarchar(max), @Held bit=0;
+    IF @CheckNo IS NOT NULL OR @RunId IS NOT NULL
+    BEGIN
+        IF @CheckNo IS NULL OR @RunId IS NULL OR @SourceDatabaseName IS NOT NULL OR @Transform IS NOT NULL
+            OR @CandidateId IS NOT NULL OR @Run=1
+            THROW 51000, N''Open a saved check with @RunId and @CheckNo. To run it again, select its source and candidate instead.'', 1;
+    END
+    ELSE
+    BEGIN
+        IF @SourceDatabaseName IS NULL OR @TransformScriptId IS NOT NULL
+            THROW 51000, N''Select a source with @SourceDatabaseName and optionally a transform with @Transform.'', 1;
+
+        -- Source and transform batches always run. A single check opens its saved
+        -- result unless it has never run or an explicit rerun was requested.
+        IF @CandidateId IS NULL
+        BEGIN
+            IF @Run=1 OR @Investigate=1
+                THROW 51000, N''Select one check with @CandidateId to rerun or investigate it.'', 1;
+            EXEC dbo.Run @SourceDatabaseName=@SourceDatabaseName, @RunId=@RunId OUTPUT, @EmitResults=0, @Transform=@Transform;
+            SELECT COALESCE(r.TransformName,r.Transforms) AS [Transform], COALESCE(r.FindingTitle,r.CheckName) AS [Check],
+                   r.[Why look],
+                   CONCAT(N''EXEC [MetaDQ].dbo.[Check] @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step], r.Outcome
+            FROM dbo.ReviewDetails r
+            WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome<>N''No suspect rows'')
+            ORDER BY [Transform], [Check], r.CandidateId;
+            RETURN;
+        END;
+
+        IF @Transform IS NOT NULL
+        BEGIN
+            SELECT @TransformScriptId=MIN(TransformScriptId) FROM dbo.CheckTransform
+            WHERE SourceDatabaseName=@SourceDatabaseName AND TransformScriptId=@Transform;
+            IF @TransformScriptId IS NULL
+                SELECT @TransformScriptId=CASE WHEN COUNT(DISTINCT TransformScriptId)=1 THEN MIN(TransformScriptId) END
+                FROM dbo.CheckTransform WHERE SourceDatabaseName=@SourceDatabaseName AND [Transform]=@Transform;
+            IF @TransformScriptId IS NULL
+                THROW 51000, N''This transform is unknown or ambiguous. Supply its script ID.'', 1;
+        END;
+
+        IF @Run=0
+        BEGIN
+            SELECT @RunId=COALESCE(r.RunId,r.LatestAttemptRunId),
+                   @LatestAttemptRunId=r.LatestAttemptRunId, @LatestAttemptOutcome=r.LatestAttemptOutcome
+            FROM dbo.CurrentCheckResults(0) r
+            WHERE r.SourceDatabaseName=@SourceDatabaseName AND r.CandidateId=@CandidateId
+              AND (@TransformScriptId IS NULL OR r.TransformScriptId=@TransformScriptId);
+            DECLARE @Placements int=@@ROWCOUNT;
+            IF @Placements>1
+                THROW 51000, N''This check has multiple placements. Select one with @Transform.'', 1;
+            IF @Placements=0
+                THROW 51000, N''The selected check is not registered in this scope.'', 1;
+            IF @RunId IS NULL AND EXISTS (SELECT 1 FROM dbo.TimedOutChecks
+                WHERE SourceDatabaseName=@SourceDatabaseName AND CandidateId=@CandidateId)
+                SET @Held=1;
+        END;
+
+        IF @RunId IS NULL AND @Held=0
+        BEGIN
+            EXEC dbo.Run @SourceDatabaseName=@SourceDatabaseName, @RunId=@RunId OUTPUT, @EmitResults=0,
+                @Transform=@TransformScriptId, @CandidateId=@CandidateId, @RetryTimedOut=@Run;
+        END;
+        SELECT @CheckNo=CheckNo FROM dbo.CheckReview WHERE RunId=@RunId AND CandidateId=@CandidateId;
+    END;
     DECLARE @SourceDatabase sysname = (SELECT SourceDatabaseName FROM dbo.RunLog WHERE RunId=@RunId);
 
     DECLARE @Kind nvarchar(128), @Mode nvarchar(64), @Outcome nvarchar(64),
             @Title nvarchar(256), @Relationship nvarchar(512), @Transforms nvarchar(max),
             @MeasurementSql nvarchar(max), @DetailSql nvarchar(max), @Error nvarchar(max),
             @Probe nvarchar(max), @EvidenceQuery nvarchar(max), @ShowSample bit = 0,
-            @CandidateId nvarchar(256), @Groups bigint, @Rows bigint, @PerInputRow bit,
+            @Groups bigint, @Rows bigint, @PerInputRow bit,
             @ScopedTransform nvarchar(512), @PlacementId nvarchar(512), @PlacementName nvarchar(512), @AssessmentId bigint,
+            @PlacementNo int, @ReviewTransformScriptId nvarchar(512), @CanReview bit=0,
             @ReviewedBy sysname, @ReviewReason nvarchar(1000), @ReviewDisposition nvarchar(40),
             @ReviewRunId bigint, @ReviewCheckNo bigint;
 
@@ -39,10 +109,18 @@ BEGIN
            @Groups = r.[FindingGroups], @Rows = r.[SuspectRows], @PerInputRow = c.[PerInputRow],
            @ScopedTransform = r.[TransformName], @ReviewedBy = r.[ReviewedBy], @ReviewReason = r.[ReviewReason],
            @ReviewDisposition = r.[ReviewDisposition], @AssessmentId = r.AssessmentId,
-           @Error = CASE WHEN r.[Outcome] = N''Execution error'' THEN r.[Explanation] END
+           @CanReview = CASE WHEN r.RunStatus IN (N''Completed'', N''CompletedWithErrors'')
+                              AND r.Outcome IN (N''Suspect rows found'', N''Transform pattern identified'') THEN 1 ELSE 0 END,
+           @Error = CASE WHEN r.[Outcome] IN (N''Execution error'', N''Timed out'') THEN r.[Explanation] END
     FROM [MetaDQ].[dbo].[CheckReview] AS r
     JOIN dbo.RunCheck AS c ON c.RunId=r.RunId AND c.CandidateId=r.CandidateId
     WHERE r.[RunId] = @RunId AND r.[SourceDatabaseName] = @SourceDatabase AND r.[CheckNo] = @CheckNo;
+
+    IF @Held=1
+        SELECT @SourceDatabase=c.SourceDatabaseName, @AssessmentId=s.AssessmentId,
+               @Title=c.CheckName, @Outcome=N''Not run'', @Transforms=@Transform
+        FROM dbo.CheckCatalog c JOIN dbo.CheckSource s ON s.SourceDatabaseName=c.SourceDatabaseName
+        WHERE c.SourceDatabaseName=@SourceDatabaseName AND c.CandidateId=@CandidateId;
 
     IF @Outcome IS NULL
         THROW 51000, N''Check not found for this run and database. Copy the command from MetaDQ.dbo.Dashboard.'', 1;
@@ -53,27 +131,63 @@ BEGIN
            @Compared=MAX(CASE CheckedSide WHEN ''Left'' THEN RightInput ELSE LeftInput END)
     FROM dbo.RunCheckJoin WHERE RunId=@RunId AND CandidateId=@CandidateId;
 
+    SELECT @PlacementId=TransformScriptId, @PlacementName=TransformName FROM dbo.RunLog WHERE RunId=@RunId;
+    IF @PlacementId IS NOT NULL AND @TransformScriptId IS NOT NULL
+        AND @PlacementId COLLATE Latin1_General_100_BIN2<>@TransformScriptId
+        THROW 51000, N''This transform was not checked in the selected run.'', 1;
+    IF @PlacementId IS NULL AND @ScopedTransform IS NULL
+    BEGIN
+        -- Only a unique recorded placement can authorize a new decision.
+        SELECT @PlacementNo=MIN(p.TransformNo), @PlacementId=MIN(p.TransformScriptId), @PlacementName=MIN(p.[Transform])
+        FROM dbo.CandidateCoverage p
+        WHERE p.AssessmentId=@AssessmentId AND p.CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2
+          AND (@TransformScriptId IS NULL OR p.TransformScriptId=@TransformScriptId)
+        HAVING COUNT(*)=1;
+        IF @PlacementId IS NULL AND @TransformScriptId IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM dbo.CandidateCoverage WHERE AssessmentId=@AssessmentId AND CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2)
+            SELECT @PlacementId=t.TransformScriptId, @PlacementName=t.[Transform] FROM dbo.CheckTransform t
+            JOIN dbo.CheckSource s ON s.SourceDatabaseName=t.SourceDatabaseName
+            WHERE t.SourceDatabaseName=@SourceDatabase
+              AND (s.AssessmentId=@AssessmentId OR (s.AssessmentId IS NULL AND @AssessmentId IS NULL))
+              AND t.CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2
+              AND t.TransformScriptId=@TransformScriptId;
+        IF @PlacementId IS NULL AND @TransformScriptId IS NOT NULL
+            THROW 51000, N''The selected placement cannot be identified for this check.'', 1;
+        SET @Transforms=COALESCE(@PlacementName,@Transforms);
+    END;
+
+    -- A saved command can still be the current result after a newer attempt
+    -- failed. Keep that warning scoped to the same result and placement.
+    IF @LatestAttemptRunId IS NULL AND @RunId IS NOT NULL AND @Run=0
+        SELECT @LatestAttemptRunId=r.LatestAttemptRunId, @LatestAttemptOutcome=r.LatestAttemptOutcome
+        FROM dbo.CurrentCheckResults(0) r
+        WHERE r.SourceDatabaseName=@SourceDatabase AND r.CandidateId=@CandidateId AND r.RunId=@RunId
+          AND (r.TransformScriptId=@PlacementId OR (r.TransformScriptId IS NULL AND @PlacementId IS NULL));
+
     IF @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'')
     BEGIN
-        SELECT @PlacementId=TransformScriptId, @PlacementName=TransformName FROM dbo.RunLog WHERE RunId=@RunId;
-        IF @PlacementId IS NULL AND @ScopedTransform IS NULL AND @TransformScriptId IS NOT NULL
-        BEGIN
-            SET @PlacementId=@TransformScriptId;
-            SELECT @PlacementName=p.[Transform] FROM dbo.CandidateCoverage p
-            WHERE p.AssessmentId=@AssessmentId AND p.CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2
-              AND p.TransformScriptId=@PlacementId COLLATE Latin1_General_100_BIN2;
-            IF @PlacementName IS NULL
-                SELECT @PlacementName=t.[Transform] FROM dbo.CheckTransform t
-                JOIN dbo.CheckSource s ON s.SourceDatabaseName=t.SourceDatabaseName
-                WHERE t.SourceDatabaseName=@SourceDatabase
-                  AND (s.AssessmentId=@AssessmentId OR (s.AssessmentId IS NULL AND @AssessmentId IS NULL))
-                  AND t.CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2
-                  AND t.TransformScriptId=@PlacementId COLLATE Latin1_General_100_BIN2;
-        END;
         SELECT @ReviewedBy=d.ReviewedBy, @ReviewReason=d.Reason, @ReviewDisposition=d.Disposition,
-               @ReviewRunId=d.RunId, @ReviewCheckNo=d.CheckNo
+               @ReviewRunId=d.RunId, @ReviewCheckNo=d.CheckNo, @ReviewTransformScriptId=d.ReviewTransformScriptId
         FROM dbo.ApplicableFindingReview(@RunId,@CandidateId,@PlacementId,@PlacementName) d;
     END;
+
+    DECLARE @PlacementSql nvarchar(max)=N''N''+CHAR(39)+REPLACE(@PlacementId,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39);
+    DECLARE @RetryPlacementId nvarchar(512)=@PlacementId;
+    IF @Outcome=N''Timed out'' AND EXISTS (SELECT 1 FROM dbo.TimedOutChecks h
+        JOIN dbo.CheckSource s ON s.SourceDatabaseName=h.SourceDatabaseName
+        WHERE h.RunId=@RunId AND h.CandidateId=@CandidateId AND s.AssessmentId<>@AssessmentId)
+        SELECT @RetryPlacementId=CASE WHEN COUNT(DISTINCT TransformScriptId)=1 THEN MIN(TransformScriptId) END
+        FROM dbo.CheckTransform
+        WHERE SourceDatabaseName=@SourceDatabase AND CandidateId=@CandidateId AND [Transform]=@PlacementName;
+    IF EXISTS (SELECT 1 FROM dbo.CheckSource s JOIN dbo.CheckCatalog c ON c.SourceDatabaseName=s.SourceDatabaseName
+        WHERE s.SourceDatabaseName=@SourceDatabase AND c.CandidateId=@CandidateId
+          AND (s.AssessmentId=@AssessmentId OR (s.AssessmentId IS NULL AND @AssessmentId IS NULL)
+              OR EXISTS (SELECT 1 FROM dbo.TimedOutChecks h WHERE h.RunId=@RunId AND h.CandidateId=c.CandidateId))
+          AND (@PlacementId IS NULL OR EXISTS (SELECT 1 FROM dbo.CheckTransform t
+              WHERE t.SourceDatabaseName=s.SourceDatabaseName AND t.CandidateId=c.CandidateId AND t.TransformScriptId=@RetryPlacementId)))
+        SET @RetrySql=CONCAT(N''EXEC [MetaDQ].dbo.[Check] @SourceDatabaseName = N'',QUOTENAME(@SourceDatabase,CHAR(39)),
+            N'', @Transform = N''+CHAR(39)+REPLACE(@RetryPlacementId,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39),
+            N'', @CandidateId = N'',CHAR(39),REPLACE(@CandidateId,CHAR(39),CHAR(39)+CHAR(39)),CHAR(39),N'', @Run = 1;'');
 
     DECLARE @Observed nvarchar(max), @Decision nvarchar(max), @Current nvarchar(max), @EvidenceError nvarchar(max);
     DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;
@@ -82,7 +196,7 @@ BEGIN
     SET @DetailSql = @context + @DetailSql;
     SET @Probe = @context + @Probe;
 
-    IF @Probe IS NOT NULL AND @Outcome IN (N''Suspect rows found'', N''No suspect rows'')
+    IF @Investigate=1 AND @Probe IS NOT NULL AND @Outcome IN (N''Suspect rows found'', N''No suspect rows'')
     BEGIN
         BEGIN TRY
             EXEC sys.sp_executesql @Probe, @Parameters, @Matched OUTPUT, @Repeated OUTPUT, @Maximum OUTPUT;
@@ -147,6 +261,8 @@ BEGIN
         SET @Observed = N''This check found zero suspect groups in the saved run.'';
     ELSE IF @Outcome = N''Execution error''
         SET @Decision = N''SQL Server stopped this check. Resolve the error below, then rerun the checks to obtain a result.'';
+    ELSE IF @Outcome = N''Timed out'' OR @Held=1
+        SET @Decision = N''This check timed out. Automatic runs skip it until you explicitly run it again.'';
 
     IF @JoinCount > 0 AND @Outcome=N''Suspect rows found''
     BEGIN
@@ -187,7 +303,7 @@ BEGIN
             END;
         IF @Repeated > 0 SET @ShowSample = 1;
     END
-    ELSE IF @Outcome = N''Suspect rows found'' AND @Mode = N''RuntimeCheck'' AND @DetailSql IS NOT NULL
+    ELSE IF @Investigate=1 AND @Outcome = N''Suspect rows found'' AND @Mode = N''RuntimeCheck'' AND @DetailSql IS NOT NULL
     BEGIN
         SET @Current = N''The sample uses current data. An empty grid means the evidence query found no matching issues now.'';
         SET @ShowSample = 1;
@@ -214,29 +330,36 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (0, N''Check'', CONVERT(nvarchar(max), @Title)),
         (1, N''Outcome'', @Outcome),
         (2, N''Saved result'', COALESCE(@Observed, N''-'')),
-        (3, N''Transform'', @Transforms),
-        (4, N''Relationship'', @Relationship),
-        (5, N''What the data shows now'', @Current),
-        (6, N''What to do'', @Decision),
-        (7, N''SQL error'', @Error),
-        (8, N''Match check error'', @EvidenceError),
-        (9, N''Saved check query'', @MeasurementSql),
-        (10, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(@ReviewDisposition, N'' ('', @ReviewedBy, N'')'') END),
-        (11, N''Review reason'', @ReviewReason),
-        (12, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'',N''Transform pattern identified'')
-            THEN N''To record a decision for a single transform, run MetaDQ.dbo.Measure with its source and @Transform, then open its evidence.'' END),
-        (13, N''Dismiss finding'', CASE WHEN @ScopedTransform IS NOT NULL AND @ReviewedBy IS NULL
-                                      AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'') THEN
+        (3, N''Latest attempt'', CASE WHEN @LatestAttemptRunId<>@RunId THEN @LatestAttemptOutcome END),
+        (4, N''Transform'', @Transforms),
+        (5, N''Relationship'', @Relationship),
+        (6, N''What the data shows now'', @Current),
+        (7, N''What to do'', @Decision),
+        (8, N''SQL error'', @Error),
+        (9, N''Match check error'', @EvidenceError),
+        (10, N''Saved check query'', @MeasurementSql),
+        (11, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(@ReviewDisposition, N'' ('', @ReviewedBy, N'')'') END),
+        (12, N''Review reason'', @ReviewReason),
+        (13, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @PlacementNo IS NULL AND @ReviewedBy IS NULL AND @CanReview=1
+            THEN N''Select the saved placement with @TransformScriptId to review one transform.'' END),
+        (14, N''Dismiss finding'', CASE WHEN (@ScopedTransform IS NOT NULL OR @PlacementNo IS NOT NULL) AND @ReviewedBy IS NULL AND @CanReview=1 THEN
             CONCAT(N''EXEC [MetaDQ].dbo.MarkNoIssue @RunId = '', @RunId,
-                   N'', @CheckNo = '', @CheckNo, N'';'') END),
-        (14, N''Saved check definition'', CASE WHEN @MeasurementSql IS NULL THEN N''The exact check SQL was not captured for this historical run.'' END),
-        (15, N''Check detail query'', @DetailSql),
-        (16, N''Evidence query'', @EvidenceQuery),
-        (17, N''Match probe query'', CASE WHEN @Probe IS NOT NULL THEN
+                   N'', @CheckNo = '', @CheckNo,
+                   CASE WHEN @PlacementNo IS NOT NULL THEN N'', @TransformScriptId = ''+@PlacementSql END,N'';'') END),
+        (15, N''Saved check definition'', CASE WHEN @RunId IS NOT NULL AND @MeasurementSql IS NULL THEN N''The exact check SQL was not captured for this historical run.'' END),
+        (16, N''Check detail query'', @DetailSql),
+        (17, N''Evidence query'', @EvidenceQuery),
+        (18, N''Match probe query'', CASE WHEN @Probe IS NOT NULL THEN
             CONVERT(nvarchar(max),N''DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;'') + NCHAR(10) + @Probe
             + NCHAR(10) + N'';SELECT @Matched AS Matched, @Repeated AS Repeated, @Maximum AS MaximumMatches;'' END),
-        (18, N''Original review evidence'', CASE WHEN @ReviewRunId<>@RunId THEN
-            CONCAT(N''EXEC [MetaDQ].dbo.Explain @CheckNo = '', @ReviewCheckNo, N'', @RunId = '', @ReviewRunId, N'';'') END)
+        (19, N''Original review evidence'', CASE WHEN @ReviewRunId<>@RunId THEN
+            CONCAT(N''EXEC [MetaDQ].dbo.[Check] @CheckNo = '', @ReviewCheckNo, N'', @RunId = '', @ReviewRunId,
+                   N'', @TransformScriptId = N''+CHAR(39)+REPLACE(@ReviewTransformScriptId,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39),N'';'') END),
+        (20, N''Investigate'', CASE WHEN @Investigate=0 AND (@Probe IS NOT NULL OR @EvidenceQuery IS NOT NULL)
+            AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'', N''No suspect rows'') THEN
+            CONCAT(N''EXEC [MetaDQ].dbo.[Check] @CheckNo = '', @CheckNo, N'', @RunId = '', @RunId,
+                   CASE WHEN @ScopedTransform IS NULL THEN N'', @TransformScriptId = ''+@PlacementSql END,N'', @Investigate = 1;'') END),
+        (21, N''Run again'', @RetrySql)
     ) AS notes([Position], [Topic], [WhatToKnow])
     UNION ALL
     SELECT info.Position,j.JoinNo,
@@ -255,7 +378,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
     WHERE NULLIF([WhatToKnow], N'''') IS NOT NULL
     ORDER BY JoinNo,[Position];
 
-    IF @ShowSample=1 AND @EvidenceQuery IS NOT NULL
+    IF @Investigate=1 AND @ShowSample=1 AND @EvidenceQuery IS NOT NULL
     BEGIN TRY
         EXEC sys.sp_executesql @EvidenceQuery;
     END TRY
@@ -280,32 +403,51 @@ EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER PROCEDURE [dbo].[MarkNoIssue]
     @RunId bigint,
     @CheckNo bigint,
-    @Reason nvarchar(1000) = NULL
+    @Reason nvarchar(1000) = NULL,
+    @TransformScriptId nvarchar(512) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @CandidateId nvarchar(256);
-    SELECT @CandidateId = [CandidateId]
-    FROM [MetaDQ].[dbo].[CheckReview]
-    WHERE [RunId] = @RunId AND [CheckNo] = @CheckNo
-      AND [TransformName] IS NOT NULL AND [RunStatus] IN (N''Completed'', N''CompletedWithErrors'')
-      AND [Outcome] IN (N''Suspect rows found'', N''Transform pattern identified'');
+    DECLARE @CandidateId nvarchar(256), @AssessmentId bigint, @TransformNo int, @ScopedId nvarchar(512), @ScopedName nvarchar(512);
+    SELECT @CandidateId=r.CandidateId, @AssessmentId=r.AssessmentId,
+           @ScopedId=l.TransformScriptId, @ScopedName=l.TransformName
+    FROM dbo.CheckReview r JOIN dbo.RunLog l ON l.RunId=r.RunId
+    WHERE r.RunId=@RunId AND r.CheckNo=@CheckNo
+      AND r.RunStatus IN (N''Completed'', N''CompletedWithErrors'')
+      AND r.Outcome IN (N''Suspect rows found'', N''Transform pattern identified'');
 
     IF @CandidateId IS NULL
-        THROW 51000, N''No reviewable finding was found. Use the Dismiss finding command from MetaDQ.dbo.Explain.'', 1;
+        THROW 51000, N''No reviewable finding was found. Use the Dismiss finding command from [MetaDQ].dbo.[Check].'', 1;
 
-    INSERT INTO [MetaDQ].[dbo].[FindingReview] ([RunId], [CandidateId], [ReviewedBy], [Reason])
-    SELECT @RunId, @CandidateId, ORIGINAL_LOGIN(), NULLIF(TRIM(@Reason), N'''')
+    IF @ScopedId IS NULL AND @ScopedName IS NULL
+    BEGIN
+        SELECT @TransformNo=MIN(TransformNo) FROM dbo.CandidateCoverage
+        WHERE AssessmentId=@AssessmentId AND CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2
+          AND TransformScriptId=@TransformScriptId
+        HAVING COUNT(*)=1;
+        IF @TransformNo IS NULL
+            THROW 51000, N''Select one recorded placement for this finding with @TransformScriptId.'', 1;
+    END
+    ELSE IF @TransformScriptId IS NOT NULL AND (@ScopedId IS NULL OR @ScopedId COLLATE Latin1_General_100_BIN2<>@TransformScriptId)
+        THROW 51000, N''This transform was not checked in the selected run.'', 1;
+
+    INSERT INTO dbo.FindingReview (RunId, CandidateId, TransformNo, ReviewedBy, Reason)
+    SELECT @RunId, @CandidateId, @TransformNo, ORIGINAL_LOGIN(), NULLIF(TRIM(@Reason), N'''')
     WHERE NOT EXISTS
     (
         SELECT 1 FROM [MetaDQ].[dbo].[FindingReview] WITH (UPDLOCK, HOLDLOCK)
         WHERE [RunId] = @RunId AND [CandidateId] = @CandidateId
+          AND (TransformNo=@TransformNo OR (TransformNo IS NULL AND @TransformNo IS NULL))
     );
 
     SELECT [Disposition] AS [Review], [ReviewedBy], [Reason]
     FROM [MetaDQ].[dbo].[FindingReview]
-    WHERE [RunId] = @RunId AND [CandidateId] = @CandidateId;
+    WHERE [RunId] = @RunId AND [CandidateId] = @CandidateId
+      AND (TransformNo=@TransformNo OR (TransformNo IS NULL AND @TransformNo IS NULL));
 END;
 ';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'DROP PROCEDURE IF EXISTS [dbo].[Explain];';
 GO

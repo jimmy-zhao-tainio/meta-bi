@@ -1201,7 +1201,6 @@ internal static class CorpusCandidateEmitter
         {
             Id = id,
             Name = name,
-            Status = CandidateStatuses.Discovered,
             Rationale = rationale,
             Assumptions = assumptions,
         };

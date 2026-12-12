@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaCli>
   <CommandList>
+    <Command Id="cmd-deploy" ApplicationId="app-meta-data-quality">
+      <Description>Deploy the checks generated in the current application folder.</Description>
+      <Name>deploy</Name>
+      <Token>deploy</Token>
+    </Command>
     <Command Id="cmd-from-transform-workspace" ApplicationId="app-meta-data-quality">
-      <Description>Create generated DQ views from a full MetaTransformScript workspace.</Description>
+      <Description>Generate SQL-ready checks from a MetaTransformScript workspace.</Description>
       <Name>from-transform-workspace</Name>
       <Token>from-transform-workspace</Token>
     </Command>
@@ -11,15 +16,35 @@
       <Name>help</Name>
       <Token>help</Token>
     </Command>
+    <Command Id="cmd-import" ApplicationId="app-meta-data-quality">
+      <Description>Import and bind transforms, then generate checks for the current application.</Description>
+      <Name>import</Name>
+      <Token>import</Token>
+    </Command>
     <Command Id="cmd-inspect" ApplicationId="app-meta-data-quality">
-      <Description>Review the generated DQ pack and optional adjustments.</Description>
+      <Description>Inspect generated checks, binding evidence and coverage gaps.</Description>
       <Name>inspect</Name>
       <Token>inspect</Token>
     </Command>
-    <Command Id="cmd-promote" ApplicationId="app-meta-data-quality">
-      <Description>Promote generated DQ candidates for SQL output.</Description>
-      <Name>promote</Name>
-      <Token>promote</Token>
+    <Command Id="cmd-phase" ApplicationId="app-meta-data-quality">
+      <Description>Execute one application step from a DataQuality.MetaMesh operation.</Description>
+      <Name>phase</Name>
+      <Token>phase</Token>
+    </Command>
+    <Command Id="cmd-run" ApplicationId="app-meta-data-quality">
+      <Description>Run checks for the current application or use --connection-env to run directly against a check store. Timed-out checks require a manual retry.</Description>
+      <Name>run</Name>
+      <Token>run</Token>
+    </Command>
+    <Command Id="cmd-setup" ApplicationId="app-meta-data-quality">
+      <Description>Choose databases on the local SQL Server using Windows authentication. For unattended setup supply --database or reuse --configuration.</Description>
+      <Name>setup</Name>
+      <Token>setup</Token>
+    </Command>
+    <Command Id="cmd-status" ApplicationId="app-meta-data-quality">
+      <Description>Show configured systems, available workspaces and the latest phase report for the current application.</Description>
+      <Name>status</Name>
+      <Token>status</Token>
     </Command>
   </CommandList>
 </MetaCli>

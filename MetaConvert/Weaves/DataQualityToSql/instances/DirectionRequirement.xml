@@ -7,19 +7,19 @@
     </DirectionRequirement>
     <DirectionRequirement Id="forward/NumericEvidence" DirectionId="forward" SelectStatementId="SelectStatement:29">
       <Code>DataQualityNumericEvidenceInvalid</Code>
-      <Message>Promoted semantic-review numeric evidence must be a valid non-negative bigint or decimal(18,6) literal.</Message>
+      <Message>Semantic-review numeric evidence must be a valid non-negative bigint or decimal(18,6) literal.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/RuntimeEvidence" DirectionId="forward" SelectStatementId="SelectStatement:90">
+    <DirectionRequirement Id="forward/RuntimeEvidence" DirectionId="forward" SelectStatementId="SelectStatement:96">
       <Code>DataQualityRuntimeEvidenceMissing</Code>
-      <Message>Promoted runtime checks require explicit source-object and join-column evidence.</Message>
+      <Message>Runtime checks require explicit source-object and join-column evidence.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/SemanticEvidence" DirectionId="forward" SelectStatementId="SelectStatement:67">
+    <DirectionRequirement Id="forward/SemanticEvidence" DirectionId="forward" SelectStatementId="SelectStatement:97">
       <Code>DataQualitySemanticEvidenceMissing</Code>
-      <Message>Promoted semantic-review findings require explicit corpus evidence and comparison patterns.</Message>
+      <Message>Semantic-review findings require explicit corpus evidence and comparison patterns.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/SupportedCandidateKind" DirectionId="forward" SelectStatementId="SelectStatement:89">
+    <DirectionRequirement Id="forward/SupportedCandidateKind" DirectionId="forward" SelectStatementId="SelectStatement:98">
       <Code>DataQualityCandidateKindUnsupported</Code>
-      <Message>The direct witness supports promoted JoinOrphan and MinorityJoinPattern candidates.</Message>
+      <Message>Each eligible check must have a supported check kind.</Message>
     </DirectionRequirement>
     <DirectionRequirement Id="forward/ViewNameLength" DirectionId="forward" SelectStatementId="SelectStatement:40">
       <Code>DataQualityViewNameTooLong</Code>

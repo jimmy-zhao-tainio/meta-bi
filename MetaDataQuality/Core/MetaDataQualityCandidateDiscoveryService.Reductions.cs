@@ -48,7 +48,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 var id = $"{kind}/{reduction.Id}";
                 var candidate = new DataQualityCandidate { Id = id, Name = $"{kind}:{script.Name}:{site.Site}", Rationale = rationale,
-                    Status = CandidateStatuses.Discovered, Assumptions = "Evidence describes the input to the reduction. Multiple input rows may be intentional." };
+                    Assumptions = "Evidence describes the input to the reduction. Multiple input rows may be intentional." };
                 model.DataQualityCandidateList.Add(candidate);
                 return candidate;
             }

@@ -38,9 +38,6 @@ public sealed partial class DataQualityToSqlConverter
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
         var sourceState = TypedWorkspaceModelMapper.LoadStateAsync(workspacePath).GetAwaiter().GetResult();
-        if (sourceState.Model.FindEntity("PhysicalJoinComparison") is null)
-            throw new InvalidOperationException("This DQ workspace predates physical join evidence. Recreate it from its transform and binding workspaces before generating checks.");
-        sourceState = MetaDataQualityModels.IncludeAssessmentSource(sourceState);
         var source = new MetaDataQualityWorkspaceBinding().Read(sourceState);
         var binding = BindingAssessmentInspection.LoadReferencedAnalysis(source.BindingAssessmentSourceList.SingleOrDefault(),
             Path.GetFullPath(workspacePath));
@@ -501,7 +498,7 @@ public sealed partial class DataQualityToSqlConverter
             CandidateViewCount = candidateViewCount,
             DashboardViewCount = 1,
             OperationalTableCount = 14,
-            OperationalProcedureCount = 7,
+            OperationalProcedureCount = 10,
         };
 
     private static string LoadOperationalSql()

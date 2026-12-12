@@ -125,7 +125,6 @@ public sealed partial class DataQualityCandidate
     public string? NonExecutableReason { get; set; }
     public string? Rationale { get; set; }
     public string? SqlTemplate { get; set; }
-    public string Status { get; set; } = null!;
 }
 
 public sealed partial class DataQualityCandidateEvidence
@@ -165,6 +164,12 @@ public sealed partial class FilterPredicateObservation
     public string PredicateDisplay { get; set; } = null!;
     public string PredicateSignature { get; set; } = null!;
     public JoinPatternOccurrence JoinPatternOccurrence { get; set; } = null!;
+}
+
+public sealed partial class GenerationExclusion
+{
+    public string Id { get; set; } = null!;
+    public DataQualityCandidate DataQualityCandidate { get; set; } = null!;
 }
 
 public sealed partial class ImpliedForeignKeyMissingReference
@@ -451,6 +456,9 @@ public sealed partial class MetaDataQualityModel
 
     public List<FilterPredicateObservation> FilterPredicateObservationList { get; set; } = new();
     public RecordCollection<FilterPredicateObservation> FilterPredicateObservations => new(this, static model => model.FilterPredicateObservationList, static record => record.Id);
+
+    public List<GenerationExclusion> GenerationExclusionList { get; set; } = new();
+    public RecordCollection<GenerationExclusion> GenerationExclusions => new(this, static model => model.GenerationExclusionList, static record => record.Id);
 
     public List<ImpliedForeignKeyMissingReference> ImpliedForeignKeyMissingReferenceList { get; set; } = new();
     public RecordCollection<ImpliedForeignKeyMissingReference> ImpliedForeignKeyMissingReferences => new(this, static model => model.ImpliedForeignKeyMissingReferenceList, static record => record.Id);
