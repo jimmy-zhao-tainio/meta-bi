@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DimensionList>
+    <Dimension Id="cube/dates" RowsetId="cube/dates" />
+  </DimensionList>
+</MetaLineage>

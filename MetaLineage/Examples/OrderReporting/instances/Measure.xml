@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <MeasureList>
+    <Measure Id="average-order" ValueId="average-order" WorkspaceId="analytics" />
+    <Measure Id="cube/count" ValueId="cube/count" WorkspaceId="cube" />
+    <Measure Id="tabular-average" ValueId="tabular-average" WorkspaceId="tabular" />
+  </MeasureList>
+</MetaLineage>

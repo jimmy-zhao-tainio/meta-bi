@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RelationalTableList>
+    <RelationalTable Id="K" RowsetId="K" />
+    <RelationalTable Id="M" RowsetId="M" />
+    <RelationalTable Id="orders" RowsetId="orders" />
+    <RelationalTable Id="OrderSummary" RowsetId="OrderSummary" />
+    <RelationalTable Id="T" RowsetId="T" />
+  </RelationalTableList>
+</MetaLineage>

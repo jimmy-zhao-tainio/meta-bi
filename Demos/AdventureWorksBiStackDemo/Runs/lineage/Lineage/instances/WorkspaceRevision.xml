@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <WorkspaceRevisionList>
+    <WorkspaceRevision Id="w1" WorkspaceId="w1">
+      <Location>../../rdv/Schema</Location>
+      <Revision>34EEB21A7D8EE35A02E57F8442ADF3AD438760B9EC90BCEBEDFF9A4705F31C3D</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w10" WorkspaceId="w10">
+      <Location>../../dw/Binding</Location>
+      <Revision>161E5CC56D15E85C85ED9E5DF648FC1FE1C5A6862DA8901B4509E8958F94CE49</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w11" WorkspaceId="w11">
+      <Location>../../analytics/Analytics</Location>
+      <Revision>C0C242FBECCC9C50C3F4FF70012EDD4A1611E59C2931CB2DFAEFFDFD8E6F165C</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w12" WorkspaceId="w12">
+      <Location>../../analytics/Tabular</Location>
+      <Revision>10FEC0695BCB3894ED21618950433494E7FBBB3058418F0EAAAF8225DA112A2F</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w2" WorkspaceId="w2">
+      <Location>../../source/AdventureWorks2022/Schema</Location>
+      <Revision>005489A81F9A76BCE33F56BCBA12A4B998C0EE28FF3705E2ABD29125D2CEE685</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w3" WorkspaceId="w3">
+      <Location>../../rdv/Transforms</Location>
+      <Revision>2FF42603BF040D67DB7E12C9CFBFBA140BA84E938171026AAB9A622D1B247F12</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w4" WorkspaceId="w4">
+      <Location>../../rdv/Binding</Location>
+      <Revision>DAA051D46371A001CFEB560865DF9744CFD9C0D4612325CFF6DB6AEDDE59BB40</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w5" WorkspaceId="w5">
+      <Location>../../bdv/Schema</Location>
+      <Revision>22EE78A31EB486B2BC8EBF0E5696CCD6F4BB23FC7EB5B710DDC522A59FF1074C</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w6" WorkspaceId="w6">
+      <Location>../../bdv/Transforms</Location>
+      <Revision>6DD61F02CE542AA29CB5E3BADF22B7D2F7C98D093B17561407C2F46532FC0D49</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w7" WorkspaceId="w7">
+      <Location>../../bdv/Binding</Location>
+      <Revision>7B951B167E519D271F6D397D306717CBF46BF58799B3F6BD4144440B4CC3BBB2</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w8" WorkspaceId="w8">
+      <Location>../../dw/Schema</Location>
+      <Revision>E7156DE5F6504E843BD02392E6577FFCF13359B3B6A7A1F97EFD3985D61E7202</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="w9" WorkspaceId="w9">
+      <Location>../../dw/Transforms</Location>
+      <Revision>F7EB980FFA644A1023DB8C3EED4ED0CA9FF54604EF06956C33EA41CA46C55E99</Revision>
+    </WorkspaceRevision>
+  </WorkspaceRevisionList>
+</MetaLineage>

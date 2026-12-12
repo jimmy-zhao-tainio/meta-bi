@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaTransformBinding>
+  <AnalysisSourceSchemaList>
+    <AnalysisSourceSchema Id="..\..\source\AdventureWorks2022\Schema" BindingAnalysisId="6910f875dcb4494b9a1c15bacaa88586">
+      <Fingerprint>005489A81F9A76BCE33F56BCBA12A4B998C0EE28FF3705E2ABD29125D2CEE685</Fingerprint>
+      <Workspace>..\..\source\AdventureWorks2022\Schema</Workspace>
+    </AnalysisSourceSchema>
+    <AnalysisSourceSchema Id="..\Schema" BindingAnalysisId="6910f875dcb4494b9a1c15bacaa88586">
+      <Fingerprint>34EEB21A7D8EE35A02E57F8442ADF3AD438760B9EC90BCEBEDFF9A4705F31C3D</Fingerprint>
+      <Workspace>..\Schema</Workspace>
+    </AnalysisSourceSchema>
+  </AnalysisSourceSchemaList>
+</MetaTransformBinding>

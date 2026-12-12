@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DefinitionReferenceList>
+    <DefinitionReference Id="analytics/Attribute/SalesOrders_CustomerKey" WorkspaceRevisionId="analytics/revision">
+      <EntityName>Attribute</EntityName>
+      <RecordId>SalesOrders_CustomerKey</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="analytics/Attribute/SalesOrders_TotalDue" WorkspaceRevisionId="analytics/revision">
+      <EntityName>Attribute</EntityName>
+      <RecordId>SalesOrders_TotalDue</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="analytics/AverageAggregateFunction/AverageOrderValue:aggregate-function:type" WorkspaceRevisionId="analytics/revision">
+      <EntityName>AverageAggregateFunction</EntityName>
+      <RecordId>AverageOrderValue:aggregate-function:type</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="analytics/Measure/AverageOrderValue" WorkspaceRevisionId="analytics/revision">
+      <EntityName>Measure</EntityName>
+      <RecordId>AverageOrderValue</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="analytics/Table/SalesOrders" WorkspaceRevisionId="analytics/revision">
+      <EntityName>Table</EntityName>
+      <RecordId>SalesOrders</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="dw/Field/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder:field:CustomerKey" WorkspaceRevisionId="dw/revision">
+      <EntityName>Field</EntityName>
+      <RecordId>sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder:field:CustomerKey</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="dw/Field/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder:field:TotalDue" WorkspaceRevisionId="dw/revision">
+      <EntityName>Field</EntityName>
+      <RecordId>sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder:field:TotalDue</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="dw/Table/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder" WorkspaceRevisionId="dw/revision">
+      <EntityName>Table</EntityName>
+      <RecordId>sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="tabular/TabularColumn/SalesOrders_CustomerKey" WorkspaceRevisionId="tabular/revision">
+      <EntityName>TabularColumn</EntityName>
+      <RecordId>SalesOrders_CustomerKey</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="tabular/TabularColumn/SalesOrders_TotalDue" WorkspaceRevisionId="tabular/revision">
+      <EntityName>TabularColumn</EntityName>
+      <RecordId>SalesOrders_TotalDue</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="tabular/TabularMeasure/AverageOrderValue" WorkspaceRevisionId="tabular/revision">
+      <EntityName>TabularMeasure</EntityName>
+      <RecordId>AverageOrderValue</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="tabular/TabularPartition/SalesOrders_Partition" WorkspaceRevisionId="tabular/revision">
+      <EntityName>TabularPartition</EntityName>
+      <RecordId>SalesOrders_Partition</RecordId>
+    </DefinitionReference>
+    <DefinitionReference Id="tabular/TabularTable/SalesOrders" WorkspaceRevisionId="tabular/revision">
+      <EntityName>TabularTable</EntityName>
+      <RecordId>SalesOrders</RecordId>
+    </DefinitionReference>
+  </DefinitionReferenceList>
+</MetaLineage>

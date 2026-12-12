@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <AggregationList>
+    <Aggregation Id="average-orders" RowsetInputId="order-population" ValueDerivationId="average-result" />
+    <Aggregation Id="cube-count" RowsetInputId="cube-orders" ValueDerivationId="count" />
+  </AggregationList>
+</MetaLineage>

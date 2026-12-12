@@ -11,13 +11,15 @@ public static class CliTestRunner
         string arguments,
         string? pathPrefix = null,
         TimeSpan? timeout = null,
-        string? workingDirectory = null)
+        string? workingDirectory = null,
+        System.Text.Encoding? standardOutputEncoding = null)
     {
         var startInfo = CreateManagedCliStartInfo(
             cliAssemblyName,
             arguments,
             pathPrefix,
             workingDirectory);
+        startInfo.StandardOutputEncoding = standardOutputEncoding;
         return RunProcess(startInfo, $"Could not start {cliAssemblyName} CLI process.", timeout ?? DefaultTimeout, null);
     }
 

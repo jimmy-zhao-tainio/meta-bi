@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RowCountList>
+    <RowCount Id="count" AggregationId="cube-count" />
+  </RowCountList>
+</MetaLineage>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ParameterGroupList>
+    <ParameterGroup Id="group-create-output" ExecutableCommandId="exec-create">
+      <AllowsMultiple>false</AllowsMultiple>
+      <Description>Select one workspace surface.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>output</Name>
+    </ParameterGroup>
+    <ParameterGroup Id="group-derive-input" ExecutableCommandId="exec-derive">
+      <AllowsMultiple>true</AllowsMultiple>
+      <Description>Select one or more transform bindings or analytical workspaces.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>input</Name>
+    </ParameterGroup>
+    <ParameterGroup Id="group-derive-output" ExecutableCommandId="exec-derive">
+      <AllowsMultiple>false</AllowsMultiple>
+      <Description>Select one workspace surface.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>output</Name>
+    </ParameterGroup>
+    <ParameterGroup Id="group-explain-selection" ExecutableCommandId="exec-explain">
+      <AllowsMultiple>true</AllowsMultiple>
+      <Description>Select a rowset, a value or both.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>selection</Name>
+    </ParameterGroup>
+    <ParameterGroup Id="group-sources-selection" ExecutableCommandId="exec-sources">
+      <AllowsMultiple>true</AllowsMultiple>
+      <Description>Select a rowset, a value or both.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>selection</Name>
+    </ParameterGroup>
+    <ParameterGroup Id="group-targets-selection" ExecutableCommandId="exec-targets">
+      <AllowsMultiple>true</AllowsMultiple>
+      <Description>Select a rowset, a value or both.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>selection</Name>
+    </ParameterGroup>
+  </ParameterGroupList>
+</MetaCli>

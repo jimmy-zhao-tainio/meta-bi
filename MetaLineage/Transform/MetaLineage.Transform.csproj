@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\MetaLineage.Core.csproj" />
+    <ProjectReference Include="..\..\MetaTransform\Binding\MetaTransform.Binding.csproj" />
+    <ProjectReference Include="..\..\MetaConvert\AnalyticsToTabular\MetaConvert.AnalyticsToTabular.csproj" />
+    <ProjectReference Include="..\..\MetaConvert\AnalyticsToMultiDimensional\MetaConvert.AnalyticsToMultiDimensional.csproj" />
+  </ItemGroup>
+</Project>

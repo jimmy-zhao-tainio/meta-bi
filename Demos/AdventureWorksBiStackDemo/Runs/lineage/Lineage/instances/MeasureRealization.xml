@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <MeasureRealizationList>
+    <MeasureRealization Id="measure/w12/TabularMeasure/AverageOrderValue" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/AverageOrderValue" SpecificationId="measure/w11/Measure/AverageOrderValue" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/AverageUnitPrice" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/AverageUnitPrice" SpecificationId="measure/w11/Measure/AverageUnitPrice" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/DiscountAmount" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/DiscountAmount" SpecificationId="measure/w11/Measure/DiscountAmount" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/FreightAmount" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/FreightAmount" SpecificationId="measure/w11/Measure/FreightAmount" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/OrderCount" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/OrderCount" SpecificationId="measure/w11/Measure/OrderCount" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/OrderQuantity" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/OrderQuantity" SpecificationId="measure/w11/Measure/OrderQuantity" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/OrderSubtotal" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/OrderSubtotal" SpecificationId="measure/w11/Measure/OrderSubtotal" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/QuotaAmount" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/QuotaAmount" SpecificationId="measure/w11/Measure/QuotaAmount" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/SalesAmount" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/SalesAmount" SpecificationId="measure/w11/Measure/SalesAmount" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/TaxAmount" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/TaxAmount" SpecificationId="measure/w11/Measure/TaxAmount" />
+    <MeasureRealization Id="measure/w12/TabularMeasure/TotalDue" AnalyticalImplementationId="w12" ImplementationId="measure/w12/TabularMeasure/TotalDue" SpecificationId="measure/w11/Measure/TotalDue" />
+  </MeasureRealizationList>
+</MetaLineage>

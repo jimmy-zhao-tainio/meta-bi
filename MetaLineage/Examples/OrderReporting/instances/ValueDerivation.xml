@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <ValueDerivationList>
+    <ValueDerivation Id="average-result" DerivationId="average" ValueId="average-order" />
+    <ValueDerivation Id="bind/CustomerKey" DerivationId="partition" ValueId="tabular-sales/CustomerKey" />
+    <ValueDerivation Id="bind/TotalDue" DerivationId="partition" ValueId="tabular-sales/TotalDue" />
+    <ValueDerivation Id="count" DerivationId="count-orders" ValueId="cube/count" />
+    <ValueDerivation Id="derive-ratio" DerivationId="load-parent-ratio" ValueId="T.x" />
+    <ValueDerivation Id="derive-x" DerivationId="load-t" ValueId="T.x" />
+    <ValueDerivation Id="evaluate-average" DerivationId="query-orders" ValueId="query-amount" />
+    <ValueDerivation Id="monthly-count" DerivationId="ship-month" ValueId="cube/result" />
+    <ValueDerivation Id="project-customer" DerivationId="query-orders" ValueId="query-customer" />
+    <ValueDerivation Id="write-amount" DerivationId="write-report" ValueId="OrderSummary.Amount" />
+    <ValueDerivation Id="write-customer" DerivationId="write-report" ValueId="OrderSummary.CustomerKey" />
+  </ValueDerivationList>
+</MetaLineage>

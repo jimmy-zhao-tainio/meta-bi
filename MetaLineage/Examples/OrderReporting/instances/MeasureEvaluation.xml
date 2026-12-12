@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <MeasureEvaluationList>
+    <MeasureEvaluation Id="average-by-customer" ValueDerivationId="evaluate-average" />
+    <MeasureEvaluation Id="monthly-count" ValueDerivationId="monthly-count" />
+  </MeasureEvaluationList>
+</MetaLineage>

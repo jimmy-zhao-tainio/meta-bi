@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <AnalyticalTableList>
+    <AnalyticalTable Id="w11/Table/Customer" RowsetId="w11/Table/Customer" />
+    <AnalyticalTable Id="w11/Table/Date" RowsetId="w11/Table/Date" />
+    <AnalyticalTable Id="w11/Table/Geography" RowsetId="w11/Table/Geography" />
+    <AnalyticalTable Id="w11/Table/OrderStatus" RowsetId="w11/Table/OrderStatus" />
+    <AnalyticalTable Id="w11/Table/Product" RowsetId="w11/Table/Product" />
+    <AnalyticalTable Id="w11/Table/SalesChannel" RowsetId="w11/Table/SalesChannel" />
+    <AnalyticalTable Id="w11/Table/SalesLines" RowsetId="w11/Table/SalesLines" />
+    <AnalyticalTable Id="w11/Table/SalesOrders" RowsetId="w11/Table/SalesOrders" />
+    <AnalyticalTable Id="w11/Table/Salesperson" RowsetId="w11/Table/Salesperson" />
+    <AnalyticalTable Id="w11/Table/SalespersonQuotas" RowsetId="w11/Table/SalespersonQuotas" />
+    <AnalyticalTable Id="w11/Table/SalesTerritory" RowsetId="w11/Table/SalesTerritory" />
+    <AnalyticalTable Id="w12/TabularTable/Customer" RowsetId="w12/TabularTable/Customer" />
+    <AnalyticalTable Id="w12/TabularTable/Date" RowsetId="w12/TabularTable/Date" />
+    <AnalyticalTable Id="w12/TabularTable/Geography" RowsetId="w12/TabularTable/Geography" />
+    <AnalyticalTable Id="w12/TabularTable/OrderStatus" RowsetId="w12/TabularTable/OrderStatus" />
+    <AnalyticalTable Id="w12/TabularTable/Product" RowsetId="w12/TabularTable/Product" />
+    <AnalyticalTable Id="w12/TabularTable/SalesChannel" RowsetId="w12/TabularTable/SalesChannel" />
+    <AnalyticalTable Id="w12/TabularTable/SalesLines" RowsetId="w12/TabularTable/SalesLines" />
+    <AnalyticalTable Id="w12/TabularTable/SalesOrders" RowsetId="w12/TabularTable/SalesOrders" />
+    <AnalyticalTable Id="w12/TabularTable/Salesperson" RowsetId="w12/TabularTable/Salesperson" />
+    <AnalyticalTable Id="w12/TabularTable/SalespersonQuotas" RowsetId="w12/TabularTable/SalespersonQuotas" />
+    <AnalyticalTable Id="w12/TabularTable/SalesTerritory" RowsetId="w12/TabularTable/SalesTerritory" />
+  </AnalyticalTableList>
+</MetaLineage>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ParameterGroupMemberList>
+    <ParameterGroupMember Id="member-create-csharp" ParameterGroupId="group-create-output" ParameterId="param-create-csharp" PreviousMemberId="member-create-xml" />
+    <ParameterGroupMember Id="member-create-sql" ParameterGroupId="group-create-output" ParameterId="param-create-sql" PreviousMemberId="member-create-csharp" />
+    <ParameterGroupMember Id="member-create-xml" ParameterGroupId="group-create-output" ParameterId="param-create-xml" />
+    <ParameterGroupMember Id="member-derive-binding-workspace" ParameterGroupId="group-derive-input" ParameterId="param-derive-binding-workspace" />
+    <ParameterGroupMember Id="member-derive-analytics-workspace" ParameterGroupId="group-derive-input" ParameterId="param-derive-analytics-workspace" PreviousMemberId="member-derive-binding-workspace" />
+    <ParameterGroupMember Id="member-derive-tabular-workspace" ParameterGroupId="group-derive-input" ParameterId="param-derive-tabular-workspace" PreviousMemberId="member-derive-analytics-workspace" />
+    <ParameterGroupMember Id="member-derive-multidimensional-workspace" ParameterGroupId="group-derive-input" ParameterId="param-derive-multidimensional-workspace" PreviousMemberId="member-derive-tabular-workspace" />
+    <ParameterGroupMember Id="member-derive-csharp" ParameterGroupId="group-derive-output" ParameterId="param-derive-csharp" PreviousMemberId="member-derive-xml" />
+    <ParameterGroupMember Id="member-derive-sql" ParameterGroupId="group-derive-output" ParameterId="param-derive-sql" PreviousMemberId="member-derive-csharp" />
+    <ParameterGroupMember Id="member-derive-xml" ParameterGroupId="group-derive-output" ParameterId="param-derive-xml" />
+    <ParameterGroupMember Id="member-explain-rowset" ParameterGroupId="group-explain-selection" ParameterId="param-explain-rowset" />
+    <ParameterGroupMember Id="member-explain-value" ParameterGroupId="group-explain-selection" ParameterId="param-explain-value" PreviousMemberId="member-explain-rowset" />
+    <ParameterGroupMember Id="member-sources-rowset" ParameterGroupId="group-sources-selection" ParameterId="param-sources-rowset" />
+    <ParameterGroupMember Id="member-sources-value" ParameterGroupId="group-sources-selection" ParameterId="param-sources-value" PreviousMemberId="member-sources-rowset" />
+    <ParameterGroupMember Id="member-targets-rowset" ParameterGroupId="group-targets-selection" ParameterId="param-targets-rowset" />
+    <ParameterGroupMember Id="member-targets-value" ParameterGroupId="group-targets-selection" ParameterId="param-targets-value" PreviousMemberId="member-targets-rowset" />
+  </ParameterGroupMemberList>
+</MetaCli>

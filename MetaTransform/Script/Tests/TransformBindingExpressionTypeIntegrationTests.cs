@@ -29,6 +29,9 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
         yield return Case("s.Amount + s.Number", "decimal", null, 13, 2);
         yield return Case("s.Amount + 1", "decimal", null, 8, 2);
         yield return Case("s.Amount + 1.0", "numeric", null, 8, 2);
+        yield return Case("CONVERT(binary(2), 0x01) + CONVERT(binary(4), s.Number)", "binary", 6);
+        yield return Case("CONVERT(varbinary(5000), s.Number) + CONVERT(binary(4000), 0x01)", "varbinary", 8000);
+        yield return Case("CONVERT(binary(4), s.Number) + CONVERT(varbinary(max), s.TextValue)", "varbinary", -1);
         yield return Case("2147483648", "numeric", null, 10, 0);
         yield return Case(".25", "numeric", null, 2, 2);
         yield return Case("0.25", "numeric", null, 2, 2);
@@ -392,6 +395,61 @@ public sealed class TransformBindingExpressionTypeIntegrationTests
         Assert.Equal(fixture.TypeId("datetime2"), column.DataType?.MetaDataTypeId);
         Assert.Equal(4, column.DataType!.Precision);
         Assert.Single(fixture.Validate().Model.ValidationTargetColumnTypeExactList);
+    }
+
+    [Fact]
+    public void WriteNullability_NullTaggedBinaryPayloadCanBeHashedIntoARequiredField()
+    {
+        const string expression = """
+            CONVERT(binary(32), HASHBYTES('SHA2_256',
+                CASE WHEN s.TextValue IS NULL THEN CONVERT(varbinary(max), 0x00)
+                     ELSE CONVERT(varbinary(max), 0x01)
+                        + CONVERT(binary(4), DATALENGTH(CONVERT(varbinary(max), s.TextValue)))
+                        + CONVERT(varbinary(max), s.TextValue) END))
+            """;
+        using var fixture = new Fixture(expression, "binary", length: 32, targetNullable: false);
+        var type = Assert.Single(fixture.Analyze().TopLevelRowset!.Columns).DataType!;
+        Assert.False(type.IsNullable);
+        Assert.Single(fixture.Validate().Model.ValidationTargetColumnTypeExactList);
+    }
+
+    [Fact]
+    public void WriteNullability_CaseFactsStayWithinTheBranchAndTheBoundOccurrence()
+    {
+        const string sql = """
+            SELECT CASE WHEN a.Number IS NULL THEN 0 ELSE a.Number END AS Guarded,
+                   CASE WHEN a.Number IS NOT NULL THEN a.Number ELSE 0 END AS Positive,
+                   CASE WHEN a.Number IS NULL THEN 0 ELSE b.Number END AS OtherAlias,
+                   CASE WHEN a.Number IS NULL AND a.Amount > 0 THEN 0 ELSE a.Number END AS NotGuaranteed,
+                   CASE WHEN a.Number IS NOT NULL THEN a.Number END AS MissingElse,
+                   CASE WHEN a.Number IS NULL THEN a.Number ELSE 0 END AS WrongBranch,
+                   a.Number AS Outside
+            FROM dbo.SourceRows a CROSS JOIN dbo.SourceRows b;
+            """;
+        using var fixture = new Fixture("", "int", sql: sql);
+        var result = fixture.Analyze();
+        Assert.Empty(result.Issues);
+        Assert.Equal(new bool?[] { false, false, true, true, true, true, true },
+            result.TopLevelRowset!.Columns.Select(c => c.DataType!.IsNullable));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WriteNullability_DatePartUsesTheProjectedTemporalInput(bool filtered)
+    {
+        var sql = $"""
+            SELECT CONVERT(int, DATEPART(quarter, d.EventDate)) AS Value
+            FROM (SELECT DISTINCT CONVERT(date, s.OccurredAt) AS EventDate
+                  FROM dbo.SourceRows s {(filtered ? "WHERE s.OccurredAt IS NOT NULL" : "")}) AS d;
+            """;
+        using var fixture = new Fixture("", "int", sql: sql, targetNullable: false);
+        Assert.Equal(!filtered, Assert.Single(fixture.Analyze().TopLevelRowset!.Columns).DataType!.IsNullable);
+        if (filtered)
+            Assert.Single(fixture.Validate().Model.ValidationTargetColumnTypeExactList);
+        else
+            Assert.Equal("TargetColumnNullabilityConformanceMismatch",
+                Assert.Throws<TransformBindingValidationException>(() => fixture.Validate()).Code);
     }
 
     [Fact]

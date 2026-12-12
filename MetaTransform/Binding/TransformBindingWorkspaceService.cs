@@ -679,7 +679,7 @@ public sealed class TransformBindingWorkspaceService
             var schemaObjectIdMap = source.Model.SchemaObjectList
                 .ToDictionary(
                     item => item.Id,
-                    item => $"{idPrefix}schema-object:{item.Id}",
+                    item => BindingSourceIdentity.SchemaObject(source.SystemName, item.Id),
                     StringComparer.Ordinal);
             var tableIdMap = source.Model.TableList
                 .ToDictionary(
@@ -694,7 +694,7 @@ public sealed class TransformBindingWorkspaceService
             var fieldIdMap = source.Model.FieldList
                 .ToDictionary(
                     item => item.Id,
-                    item => $"{idPrefix}field:{item.Id}",
+                    item => BindingSourceIdentity.Field(source.SystemName, item.Id),
                     StringComparer.Ordinal);
             var systemsByOriginalId = new Dictionary<string, MetaSchema.System>(StringComparer.Ordinal);
             var schemasByOriginalId = new Dictionary<string, Schema>(StringComparer.Ordinal);

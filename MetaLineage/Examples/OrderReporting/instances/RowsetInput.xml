@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RowsetInputList>
+    <RowsetInput Id="child" DerivationId="load-parent-ratio" RowsetId="M">
+      <Alias>child</Alias>
+    </RowsetInput>
+    <RowsetInput Id="cube-orders" DerivationId="count-orders" RowsetId="cube/orders" />
+    <RowsetInput Id="customer-axis" DerivationId="query-orders" RowsetId="tabular-sales" />
+    <RowsetInput Id="k" DerivationId="load-t" RowsetId="K">
+      <Alias>k</Alias>
+    </RowsetInput>
+    <RowsetInput Id="m" DerivationId="load-t" RowsetId="M">
+      <Alias>m</Alias>
+    </RowsetInput>
+    <RowsetInput Id="order-population" DerivationId="average" RowsetId="sales" />
+    <RowsetInput Id="parent" DerivationId="load-parent-ratio" RowsetId="M">
+      <Alias>parent</Alias>
+    </RowsetInput>
+    <RowsetInput Id="partition-orders" DerivationId="partition" RowsetId="orders" />
+    <RowsetInput Id="report-rows" DerivationId="write-report" RowsetId="by-customer" />
+    <RowsetInput Id="ship-axis" DerivationId="ship-month" RowsetId="cube/dates" />
+  </RowsetInputList>
+</MetaLineage>

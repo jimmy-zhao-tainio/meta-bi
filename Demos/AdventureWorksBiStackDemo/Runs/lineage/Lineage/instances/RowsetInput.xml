@@ -1,0 +1,1500 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RowsetInputList>
+    <RowsetInput Id="measure/w11/Measure/AverageOrderValue/rows/1" DerivationId="measure/w11/Measure/AverageOrderValue" RowsetId="w11/Table/SalesOrders" />
+    <RowsetInput Id="measure/w11/Measure/AverageUnitPrice/rows/1" DerivationId="measure/w11/Measure/AverageUnitPrice" RowsetId="w11/Table/SalesLines" />
+    <RowsetInput Id="measure/w11/Measure/DiscountAmount/rows/1" DerivationId="measure/w11/Measure/DiscountAmount" RowsetId="w11/Table/SalesLines" />
+    <RowsetInput Id="measure/w11/Measure/FreightAmount/rows/1" DerivationId="measure/w11/Measure/FreightAmount" RowsetId="w11/Table/SalesOrders" />
+    <RowsetInput Id="measure/w11/Measure/OrderCount/rows/1" DerivationId="measure/w11/Measure/OrderCount" RowsetId="w11/Table/SalesOrders" />
+    <RowsetInput Id="measure/w11/Measure/OrderQuantity/rows/1" DerivationId="measure/w11/Measure/OrderQuantity" RowsetId="w11/Table/SalesLines" />
+    <RowsetInput Id="measure/w11/Measure/OrderSubtotal/rows/1" DerivationId="measure/w11/Measure/OrderSubtotal" RowsetId="w11/Table/SalesOrders" />
+    <RowsetInput Id="measure/w11/Measure/QuotaAmount/rows/1" DerivationId="measure/w11/Measure/QuotaAmount" RowsetId="w11/Table/SalespersonQuotas" />
+    <RowsetInput Id="measure/w11/Measure/SalesAmount/rows/1" DerivationId="measure/w11/Measure/SalesAmount" RowsetId="w11/Table/SalesLines" />
+    <RowsetInput Id="measure/w11/Measure/TaxAmount/rows/1" DerivationId="measure/w11/Measure/TaxAmount" RowsetId="w11/Table/SalesOrders" />
+    <RowsetInput Id="measure/w11/Measure/TotalDue/rows/1" DerivationId="measure/w11/Measure/TotalDue" RowsetId="w11/Table/SalesOrders" />
+    <RowsetInput Id="partition/w12/TabularPartition/Customer_Partition" DerivationId="partition/w12/TabularPartition/Customer_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Customer" />
+    <RowsetInput Id="partition/w12/TabularPartition/Date_Partition" DerivationId="partition/w12/TabularPartition/Date_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date" />
+    <RowsetInput Id="partition/w12/TabularPartition/Geography_Partition" DerivationId="partition/w12/TabularPartition/Geography_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Geography" />
+    <RowsetInput Id="partition/w12/TabularPartition/OrderStatus_Partition" DerivationId="partition/w12/TabularPartition/OrderStatus_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus" />
+    <RowsetInput Id="partition/w12/TabularPartition/Product_Partition" DerivationId="partition/w12/TabularPartition/Product_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Product" />
+    <RowsetInput Id="partition/w12/TabularPartition/SalesChannel_Partition" DerivationId="partition/w12/TabularPartition/SalesChannel_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesChannel" />
+    <RowsetInput Id="partition/w12/TabularPartition/SalesLines_Partition" DerivationId="partition/w12/TabularPartition/SalesLines_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesLine" />
+    <RowsetInput Id="partition/w12/TabularPartition/SalesOrders_Partition" DerivationId="partition/w12/TabularPartition/SalesOrders_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder" />
+    <RowsetInput Id="partition/w12/TabularPartition/SalespersonQuotas_Partition" DerivationId="partition/w12/TabularPartition/SalespersonQuotas_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalespersonQuota" />
+    <RowsetInput Id="partition/w12/TabularPartition/Salesperson_Partition" DerivationId="partition/w12/TabularPartition/Salesperson_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Salesperson" />
+    <RowsetInput Id="partition/w12/TabularPartition/SalesTerritory_Partition" DerivationId="partition/w12/TabularPartition/SalesTerritory_Partition" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesTerritory" />
+    <RowsetInput Id="r1" DerivationId="w4/TransformScript:10:binding:validation:target:2:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesPersonQuotaHistory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r10" DerivationId="w4/TransformScript:14:binding:validation:target:6:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Address">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r100" DerivationId="w4/TransformScript:40:binding:validation:target:35:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPerson">
+      <Alias>salesPersonHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r101" DerivationId="w4/TransformScript:40:binding:validation:target:35:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderSalesPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r102" DerivationId="w4/TransformScript:41:binding:validation:target:36:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r103" DerivationId="w4/TransformScript:41:binding:validation:target:36:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader">
+      <Alias>salesOrderHeaderHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r104" DerivationId="w4/TransformScript:41:binding:validation:target:36:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritory">
+      <Alias>salesTerritoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r105" DerivationId="w4/TransformScript:41:binding:validation:target:36:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderSalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r106" DerivationId="w4/TransformScript:42:binding:validation:target:37:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesPersonQuotaHistory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r107" DerivationId="w4/TransformScript:42:binding:validation:target:37:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPersonQuotaHistory">
+      <Alias>salesPersonQuotaHistoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r108" DerivationId="w4/TransformScript:42:binding:validation:target:37:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPerson">
+      <Alias>salesPersonHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r109" DerivationId="w4/TransformScript:42:binding:validation:target:37:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesPersonQuotaHistorySalesPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r11" DerivationId="w4/TransformScript:15:binding:validation:target:7:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:StateProvince">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r110" DerivationId="w4/TransformScript:43:binding:validation:target:38:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r111" DerivationId="w4/TransformScript:43:binding:validation:target:38:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPerson">
+      <Alias>salesPersonHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r112" DerivationId="w4/TransformScript:43:binding:validation:target:38:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritory">
+      <Alias>salesTerritoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r113" DerivationId="w4/TransformScript:43:binding:validation:target:38:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesPersonSalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r114" DerivationId="w4/TransformScript:44:binding:validation:target:39:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesTerritory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r115" DerivationId="w4/TransformScript:44:binding:validation:target:39:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritory">
+      <Alias>salesTerritoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r116" DerivationId="w4/TransformScript:44:binding:validation:target:39:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_CountryRegion">
+      <Alias>countryRegionHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r117" DerivationId="w4/TransformScript:44:binding:validation:target:39:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesTerritoryCountryRegion">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r118" DerivationId="w4/TransformScript:45:binding:validation:target:40:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SpecialOfferProduct">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r119" DerivationId="w4/TransformScript:45:binding:validation:target:40:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SpecialOfferProduct">
+      <Alias>specialOfferProductHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r12" DerivationId="w4/TransformScript:15:binding:validation:target:7:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_StateProvince">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r120" DerivationId="w4/TransformScript:45:binding:validation:target:40:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Product">
+      <Alias>productHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r121" DerivationId="w4/TransformScript:45:binding:validation:target:40:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SpecialOfferProductProduct">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r122" DerivationId="w4/TransformScript:46:binding:validation:target:41:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Store">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r123" DerivationId="w4/TransformScript:46:binding:validation:target:41:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Store">
+      <Alias>storeHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r124" DerivationId="w4/TransformScript:46:binding:validation:target:41:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPerson">
+      <Alias>salesPersonHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r125" DerivationId="w4/TransformScript:46:binding:validation:target:41:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StoreSalesPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r126" DerivationId="w4/TransformScript:47:binding:validation:target:42:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:Address">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r127" DerivationId="w4/TransformScript:47:binding:validation:target:42:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Address">
+      <Alias>addressHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r128" DerivationId="w4/TransformScript:47:binding:validation:target:42:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_StateProvince">
+      <Alias>stateProvinceHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r129" DerivationId="w4/TransformScript:47:binding:validation:target:42:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_AddressStateProvince">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r13" DerivationId="w4/TransformScript:16:binding:validation:target:8:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:Employee">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r130" DerivationId="w4/TransformScript:48:binding:validation:target:43:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:StateProvince">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r131" DerivationId="w4/TransformScript:48:binding:validation:target:43:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_StateProvince">
+      <Alias>stateProvinceHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r132" DerivationId="w4/TransformScript:48:binding:validation:target:43:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_CountryRegion">
+      <Alias>countryRegionHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r133" DerivationId="w4/TransformScript:48:binding:validation:target:43:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StateProvinceCountryRegion">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r134" DerivationId="w4/TransformScript:49:binding:validation:target:44:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:StateProvince">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r135" DerivationId="w4/TransformScript:49:binding:validation:target:44:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_StateProvince">
+      <Alias>stateProvinceHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r136" DerivationId="w4/TransformScript:49:binding:validation:target:44:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritory">
+      <Alias>salesTerritoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r137" DerivationId="w4/TransformScript:49:binding:validation:target:44:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StateProvinceSalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r138" DerivationId="w4/TransformScript:4:binding:validation:target:34:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Production:table:Product">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r139" DerivationId="w4/TransformScript:4:binding:validation:target:34:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Product">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r14" DerivationId="w4/TransformScript:16:binding:validation:target:8:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Employee">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r140" DerivationId="w4/TransformScript:50:binding:validation:target:46:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r141" DerivationId="w4/TransformScript:50:binding:validation:target:46:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader">
+      <Alias>salesOrderHeaderHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r142" DerivationId="w4/TransformScript:50:binding:validation:target:46:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Address">
+      <Alias>addressHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r143" DerivationId="w4/TransformScript:50:binding:validation:target:46:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderAddress_BillToAddressID">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r144" DerivationId="w4/TransformScript:51:binding:validation:target:47:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r145" DerivationId="w4/TransformScript:51:binding:validation:target:47:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader">
+      <Alias>salesOrderHeaderHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r146" DerivationId="w4/TransformScript:51:binding:validation:target:47:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Address">
+      <Alias>addressHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r147" DerivationId="w4/TransformScript:51:binding:validation:target:47:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderAddress_ShipToAddressID">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r148" DerivationId="w4/TransformScript:52:binding:validation:target:48:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:Employee">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r149" DerivationId="w4/TransformScript:52:binding:validation:target:48:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Employee">
+      <Alias>employeeHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r15" DerivationId="w4/TransformScript:17:binding:validation:target:9:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_CountryRegion_CountryRegion">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r150" DerivationId="w4/TransformScript:52:binding:validation:target:48:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Person">
+      <Alias>personHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r151" DerivationId="w4/TransformScript:52:binding:validation:target:48:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_EmployeePerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r152" DerivationId="w4/TransformScript:53:binding:validation:target:49:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r153" DerivationId="w4/TransformScript:53:binding:validation:target:49:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPerson">
+      <Alias>salesPersonHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r154" DerivationId="w4/TransformScript:53:binding:validation:target:49:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Employee">
+      <Alias>employeeHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r155" DerivationId="w4/TransformScript:53:binding:validation:target:49:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesPersonEmployee">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r156" DerivationId="w4/TransformScript:5:binding:validation:target:45:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductCategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r157" DerivationId="w4/TransformScript:5:binding:validation:target:45:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductCategory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r158" DerivationId="w4/TransformScript:6:binding:validation:target:50:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductSubcategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r159" DerivationId="w4/TransformScript:6:binding:validation:target:50:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductSubcategory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r16" DerivationId="w4/TransformScript:17:binding:validation:target:9:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:CountryRegion">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r160" DerivationId="w4/TransformScript:7:binding:validation:target:51:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderDetail">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r161" DerivationId="w4/TransformScript:7:binding:validation:target:51:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderDetail">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r162" DerivationId="w4/TransformScript:8:binding:validation:target:52:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r163" DerivationId="w4/TransformScript:8:binding:validation:target:52:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r164" DerivationId="w4/TransformScript:9:binding:validation:target:53:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r165" DerivationId="w4/TransformScript:9:binding:validation:target:53:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r166" DerivationId="w7/TransformScript:10:binding:validation:target:2:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r167" DerivationId="w7/TransformScript:10:binding:validation:target:2:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r168" DerivationId="w7/TransformScript:11:binding:validation:target:3:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPersonQuotaHistory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r169" DerivationId="w7/TransformScript:11:binding:validation:target:3:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPersonQuota">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r17" DerivationId="w4/TransformScript:17:binding:validation:target:9:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_CountryRegion">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r170" DerivationId="w7/TransformScript:12:binding:validation:target:4:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r171" DerivationId="w7/TransformScript:12:binding:validation:target:4:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r172" DerivationId="w7/TransformScript:13:binding:validation:target:5:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_StateProvince">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r173" DerivationId="w7/TransformScript:13:binding:validation:target:5:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_StateProvince">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r174" DerivationId="w7/TransformScript:14:binding:validation:target:6:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Store">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r175" DerivationId="w7/TransformScript:14:binding:validation:target:6:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Store">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r176" DerivationId="w7/TransformScript:15:binding:validation:target:7:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Address_Address">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r177" DerivationId="w7/TransformScript:15:binding:validation:target:7:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Address_Address">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r178" DerivationId="w7/TransformScript:15:binding:validation:target:7:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r179" DerivationId="w7/TransformScript:15:binding:validation:target:7:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Address_AddressProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r18" DerivationId="w4/TransformScript:18:binding:validation:target:10:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Customer_Customer">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r180" DerivationId="w7/TransformScript:16:binding:validation:target:8:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_CountryRegion_CountryRegion">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r181" DerivationId="w7/TransformScript:16:binding:validation:target:8:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_CountryRegion_CountryRegion">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r182" DerivationId="w7/TransformScript:16:binding:validation:target:8:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_CountryRegion">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r183" DerivationId="w7/TransformScript:16:binding:validation:target:8:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_CountryRegion_CountryRegionProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r184" DerivationId="w7/TransformScript:17:binding:validation:target:9:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Customer_Customer">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r185" DerivationId="w7/TransformScript:17:binding:validation:target:9:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Customer_Customer">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r186" DerivationId="w7/TransformScript:17:binding:validation:target:9:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r187" DerivationId="w7/TransformScript:17:binding:validation:target:9:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Customer_CustomerProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r188" DerivationId="w7/TransformScript:18:binding:validation:target:10:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Person_Person">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r189" DerivationId="w7/TransformScript:18:binding:validation:target:10:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Person_Person">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r19" DerivationId="w4/TransformScript:18:binding:validation:target:10:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Customer">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r190" DerivationId="w7/TransformScript:18:binding:validation:target:10:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Person">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r191" DerivationId="w7/TransformScript:18:binding:validation:target:10:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Person_PersonProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r192" DerivationId="w7/TransformScript:19:binding:validation:target:11:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Product_Product">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r193" DerivationId="w7/TransformScript:19:binding:validation:target:11:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Product_Product">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r194" DerivationId="w7/TransformScript:19:binding:validation:target:11:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Product">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r195" DerivationId="w7/TransformScript:19:binding:validation:target:11:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Product_ProductProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r196" DerivationId="w7/TransformScript:1:binding:validation:target:1:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Address">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r197" DerivationId="w7/TransformScript:1:binding:validation:target:1:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r198" DerivationId="w7/TransformScript:20:binding:validation:target:13:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductCategory_ProductCategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r199" DerivationId="w7/TransformScript:20:binding:validation:target:13:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductCategory_ProductCategory">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r2" DerivationId="w4/TransformScript:10:binding:validation:target:2:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPersonQuotaHistory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r20" DerivationId="w4/TransformScript:18:binding:validation:target:10:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Customer">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r200" DerivationId="w7/TransformScript:20:binding:validation:target:13:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_ProductCategory">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r201" DerivationId="w7/TransformScript:20:binding:validation:target:13:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_ProductCategory_ProductCategoryProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r202" DerivationId="w7/TransformScript:21:binding:validation:target:14:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_ProductSubcategory">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r203" DerivationId="w7/TransformScript:21:binding:validation:target:14:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_ProductSubcategory_ProductSubcategoryProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r204" DerivationId="w7/TransformScript:21:binding:validation:target:14:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductSubcategory_ProductSubcategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r205" DerivationId="w7/TransformScript:21:binding:validation:target:14:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductSubcategory_ProductSubcategory">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r206" DerivationId="w7/TransformScript:22:binding:validation:target:15:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesOrderHeader_SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r207" DerivationId="w7/TransformScript:22:binding:validation:target:15:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesOrderHeader_SalesOrderHeader">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r208" DerivationId="w7/TransformScript:22:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r209" DerivationId="w7/TransformScript:22:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrder_SalesOrderHeader">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r21" DerivationId="w4/TransformScript:19:binding:validation:target:11:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Person_Person">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r210" DerivationId="w7/TransformScript:23:binding:validation:target:16:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesOrderDetail_SalesOrderDetail">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r211" DerivationId="w7/TransformScript:23:binding:validation:target:16:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesOrderDetail_SalesOrderDetail">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r212" DerivationId="w7/TransformScript:23:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrderLine">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r213" DerivationId="w7/TransformScript:23:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrderLine_SalesOrderLineDetail">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r214" DerivationId="w7/TransformScript:24:binding:validation:target:17:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesPerson_SalesPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r215" DerivationId="w7/TransformScript:24:binding:validation:target:17:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesPerson_SalesPerson">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r216" DerivationId="w7/TransformScript:24:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r217" DerivationId="w7/TransformScript:24:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesPerson_SalesPersonProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r218" DerivationId="w7/TransformScript:25:binding:validation:target:18:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesPersonQuotaHistory_SalesPersonQuotaHistory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r219" DerivationId="w7/TransformScript:25:binding:validation:target:18:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesPersonQuotaHistory_SalesPersonQuotaHistory">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r22" DerivationId="w4/TransformScript:19:binding:validation:target:11:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:Person">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r220" DerivationId="w7/TransformScript:25:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPersonQuota">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r221" DerivationId="w7/TransformScript:25:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesPersonQuota_SalesPersonQuotaProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r222" DerivationId="w7/TransformScript:26:binding:validation:target:19:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesTerritory_SalesTerritory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r223" DerivationId="w7/TransformScript:26:binding:validation:target:19:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesTerritory_SalesTerritory">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r224" DerivationId="w7/TransformScript:26:binding:validation:target:19:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r225" DerivationId="w7/TransformScript:26:binding:validation:target:19:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesTerritory_SalesTerritoryProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r226" DerivationId="w7/TransformScript:27:binding:validation:target:20:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_StateProvince_StateProvince">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r227" DerivationId="w7/TransformScript:27:binding:validation:target:20:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_StateProvince_StateProvince">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r228" DerivationId="w7/TransformScript:27:binding:validation:target:20:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_StateProvince">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r229" DerivationId="w7/TransformScript:27:binding:validation:target:20:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_StateProvince_StateProvinceProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r23" DerivationId="w4/TransformScript:19:binding:validation:target:11:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Person">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r230" DerivationId="w7/TransformScript:28:binding:validation:target:21:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Store_Store">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r231" DerivationId="w7/TransformScript:28:binding:validation:target:21:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Store_Store">
+      <Alias>candidate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r232" DerivationId="w7/TransformScript:28:binding:validation:target:21:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Store">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r233" DerivationId="w7/TransformScript:28:binding:validation:target:21:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Store_StoreProfile">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r234" DerivationId="w7/TransformScript:29:binding:validation:target:22:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_AddressStateProvince">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r235" DerivationId="w7/TransformScript:29:binding:validation:target:22:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>addressHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r236" DerivationId="w7/TransformScript:29:binding:validation:target:22:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_StateProvince">
+      <Alias>stateProvinceHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r237" DerivationId="w7/TransformScript:29:binding:validation:target:22:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_AddressStateProvince">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r238" DerivationId="w7/TransformScript:2:binding:validation:target:12:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_CountryRegion">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r239" DerivationId="w7/TransformScript:2:binding:validation:target:12:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_CountryRegion">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r24" DerivationId="w4/TransformScript:1:binding:validation:target:1:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:CountryRegion">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r240" DerivationId="w7/TransformScript:30:binding:validation:target:24:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CustomerPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r241" DerivationId="w7/TransformScript:30:binding:validation:target:24:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r242" DerivationId="w7/TransformScript:30:binding:validation:target:24:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Person">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r243" DerivationId="w7/TransformScript:30:binding:validation:target:24:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_CustomerPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r244" DerivationId="w7/TransformScript:31:binding:validation:target:25:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CustomerStore">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r245" DerivationId="w7/TransformScript:31:binding:validation:target:25:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r246" DerivationId="w7/TransformScript:31:binding:validation:target:25:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Store">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r247" DerivationId="w7/TransformScript:31:binding:validation:target:25:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_CustomerStore">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r248" DerivationId="w7/TransformScript:32:binding:validation:target:26:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductProductSubcategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r249" DerivationId="w7/TransformScript:32:binding:validation:target:26:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Product">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r25" DerivationId="w4/TransformScript:1:binding:validation:target:1:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_CountryRegion">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r250" DerivationId="w7/TransformScript:32:binding:validation:target:26:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_ProductSubcategory">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r251" DerivationId="w7/TransformScript:32:binding:validation:target:26:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_ProductSubcategoryAssignment">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r252" DerivationId="w7/TransformScript:33:binding:validation:target:27:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductSubcategoryProductCategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r253" DerivationId="w7/TransformScript:33:binding:validation:target:27:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_ProductSubcategory">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r254" DerivationId="w7/TransformScript:33:binding:validation:target:27:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_ProductCategory">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r255" DerivationId="w7/TransformScript:33:binding:validation:target:27:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_ProductSubcategoryCategory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r256" DerivationId="w7/TransformScript:34:binding:validation:target:28:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderAddress_BillToAddressID">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r257" DerivationId="w7/TransformScript:34:binding:validation:target:28:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>addressHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r258" DerivationId="w7/TransformScript:34:binding:validation:target:28:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>salesOrderHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r259" DerivationId="w7/TransformScript:34:binding:validation:target:28:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderBillToAddress">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r26" DerivationId="w4/TransformScript:20:binding:validation:target:13:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Product_Product">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r260" DerivationId="w7/TransformScript:35:binding:validation:target:29:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderCustomer">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r261" DerivationId="w7/TransformScript:35:binding:validation:target:29:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r262" DerivationId="w7/TransformScript:35:binding:validation:target:29:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r263" DerivationId="w7/TransformScript:35:binding:validation:target:29:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderCustomer">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r264" DerivationId="w7/TransformScript:36:binding:validation:target:30:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderDetailSpecialOfferProduct">
+      <Alias>detailOffer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r265" DerivationId="w7/TransformScript:36:binding:validation:target:30:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SpecialOfferProductProduct">
+      <Alias>offerProduct</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r266" DerivationId="w7/TransformScript:36:binding:validation:target:30:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrderLine">
+      <Alias>salesOrderLine</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r267" DerivationId="w7/TransformScript:36:binding:validation:target:30:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Product">
+      <Alias>product</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r268" DerivationId="w7/TransformScript:36:binding:validation:target:30:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderLineProduct">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r269" DerivationId="w7/TransformScript:37:binding:validation:target:31:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderDetailSalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r27" DerivationId="w4/TransformScript:20:binding:validation:target:13:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Production:table:Product">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r270" DerivationId="w7/TransformScript:37:binding:validation:target:31:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrderLine">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r271" DerivationId="w7/TransformScript:37:binding:validation:target:31:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r272" DerivationId="w7/TransformScript:37:binding:validation:target:31:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderLineSalesOrder">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r273" DerivationId="w7/TransformScript:38:binding:validation:target:32:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderSalesPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r274" DerivationId="w7/TransformScript:38:binding:validation:target:32:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r275" DerivationId="w7/TransformScript:38:binding:validation:target:32:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r276" DerivationId="w7/TransformScript:38:binding:validation:target:32:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r277" DerivationId="w7/TransformScript:39:binding:validation:target:33:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderAddress_ShipToAddressID">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r278" DerivationId="w7/TransformScript:39:binding:validation:target:33:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>salesOrderHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r279" DerivationId="w7/TransformScript:39:binding:validation:target:33:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>addressHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r28" DerivationId="w4/TransformScript:20:binding:validation:target:13:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Product">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r280" DerivationId="w7/TransformScript:39:binding:validation:target:33:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderShipToAddress">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r281" DerivationId="w7/TransformScript:3:binding:validation:target:23:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Customer">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r282" DerivationId="w7/TransformScript:3:binding:validation:target:23:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r283" DerivationId="w7/TransformScript:40:binding:validation:target:35:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderSalesTerritory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r284" DerivationId="w7/TransformScript:40:binding:validation:target:35:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r285" DerivationId="w7/TransformScript:40:binding:validation:target:35:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r286" DerivationId="w7/TransformScript:40:binding:validation:target:35:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r287" DerivationId="w7/TransformScript:41:binding:validation:target:36:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesPersonEmployee">
+      <Alias>salesPersonEmployee</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r288" DerivationId="w7/TransformScript:41:binding:validation:target:36:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_EmployeePerson">
+      <Alias>employeePerson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r289" DerivationId="w7/TransformScript:41:binding:validation:target:36:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Person">
+      <Alias>personHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r29" DerivationId="w4/TransformScript:21:binding:validation:target:14:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductCategory_ProductCategory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r290" DerivationId="w7/TransformScript:41:binding:validation:target:36:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>salesPersonHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r291" DerivationId="w7/TransformScript:41:binding:validation:target:36:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r292" DerivationId="w7/TransformScript:42:binding:validation:target:37:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesPersonQuotaHistorySalesPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r293" DerivationId="w7/TransformScript:42:binding:validation:target:37:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPersonQuota">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r294" DerivationId="w7/TransformScript:42:binding:validation:target:37:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r295" DerivationId="w7/TransformScript:42:binding:validation:target:37:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonQuotaSalesPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r296" DerivationId="w7/TransformScript:43:binding:validation:target:38:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesPersonSalesTerritory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r297" DerivationId="w7/TransformScript:43:binding:validation:target:38:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r298" DerivationId="w7/TransformScript:43:binding:validation:target:38:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r299" DerivationId="w7/TransformScript:43:binding:validation:target:38:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonSalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r3" DerivationId="w4/TransformScript:11:binding:validation:target:3:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesTerritory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r30" DerivationId="w4/TransformScript:21:binding:validation:target:14:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductCategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r300" DerivationId="w7/TransformScript:44:binding:validation:target:39:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesTerritoryCountryRegion">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r301" DerivationId="w7/TransformScript:44:binding:validation:target:39:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r302" DerivationId="w7/TransformScript:44:binding:validation:target:39:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_CountryRegion">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r303" DerivationId="w7/TransformScript:44:binding:validation:target:39:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesTerritoryCountryRegion">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r304" DerivationId="w7/TransformScript:45:binding:validation:target:40:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StateProvinceCountryRegion">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r305" DerivationId="w7/TransformScript:45:binding:validation:target:40:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_CountryRegion">
+      <Alias>countryRegionHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r306" DerivationId="w7/TransformScript:45:binding:validation:target:40:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_StateProvince">
+      <Alias>stateProvinceHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r307" DerivationId="w7/TransformScript:45:binding:validation:target:40:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_StateProvinceCountryRegion">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r308" DerivationId="w7/TransformScript:46:binding:validation:target:41:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StateProvinceSalesTerritory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r309" DerivationId="w7/TransformScript:46:binding:validation:target:41:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>salesTerritoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r31" DerivationId="w4/TransformScript:21:binding:validation:target:14:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductCategory">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r310" DerivationId="w7/TransformScript:46:binding:validation:target:41:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_StateProvince">
+      <Alias>stateProvinceHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r311" DerivationId="w7/TransformScript:46:binding:validation:target:41:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_StateProvinceSalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r312" DerivationId="w7/TransformScript:47:binding:validation:target:42:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StoreSalesPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r313" DerivationId="w7/TransformScript:47:binding:validation:target:42:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Store">
+      <Alias>endpoint1</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r314" DerivationId="w7/TransformScript:47:binding:validation:target:42:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>endpoint2</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r315" DerivationId="w7/TransformScript:47:binding:validation:target:42:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_StoreSalesPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r316" DerivationId="w7/TransformScript:4:binding:validation:target:34:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Person">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r317" DerivationId="w7/TransformScript:4:binding:validation:target:34:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Person">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r318" DerivationId="w7/TransformScript:5:binding:validation:target:43:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Product">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r319" DerivationId="w7/TransformScript:5:binding:validation:target:43:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Product">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r32" DerivationId="w4/TransformScript:22:binding:validation:target:15:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductSubcategory_ProductSubcategory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r320" DerivationId="w7/TransformScript:6:binding:validation:target:44:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductCategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r321" DerivationId="w7/TransformScript:6:binding:validation:target:44:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_ProductCategory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r322" DerivationId="w7/TransformScript:7:binding:validation:target:45:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductSubcategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r323" DerivationId="w7/TransformScript:7:binding:validation:target:45:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_ProductSubcategory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r324" DerivationId="w7/TransformScript:8:binding:validation:target:46:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r325" DerivationId="w7/TransformScript:8:binding:validation:target:46:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r326" DerivationId="w7/TransformScript:9:binding:validation:target:47:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderDetail">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r327" DerivationId="w7/TransformScript:9:binding:validation:target:47:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrderLine">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r328" DerivationId="w10/TransformScript:10:binding:validation:target:2:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrder_SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r329" DerivationId="w10/TransformScript:11:binding:validation:target:3:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrder_SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r33" DerivationId="w4/TransformScript:22:binding:validation:target:15:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductSubcategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r330" DerivationId="w10/TransformScript:12:binding:validation:target:4:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPersonQuota">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r331" DerivationId="w10/TransformScript:13:binding:validation:target:5:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Product_ProductProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r332" DerivationId="w10/TransformScript:13:binding:validation:target:5:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_ProductSubcategory_ProductSubcategoryProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r333" DerivationId="w10/TransformScript:13:binding:validation:target:5:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_ProductCategory_ProductCategoryProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r334" DerivationId="w10/TransformScript:13:binding:validation:target:5:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Product">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r335" DerivationId="w10/TransformScript:13:binding:validation:target:5:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_ProductSubcategoryAssignment">
+      <Alias>assignment</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r336" DerivationId="w10/TransformScript:13:binding:validation:target:5:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_ProductSubcategoryCategory">
+      <Alias>categoryAssignment</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r337" DerivationId="w10/TransformScript:13:binding:validation:target:6:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Product_ProductProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r338" DerivationId="w10/TransformScript:13:binding:validation:target:6:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_ProductSubcategory_ProductSubcategoryProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r339" DerivationId="w10/TransformScript:13:binding:validation:target:6:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_ProductCategory_ProductCategoryProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r34" DerivationId="w4/TransformScript:22:binding:validation:target:15:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductSubcategory">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r340" DerivationId="w10/TransformScript:13:binding:validation:target:6:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Product">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r341" DerivationId="w10/TransformScript:13:binding:validation:target:6:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_ProductSubcategoryAssignment">
+      <Alias>assignment</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r342" DerivationId="w10/TransformScript:13:binding:validation:target:6:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_ProductSubcategoryCategory">
+      <Alias>categoryAssignment</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r343" DerivationId="w10/TransformScript:14:binding:validation:target:7:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Address_AddressProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r344" DerivationId="w10/TransformScript:14:binding:validation:target:7:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_StateProvince_StateProvinceProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r345" DerivationId="w10/TransformScript:14:binding:validation:target:7:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_CountryRegion_CountryRegionProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r346" DerivationId="w10/TransformScript:14:binding:validation:target:7:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>address</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r347" DerivationId="w10/TransformScript:14:binding:validation:target:7:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_AddressStateProvince">
+      <Alias>addressStateProvince</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r348" DerivationId="w10/TransformScript:14:binding:validation:target:7:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_StateProvinceCountryRegion">
+      <Alias>stateProvinceCountryRegion</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r349" DerivationId="w10/TransformScript:14:binding:validation:target:7:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_CountryRegion">
+      <Alias>countryRegion</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r35" DerivationId="w4/TransformScript:23:binding:validation:target:16:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesOrderDetail_SalesOrderDetail">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r350" DerivationId="w10/TransformScript:14:binding:validation:target:8:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Address_AddressProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r351" DerivationId="w10/TransformScript:14:binding:validation:target:8:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_StateProvince_StateProvinceProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r352" DerivationId="w10/TransformScript:14:binding:validation:target:8:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_CountryRegion_CountryRegionProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r353" DerivationId="w10/TransformScript:14:binding:validation:target:8:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>address</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r354" DerivationId="w10/TransformScript:14:binding:validation:target:8:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_AddressStateProvince">
+      <Alias>addressStateProvince</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r355" DerivationId="w10/TransformScript:14:binding:validation:target:8:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_StateProvinceCountryRegion">
+      <Alias>stateProvinceCountryRegion</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r356" DerivationId="w10/TransformScript:14:binding:validation:target:8:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_CountryRegion">
+      <Alias>countryRegion</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r357" DerivationId="w10/TransformScript:15:binding:validation:target:10:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Customer_CustomerProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r358" DerivationId="w10/TransformScript:15:binding:validation:target:10:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Person_PersonProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r359" DerivationId="w10/TransformScript:15:binding:validation:target:10:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Store_StoreProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r36" DerivationId="w4/TransformScript:23:binding:validation:target:16:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderDetail">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r360" DerivationId="w10/TransformScript:15:binding:validation:target:10:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>customer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r361" DerivationId="w10/TransformScript:15:binding:validation:target:10:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_CustomerPerson">
+      <Alias>customerPerson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r362" DerivationId="w10/TransformScript:15:binding:validation:target:10:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_CustomerStore">
+      <Alias>customerStore</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r363" DerivationId="w10/TransformScript:15:binding:validation:target:9:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Customer_CustomerProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r364" DerivationId="w10/TransformScript:15:binding:validation:target:9:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Person_PersonProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r365" DerivationId="w10/TransformScript:15:binding:validation:target:9:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Store_StoreProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r366" DerivationId="w10/TransformScript:15:binding:validation:target:9:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>customer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r367" DerivationId="w10/TransformScript:15:binding:validation:target:9:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_CustomerPerson">
+      <Alias>customerPerson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r368" DerivationId="w10/TransformScript:15:binding:validation:target:9:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_CustomerStore">
+      <Alias>customerStore</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r369" DerivationId="w10/TransformScript:16:binding:validation:target:11:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Person_PersonProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r37" DerivationId="w4/TransformScript:23:binding:validation:target:16:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderDetail">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r370" DerivationId="w10/TransformScript:16:binding:validation:target:11:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>salesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r371" DerivationId="w10/TransformScript:16:binding:validation:target:11:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonPerson">
+      <Alias>salespersonPerson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r372" DerivationId="w10/TransformScript:16:binding:validation:target:12:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Person_PersonProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r373" DerivationId="w10/TransformScript:16:binding:validation:target:12:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>salesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r374" DerivationId="w10/TransformScript:16:binding:validation:target:12:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonPerson">
+      <Alias>salespersonPerson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r375" DerivationId="w10/TransformScript:17:binding:validation:target:13:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesTerritory_SalesTerritoryProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r376" DerivationId="w10/TransformScript:17:binding:validation:target:13:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>territory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r377" DerivationId="w10/TransformScript:17:binding:validation:target:13:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesTerritoryCountryRegion">
+      <Alias>territoryCountryRegion</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r378" DerivationId="w10/TransformScript:17:binding:validation:target:13:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_CountryRegion">
+      <Alias>countryRegion</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r379" DerivationId="w10/TransformScript:17:binding:validation:target:14:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesTerritory_SalesTerritoryProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r38" DerivationId="w4/TransformScript:24:binding:validation:target:17:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesOrderHeader_SalesOrderHeader">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r380" DerivationId="w10/TransformScript:17:binding:validation:target:14:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>territory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r381" DerivationId="w10/TransformScript:17:binding:validation:target:14:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesTerritoryCountryRegion">
+      <Alias>territoryCountryRegion</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r382" DerivationId="w10/TransformScript:17:binding:validation:target:14:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_CountryRegion">
+      <Alias>countryRegion</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r383" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesTerritory">
+      <Alias>territory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r384" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderBillToAddress">
+      <Alias>salesOrderBillToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r385" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>businessBillToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r386" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Geography">
+      <Alias>billToGeography</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r387" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderShipToAddress">
+      <Alias>salesOrderShipToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r388" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>businessShipToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r389" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Geography">
+      <Alias>shipToGeography</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r39" DerivationId="w4/TransformScript:24:binding:validation:target:17:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r390" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>orderDate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r391" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>dueDate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r392" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>shipDate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r393" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesChannel">
+      <Alias>channel</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r394" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus">
+      <Alias>orderStatus</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r395" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrder_SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r396" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>salesOrder</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r397" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderCustomer">
+      <Alias>salesOrderCustomer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r398" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>businessCustomer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r399" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Customer">
+      <Alias>customer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r4" DerivationId="w4/TransformScript:11:binding:validation:target:3:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r40" DerivationId="w4/TransformScript:24:binding:validation:target:17:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r400" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesPerson">
+      <Alias>salesOrderSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r401" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>businessSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r402" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Salesperson">
+      <Alias>salesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r403" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesTerritory">
+      <Alias>salesOrderTerritory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r404" DerivationId="w10/TransformScript:18:binding:validation:target:15:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>businessTerritory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r405" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesTerritory">
+      <Alias>territory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r406" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderBillToAddress">
+      <Alias>salesOrderBillToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r407" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>businessBillToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r408" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Geography">
+      <Alias>billToGeography</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r409" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderShipToAddress">
+      <Alias>salesOrderShipToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r41" DerivationId="w4/TransformScript:25:binding:validation:target:18:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesPerson_SalesPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r410" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>businessShipToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r411" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Geography">
+      <Alias>shipToGeography</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r412" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>orderDate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r413" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>dueDate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r414" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>shipDate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r415" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesChannel">
+      <Alias>channel</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r416" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus">
+      <Alias>orderStatus</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r417" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrder_SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r418" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>salesOrder</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r419" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderCustomer">
+      <Alias>salesOrderCustomer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r42" DerivationId="w4/TransformScript:25:binding:validation:target:18:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesPerson">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r420" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>businessCustomer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r421" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Customer">
+      <Alias>customer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r422" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesPerson">
+      <Alias>salesOrderSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r423" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>businessSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r424" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Salesperson">
+      <Alias>salesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r425" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesTerritory">
+      <Alias>salesOrderTerritory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r426" DerivationId="w10/TransformScript:18:binding:validation:target:16:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>businessTerritory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r427" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrderLine_SalesOrderLineDetail">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r428" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrder_SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r429" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrderLine">
+      <Alias>salesLine</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r43" DerivationId="w4/TransformScript:25:binding:validation:target:18:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPerson">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r430" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderLineSalesOrder">
+      <Alias>salesLineOrder</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r431" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>salesOrder</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r432" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderLineProduct">
+      <Alias>salesLineProduct</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r433" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Product">
+      <Alias>businessProduct</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r434" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Product">
+      <Alias>product</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r435" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderCustomer">
+      <Alias>salesOrderCustomer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r436" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>businessCustomer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r437" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Customer">
+      <Alias>customer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r438" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesPerson">
+      <Alias>salesOrderSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r439" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>businessSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r44" DerivationId="w4/TransformScript:26:binding:validation:target:19:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesPersonQuotaHistory_SalesPersonQuotaHistory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r440" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Salesperson">
+      <Alias>salesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r441" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesTerritory">
+      <Alias>salesOrderTerritory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r442" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>businessTerritory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r443" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesTerritory">
+      <Alias>territory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r444" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderShipToAddress">
+      <Alias>salesOrderShipToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r445" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>businessShipToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r446" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Geography">
+      <Alias>shipToGeography</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r447" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>orderDate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r448" DerivationId="w10/TransformScript:19:binding:validation:target:17:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesChannel">
+      <Alias>channel</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r449" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrderLine_SalesOrderLineDetail">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r45" DerivationId="w4/TransformScript:26:binding:validation:target:19:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesPersonQuotaHistory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r450" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrder_SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r451" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrderLine">
+      <Alias>salesLine</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r452" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderLineSalesOrder">
+      <Alias>salesLineOrder</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r453" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder">
+      <Alias>salesOrder</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r454" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderLineProduct">
+      <Alias>salesLineProduct</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r455" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Product">
+      <Alias>businessProduct</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r456" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Product">
+      <Alias>product</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r457" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderCustomer">
+      <Alias>salesOrderCustomer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r458" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer">
+      <Alias>businessCustomer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r459" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Customer">
+      <Alias>customer</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r46" DerivationId="w4/TransformScript:26:binding:validation:target:19:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPersonQuotaHistory">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r460" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesPerson">
+      <Alias>salesOrderSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r461" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>businessSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r462" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Salesperson">
+      <Alias>salesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r463" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesTerritory">
+      <Alias>salesOrderTerritory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r464" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory">
+      <Alias>businessTerritory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r465" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesTerritory">
+      <Alias>territory</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r466" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderShipToAddress">
+      <Alias>salesOrderShipToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r467" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address">
+      <Alias>businessShipToAddress</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r468" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Geography">
+      <Alias>shipToGeography</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r469" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>orderDate</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r47" DerivationId="w4/TransformScript:27:binding:validation:target:20:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesTerritory_SalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r470" DerivationId="w10/TransformScript:19:binding:validation:target:18:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesChannel">
+      <Alias>channel</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r471" DerivationId="w10/TransformScript:1:binding:validation:target:1:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesChannel">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r472" DerivationId="w10/TransformScript:20:binding:validation:target:20:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesPersonQuota_SalesPersonQuotaProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r473" DerivationId="w10/TransformScript:20:binding:validation:target:20:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPersonQuota">
+      <Alias>quota</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r474" DerivationId="w10/TransformScript:20:binding:validation:target:20:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonQuotaSalesPerson">
+      <Alias>quotaSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r475" DerivationId="w10/TransformScript:20:binding:validation:target:20:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>businessSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r476" DerivationId="w10/TransformScript:20:binding:validation:target:20:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Salesperson">
+      <Alias>salesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r477" DerivationId="w10/TransformScript:20:binding:validation:target:20:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>quotaPeriod</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r478" DerivationId="w10/TransformScript:20:binding:validation:target:21:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesPersonQuota_SalesPersonQuotaProfile">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r479" DerivationId="w10/TransformScript:20:binding:validation:target:21:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPersonQuota">
+      <Alias>quota</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r48" DerivationId="w4/TransformScript:27:binding:validation:target:20:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesTerritory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r480" DerivationId="w10/TransformScript:20:binding:validation:target:21:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonQuotaSalesPerson">
+      <Alias>quotaSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r481" DerivationId="w10/TransformScript:20:binding:validation:target:21:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson">
+      <Alias>businessSalesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r482" DerivationId="w10/TransformScript:20:binding:validation:target:21:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Salesperson">
+      <Alias>salesperson</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r483" DerivationId="w10/TransformScript:20:binding:validation:target:21:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date">
+      <Alias>quotaPeriod</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r484" DerivationId="w10/TransformScript:2:binding:validation:target:19:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesChannel">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r485" DerivationId="w10/TransformScript:3:binding:validation:target:22:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r486" DerivationId="w10/TransformScript:4:binding:validation:target:23:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r487" DerivationId="w10/TransformScript:5:binding:validation:target:24:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r488" DerivationId="w10/TransformScript:6:binding:validation:target:25:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r489" DerivationId="w10/TransformScript:7:binding:validation:target:26:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r49" DerivationId="w4/TransformScript:27:binding:validation:target:20:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritory">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r490" DerivationId="w10/TransformScript:8:binding:validation:target:27:write" RowsetId="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r491" DerivationId="w10/TransformScript:9:binding:validation:target:28:write" RowsetId="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrder_SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r5" DerivationId="w4/TransformScript:12:binding:validation:target:4:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SpecialOfferProduct">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r50" DerivationId="w4/TransformScript:28:binding:validation:target:21:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SpecialOfferProduct_SpecialOfferProduct">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r51" DerivationId="w4/TransformScript:28:binding:validation:target:21:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SpecialOfferProduct">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r52" DerivationId="w4/TransformScript:28:binding:validation:target:21:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SpecialOfferProduct">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r53" DerivationId="w4/TransformScript:29:binding:validation:target:22:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Store_Store">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r54" DerivationId="w4/TransformScript:29:binding:validation:target:22:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Store">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r55" DerivationId="w4/TransformScript:29:binding:validation:target:22:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Store">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r56" DerivationId="w4/TransformScript:2:binding:validation:target:12:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Customer">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r57" DerivationId="w4/TransformScript:2:binding:validation:target:12:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Customer">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r58" DerivationId="w4/TransformScript:30:binding:validation:target:24:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Address_Address">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r59" DerivationId="w4/TransformScript:30:binding:validation:target:24:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:Address">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r6" DerivationId="w4/TransformScript:12:binding:validation:target:4:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SpecialOfferProduct">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r60" DerivationId="w4/TransformScript:30:binding:validation:target:24:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Address">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r61" DerivationId="w4/TransformScript:31:binding:validation:target:25:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_StateProvince_StateProvince">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r62" DerivationId="w4/TransformScript:31:binding:validation:target:25:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:StateProvince">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r63" DerivationId="w4/TransformScript:31:binding:validation:target:25:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_StateProvince">
+      <Alias>hub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r64" DerivationId="w4/TransformScript:32:binding:validation:target:26:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Customer">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r65" DerivationId="w4/TransformScript:32:binding:validation:target:26:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Customer">
+      <Alias>customerHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r66" DerivationId="w4/TransformScript:32:binding:validation:target:26:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Person">
+      <Alias>personHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r67" DerivationId="w4/TransformScript:32:binding:validation:target:26:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CustomerPerson">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r68" DerivationId="w4/TransformScript:33:binding:validation:target:27:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Customer">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r69" DerivationId="w4/TransformScript:33:binding:validation:target:27:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Customer">
+      <Alias>customerHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r7" DerivationId="w4/TransformScript:13:binding:validation:target:5:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Store">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r70" DerivationId="w4/TransformScript:33:binding:validation:target:27:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritory">
+      <Alias>salesTerritoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r71" DerivationId="w4/TransformScript:33:binding:validation:target:27:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CustomerSalesTerritory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r72" DerivationId="w4/TransformScript:34:binding:validation:target:28:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Customer">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r73" DerivationId="w4/TransformScript:34:binding:validation:target:28:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Customer">
+      <Alias>customerHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r74" DerivationId="w4/TransformScript:34:binding:validation:target:28:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Store">
+      <Alias>storeHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r75" DerivationId="w4/TransformScript:34:binding:validation:target:28:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CustomerStore">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r76" DerivationId="w4/TransformScript:35:binding:validation:target:29:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Production:table:Product">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r77" DerivationId="w4/TransformScript:35:binding:validation:target:29:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Product">
+      <Alias>productHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r78" DerivationId="w4/TransformScript:35:binding:validation:target:29:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductSubcategory">
+      <Alias>productSubcategoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r79" DerivationId="w4/TransformScript:35:binding:validation:target:29:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductProductSubcategory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r8" DerivationId="w4/TransformScript:13:binding:validation:target:5:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Store">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r80" DerivationId="w4/TransformScript:36:binding:validation:target:30:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductSubcategory">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r81" DerivationId="w4/TransformScript:36:binding:validation:target:30:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductSubcategory">
+      <Alias>productSubcategoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r82" DerivationId="w4/TransformScript:36:binding:validation:target:30:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductCategory">
+      <Alias>productCategoryHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r83" DerivationId="w4/TransformScript:36:binding:validation:target:30:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductSubcategoryProductCategory">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r84" DerivationId="w4/TransformScript:37:binding:validation:target:31:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderDetail">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r85" DerivationId="w4/TransformScript:37:binding:validation:target:31:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderDetail">
+      <Alias>salesOrderDetailHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r86" DerivationId="w4/TransformScript:37:binding:validation:target:31:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader">
+      <Alias>salesOrderHeaderHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r87" DerivationId="w4/TransformScript:37:binding:validation:target:31:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderDetailSalesOrderHeader">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r88" DerivationId="w4/TransformScript:38:binding:validation:target:32:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderDetail">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r89" DerivationId="w4/TransformScript:38:binding:validation:target:32:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderDetail">
+      <Alias>salesOrderDetailHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r9" DerivationId="w4/TransformScript:14:binding:validation:target:6:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:Address">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r90" DerivationId="w4/TransformScript:38:binding:validation:target:32:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SpecialOfferProduct">
+      <Alias>specialOfferProductHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r91" DerivationId="w4/TransformScript:38:binding:validation:target:32:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderDetailSpecialOfferProduct">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r92" DerivationId="w4/TransformScript:39:binding:validation:target:33:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r93" DerivationId="w4/TransformScript:39:binding:validation:target:33:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader">
+      <Alias>salesOrderHeaderHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r94" DerivationId="w4/TransformScript:39:binding:validation:target:33:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Customer">
+      <Alias>customerHub</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r95" DerivationId="w4/TransformScript:39:binding:validation:target:33:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderCustomer">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r96" DerivationId="w4/TransformScript:3:binding:validation:target:23:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Person:table:Person">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r97" DerivationId="w4/TransformScript:3:binding:validation:target:23:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Person">
+      <Alias>existing</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r98" DerivationId="w4/TransformScript:40:binding:validation:target:35:write" RowsetId="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderHeader">
+      <Alias>source</Alias>
+    </RowsetInput>
+    <RowsetInput Id="r99" DerivationId="w4/TransformScript:40:binding:validation:target:35:write" RowsetId="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader">
+      <Alias>salesOrderHeaderHub</Alias>
+    </RowsetInput>
+  </RowsetInputList>
+</MetaLineage>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <GroupingKeyList>
+    <GroupingKey Id="by-customer/key" ValueInputId="project-customer/source" />
+    <GroupingKey Id="month" ValueInputId="month" />
+  </GroupingKeyList>
+</MetaLineage>

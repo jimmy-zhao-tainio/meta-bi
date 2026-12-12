@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <AnalyticalAttributeList>
+    <AnalyticalAttribute Id="cube/day" RowsetId="cube/dates" ValueId="cube/day" />
+    <AnalyticalAttribute Id="cube/month" RowsetId="cube/dates" ValueId="cube/month" />
+    <AnalyticalAttribute Id="sales/CustomerKey" RowsetId="sales" ValueId="sales/CustomerKey" />
+    <AnalyticalAttribute Id="sales/TotalDue" RowsetId="sales" ValueId="sales/TotalDue" />
+    <AnalyticalAttribute Id="tabular-sales/CustomerKey" RowsetId="tabular-sales" ValueId="tabular-sales/CustomerKey" />
+    <AnalyticalAttribute Id="tabular-sales/TotalDue" RowsetId="tabular-sales" ValueId="tabular-sales/TotalDue" />
+  </AnalyticalAttributeList>
+</MetaLineage>

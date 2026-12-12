@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DerivationEvidenceList>
+    <DerivationEvidence Id="partition/TabularPartition/SalesOrders_Partition" DefinitionReferenceId="tabular/TabularPartition/SalesOrders_Partition" DerivationId="partition" />
+  </DerivationEvidenceList>
+</MetaLineage>

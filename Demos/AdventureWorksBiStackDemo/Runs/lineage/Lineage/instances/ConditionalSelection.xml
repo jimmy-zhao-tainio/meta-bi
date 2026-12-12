@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <ConditionalSelectionList>
+    <ConditionalSelection Id="w10/TransformScript:10:binding:validation:target:2:write:value:7" ValueDerivationId="w10/TransformScript:10:binding:validation:target:2:write:value:7" />
+    <ConditionalSelection Id="w10/TransformScript:10:binding:validation:target:2:write:value:9" ValueDerivationId="w10/TransformScript:10:binding:validation:target:2:write:value:9" />
+    <ConditionalSelection Id="w10/TransformScript:11:binding:validation:target:3:write:value:7" ValueDerivationId="w10/TransformScript:11:binding:validation:target:3:write:value:7" />
+    <ConditionalSelection Id="w10/TransformScript:11:binding:validation:target:3:write:value:9" ValueDerivationId="w10/TransformScript:11:binding:validation:target:3:write:value:9" />
+    <ConditionalSelection Id="w10/TransformScript:12:binding:validation:target:4:write:value:7" ValueDerivationId="w10/TransformScript:12:binding:validation:target:4:write:value:7" />
+    <ConditionalSelection Id="w10/TransformScript:12:binding:validation:target:4:write:value:9" ValueDerivationId="w10/TransformScript:12:binding:validation:target:4:write:value:9" />
+    <ConditionalSelection Id="w10/TransformScript:15:binding:validation:target:10:write:value:4" ValueDerivationId="w10/TransformScript:15:binding:validation:target:10:write:value:4" />
+    <ConditionalSelection Id="w10/TransformScript:15:binding:validation:target:10:write:value:5" ValueDerivationId="w10/TransformScript:15:binding:validation:target:10:write:value:5" />
+    <ConditionalSelection Id="w10/TransformScript:15:binding:validation:target:9:write:value:2" ValueDerivationId="w10/TransformScript:15:binding:validation:target:9:write:value:2" />
+    <ConditionalSelection Id="w10/TransformScript:15:binding:validation:target:9:write:value:3" ValueDerivationId="w10/TransformScript:15:binding:validation:target:9:write:value:3" />
+    <ConditionalSelection Id="w10/TransformScript:9:binding:validation:target:28:write:value:7" ValueDerivationId="w10/TransformScript:9:binding:validation:target:28:write:value:7" />
+    <ConditionalSelection Id="w10/TransformScript:9:binding:validation:target:28:write:value:9" ValueDerivationId="w10/TransformScript:9:binding:validation:target:28:write:value:9" />
+    <ConditionalSelection Id="w4/TransformScript:17:binding:validation:target:9:write:value:4" ValueDerivationId="w4/TransformScript:17:binding:validation:target:9:write:value:4" />
+    <ConditionalSelection Id="w4/TransformScript:18:binding:validation:target:10:write:value:5" ValueDerivationId="w4/TransformScript:18:binding:validation:target:10:write:value:5" />
+    <ConditionalSelection Id="w4/TransformScript:19:binding:validation:target:11:write:value:14" ValueDerivationId="w4/TransformScript:19:binding:validation:target:11:write:value:14" />
+    <ConditionalSelection Id="w4/TransformScript:20:binding:validation:target:13:write:value:22" ValueDerivationId="w4/TransformScript:20:binding:validation:target:13:write:value:22" />
+    <ConditionalSelection Id="w4/TransformScript:21:binding:validation:target:14:write:value:5" ValueDerivationId="w4/TransformScript:21:binding:validation:target:14:write:value:5" />
+    <ConditionalSelection Id="w4/TransformScript:22:binding:validation:target:15:write:value:5" ValueDerivationId="w4/TransformScript:22:binding:validation:target:15:write:value:5" />
+    <ConditionalSelection Id="w4/TransformScript:23:binding:validation:target:16:write:value:9" ValueDerivationId="w4/TransformScript:23:binding:validation:target:16:write:value:9" />
+    <ConditionalSelection Id="w4/TransformScript:24:binding:validation:target:17:write:value:19" ValueDerivationId="w4/TransformScript:24:binding:validation:target:17:write:value:19" />
+    <ConditionalSelection Id="w4/TransformScript:25:binding:validation:target:18:write:value:9" ValueDerivationId="w4/TransformScript:25:binding:validation:target:18:write:value:9" />
+    <ConditionalSelection Id="w4/TransformScript:26:binding:validation:target:19:write:value:5" ValueDerivationId="w4/TransformScript:26:binding:validation:target:19:write:value:5" />
+    <ConditionalSelection Id="w4/TransformScript:27:binding:validation:target:20:write:value:10" ValueDerivationId="w4/TransformScript:27:binding:validation:target:20:write:value:10" />
+    <ConditionalSelection Id="w4/TransformScript:28:binding:validation:target:21:write:value:4" ValueDerivationId="w4/TransformScript:28:binding:validation:target:21:write:value:4" />
+    <ConditionalSelection Id="w4/TransformScript:29:binding:validation:target:22:write:value:6" ValueDerivationId="w4/TransformScript:29:binding:validation:target:22:write:value:6" />
+    <ConditionalSelection Id="w4/TransformScript:30:binding:validation:target:24:write:value:9" ValueDerivationId="w4/TransformScript:30:binding:validation:target:24:write:value:9" />
+    <ConditionalSelection Id="w4/TransformScript:31:binding:validation:target:25:write:value:7" ValueDerivationId="w4/TransformScript:31:binding:validation:target:25:write:value:7" />
+    <ConditionalSelection Id="w7/TransformScript:15:binding:validation:target:7:write:value:6" ValueDerivationId="w7/TransformScript:15:binding:validation:target:7:write:value:6" />
+    <ConditionalSelection Id="w7/TransformScript:16:binding:validation:target:8:write:value:3" ValueDerivationId="w7/TransformScript:16:binding:validation:target:8:write:value:3" />
+    <ConditionalSelection Id="w7/TransformScript:17:binding:validation:target:9:write:value:3" ValueDerivationId="w7/TransformScript:17:binding:validation:target:9:write:value:3" />
+    <ConditionalSelection Id="w7/TransformScript:18:binding:validation:target:10:write:value:5" ValueDerivationId="w7/TransformScript:18:binding:validation:target:10:write:value:5" />
+    <ConditionalSelection Id="w7/TransformScript:19:binding:validation:target:11:write:value:12" ValueDerivationId="w7/TransformScript:19:binding:validation:target:11:write:value:12" />
+    <ConditionalSelection Id="w7/TransformScript:20:binding:validation:target:13:write:value:3" ValueDerivationId="w7/TransformScript:20:binding:validation:target:13:write:value:3" />
+    <ConditionalSelection Id="w7/TransformScript:21:binding:validation:target:14:write:value:3" ValueDerivationId="w7/TransformScript:21:binding:validation:target:14:write:value:3" />
+    <ConditionalSelection Id="w7/TransformScript:22:binding:validation:target:15:write:value:11" ValueDerivationId="w7/TransformScript:22:binding:validation:target:15:write:value:11" />
+    <ConditionalSelection Id="w7/TransformScript:23:binding:validation:target:16:write:value:6" ValueDerivationId="w7/TransformScript:23:binding:validation:target:16:write:value:6" />
+    <ConditionalSelection Id="w7/TransformScript:24:binding:validation:target:17:write:value:7" ValueDerivationId="w7/TransformScript:24:binding:validation:target:17:write:value:7" />
+    <ConditionalSelection Id="w7/TransformScript:25:binding:validation:target:18:write:value:3" ValueDerivationId="w7/TransformScript:25:binding:validation:target:18:write:value:3" />
+    <ConditionalSelection Id="w7/TransformScript:26:binding:validation:target:19:write:value:8" ValueDerivationId="w7/TransformScript:26:binding:validation:target:19:write:value:8" />
+    <ConditionalSelection Id="w7/TransformScript:27:binding:validation:target:20:write:value:4" ValueDerivationId="w7/TransformScript:27:binding:validation:target:20:write:value:4" />
+    <ConditionalSelection Id="w7/TransformScript:28:binding:validation:target:21:write:value:3" ValueDerivationId="w7/TransformScript:28:binding:validation:target:21:write:value:3" />
+  </ConditionalSelectionList>
+</MetaLineage>

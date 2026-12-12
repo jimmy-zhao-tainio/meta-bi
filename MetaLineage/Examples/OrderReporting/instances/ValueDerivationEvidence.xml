@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <ValueDerivationEvidenceList>
+    <ValueDerivationEvidence Id="average/AverageAggregateFunction/AverageOrderValue:aggregate-function:type" DefinitionReferenceId="analytics/AverageAggregateFunction/AverageOrderValue:aggregate-function:type" ValueDerivationId="average-result" />
+    <ValueDerivationEvidence Id="partition/TabularColumn/SalesOrders_CustomerKey" DefinitionReferenceId="tabular/TabularColumn/SalesOrders_CustomerKey" ValueDerivationId="bind/CustomerKey" />
+    <ValueDerivationEvidence Id="partition/TabularColumn/SalesOrders_TotalDue" DefinitionReferenceId="tabular/TabularColumn/SalesOrders_TotalDue" ValueDerivationId="bind/TotalDue" />
+  </ValueDerivationEvidenceList>
+</MetaLineage>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaTransformBinding>
+  <BindingAnalysisList>
+    <BindingAnalysis Id="6910f875dcb4494b9a1c15bacaa88586">
+      <DataTypeFingerprint>850AF75FB1A1A46A2DD712F23A36154B0C5F344DEE5CEE279D7B9EB7A19B7C9A</DataTypeFingerprint>
+      <DataTypeWorkspace>..\..\..\..\..\MetaDataType\Workspace</DataTypeWorkspace>
+      <ExecuteSystemName>AdventureWorksRawVault</ExecuteSystemName>
+      <TargetSchemaFingerprint>34EEB21A7D8EE35A02E57F8442ADF3AD438760B9EC90BCEBEDFF9A4705F31C3D</TargetSchemaFingerprint>
+      <TargetSchemaWorkspace>..\Schema</TargetSchemaWorkspace>
+      <TransformFingerprint>2FF42603BF040D67DB7E12C9CFBFBA140BA84E938171026AAB9A622D1B247F12</TransformFingerprint>
+      <TransformWorkspace>..\Transforms</TransformWorkspace>
+    </BindingAnalysis>
+  </BindingAnalysisList>
+</MetaTransformBinding>

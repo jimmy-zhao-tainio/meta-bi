@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <AnalyticalQueryResultList>
+    <AnalyticalQueryResult Id="by-customer" RowsetId="by-customer" />
+    <AnalyticalQueryResult Id="cube/by-ship-month" RowsetId="cube/by-ship-month" />
+  </AnalyticalQueryResultList>
+</MetaLineage>

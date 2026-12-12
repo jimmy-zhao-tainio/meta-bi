@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <ValueDefinitionList>
+    <ValueDefinition Id="average-order/Measure/AverageOrderValue" DefinitionReferenceId="analytics/Measure/AverageOrderValue" ValueId="average-order" />
+    <ValueDefinition Id="orders/CustomerKey/Field/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder:field:CustomerKey" DefinitionReferenceId="dw/Field/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder:field:CustomerKey" ValueId="orders/CustomerKey" />
+    <ValueDefinition Id="orders/TotalDue/Field/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder:field:TotalDue" DefinitionReferenceId="dw/Field/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder:field:TotalDue" ValueId="orders/TotalDue" />
+    <ValueDefinition Id="sales/CustomerKey/Attribute/SalesOrders_CustomerKey" DefinitionReferenceId="analytics/Attribute/SalesOrders_CustomerKey" ValueId="sales/CustomerKey" />
+    <ValueDefinition Id="sales/TotalDue/Attribute/SalesOrders_TotalDue" DefinitionReferenceId="analytics/Attribute/SalesOrders_TotalDue" ValueId="sales/TotalDue" />
+    <ValueDefinition Id="tabular-average/TabularMeasure/AverageOrderValue" DefinitionReferenceId="tabular/TabularMeasure/AverageOrderValue" ValueId="tabular-average" />
+    <ValueDefinition Id="tabular-sales/CustomerKey/TabularColumn/SalesOrders_CustomerKey" DefinitionReferenceId="tabular/TabularColumn/SalesOrders_CustomerKey" ValueId="tabular-sales/CustomerKey" />
+    <ValueDefinition Id="tabular-sales/TotalDue/TabularColumn/SalesOrders_TotalDue" DefinitionReferenceId="tabular/TabularColumn/SalesOrders_TotalDue" ValueId="tabular-sales/TotalDue" />
+  </ValueDefinitionList>
+</MetaLineage>

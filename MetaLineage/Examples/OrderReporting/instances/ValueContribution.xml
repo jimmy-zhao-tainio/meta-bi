@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <ValueContributionList>
+    <ValueContribution Id="bind/CustomerKey/source" ValueDerivationId="bind/CustomerKey" ValueInputId="bind/CustomerKey/source" />
+    <ValueContribution Id="bind/TotalDue/source" ValueDerivationId="bind/TotalDue" ValueInputId="bind/TotalDue/source" />
+    <ValueContribution Id="child/value" ValueDerivationId="derive-ratio" ValueInputId="child/value" />
+    <ValueContribution Id="evaluated-measure" ValueDerivationId="evaluate-average" ValueInputId="evaluated-measure" />
+    <ValueContribution Id="monthly-measure" ValueDerivationId="monthly-count" ValueInputId="monthly-measure" />
+    <ValueContribution Id="order-total" ValueDerivationId="average-result" ValueInputId="order-total" />
+    <ValueContribution Id="parent/value" ValueDerivationId="derive-ratio" ValueInputId="parent/value" />
+    <ValueContribution Id="project-customer/source" ValueDerivationId="project-customer" ValueInputId="project-customer/source" />
+    <ValueContribution Id="report-amount" ValueDerivationId="write-amount" ValueInputId="report-amount" />
+    <ValueContribution Id="write-customer/source" ValueDerivationId="write-customer" ValueInputId="write-customer/source" />
+    <ValueContribution Id="y" ValueDerivationId="derive-x" ValueInputId="y" />
+    <ValueContribution Id="z" ValueDerivationId="derive-x" ValueInputId="z" />
+  </ValueContributionList>
+</MetaLineage>

@@ -1,0 +1,1214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RowsetList>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_AddressType_AddressType" WorkspaceId="w1">
+      <Name>dbo.HS_AddressType_AddressType</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Address_Address" WorkspaceId="w1">
+      <Name>dbo.HS_Address_Address</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_AWBuildVersion_AWBuildVersion" WorkspaceId="w1">
+      <Name>dbo.HS_AWBuildVersion_AWBuildVersion</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_BillOfMaterials_BillOfMaterials" WorkspaceId="w1">
+      <Name>dbo.HS_BillOfMaterials_BillOfMaterials</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_BusinessEntityAddress_BusinessEntityAddress" WorkspaceId="w1">
+      <Name>dbo.HS_BusinessEntityAddress_BusinessEntityAddress</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_BusinessEntityContact_BusinessEntityContact" WorkspaceId="w1">
+      <Name>dbo.HS_BusinessEntityContact_BusinessEntityContact</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_BusinessEntity_BusinessEntity" WorkspaceId="w1">
+      <Name>dbo.HS_BusinessEntity_BusinessEntity</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ContactType_ContactType" WorkspaceId="w1">
+      <Name>dbo.HS_ContactType_ContactType</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_CountryRegionCurrency_CountryRegionCurrency" WorkspaceId="w1">
+      <Name>dbo.HS_CountryRegionCurrency_CountryRegionCurrency</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_CountryRegion_CountryRegion" WorkspaceId="w1">
+      <Name>dbo.HS_CountryRegion_CountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_CreditCard_CreditCard" WorkspaceId="w1">
+      <Name>dbo.HS_CreditCard_CreditCard</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Culture_Culture" WorkspaceId="w1">
+      <Name>dbo.HS_Culture_Culture</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_CurrencyRate_CurrencyRate" WorkspaceId="w1">
+      <Name>dbo.HS_CurrencyRate_CurrencyRate</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Currency_Currency" WorkspaceId="w1">
+      <Name>dbo.HS_Currency_Currency</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Customer_Customer" WorkspaceId="w1">
+      <Name>dbo.HS_Customer_Customer</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_DatabaseLog_DatabaseLog" WorkspaceId="w1">
+      <Name>dbo.HS_DatabaseLog_DatabaseLog</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Department_Department" WorkspaceId="w1">
+      <Name>dbo.HS_Department_Department</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Document_Document" WorkspaceId="w1">
+      <Name>dbo.HS_Document_Document</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_EmailAddress_EmailAddress" WorkspaceId="w1">
+      <Name>dbo.HS_EmailAddress_EmailAddress</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_EmployeeDepartmentHistory_EmployeeDepartmentHistory" WorkspaceId="w1">
+      <Name>dbo.HS_EmployeeDepartmentHistory_EmployeeDepartmentHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_EmployeePayHistory_EmployeePayHistory" WorkspaceId="w1">
+      <Name>dbo.HS_EmployeePayHistory_EmployeePayHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Employee_Employee" WorkspaceId="w1">
+      <Name>dbo.HS_Employee_Employee</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ErrorLog_ErrorLog" WorkspaceId="w1">
+      <Name>dbo.HS_ErrorLog_ErrorLog</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Illustration_Illustration" WorkspaceId="w1">
+      <Name>dbo.HS_Illustration_Illustration</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_JobCandidate_JobCandidate" WorkspaceId="w1">
+      <Name>dbo.HS_JobCandidate_JobCandidate</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Location_Location" WorkspaceId="w1">
+      <Name>dbo.HS_Location_Location</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Password_Password" WorkspaceId="w1">
+      <Name>dbo.HS_Password_Password</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_PersonCreditCard_PersonCreditCard" WorkspaceId="w1">
+      <Name>dbo.HS_PersonCreditCard_PersonCreditCard</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_PersonPhone_PersonPhone" WorkspaceId="w1">
+      <Name>dbo.HS_PersonPhone_PersonPhone</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Person_Person" WorkspaceId="w1">
+      <Name>dbo.HS_Person_Person</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_PhoneNumberType_PhoneNumberType" WorkspaceId="w1">
+      <Name>dbo.HS_PhoneNumberType_PhoneNumberType</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductCategory_ProductCategory" WorkspaceId="w1">
+      <Name>dbo.HS_ProductCategory_ProductCategory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductCostHistory_ProductCostHistory" WorkspaceId="w1">
+      <Name>dbo.HS_ProductCostHistory_ProductCostHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductDescription_ProductDescription" WorkspaceId="w1">
+      <Name>dbo.HS_ProductDescription_ProductDescription</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductDocument_ProductDocument" WorkspaceId="w1">
+      <Name>dbo.HS_ProductDocument_ProductDocument</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductInventory_ProductInventory" WorkspaceId="w1">
+      <Name>dbo.HS_ProductInventory_ProductInventory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductListPriceHistory_ProductListPriceHistory" WorkspaceId="w1">
+      <Name>dbo.HS_ProductListPriceHistory_ProductListPriceHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductModelIllustration_ProductModelIllustration" WorkspaceId="w1">
+      <Name>dbo.HS_ProductModelIllustration_ProductModelIllustration</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductModelProductDescriptionCulture_ProductModelProductDescriptionCulture" WorkspaceId="w1">
+      <Name>dbo.HS_ProductModelProductDescriptionCulture_ProductModelProductDescriptionCulture</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductModel_ProductModel" WorkspaceId="w1">
+      <Name>dbo.HS_ProductModel_ProductModel</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductPhoto_ProductPhoto" WorkspaceId="w1">
+      <Name>dbo.HS_ProductPhoto_ProductPhoto</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductProductPhoto_ProductProductPhoto" WorkspaceId="w1">
+      <Name>dbo.HS_ProductProductPhoto_ProductProductPhoto</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductReview_ProductReview" WorkspaceId="w1">
+      <Name>dbo.HS_ProductReview_ProductReview</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductSubcategory_ProductSubcategory" WorkspaceId="w1">
+      <Name>dbo.HS_ProductSubcategory_ProductSubcategory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ProductVendor_ProductVendor" WorkspaceId="w1">
+      <Name>dbo.HS_ProductVendor_ProductVendor</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Product_Product" WorkspaceId="w1">
+      <Name>dbo.HS_Product_Product</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_PurchaseOrderDetail_PurchaseOrderDetail" WorkspaceId="w1">
+      <Name>dbo.HS_PurchaseOrderDetail_PurchaseOrderDetail</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_PurchaseOrderHeader_PurchaseOrderHeader" WorkspaceId="w1">
+      <Name>dbo.HS_PurchaseOrderHeader_PurchaseOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesOrderDetail_SalesOrderDetail" WorkspaceId="w1">
+      <Name>dbo.HS_SalesOrderDetail_SalesOrderDetail</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesOrderHeaderSalesReason_SalesOrderHeaderSalesReason" WorkspaceId="w1">
+      <Name>dbo.HS_SalesOrderHeaderSalesReason_SalesOrderHeaderSalesReason</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesOrderHeader_SalesOrderHeader" WorkspaceId="w1">
+      <Name>dbo.HS_SalesOrderHeader_SalesOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesPersonQuotaHistory_SalesPersonQuotaHistory" WorkspaceId="w1">
+      <Name>dbo.HS_SalesPersonQuotaHistory_SalesPersonQuotaHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesPerson_SalesPerson" WorkspaceId="w1">
+      <Name>dbo.HS_SalesPerson_SalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesReason_SalesReason" WorkspaceId="w1">
+      <Name>dbo.HS_SalesReason_SalesReason</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesTaxRate_SalesTaxRate" WorkspaceId="w1">
+      <Name>dbo.HS_SalesTaxRate_SalesTaxRate</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesTerritoryHistory_SalesTerritoryHistory" WorkspaceId="w1">
+      <Name>dbo.HS_SalesTerritoryHistory_SalesTerritoryHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SalesTerritory_SalesTerritory" WorkspaceId="w1">
+      <Name>dbo.HS_SalesTerritory_SalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ScrapReason_ScrapReason" WorkspaceId="w1">
+      <Name>dbo.HS_ScrapReason_ScrapReason</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Shift_Shift" WorkspaceId="w1">
+      <Name>dbo.HS_Shift_Shift</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ShipMethod_ShipMethod" WorkspaceId="w1">
+      <Name>dbo.HS_ShipMethod_ShipMethod</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_ShoppingCartItem_ShoppingCartItem" WorkspaceId="w1">
+      <Name>dbo.HS_ShoppingCartItem_ShoppingCartItem</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SpecialOfferProduct_SpecialOfferProduct" WorkspaceId="w1">
+      <Name>dbo.HS_SpecialOfferProduct_SpecialOfferProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_SpecialOffer_SpecialOffer" WorkspaceId="w1">
+      <Name>dbo.HS_SpecialOffer_SpecialOffer</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_StateProvince_StateProvince" WorkspaceId="w1">
+      <Name>dbo.HS_StateProvince_StateProvince</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Store_Store" WorkspaceId="w1">
+      <Name>dbo.HS_Store_Store</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_TransactionHistoryArchive_TransactionHistoryArchive" WorkspaceId="w1">
+      <Name>dbo.HS_TransactionHistoryArchive_TransactionHistoryArchive</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_TransactionHistory_TransactionHistory" WorkspaceId="w1">
+      <Name>dbo.HS_TransactionHistory_TransactionHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_UnitMeasure_UnitMeasure" WorkspaceId="w1">
+      <Name>dbo.HS_UnitMeasure_UnitMeasure</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_Vendor_Vendor" WorkspaceId="w1">
+      <Name>dbo.HS_Vendor_Vendor</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_WorkOrderRouting_WorkOrderRouting" WorkspaceId="w1">
+      <Name>dbo.HS_WorkOrderRouting_WorkOrderRouting</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:HS_WorkOrder_WorkOrder" WorkspaceId="w1">
+      <Name>dbo.HS_WorkOrder_WorkOrder</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Address" WorkspaceId="w1">
+      <Name>dbo.H_Address</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_AddressType" WorkspaceId="w1">
+      <Name>dbo.H_AddressType</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_AWBuildVersion" WorkspaceId="w1">
+      <Name>dbo.H_AWBuildVersion</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_BillOfMaterials" WorkspaceId="w1">
+      <Name>dbo.H_BillOfMaterials</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_BusinessEntity" WorkspaceId="w1">
+      <Name>dbo.H_BusinessEntity</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_BusinessEntityAddress" WorkspaceId="w1">
+      <Name>dbo.H_BusinessEntityAddress</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_BusinessEntityContact" WorkspaceId="w1">
+      <Name>dbo.H_BusinessEntityContact</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ContactType" WorkspaceId="w1">
+      <Name>dbo.H_ContactType</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_CountryRegion" WorkspaceId="w1">
+      <Name>dbo.H_CountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_CountryRegionCurrency" WorkspaceId="w1">
+      <Name>dbo.H_CountryRegionCurrency</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_CreditCard" WorkspaceId="w1">
+      <Name>dbo.H_CreditCard</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Culture" WorkspaceId="w1">
+      <Name>dbo.H_Culture</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Currency" WorkspaceId="w1">
+      <Name>dbo.H_Currency</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_CurrencyRate" WorkspaceId="w1">
+      <Name>dbo.H_CurrencyRate</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Customer" WorkspaceId="w1">
+      <Name>dbo.H_Customer</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_DatabaseLog" WorkspaceId="w1">
+      <Name>dbo.H_DatabaseLog</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Department" WorkspaceId="w1">
+      <Name>dbo.H_Department</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Document" WorkspaceId="w1">
+      <Name>dbo.H_Document</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_EmailAddress" WorkspaceId="w1">
+      <Name>dbo.H_EmailAddress</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Employee" WorkspaceId="w1">
+      <Name>dbo.H_Employee</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_EmployeeDepartmentHistory" WorkspaceId="w1">
+      <Name>dbo.H_EmployeeDepartmentHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_EmployeePayHistory" WorkspaceId="w1">
+      <Name>dbo.H_EmployeePayHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ErrorLog" WorkspaceId="w1">
+      <Name>dbo.H_ErrorLog</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Illustration" WorkspaceId="w1">
+      <Name>dbo.H_Illustration</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_JobCandidate" WorkspaceId="w1">
+      <Name>dbo.H_JobCandidate</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Location" WorkspaceId="w1">
+      <Name>dbo.H_Location</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Password" WorkspaceId="w1">
+      <Name>dbo.H_Password</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Person" WorkspaceId="w1">
+      <Name>dbo.H_Person</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_PersonCreditCard" WorkspaceId="w1">
+      <Name>dbo.H_PersonCreditCard</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_PersonPhone" WorkspaceId="w1">
+      <Name>dbo.H_PersonPhone</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_PhoneNumberType" WorkspaceId="w1">
+      <Name>dbo.H_PhoneNumberType</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Product" WorkspaceId="w1">
+      <Name>dbo.H_Product</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductCategory" WorkspaceId="w1">
+      <Name>dbo.H_ProductCategory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductCostHistory" WorkspaceId="w1">
+      <Name>dbo.H_ProductCostHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductDescription" WorkspaceId="w1">
+      <Name>dbo.H_ProductDescription</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductDocument" WorkspaceId="w1">
+      <Name>dbo.H_ProductDocument</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductInventory" WorkspaceId="w1">
+      <Name>dbo.H_ProductInventory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductListPriceHistory" WorkspaceId="w1">
+      <Name>dbo.H_ProductListPriceHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductModel" WorkspaceId="w1">
+      <Name>dbo.H_ProductModel</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductModelIllustration" WorkspaceId="w1">
+      <Name>dbo.H_ProductModelIllustration</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductModelProductDescriptionCulture" WorkspaceId="w1">
+      <Name>dbo.H_ProductModelProductDescriptionCulture</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductPhoto" WorkspaceId="w1">
+      <Name>dbo.H_ProductPhoto</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductProductPhoto" WorkspaceId="w1">
+      <Name>dbo.H_ProductProductPhoto</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductReview" WorkspaceId="w1">
+      <Name>dbo.H_ProductReview</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductSubcategory" WorkspaceId="w1">
+      <Name>dbo.H_ProductSubcategory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ProductVendor" WorkspaceId="w1">
+      <Name>dbo.H_ProductVendor</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_PurchaseOrderDetail" WorkspaceId="w1">
+      <Name>dbo.H_PurchaseOrderDetail</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_PurchaseOrderHeader" WorkspaceId="w1">
+      <Name>dbo.H_PurchaseOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderDetail" WorkspaceId="w1">
+      <Name>dbo.H_SalesOrderDetail</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeader" WorkspaceId="w1">
+      <Name>dbo.H_SalesOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesOrderHeaderSalesReason" WorkspaceId="w1">
+      <Name>dbo.H_SalesOrderHeaderSalesReason</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPerson" WorkspaceId="w1">
+      <Name>dbo.H_SalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesPersonQuotaHistory" WorkspaceId="w1">
+      <Name>dbo.H_SalesPersonQuotaHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesReason" WorkspaceId="w1">
+      <Name>dbo.H_SalesReason</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTaxRate" WorkspaceId="w1">
+      <Name>dbo.H_SalesTaxRate</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritory" WorkspaceId="w1">
+      <Name>dbo.H_SalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SalesTerritoryHistory" WorkspaceId="w1">
+      <Name>dbo.H_SalesTerritoryHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ScrapReason" WorkspaceId="w1">
+      <Name>dbo.H_ScrapReason</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Shift" WorkspaceId="w1">
+      <Name>dbo.H_Shift</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ShipMethod" WorkspaceId="w1">
+      <Name>dbo.H_ShipMethod</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_ShoppingCartItem" WorkspaceId="w1">
+      <Name>dbo.H_ShoppingCartItem</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SpecialOffer" WorkspaceId="w1">
+      <Name>dbo.H_SpecialOffer</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_SpecialOfferProduct" WorkspaceId="w1">
+      <Name>dbo.H_SpecialOfferProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_StateProvince" WorkspaceId="w1">
+      <Name>dbo.H_StateProvince</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Store" WorkspaceId="w1">
+      <Name>dbo.H_Store</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_TransactionHistory" WorkspaceId="w1">
+      <Name>dbo.H_TransactionHistory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_TransactionHistoryArchive" WorkspaceId="w1">
+      <Name>dbo.H_TransactionHistoryArchive</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_UnitMeasure" WorkspaceId="w1">
+      <Name>dbo.H_UnitMeasure</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_Vendor" WorkspaceId="w1">
+      <Name>dbo.H_Vendor</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_WorkOrder" WorkspaceId="w1">
+      <Name>dbo.H_WorkOrder</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:H_WorkOrderRouting" WorkspaceId="w1">
+      <Name>dbo.H_WorkOrderRouting</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_AddressStateProvince" WorkspaceId="w1">
+      <Name>dbo.L_AddressStateProvince</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_BillOfMaterialsProduct_ComponentID" WorkspaceId="w1">
+      <Name>dbo.L_BillOfMaterialsProduct_ComponentID</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_BillOfMaterialsProduct_ProductAssemblyID" WorkspaceId="w1">
+      <Name>dbo.L_BillOfMaterialsProduct_ProductAssemblyID</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_BillOfMaterialsUnitMeasure" WorkspaceId="w1">
+      <Name>dbo.L_BillOfMaterialsUnitMeasure</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_BusinessEntityAddressAddress" WorkspaceId="w1">
+      <Name>dbo.L_BusinessEntityAddressAddress</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_BusinessEntityAddressAddressType" WorkspaceId="w1">
+      <Name>dbo.L_BusinessEntityAddressAddressType</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_BusinessEntityAddressBusinessEntity" WorkspaceId="w1">
+      <Name>dbo.L_BusinessEntityAddressBusinessEntity</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_BusinessEntityContactBusinessEntity" WorkspaceId="w1">
+      <Name>dbo.L_BusinessEntityContactBusinessEntity</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_BusinessEntityContactContactType" WorkspaceId="w1">
+      <Name>dbo.L_BusinessEntityContactContactType</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_BusinessEntityContactPerson" WorkspaceId="w1">
+      <Name>dbo.L_BusinessEntityContactPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CountryRegionCurrencyCountryRegion" WorkspaceId="w1">
+      <Name>dbo.L_CountryRegionCurrencyCountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CountryRegionCurrencyCurrency" WorkspaceId="w1">
+      <Name>dbo.L_CountryRegionCurrencyCurrency</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CurrencyRateCurrency_FromCurrencyCode" WorkspaceId="w1">
+      <Name>dbo.L_CurrencyRateCurrency_FromCurrencyCode</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CurrencyRateCurrency_ToCurrencyCode" WorkspaceId="w1">
+      <Name>dbo.L_CurrencyRateCurrency_ToCurrencyCode</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CustomerPerson" WorkspaceId="w1">
+      <Name>dbo.L_CustomerPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CustomerSalesTerritory" WorkspaceId="w1">
+      <Name>dbo.L_CustomerSalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_CustomerStore" WorkspaceId="w1">
+      <Name>dbo.L_CustomerStore</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_DocumentEmployee" WorkspaceId="w1">
+      <Name>dbo.L_DocumentEmployee</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_EmailAddressPerson" WorkspaceId="w1">
+      <Name>dbo.L_EmailAddressPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_EmployeeDepartmentHistoryDepartment" WorkspaceId="w1">
+      <Name>dbo.L_EmployeeDepartmentHistoryDepartment</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_EmployeeDepartmentHistoryEmployee" WorkspaceId="w1">
+      <Name>dbo.L_EmployeeDepartmentHistoryEmployee</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_EmployeeDepartmentHistoryShift" WorkspaceId="w1">
+      <Name>dbo.L_EmployeeDepartmentHistoryShift</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_EmployeePayHistoryEmployee" WorkspaceId="w1">
+      <Name>dbo.L_EmployeePayHistoryEmployee</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_EmployeePerson" WorkspaceId="w1">
+      <Name>dbo.L_EmployeePerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_JobCandidateEmployee" WorkspaceId="w1">
+      <Name>dbo.L_JobCandidateEmployee</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PasswordPerson" WorkspaceId="w1">
+      <Name>dbo.L_PasswordPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PersonBusinessEntity" WorkspaceId="w1">
+      <Name>dbo.L_PersonBusinessEntity</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PersonCreditCardCreditCard" WorkspaceId="w1">
+      <Name>dbo.L_PersonCreditCardCreditCard</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PersonCreditCardPerson" WorkspaceId="w1">
+      <Name>dbo.L_PersonCreditCardPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PersonPhonePerson" WorkspaceId="w1">
+      <Name>dbo.L_PersonPhonePerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PersonPhonePhoneNumberType" WorkspaceId="w1">
+      <Name>dbo.L_PersonPhonePhoneNumberType</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductCostHistoryProduct" WorkspaceId="w1">
+      <Name>dbo.L_ProductCostHistoryProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductDocumentDocument" WorkspaceId="w1">
+      <Name>dbo.L_ProductDocumentDocument</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductDocumentProduct" WorkspaceId="w1">
+      <Name>dbo.L_ProductDocumentProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductInventoryLocation" WorkspaceId="w1">
+      <Name>dbo.L_ProductInventoryLocation</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductInventoryProduct" WorkspaceId="w1">
+      <Name>dbo.L_ProductInventoryProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductListPriceHistoryProduct" WorkspaceId="w1">
+      <Name>dbo.L_ProductListPriceHistoryProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductModelIllustrationIllustration" WorkspaceId="w1">
+      <Name>dbo.L_ProductModelIllustrationIllustration</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductModelIllustrationProductModel" WorkspaceId="w1">
+      <Name>dbo.L_ProductModelIllustrationProductModel</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductModelProductDescriptionCultureCulture" WorkspaceId="w1">
+      <Name>dbo.L_ProductModelProductDescriptionCultureCulture</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductModelProductDescriptionCultureProductDescription" WorkspaceId="w1">
+      <Name>dbo.L_ProductModelProductDescriptionCultureProductDescription</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductModelProductDescriptionCultureProductModel" WorkspaceId="w1">
+      <Name>dbo.L_ProductModelProductDescriptionCultureProductModel</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductProductModel" WorkspaceId="w1">
+      <Name>dbo.L_ProductProductModel</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductProductPhotoProduct" WorkspaceId="w1">
+      <Name>dbo.L_ProductProductPhotoProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductProductPhotoProductPhoto" WorkspaceId="w1">
+      <Name>dbo.L_ProductProductPhotoProductPhoto</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductProductSubcategory" WorkspaceId="w1">
+      <Name>dbo.L_ProductProductSubcategory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductReviewProduct" WorkspaceId="w1">
+      <Name>dbo.L_ProductReviewProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductSubcategoryProductCategory" WorkspaceId="w1">
+      <Name>dbo.L_ProductSubcategoryProductCategory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductUnitMeasure_SizeUnitMeasureCode" WorkspaceId="w1">
+      <Name>dbo.L_ProductUnitMeasure_SizeUnitMeasureCode</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductUnitMeasure_WeightUnitMeasureCode" WorkspaceId="w1">
+      <Name>dbo.L_ProductUnitMeasure_WeightUnitMeasureCode</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductVendorProduct" WorkspaceId="w1">
+      <Name>dbo.L_ProductVendorProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductVendorUnitMeasure" WorkspaceId="w1">
+      <Name>dbo.L_ProductVendorUnitMeasure</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ProductVendorVendor" WorkspaceId="w1">
+      <Name>dbo.L_ProductVendorVendor</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PurchaseOrderDetailProduct" WorkspaceId="w1">
+      <Name>dbo.L_PurchaseOrderDetailProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PurchaseOrderDetailPurchaseOrderHeader" WorkspaceId="w1">
+      <Name>dbo.L_PurchaseOrderDetailPurchaseOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PurchaseOrderHeaderEmployee" WorkspaceId="w1">
+      <Name>dbo.L_PurchaseOrderHeaderEmployee</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PurchaseOrderHeaderShipMethod" WorkspaceId="w1">
+      <Name>dbo.L_PurchaseOrderHeaderShipMethod</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_PurchaseOrderHeaderVendor" WorkspaceId="w1">
+      <Name>dbo.L_PurchaseOrderHeaderVendor</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderDetailSalesOrderHeader" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderDetailSalesOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderDetailSpecialOfferProduct" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderDetailSpecialOfferProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderAddress_BillToAddressID" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderAddress_BillToAddressID</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderAddress_ShipToAddressID" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderAddress_ShipToAddressID</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderCreditCard" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderCreditCard</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderCurrencyRate" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderCurrencyRate</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderCustomer" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderCustomer</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderSalesPerson" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderSalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderSalesReasonSalesOrderHeader" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderSalesReasonSalesOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderSalesReasonSalesReason" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderSalesReasonSalesReason</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderSalesTerritory" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderSalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesOrderHeaderShipMethod" WorkspaceId="w1">
+      <Name>dbo.L_SalesOrderHeaderShipMethod</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesPersonEmployee" WorkspaceId="w1">
+      <Name>dbo.L_SalesPersonEmployee</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesPersonQuotaHistorySalesPerson" WorkspaceId="w1">
+      <Name>dbo.L_SalesPersonQuotaHistorySalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesPersonSalesTerritory" WorkspaceId="w1">
+      <Name>dbo.L_SalesPersonSalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesTaxRateStateProvince" WorkspaceId="w1">
+      <Name>dbo.L_SalesTaxRateStateProvince</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesTerritoryCountryRegion" WorkspaceId="w1">
+      <Name>dbo.L_SalesTerritoryCountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesTerritoryHistorySalesPerson" WorkspaceId="w1">
+      <Name>dbo.L_SalesTerritoryHistorySalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SalesTerritoryHistorySalesTerritory" WorkspaceId="w1">
+      <Name>dbo.L_SalesTerritoryHistorySalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_ShoppingCartItemProduct" WorkspaceId="w1">
+      <Name>dbo.L_ShoppingCartItemProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SpecialOfferProductProduct" WorkspaceId="w1">
+      <Name>dbo.L_SpecialOfferProductProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_SpecialOfferProductSpecialOffer" WorkspaceId="w1">
+      <Name>dbo.L_SpecialOfferProductSpecialOffer</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StateProvinceCountryRegion" WorkspaceId="w1">
+      <Name>dbo.L_StateProvinceCountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StateProvinceSalesTerritory" WorkspaceId="w1">
+      <Name>dbo.L_StateProvinceSalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StoreBusinessEntity" WorkspaceId="w1">
+      <Name>dbo.L_StoreBusinessEntity</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_StoreSalesPerson" WorkspaceId="w1">
+      <Name>dbo.L_StoreSalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_TransactionHistoryProduct" WorkspaceId="w1">
+      <Name>dbo.L_TransactionHistoryProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_VendorBusinessEntity" WorkspaceId="w1">
+      <Name>dbo.L_VendorBusinessEntity</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_WorkOrderProduct" WorkspaceId="w1">
+      <Name>dbo.L_WorkOrderProduct</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_WorkOrderRoutingLocation" WorkspaceId="w1">
+      <Name>dbo.L_WorkOrderRoutingLocation</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_WorkOrderRoutingWorkOrder" WorkspaceId="w1">
+      <Name>dbo.L_WorkOrderRoutingWorkOrder</Name>
+    </Rowset>
+    <Rowset Id="w1/sqlserver:AdventureWorksRawVault:schema:dbo:table:L_WorkOrderScrapReason" WorkspaceId="w1">
+      <Name>dbo.L_WorkOrderScrapReason</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/Customer" WorkspaceId="w11">
+      <Name>Customer</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/Date" WorkspaceId="w11">
+      <Name>Date</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/Geography" WorkspaceId="w11">
+      <Name>Geography</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/OrderStatus" WorkspaceId="w11">
+      <Name>Order Status</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/Product" WorkspaceId="w11">
+      <Name>Product</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/SalesChannel" WorkspaceId="w11">
+      <Name>Sales Channel</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/SalesLines" WorkspaceId="w11">
+      <Name>Sales Lines</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/SalesOrders" WorkspaceId="w11">
+      <Name>Sales Orders</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/Salesperson" WorkspaceId="w11">
+      <Name>Salesperson</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/SalespersonQuotas" WorkspaceId="w11">
+      <Name>Salesperson Quotas</Name>
+    </Rowset>
+    <Rowset Id="w11/Table/SalesTerritory" WorkspaceId="w11">
+      <Name>Sales Territory</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/Customer" WorkspaceId="w12">
+      <Name>Customer</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/Date" WorkspaceId="w12">
+      <Name>Date</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/Geography" WorkspaceId="w12">
+      <Name>Geography</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/OrderStatus" WorkspaceId="w12">
+      <Name>Order Status</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/Product" WorkspaceId="w12">
+      <Name>Product</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/SalesChannel" WorkspaceId="w12">
+      <Name>Sales Channel</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/SalesLines" WorkspaceId="w12">
+      <Name>Sales Lines</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/SalesOrders" WorkspaceId="w12">
+      <Name>Sales Orders</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/Salesperson" WorkspaceId="w12">
+      <Name>Salesperson</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/SalespersonQuotas" WorkspaceId="w12">
+      <Name>Salesperson Quotas</Name>
+    </Rowset>
+    <Rowset Id="w12/TabularTable/SalesTerritory" WorkspaceId="w12">
+      <Name>Sales Territory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:dbo:table:AWBuildVersion" WorkspaceId="w2">
+      <Name>dbo.AWBuildVersion</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:dbo:table:DatabaseLog" WorkspaceId="w2">
+      <Name>dbo.DatabaseLog</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:dbo:table:ErrorLog" WorkspaceId="w2">
+      <Name>dbo.ErrorLog</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:Department" WorkspaceId="w2">
+      <Name>HumanResources.Department</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:Employee" WorkspaceId="w2">
+      <Name>HumanResources.Employee</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:EmployeeDepartmentHistory" WorkspaceId="w2">
+      <Name>HumanResources.EmployeeDepartmentHistory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:EmployeePayHistory" WorkspaceId="w2">
+      <Name>HumanResources.EmployeePayHistory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:JobCandidate" WorkspaceId="w2">
+      <Name>HumanResources.JobCandidate</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:Shift" WorkspaceId="w2">
+      <Name>HumanResources.Shift</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:vEmployee" WorkspaceId="w2">
+      <Name>HumanResources.vEmployee</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:vEmployeeDepartment" WorkspaceId="w2">
+      <Name>HumanResources.vEmployeeDepartment</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:vEmployeeDepartmentHistory" WorkspaceId="w2">
+      <Name>HumanResources.vEmployeeDepartmentHistory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:vJobCandidate" WorkspaceId="w2">
+      <Name>HumanResources.vJobCandidate</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:vJobCandidateEducation" WorkspaceId="w2">
+      <Name>HumanResources.vJobCandidateEducation</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:HumanResources:table:vJobCandidateEmployment" WorkspaceId="w2">
+      <Name>HumanResources.vJobCandidateEmployment</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:Address" WorkspaceId="w2">
+      <Name>Person.Address</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:AddressType" WorkspaceId="w2">
+      <Name>Person.AddressType</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:BusinessEntity" WorkspaceId="w2">
+      <Name>Person.BusinessEntity</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:BusinessEntityAddress" WorkspaceId="w2">
+      <Name>Person.BusinessEntityAddress</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:BusinessEntityContact" WorkspaceId="w2">
+      <Name>Person.BusinessEntityContact</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:ContactType" WorkspaceId="w2">
+      <Name>Person.ContactType</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:CountryRegion" WorkspaceId="w2">
+      <Name>Person.CountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:EmailAddress" WorkspaceId="w2">
+      <Name>Person.EmailAddress</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:Password" WorkspaceId="w2">
+      <Name>Person.Password</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:Person" WorkspaceId="w2">
+      <Name>Person.Person</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:PersonPhone" WorkspaceId="w2">
+      <Name>Person.PersonPhone</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:PhoneNumberType" WorkspaceId="w2">
+      <Name>Person.PhoneNumberType</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:StateProvince" WorkspaceId="w2">
+      <Name>Person.StateProvince</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:vAdditionalContactInfo" WorkspaceId="w2">
+      <Name>Person.vAdditionalContactInfo</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Person:table:vStateProvinceCountryRegion" WorkspaceId="w2">
+      <Name>Person.vStateProvinceCountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:BillOfMaterials" WorkspaceId="w2">
+      <Name>Production.BillOfMaterials</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:Culture" WorkspaceId="w2">
+      <Name>Production.Culture</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:Document" WorkspaceId="w2">
+      <Name>Production.Document</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:Illustration" WorkspaceId="w2">
+      <Name>Production.Illustration</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:Location" WorkspaceId="w2">
+      <Name>Production.Location</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:Product" WorkspaceId="w2">
+      <Name>Production.Product</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductCategory" WorkspaceId="w2">
+      <Name>Production.ProductCategory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductCostHistory" WorkspaceId="w2">
+      <Name>Production.ProductCostHistory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductDescription" WorkspaceId="w2">
+      <Name>Production.ProductDescription</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductDocument" WorkspaceId="w2">
+      <Name>Production.ProductDocument</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductInventory" WorkspaceId="w2">
+      <Name>Production.ProductInventory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductListPriceHistory" WorkspaceId="w2">
+      <Name>Production.ProductListPriceHistory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductModel" WorkspaceId="w2">
+      <Name>Production.ProductModel</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductModelIllustration" WorkspaceId="w2">
+      <Name>Production.ProductModelIllustration</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductModelProductDescriptionCulture" WorkspaceId="w2">
+      <Name>Production.ProductModelProductDescriptionCulture</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductPhoto" WorkspaceId="w2">
+      <Name>Production.ProductPhoto</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductProductPhoto" WorkspaceId="w2">
+      <Name>Production.ProductProductPhoto</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductReview" WorkspaceId="w2">
+      <Name>Production.ProductReview</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ProductSubcategory" WorkspaceId="w2">
+      <Name>Production.ProductSubcategory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:ScrapReason" WorkspaceId="w2">
+      <Name>Production.ScrapReason</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:TransactionHistory" WorkspaceId="w2">
+      <Name>Production.TransactionHistory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:TransactionHistoryArchive" WorkspaceId="w2">
+      <Name>Production.TransactionHistoryArchive</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:UnitMeasure" WorkspaceId="w2">
+      <Name>Production.UnitMeasure</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:vProductAndDescription" WorkspaceId="w2">
+      <Name>Production.vProductAndDescription</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:vProductModelCatalogDescription" WorkspaceId="w2">
+      <Name>Production.vProductModelCatalogDescription</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:vProductModelInstructions" WorkspaceId="w2">
+      <Name>Production.vProductModelInstructions</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:WorkOrder" WorkspaceId="w2">
+      <Name>Production.WorkOrder</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Production:table:WorkOrderRouting" WorkspaceId="w2">
+      <Name>Production.WorkOrderRouting</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Purchasing:table:ProductVendor" WorkspaceId="w2">
+      <Name>Purchasing.ProductVendor</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Purchasing:table:PurchaseOrderDetail" WorkspaceId="w2">
+      <Name>Purchasing.PurchaseOrderDetail</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Purchasing:table:PurchaseOrderHeader" WorkspaceId="w2">
+      <Name>Purchasing.PurchaseOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Purchasing:table:ShipMethod" WorkspaceId="w2">
+      <Name>Purchasing.ShipMethod</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Purchasing:table:Vendor" WorkspaceId="w2">
+      <Name>Purchasing.Vendor</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Purchasing:table:vVendorWithAddresses" WorkspaceId="w2">
+      <Name>Purchasing.vVendorWithAddresses</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Purchasing:table:vVendorWithContacts" WorkspaceId="w2">
+      <Name>Purchasing.vVendorWithContacts</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:CountryRegionCurrency" WorkspaceId="w2">
+      <Name>Sales.CountryRegionCurrency</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:CreditCard" WorkspaceId="w2">
+      <Name>Sales.CreditCard</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Currency" WorkspaceId="w2">
+      <Name>Sales.Currency</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:CurrencyRate" WorkspaceId="w2">
+      <Name>Sales.CurrencyRate</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Customer" WorkspaceId="w2">
+      <Name>Sales.Customer</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:PersonCreditCard" WorkspaceId="w2">
+      <Name>Sales.PersonCreditCard</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderDetail" WorkspaceId="w2">
+      <Name>Sales.SalesOrderDetail</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderHeader" WorkspaceId="w2">
+      <Name>Sales.SalesOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesOrderHeaderSalesReason" WorkspaceId="w2">
+      <Name>Sales.SalesOrderHeaderSalesReason</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesPerson" WorkspaceId="w2">
+      <Name>Sales.SalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesPersonQuotaHistory" WorkspaceId="w2">
+      <Name>Sales.SalesPersonQuotaHistory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesReason" WorkspaceId="w2">
+      <Name>Sales.SalesReason</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesTaxRate" WorkspaceId="w2">
+      <Name>Sales.SalesTaxRate</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesTerritory" WorkspaceId="w2">
+      <Name>Sales.SalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SalesTerritoryHistory" WorkspaceId="w2">
+      <Name>Sales.SalesTerritoryHistory</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:ShoppingCartItem" WorkspaceId="w2">
+      <Name>Sales.ShoppingCartItem</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SpecialOffer" WorkspaceId="w2">
+      <Name>Sales.SpecialOffer</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:SpecialOfferProduct" WorkspaceId="w2">
+      <Name>Sales.SpecialOfferProduct</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:Store" WorkspaceId="w2">
+      <Name>Sales.Store</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:vIndividualCustomer" WorkspaceId="w2">
+      <Name>Sales.vIndividualCustomer</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:vPersonDemographics" WorkspaceId="w2">
+      <Name>Sales.vPersonDemographics</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:vSalesPerson" WorkspaceId="w2">
+      <Name>Sales.vSalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:vSalesPersonSalesByFiscalYears" WorkspaceId="w2">
+      <Name>Sales.vSalesPersonSalesByFiscalYears</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:vStoreWithAddresses" WorkspaceId="w2">
+      <Name>Sales.vStoreWithAddresses</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:vStoreWithContacts" WorkspaceId="w2">
+      <Name>Sales.vStoreWithContacts</Name>
+    </Rowset>
+    <Rowset Id="w2/sqlserver:AdventureWorks2022:schema:Sales:table:vStoreWithDemographics" WorkspaceId="w2">
+      <Name>Sales.vStoreWithDemographics</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Address_AddressProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_Address_AddressProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_CountryRegion_CountryRegionProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_CountryRegion_CountryRegionProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Customer_CustomerProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_Customer_CustomerProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Person_PersonProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_Person_PersonProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_ProductCategory_ProductCategoryProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_ProductCategory_ProductCategoryProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_ProductSubcategory_ProductSubcategoryProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_ProductSubcategory_ProductSubcategoryProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Product_ProductProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_Product_ProductProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrderLine_SalesOrderLineDetail" WorkspaceId="w5">
+      <Name>dbo.BHS_SalesOrderLine_SalesOrderLineDetail</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesOrder_SalesOrderHeader" WorkspaceId="w5">
+      <Name>dbo.BHS_SalesOrder_SalesOrderHeader</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesPersonQuota_SalesPersonQuotaProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_SalesPersonQuota_SalesPersonQuotaProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesPerson_SalesPersonProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_SalesPerson_SalesPersonProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_SalesTerritory_SalesTerritoryProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_SalesTerritory_SalesTerritoryProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_StateProvince_StateProvinceProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_StateProvince_StateProvinceProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BHS_Store_StoreProfile" WorkspaceId="w5">
+      <Name>dbo.BHS_Store_StoreProfile</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Address" WorkspaceId="w5">
+      <Name>dbo.BH_Address</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_CountryRegion" WorkspaceId="w5">
+      <Name>dbo.BH_CountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Customer" WorkspaceId="w5">
+      <Name>dbo.BH_Customer</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Person" WorkspaceId="w5">
+      <Name>dbo.BH_Person</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Product" WorkspaceId="w5">
+      <Name>dbo.BH_Product</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_ProductCategory" WorkspaceId="w5">
+      <Name>dbo.BH_ProductCategory</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_ProductSubcategory" WorkspaceId="w5">
+      <Name>dbo.BH_ProductSubcategory</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrder" WorkspaceId="w5">
+      <Name>dbo.BH_SalesOrder</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesOrderLine" WorkspaceId="w5">
+      <Name>dbo.BH_SalesOrderLine</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPerson" WorkspaceId="w5">
+      <Name>dbo.BH_SalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesPersonQuota" WorkspaceId="w5">
+      <Name>dbo.BH_SalesPersonQuota</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_SalesTerritory" WorkspaceId="w5">
+      <Name>dbo.BH_SalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_StateProvince" WorkspaceId="w5">
+      <Name>dbo.BH_StateProvince</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BH_Store" WorkspaceId="w5">
+      <Name>dbo.BH_Store</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_AddressStateProvince" WorkspaceId="w5">
+      <Name>dbo.BL_AddressStateProvince</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_CustomerPerson" WorkspaceId="w5">
+      <Name>dbo.BL_CustomerPerson</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_CustomerStore" WorkspaceId="w5">
+      <Name>dbo.BL_CustomerStore</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_ProductSubcategoryAssignment" WorkspaceId="w5">
+      <Name>dbo.BL_ProductSubcategoryAssignment</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_ProductSubcategoryCategory" WorkspaceId="w5">
+      <Name>dbo.BL_ProductSubcategoryCategory</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderBillToAddress" WorkspaceId="w5">
+      <Name>dbo.BL_SalesOrderBillToAddress</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderCustomer" WorkspaceId="w5">
+      <Name>dbo.BL_SalesOrderCustomer</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderLineProduct" WorkspaceId="w5">
+      <Name>dbo.BL_SalesOrderLineProduct</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderLineSalesOrder" WorkspaceId="w5">
+      <Name>dbo.BL_SalesOrderLineSalesOrder</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesPerson" WorkspaceId="w5">
+      <Name>dbo.BL_SalesOrderSalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderSalesTerritory" WorkspaceId="w5">
+      <Name>dbo.BL_SalesOrderSalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesOrderShipToAddress" WorkspaceId="w5">
+      <Name>dbo.BL_SalesOrderShipToAddress</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonPerson" WorkspaceId="w5">
+      <Name>dbo.BL_SalesPersonPerson</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonQuotaSalesPerson" WorkspaceId="w5">
+      <Name>dbo.BL_SalesPersonQuotaSalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesPersonSalesTerritory" WorkspaceId="w5">
+      <Name>dbo.BL_SalesPersonSalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_SalesTerritoryCountryRegion" WorkspaceId="w5">
+      <Name>dbo.BL_SalesTerritoryCountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_StateProvinceCountryRegion" WorkspaceId="w5">
+      <Name>dbo.BL_StateProvinceCountryRegion</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_StateProvinceSalesTerritory" WorkspaceId="w5">
+      <Name>dbo.BL_StateProvinceSalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w5/sqlserver:AdventureWorksBusinessVault:schema:dbo:table:BL_StoreSalesPerson" WorkspaceId="w5">
+      <Name>dbo.BL_StoreSalesPerson</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Customer" WorkspaceId="w8">
+      <Name>dw.Dim_Customer</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Date" WorkspaceId="w8">
+      <Name>dw.Dim_Date</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Geography" WorkspaceId="w8">
+      <Name>dw.Dim_Geography</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_OrderStatus" WorkspaceId="w8">
+      <Name>dw.Dim_OrderStatus</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Product" WorkspaceId="w8">
+      <Name>dw.Dim_Product</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesChannel" WorkspaceId="w8">
+      <Name>dw.Dim_SalesChannel</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_Salesperson" WorkspaceId="w8">
+      <Name>dw.Dim_Salesperson</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Dim_SalesTerritory" WorkspaceId="w8">
+      <Name>dw.Dim_SalesTerritory</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesLine" WorkspaceId="w8">
+      <Name>dw.Fact_SalesLine</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder" WorkspaceId="w8">
+      <Name>dw.Fact_SalesOrder</Name>
+    </Rowset>
+    <Rowset Id="w8/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalespersonQuota" WorkspaceId="w8">
+      <Name>dw.Fact_SalespersonQuota</Name>
+    </Rowset>
+  </RowsetList>
+</MetaLineage>

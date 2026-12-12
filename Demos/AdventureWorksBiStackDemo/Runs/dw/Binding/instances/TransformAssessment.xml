@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaTransformBinding>
+  <TransformAssessmentList>
+    <TransformAssessment Id="TransformScript:1" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:1:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:1</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_SalesChannel_Online</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:10" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:10:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:10</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_Date_DueDate</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:11" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:11:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:11</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_Date_ShipDate</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:12" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:12:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:12</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_Date_QuotaDate</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:13" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:13:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:13</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_Product</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:14" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:14:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:14</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_Geography</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:15" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:15:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:15</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_Customer</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:16" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:16:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:16</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_Salesperson</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:17" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:17:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:17</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_SalesTerritory</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:18" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:18:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:18</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Fact_SalesOrder</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:19" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:19:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:19</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Fact_SalesLine</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:2" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:2:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:2</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_SalesChannel_Store</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:20" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:20:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:20</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Fact_SalespersonQuota</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:3" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:3:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:3</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_OrderStatus_1_InProcess</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:4" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:4:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:4</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_OrderStatus_2_Approved</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:5" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:5:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:5</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_OrderStatus_3_Backordered</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:6" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:6:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:6</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_OrderStatus_4_Rejected</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:7" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:7:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:7</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_OrderStatus_5_Shipped</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:8" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:8:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:8</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_OrderStatus_6_Cancelled</TransformScriptName>
+    </TransformAssessment>
+    <TransformAssessment Id="TransformScript:9" BindingAnalysisId="b0591660ac8641c0bd7936089030ff1b" ValidationId="TransformScript:9:binding:validation">
+      <MetaTransformScriptTransformScriptId>TransformScript:9</MetaTransformScriptTransformScriptId>
+      <TransformScriptName>Dim_Date_OrderDate</TransformScriptName>
+    </TransformAssessment>
+  </TransformAssessmentList>
+</MetaTransformBinding>

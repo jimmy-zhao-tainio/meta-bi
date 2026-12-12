@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <AnalyticalImplementationList>
+    <AnalyticalImplementation Id="sales-tabular" ImplementationId="tabular" SpecificationId="analytics" />
+  </AnalyticalImplementationList>
+</MetaLineage>

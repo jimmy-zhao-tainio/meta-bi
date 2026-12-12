@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RowsetRealizationList>
+    <RowsetRealization Id="sales-in-tabular" AnalyticalImplementationId="sales-tabular" ImplementationId="tabular-sales" SpecificationId="sales" />
+  </RowsetRealizationList>
+</MetaLineage>

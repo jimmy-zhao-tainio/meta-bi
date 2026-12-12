@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <ValueList>
+    <Value Id="average-order">
+      <Name>Average Order Value</Name>
+    </Value>
+    <Value Id="cube/count">
+      <Name>Order Count</Name>
+    </Value>
+    <Value Id="cube/day">
+      <Name>Day</Name>
+    </Value>
+    <Value Id="cube/month">
+      <Name>Month</Name>
+    </Value>
+    <Value Id="cube/result">
+      <Name>Orders</Name>
+    </Value>
+    <Value Id="K.k">
+      <Name>k</Name>
+    </Value>
+    <Value Id="K.z">
+      <Name>z</Name>
+    </Value>
+    <Value Id="M.active">
+      <Name>IsActive</Name>
+    </Value>
+    <Value Id="M.k">
+      <Name>k</Name>
+    </Value>
+    <Value Id="M.parent">
+      <Name>ParentKey</Name>
+    </Value>
+    <Value Id="M.y">
+      <Name>y</Name>
+    </Value>
+    <Value Id="orders/CustomerKey">
+      <Name>CustomerKey</Name>
+    </Value>
+    <Value Id="orders/TotalDue">
+      <Name>TotalDue</Name>
+    </Value>
+    <Value Id="OrderSummary.Amount">
+      <Name>Amount</Name>
+    </Value>
+    <Value Id="OrderSummary.CustomerKey">
+      <Name>CustomerKey</Name>
+    </Value>
+    <Value Id="query-amount">
+      <Name>Amount</Name>
+    </Value>
+    <Value Id="query-customer">
+      <Name>CustomerKey</Name>
+    </Value>
+    <Value Id="sales/CustomerKey">
+      <Name>Customer Key</Name>
+    </Value>
+    <Value Id="sales/TotalDue">
+      <Name>Total Due Value</Name>
+    </Value>
+    <Value Id="T.x">
+      <Name>x</Name>
+    </Value>
+    <Value Id="tabular-average">
+      <Name>Average Order Value</Name>
+    </Value>
+    <Value Id="tabular-sales/CustomerKey">
+      <Name>Customer Key</Name>
+    </Value>
+    <Value Id="tabular-sales/TotalDue">
+      <Name>Total Due Value</Name>
+    </Value>
+  </ValueList>
+</MetaLineage>

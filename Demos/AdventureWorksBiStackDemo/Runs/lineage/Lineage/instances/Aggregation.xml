@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <AggregationList>
+    <Aggregation Id="measure/w11/Measure/AverageOrderValue" RowsetInputId="measure/w11/Measure/AverageOrderValue/rows/1" ValueDerivationId="measure/w11/Measure/AverageOrderValue" />
+    <Aggregation Id="measure/w11/Measure/AverageUnitPrice" RowsetInputId="measure/w11/Measure/AverageUnitPrice/rows/1" ValueDerivationId="measure/w11/Measure/AverageUnitPrice" />
+    <Aggregation Id="measure/w11/Measure/DiscountAmount" RowsetInputId="measure/w11/Measure/DiscountAmount/rows/1" ValueDerivationId="measure/w11/Measure/DiscountAmount" />
+    <Aggregation Id="measure/w11/Measure/FreightAmount" RowsetInputId="measure/w11/Measure/FreightAmount/rows/1" ValueDerivationId="measure/w11/Measure/FreightAmount" />
+    <Aggregation Id="measure/w11/Measure/OrderCount" RowsetInputId="measure/w11/Measure/OrderCount/rows/1" ValueDerivationId="measure/w11/Measure/OrderCount" />
+    <Aggregation Id="measure/w11/Measure/OrderQuantity" RowsetInputId="measure/w11/Measure/OrderQuantity/rows/1" ValueDerivationId="measure/w11/Measure/OrderQuantity" />
+    <Aggregation Id="measure/w11/Measure/OrderSubtotal" RowsetInputId="measure/w11/Measure/OrderSubtotal/rows/1" ValueDerivationId="measure/w11/Measure/OrderSubtotal" />
+    <Aggregation Id="measure/w11/Measure/QuotaAmount" RowsetInputId="measure/w11/Measure/QuotaAmount/rows/1" ValueDerivationId="measure/w11/Measure/QuotaAmount" />
+    <Aggregation Id="measure/w11/Measure/SalesAmount" RowsetInputId="measure/w11/Measure/SalesAmount/rows/1" ValueDerivationId="measure/w11/Measure/SalesAmount" />
+    <Aggregation Id="measure/w11/Measure/TaxAmount" RowsetInputId="measure/w11/Measure/TaxAmount/rows/1" ValueDerivationId="measure/w11/Measure/TaxAmount" />
+    <Aggregation Id="measure/w11/Measure/TotalDue" RowsetInputId="measure/w11/Measure/TotalDue/rows/1" ValueDerivationId="measure/w11/Measure/TotalDue" />
+  </AggregationList>
+</MetaLineage>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <ColumnList>
+    <Column Id="cube/result" RowsetId="cube/by-ship-month" ValueId="cube/result" />
+    <Column Id="K.k" RowsetId="K" ValueId="K.k" />
+    <Column Id="K.z" RowsetId="K" ValueId="K.z" />
+    <Column Id="M.active" RowsetId="M" ValueId="M.active" />
+    <Column Id="M.k" RowsetId="M" ValueId="M.k" />
+    <Column Id="M.parent" RowsetId="M" ValueId="M.parent" />
+    <Column Id="M.y" RowsetId="M" ValueId="M.y" />
+    <Column Id="orders/CustomerKey" RowsetId="orders" ValueId="orders/CustomerKey" />
+    <Column Id="orders/TotalDue" RowsetId="orders" ValueId="orders/TotalDue" />
+    <Column Id="OrderSummary.Amount" RowsetId="OrderSummary" ValueId="OrderSummary.Amount" />
+    <Column Id="OrderSummary.CustomerKey" RowsetId="OrderSummary" ValueId="OrderSummary.CustomerKey" />
+    <Column Id="query-amount" RowsetId="by-customer" ValueId="query-amount" />
+    <Column Id="query-customer" RowsetId="by-customer" ValueId="query-customer" />
+    <Column Id="T.x" RowsetId="T" ValueId="T.x" />
+  </ColumnList>
+</MetaLineage>

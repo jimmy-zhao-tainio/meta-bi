@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RowsetList>
+    <Rowset Id="by-customer" WorkspaceId="query">
+      <Name>Order values by customer</Name>
+    </Rowset>
+    <Rowset Id="cube/by-ship-month" WorkspaceId="cube">
+      <Name>Orders by ship month</Name>
+    </Rowset>
+    <Rowset Id="cube/dates" WorkspaceId="cube">
+      <Name>Date</Name>
+    </Rowset>
+    <Rowset Id="cube/orders" WorkspaceId="cube">
+      <Name>Orders</Name>
+    </Rowset>
+    <Rowset Id="K" WorkspaceId="relational">
+      <Name>K</Name>
+    </Rowset>
+    <Rowset Id="M" WorkspaceId="relational">
+      <Name>M</Name>
+    </Rowset>
+    <Rowset Id="orders" WorkspaceId="dw">
+      <Name>dw.Fact_SalesOrder</Name>
+    </Rowset>
+    <Rowset Id="OrderSummary" WorkspaceId="relational">
+      <Name>OrderSummary</Name>
+    </Rowset>
+    <Rowset Id="sales" WorkspaceId="analytics">
+      <Name>Sales Orders</Name>
+    </Rowset>
+    <Rowset Id="T" WorkspaceId="relational">
+      <Name>T</Name>
+    </Rowset>
+    <Rowset Id="tabular-sales" WorkspaceId="tabular">
+      <Name>Sales Orders</Name>
+    </Rowset>
+  </RowsetList>
+</MetaLineage>

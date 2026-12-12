@@ -36,6 +36,7 @@ try
         new ToolSpec("meta-data-type.exe"),
         new ToolSpec("meta-data-type-conversion.exe"),
         new ToolSpec("meta-data-quality.exe"),
+        new ToolSpec("meta-lineage.exe"),
         new ToolSpec("meta-data-warehouse.exe"),
         new ToolSpec("meta-analytics.exe"),
         new ToolSpec("meta-tabular.exe"),

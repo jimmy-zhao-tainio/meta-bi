@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <AttributeRealizationList>
+    <AttributeRealization Id="realize/CustomerKey" AnalyticalImplementationId="sales-tabular" ImplementationId="tabular-sales/CustomerKey" SpecificationId="sales/CustomerKey" />
+    <AttributeRealization Id="realize/TotalDue" AnalyticalImplementationId="sales-tabular" ImplementationId="tabular-sales/TotalDue" SpecificationId="sales/TotalDue" />
+  </AttributeRealizationList>
+</MetaLineage>

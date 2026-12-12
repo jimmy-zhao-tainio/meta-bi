@@ -83,26 +83,27 @@ internal sealed partial class TransformBindingSession
 
     private RuntimeColumnDataType? TryCreateCaseDataType(ScalarExpression expression)
     {
-        IReadOnlyList<ScalarExpression?> thenExpressions;
+        IReadOnlyList<(BooleanExpression? Condition, ScalarExpression? Result)> branches;
         ScalarExpression? elseExpression;
 
         if (navigator.TryGetSearchedCaseExpression(expression) is { } searchedCaseExpression)
         {
-            thenExpressions = navigator.GetSearchedWhenClauses(searchedCaseExpression)
-                .Select(navigator.TryGetWhenClauseThenExpression)
+            branches = navigator.GetSearchedWhenClauses(searchedCaseExpression)
+                .Select(clause => (navigator.TryGetSearchedWhenClauseCondition(clause),
+                    navigator.TryGetWhenClauseThenExpression(clause)))
                 .ToArray();
             elseExpression = navigator.TryGetCaseElseExpression(searchedCaseExpression);
         }
         else if (navigator.TryGetSimpleCaseExpression(expression) is { } simpleCaseExpression)
         {
-            thenExpressions = navigator.GetSimpleWhenClauses(simpleCaseExpression)
-                .Select(navigator.TryGetWhenClauseThenExpression)
+            branches = navigator.GetSimpleWhenClauses(simpleCaseExpression)
+                .Select(clause => ((BooleanExpression?)null, navigator.TryGetWhenClauseThenExpression(clause)))
                 .ToArray();
             elseExpression = navigator.TryGetCaseElseExpression(simpleCaseExpression);
         }
         else if (navigator.TryGetIIfCall(expression) is { } iif)
         {
-            thenExpressions = [navigator.TryGetIIfThenExpression(iif)];
+            branches = [(navigator.TryGetIIfPredicate(iif), navigator.TryGetIIfThenExpression(iif))];
             elseExpression = navigator.TryGetIIfElseExpression(iif);
             if (elseExpression is null) return null;
         }
@@ -111,20 +112,27 @@ internal sealed partial class TransformBindingSession
             return null;
         }
 
-        if (thenExpressions.Count == 0 || thenExpressions.Any(item => item is null))
+        if (branches.Count == 0)
         {
             return null;
         }
 
-        var resultExpressions = thenExpressions.Cast<ScalarExpression>().ToList();
+        var resultDataTypes = new List<RuntimeColumnDataType?>();
+        var precedingGuards = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (condition, result) in branches)
+        {
+            if (result is null) return null;
+            var current = new HashSet<string>(precedingGuards, StringComparer.Ordinal);
+            CollectConjunctiveNonNullableColumns(condition, current);
+            resultDataTypes.Add(ResolveBranch(result, current));
+            // Reaching a later WHEN or ELSE means an earlier direct IS NULL test did not match.
+            CollectConjunctiveNonNullableColumns(condition, precedingGuards, whenTrue: false);
+        }
         if (elseExpression is not null)
         {
-            resultExpressions.Add(elseExpression);
+            resultDataTypes.Add(ResolveBranch(elseExpression, precedingGuards));
         }
 
-        var resultDataTypes = resultExpressions
-            .Select(TryResolveExpressionDataType)
-            .ToArray();
         if (resultDataTypes.Any(item => item is null))
         {
             return null;
@@ -151,6 +159,20 @@ internal sealed partial class TransformBindingSession
             IntegerLiteralPrecision = null,
             IsUntypedNull = false
         };
+
+        RuntimeColumnDataType? ResolveBranch(ScalarExpression result, IReadOnlySet<string> nonNullable)
+        {
+            if (nonNullable.Count == 0) return TryResolveExpressionDataType(result);
+            nonNullableColumnScopeStack.Push(nonNullable);
+            try
+            {
+                return TryResolveExpressionDataType(result);
+            }
+            finally
+            {
+                nonNullableColumnScopeStack.Pop();
+            }
+        }
     }
 
     private static bool HasSameDataTypeContract(

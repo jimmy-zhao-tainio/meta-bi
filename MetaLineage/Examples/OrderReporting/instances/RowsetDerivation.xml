@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RowsetDerivationList>
+    <RowsetDerivation Id="load-t" DerivationId="load-t" RowsetId="T" />
+    <RowsetDerivation Id="parent-ratio" DerivationId="load-parent-ratio" RowsetId="T" />
+    <RowsetDerivation Id="partition" DerivationId="partition" RowsetId="tabular-sales" />
+    <RowsetDerivation Id="query-orders" DerivationId="query-orders" RowsetId="by-customer" />
+    <RowsetDerivation Id="ship-month" DerivationId="ship-month" RowsetId="cube/by-ship-month" />
+    <RowsetDerivation Id="write-report" DerivationId="write-report" RowsetId="OrderSummary" />
+  </RowsetDerivationList>
+</MetaLineage>

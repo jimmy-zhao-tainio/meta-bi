@@ -13,7 +13,8 @@ internal sealed partial class TransformBindingSession
 
     private void CollectConjunctiveNonNullableColumns(
         BooleanExpression? expression,
-        HashSet<string> columnIds)
+        HashSet<string> columnIds,
+        bool whenTrue = true)
     {
         if (expression is null)
         {
@@ -25,14 +26,16 @@ internal sealed partial class TransformBindingSession
         {
             CollectConjunctiveNonNullableColumns(
                 navigator.TryGetBooleanParenthesisExpressionOperand(parenthesisExpression),
-                columnIds);
+                columnIds,
+                whenTrue);
             return;
         }
 
         var binaryExpression = navigator.TryGetBooleanBinaryExpression(expression);
         if (binaryExpression is not null)
         {
-            if (!string.Equals(binaryExpression.BinaryExpressionType, "And", StringComparison.OrdinalIgnoreCase))
+            // A failed conjunction proves nothing about either individual operand.
+            if (!whenTrue || !string.Equals(binaryExpression.BinaryExpressionType, "And", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
@@ -49,7 +52,8 @@ internal sealed partial class TransformBindingSession
 
         var isNullExpression = navigator.TryGetBooleanIsNullExpression(expression);
         if (isNullExpression is null ||
-            !string.Equals(isNullExpression.IsNot, "true", StringComparison.OrdinalIgnoreCase))
+            (whenTrue ? !string.Equals(isNullExpression.IsNot, "true", StringComparison.OrdinalIgnoreCase)
+                      : !string.IsNullOrEmpty(isNullExpression.IsNot)))
         {
             return;
         }

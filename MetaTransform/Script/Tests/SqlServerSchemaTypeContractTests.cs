@@ -169,6 +169,34 @@ public sealed class SqlServerSchemaTypeContractTests
     }
 
     [Fact]
+    public void Cli_BindingInputsAreRelativeToTheSavedWorkspace()
+    {
+        using var fixture = new Fixture("user-nvarchar", "user-int", "CAST(s.Value AS int)");
+        fixture.SaveCatalog(CustomCatalog());
+        var result = CliTestRunner.RunStandardCli("meta-transform-binding",
+            $"bind --transform-workspace \"{fixture.Transform}\" --source-schema \"{fixture.Source}\" " +
+            $"--target-schema \"{fixture.Target}\" --execute-system TestSystem --execute-system-default-schema-name dbo " +
+            $"--data-type-workspace \"{fixture.Catalog}\" --output-xml \"{fixture.Output}\"");
+        Assert.True(result.ExitCode == 0, result.Output);
+
+        var saved = TypedWorkspaceModelMapper.Load(fixture.Output, new MetaTransformBindingWorkspaceBinding(), searchUpward: false);
+        var analysis = Assert.Single(saved.BindingAnalysisList);
+        var source = Assert.Single(saved.AnalysisSourceSchemaList);
+        Assert.Equal(Path.GetRelativePath(fixture.Output, fixture.Source), source.Workspace);
+        Assert.Equal(source.Workspace, source.Id);
+        Assert.Equal(Path.GetRelativePath(fixture.Output, fixture.Transform), analysis.TransformWorkspace);
+        Assert.Equal(Path.GetRelativePath(fixture.Output, fixture.Target), analysis.TargetSchemaWorkspace);
+        Assert.Equal(Path.GetRelativePath(fixture.Output, fixture.Catalog), analysis.DataTypeWorkspace);
+
+        var loaded = TransformBindingModels.LoadWorkspace(fixture.Output);
+        var resolved = Assert.Single(loaded.BindingAnalysisList);
+        Assert.Equal(fixture.Transform, resolved.TransformWorkspace);
+        Assert.Equal(fixture.Target, resolved.TargetSchemaWorkspace);
+        Assert.Equal(fixture.Catalog, resolved.DataTypeWorkspace);
+        Assert.Equal(fixture.Source, Assert.Single(loaded.AnalysisSourceSchemaList).Workspace);
+    }
+
+    [Fact]
     public void Cli_HonoursSelectedCatalogForCastAndReportsInvalidCatalogTypes()
     {
         using var fixture = new Fixture("user-nvarchar", "user-int", "CAST(s.Value AS int)");

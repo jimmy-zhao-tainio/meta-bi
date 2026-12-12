@@ -52,6 +52,8 @@ internal sealed class MetaTransformBindingCommandHandlers
                 validationOptions: options,
                 allowPartial: parse.AllowPartial,
                 dataTypeWorkspacePath: dataTypeWorkspacePath);
+            if ((invocation.Optional("output-xml") ?? invocation.Optional("output-csharp")) is { } output)
+                TransformBindingModels.MakeInputPathsRelative(result.Model, output);
             await workspaces.CreateAsync("output", result.Model, TransformBindingModels.LoadContract(), new MetaTransformBindingWorkspaceBinding()).ConfigureAwait(false);
 
             var partialReportFullPath = partialReportService.Write(parse.PartialReportPath, result.ObjectIssues ?? []);

@@ -181,6 +181,7 @@ $integrationTests = @(
     (New-TestCase "Data type conversion integration" "MetaDataTypeConversion\Tests\MetaDataTypeConversion.Tests.csproj"),
     (New-TestCase "Data Vault integration" "MetaDataVault\Tests\MetaDataVault.Tests.csproj"),
     (New-TestCase "Data warehouse integration" "MetaDataWarehouse\Tests\MetaDataWarehouse.Tests.csproj"),
+    (New-TestCase "Lineage integration" "MetaLineage\Tests\MetaLineage.Tests.csproj"),
     (New-TestCase "Multi-dimensional integration" "MetaMultiDimensional\Tests\MetaMultiDimensional.Tests.csproj"),
     (New-TestCase "Orchestration integration" "MetaOrchestration\Tests\MetaOrchestration.Tests.csproj"),
     (New-TestCase "Pipeline integration" "MetaPipeline\Tests\MetaPipeline.Tests.csproj"),

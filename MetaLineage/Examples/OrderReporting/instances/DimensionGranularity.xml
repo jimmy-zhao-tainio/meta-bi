@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DimensionGranularityList>
+    <DimensionGranularity Id="order-date" AnalyticalAttributeId="cube/day" DimensionUsageId="order-date" />
+    <DimensionGranularity Id="ship-date" AnalyticalAttributeId="cube/day" DimensionUsageId="ship-date" />
+  </DimensionGranularityList>
+</MetaLineage>

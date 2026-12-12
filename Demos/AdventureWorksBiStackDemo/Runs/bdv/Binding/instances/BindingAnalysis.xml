@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaTransformBinding>
+  <BindingAnalysisList>
+    <BindingAnalysis Id="c4c23fd5f29244e3858dc4dc1ac0530a">
+      <DataTypeFingerprint>850AF75FB1A1A46A2DD712F23A36154B0C5F344DEE5CEE279D7B9EB7A19B7C9A</DataTypeFingerprint>
+      <DataTypeWorkspace>..\..\..\..\..\MetaDataType\Workspace</DataTypeWorkspace>
+      <ExecuteSystemName>AdventureWorksBusinessVault</ExecuteSystemName>
+      <TargetSchemaFingerprint>22EE78A31EB486B2BC8EBF0E5696CCD6F4BB23FC7EB5B710DDC522A59FF1074C</TargetSchemaFingerprint>
+      <TargetSchemaWorkspace>..\Schema</TargetSchemaWorkspace>
+      <TransformFingerprint>6DD61F02CE542AA29CB5E3BADF22B7D2F7C98D093B17561407C2F46532FC0D49</TransformFingerprint>
+      <TransformWorkspace>..\Transforms</TransformWorkspace>
+    </BindingAnalysis>
+  </BindingAnalysisList>
+</MetaTransformBinding>

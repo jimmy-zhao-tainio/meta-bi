@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DirectCopyList>
+    <DirectCopy Id="bind/CustomerKey" ValueDerivationId="bind/CustomerKey" />
+    <DirectCopy Id="bind/TotalDue" ValueDerivationId="bind/TotalDue" />
+    <DirectCopy Id="project-customer" ValueDerivationId="project-customer" />
+    <DirectCopy Id="report-amount" ValueDerivationId="write-amount" />
+    <DirectCopy Id="write-customer" ValueDerivationId="write-customer" />
+  </DirectCopyList>
+</MetaLineage>

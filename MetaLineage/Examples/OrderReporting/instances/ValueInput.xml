@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <ValueInputList>
+    <ValueInput Id="active-child" DerivationId="load-parent-ratio" RowsetInputId="child" ValueId="M.active" />
+    <ValueInput Id="bind/CustomerKey/source" DerivationId="partition" RowsetInputId="partition-orders" ValueId="orders/CustomerKey" />
+    <ValueInput Id="bind/TotalDue/source" DerivationId="partition" RowsetInputId="partition-orders" ValueId="orders/TotalDue" />
+    <ValueInput Id="child/value" DerivationId="load-parent-ratio" RowsetInputId="child" ValueId="M.y" />
+    <ValueInput Id="evaluated-measure" DerivationId="query-orders" ValueId="tabular-average" />
+    <ValueInput Id="m-and-k/key/left" DerivationId="load-t" RowsetInputId="m" ValueId="M.k" />
+    <ValueInput Id="m-and-k/key/right" DerivationId="load-t" RowsetInputId="k" ValueId="K.k" />
+    <ValueInput Id="month" DerivationId="ship-month" RowsetInputId="ship-axis" ValueId="cube/month" />
+    <ValueInput Id="monthly-measure" DerivationId="ship-month" ValueId="cube/count" />
+    <ValueInput Id="order-total" DerivationId="average" RowsetInputId="order-population" ValueId="sales/TotalDue" />
+    <ValueInput Id="parent-key/left" DerivationId="load-parent-ratio" RowsetInputId="child" ValueId="M.parent" />
+    <ValueInput Id="parent-key/right" DerivationId="load-parent-ratio" RowsetInputId="parent" ValueId="M.k" />
+    <ValueInput Id="parent/value" DerivationId="load-parent-ratio" RowsetInputId="parent" ValueId="M.y" />
+    <ValueInput Id="project-customer/source" DerivationId="query-orders" RowsetInputId="customer-axis" ValueId="tabular-sales/CustomerKey" />
+    <ValueInput Id="report-amount" DerivationId="write-report" RowsetInputId="report-rows" ValueId="query-amount" />
+    <ValueInput Id="write-customer/source" DerivationId="write-report" RowsetInputId="report-rows" ValueId="query-customer" />
+    <ValueInput Id="y" DerivationId="load-t" RowsetInputId="m" ValueId="M.y" />
+    <ValueInput Id="z" DerivationId="load-t" RowsetInputId="k" ValueId="K.z" />
+  </ValueInputList>
+</MetaLineage>

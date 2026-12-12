@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <KeyMatchList>
+    <KeyMatch Id="m-and-k/key" LeftId="m-and-k/key/left" RightId="m-and-k/key/right" />
+    <KeyMatch Id="parent-key" LeftId="parent-key/left" RightId="parent-key/right" />
+  </KeyMatchList>
+</MetaLineage>

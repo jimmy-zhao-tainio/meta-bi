@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaTransformBinding>
+  <AnalysisSourceSchemaList>
+    <AnalysisSourceSchema Id="..\..\rdv\Schema" BindingAnalysisId="c4c23fd5f29244e3858dc4dc1ac0530a">
+      <Fingerprint>34EEB21A7D8EE35A02E57F8442ADF3AD438760B9EC90BCEBEDFF9A4705F31C3D</Fingerprint>
+      <Workspace>..\..\rdv\Schema</Workspace>
+    </AnalysisSourceSchema>
+    <AnalysisSourceSchema Id="..\Schema" BindingAnalysisId="c4c23fd5f29244e3858dc4dc1ac0530a">
+      <Fingerprint>22EE78A31EB486B2BC8EBF0E5696CCD6F4BB23FC7EB5B710DDC522A59FF1074C</Fingerprint>
+      <Workspace>..\Schema</Workspace>
+    </AnalysisSourceSchema>
+  </AnalysisSourceSchemaList>
+</MetaTransformBinding>

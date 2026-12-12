@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DerivationLimitationList>
+    <DerivationLimitation Id="cube-partition" DerivationId="count-orders">
+      <Explanation>The example supplies the Orders measure group. Its underlying partition source is unknown.</Explanation>
+    </DerivationLimitation>
+  </DerivationLimitationList>
+</MetaLineage>

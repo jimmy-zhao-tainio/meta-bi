@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <MeasureRealizationList>
+    <MeasureRealization Id="average-in-tabular" AnalyticalImplementationId="sales-tabular" ImplementationId="tabular-average" SpecificationId="average-order" />
+  </MeasureRealizationList>
+</MetaLineage>

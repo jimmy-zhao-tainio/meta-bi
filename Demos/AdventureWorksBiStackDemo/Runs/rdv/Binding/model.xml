@@ -1,6 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Model name="MetaTransformBinding">
   <EntityList>
+    <Entity name="AnalysisSourceSchema">
+      <PropertyList>
+        <Property name="Fingerprint" />
+        <Property name="Workspace" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="BindingAnalysis" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AssessmentObservation">
+      <PropertyList>
+        <Property name="DiagnosticCode" />
+        <Property name="Explanation" />
+        <Property name="MetaSchemaFieldId" isRequired="false" />
+        <Property name="MetaSchemaSchemaObjectId" isRequired="false" />
+        <Property name="MetaTransformScriptEntityId" isRequired="false" />
+        <Property name="SiteId" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TransformAssessment" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="BindingAnalysis">
+      <PropertyList>
+        <Property name="DataTypeFingerprint" />
+        <Property name="DataTypeWorkspace" />
+        <Property name="DefaultSchemaName" isRequired="false" />
+        <Property name="ExecuteSystemName" />
+        <Property name="TargetSchemaFingerprint" />
+        <Property name="TargetSchemaWorkspace" />
+        <Property name="TransformFingerprint" />
+        <Property name="TransformWorkspace" />
+      </PropertyList>
+    </Entity>
+    <Entity name="BindingLimitation">
+      <RelationshipList>
+        <Relationship entity="AssessmentObservation" />
+      </RelationshipList>
+    </Entity>
     <Entity name="Column">
       <PropertyList>
         <Property name="Name" />
@@ -26,6 +65,27 @@
       </PropertyList>
       <RelationshipList>
         <Relationship entity="ValidationTargetRowsetLink" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DuplicateWriteMapping">
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="IgnoredTargetFieldName">
+      <PropertyList>
+        <Property name="Name" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="BindingAnalysis" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="IgnoredTargetFieldNameIfPresent">
+      <PropertyList>
+        <Property name="Name" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="BindingAnalysis" />
       </RelationshipList>
     </Entity>
     <Entity name="InsertQueryWrite">
@@ -68,10 +128,20 @@
         <Relationship entity="Write" />
       </RelationshipList>
     </Entity>
+    <Entity name="MissingRequiredTargetField">
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
+      </RelationshipList>
+    </Entity>
     <Entity name="OutputRowset">
       <RelationshipList>
         <Relationship entity="Rowset" />
         <Relationship entity="TransformBinding" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ReadOnlyWriteTarget">
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
       </RelationshipList>
     </Entity>
     <Entity name="Rowset">
@@ -113,6 +183,15 @@
         <Relationship entity="TransformBinding" />
       </RelationshipList>
     </Entity>
+    <Entity name="TargetColumnCountExceeded">
+      <PropertyList>
+        <Property name="WritableColumnCount" />
+        <Property name="WriteColumnCount" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
+      </RelationshipList>
+    </Entity>
     <Entity name="TargetColumnReference">
       <PropertyList>
         <Property name="MetaSchemaFieldId" />
@@ -121,6 +200,62 @@
       <RelationshipList>
         <Relationship entity="Column" />
         <Relationship entity="TransformBindingTarget" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TargetContractViolation">
+      <RelationshipList>
+        <Relationship entity="AssessmentObservation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TargetLengthExceeded">
+      <PropertyList>
+        <Property name="InferredLength" />
+        <Property name="TargetLength" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TargetNullabilityMismatch">
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TargetPrecisionExceeded">
+      <PropertyList>
+        <Property name="InferredPrecision" />
+        <Property name="TargetPrecision" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TargetScaleExceeded">
+      <PropertyList>
+        <Property name="InferredScale" />
+        <Property name="TargetScale" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TargetTypeMismatch">
+      <PropertyList>
+        <Property name="ExpectedMetaDataTypeId" />
+        <Property name="InferredMetaDataTypeId" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TransformAssessment">
+      <PropertyList>
+        <Property name="MetaTransformScriptTransformScriptId" />
+        <Property name="TransformScriptName" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="BindingAnalysis" />
+        <Relationship entity="Validation" isRequired="false" />
       </RelationshipList>
     </Entity>
     <Entity name="TransformBinding">
@@ -145,6 +280,22 @@
         <Relationship entity="ValidationTargetRowsetLink" />
       </RelationshipList>
     </Entity>
+    <Entity name="UnmappedWriteColumn">
+      <PropertyList>
+        <Property name="OutputName" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TargetContractViolation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="UnresolvedWriteType">
+      <PropertyList>
+        <Property name="ExpectedMetaDataTypeId" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="ValidationLimitation" />
+      </RelationshipList>
+    </Entity>
     <Entity name="UpdateWrite">
       <PropertyList>
         <Property name="MetaTransformScriptSetClauseId" />
@@ -156,6 +307,11 @@
     <Entity name="Validation">
       <RelationshipList>
         <Relationship entity="TransformBinding" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ValidationLimitation">
+      <RelationshipList>
+        <Relationship entity="AssessmentObservation" />
       </RelationshipList>
     </Entity>
     <Entity name="ValidationSourceColumnLink">

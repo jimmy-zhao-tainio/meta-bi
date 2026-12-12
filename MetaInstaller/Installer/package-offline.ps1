@@ -76,6 +76,7 @@ $cliProjects = @(
     'MetaDataType\Cli\MetaDataType.Cli.csproj',
     'MetaDataTypeConversion\Cli\MetaDataTypeConversion.Cli.csproj',
     'MetaDataQuality\Cli\MetaDataQuality.Cli.csproj',
+    'MetaLineage\Cli\MetaLineage.Cli.csproj',
     'MetaDataWarehouse\Cli\MetaDataWarehouse.Cli.csproj',
     'MetaAnalytics\Cli\MetaAnalytics.Cli.csproj',
     'MetaTabular\Cli\MetaTabular.Cli.csproj',
@@ -112,7 +113,8 @@ $workspaces = @(
     @{ Source = 'MetaTransform\Binding\Workspaces\MetaTransformBinding'; Target = 'MetaTransformBinding' },
     @{ Source = 'MetaPipeline\Workspaces\MetaPipeline'; Target = 'MetaPipeline' },
     @{ Source = 'MetaOrchestration\Workspaces\MetaOrchestration'; Target = 'MetaOrchestration' },
-    @{ Source = 'MetaDataQuality\Workspaces\MetaDataQuality'; Target = 'MetaDataQuality' }
+    @{ Source = 'MetaDataQuality\Workspaces\MetaDataQuality'; Target = 'MetaDataQuality' },
+    @{ Source = 'MetaLineage\Workspaces\MetaLineage'; Target = 'MetaLineage' }
 )
 
 function Publish-CliProject {

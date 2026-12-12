@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <CalculationList>
+    <Calculation Id="relative-y" ValueDerivationId="derive-ratio" />
+    <Calculation Id="x" ValueDerivationId="derive-x" />
+  </CalculationList>
+</MetaLineage>

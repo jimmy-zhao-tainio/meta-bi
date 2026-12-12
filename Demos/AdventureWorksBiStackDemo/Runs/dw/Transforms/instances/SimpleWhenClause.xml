@@ -66,15 +66,7 @@
     <SimpleWhenClause Id="SimpleWhenClause:66" WhenClauseId="WhenClause:66" />
     <SimpleWhenClause Id="SimpleWhenClause:67" WhenClauseId="WhenClause:67" />
     <SimpleWhenClause Id="SimpleWhenClause:68" WhenClauseId="WhenClause:68" />
-    <SimpleWhenClause Id="SimpleWhenClause:69" WhenClauseId="WhenClause:69" />
     <SimpleWhenClause Id="SimpleWhenClause:7" WhenClauseId="WhenClause:7" />
-    <SimpleWhenClause Id="SimpleWhenClause:70" WhenClauseId="WhenClause:70" />
-    <SimpleWhenClause Id="SimpleWhenClause:71" WhenClauseId="WhenClause:71" />
-    <SimpleWhenClause Id="SimpleWhenClause:72" WhenClauseId="WhenClause:72" />
-    <SimpleWhenClause Id="SimpleWhenClause:73" WhenClauseId="WhenClause:73" />
-    <SimpleWhenClause Id="SimpleWhenClause:74" WhenClauseId="WhenClause:74" />
-    <SimpleWhenClause Id="SimpleWhenClause:75" WhenClauseId="WhenClause:75" />
-    <SimpleWhenClause Id="SimpleWhenClause:76" WhenClauseId="WhenClause:76" />
     <SimpleWhenClause Id="SimpleWhenClause:8" WhenClauseId="WhenClause:8" />
     <SimpleWhenClause Id="SimpleWhenClause:9" WhenClauseId="WhenClause:9" />
   </SimpleWhenClauseList>

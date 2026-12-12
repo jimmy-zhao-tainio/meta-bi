@@ -70,7 +70,13 @@ internal sealed partial class TransformBindingSession
         if (name is "DATEPART" or "DATEDIFF" or "DATEADD" &&
             parameters.Count == (name == "DATEPART" ? 2 : 3) && IsDatePartArgument(parameters[0]))
         {
-            if (name != "DATEADD") return SqlResult("int", true, display);
+            if (name == "DATEPART")
+            {
+                // A temporal input already carries the nullability of its particular rowset occurrence.
+                var input = TryResolveExpressionDataType(parameters[1]);
+                return SqlResult("int", input != null && IsTemporal(SqlName(input)) ? input.IsNullable : true, display);
+            }
+            if (name == "DATEDIFF") return SqlResult("int", true, display);
             var date = TryResolveExpressionDataType(parameters[2]);
             if (date is null) return null;
             var dateType = SqlName(date);
@@ -206,9 +212,12 @@ internal sealed partial class TransformBindingSession
         var secondName = SqlName(second);
         var operation = binary.BinaryExpressionType;
         var nullable = NullableUnion(first, second);
-        if (operation == "Add" && IsText(firstName) && IsText(secondName))
+        var binaryConcat = firstName is "binary" or "varbinary" && secondName is "binary" or "varbinary";
+        if (operation == "Add" && (binaryConcat || IsText(firstName) && IsText(secondName)))
         {
-            var name = CommonTextName(firstName, secondName);
+            var name = binaryConcat
+                ? firstName == "binary" && secondName == "binary" ? "binary" : "varbinary"
+                : CommonTextName(firstName, secondName);
             int? length = first.Length == -1 || second.Length == -1 ? -1 :
                 first.Length is int a && second.Length is int b ? Math.Min(name is "nchar" or "nvarchar" ? 4000 : 8000, a + b) : null;
             return SqlResult(name, nullable, "concatenation", length);

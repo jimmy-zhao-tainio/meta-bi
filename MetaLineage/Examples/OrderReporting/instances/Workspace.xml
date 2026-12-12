@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <WorkspaceList>
+    <Workspace Id="analytics">
+      <ModelName>MetaAnalytics</ModelName>
+      <Name>AdventureWorks analytics</Name>
+    </Workspace>
+    <Workspace Id="cube">
+      <ModelName>MetaMultiDimensional</ModelName>
+      <Name>Role-playing dates example</Name>
+    </Workspace>
+    <Workspace Id="dw">
+      <ModelName>MetaSchema</ModelName>
+      <Name>AdventureWorks warehouse</Name>
+    </Workspace>
+    <Workspace Id="loads">
+      <ModelName>MetaTransformScript</ModelName>
+      <Name>Example loads</Name>
+    </Workspace>
+    <Workspace Id="query">
+      <ModelName>MetaTabular</ModelName>
+      <Name>Example analytical query</Name>
+    </Workspace>
+    <Workspace Id="relational">
+      <ModelName>MetaSchema</ModelName>
+      <Name>Relational example</Name>
+    </Workspace>
+    <Workspace Id="tabular">
+      <ModelName>MetaTabular</ModelName>
+      <Name>AdventureWorks Tabular</Name>
+    </Workspace>
+  </WorkspaceList>
+</MetaLineage>

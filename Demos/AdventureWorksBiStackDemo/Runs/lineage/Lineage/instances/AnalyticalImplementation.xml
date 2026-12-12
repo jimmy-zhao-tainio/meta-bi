@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <AnalyticalImplementationList>
+    <AnalyticalImplementation Id="w12" ImplementationId="w12" SpecificationId="w11" />
+  </AnalyticalImplementationList>
+</MetaLineage>

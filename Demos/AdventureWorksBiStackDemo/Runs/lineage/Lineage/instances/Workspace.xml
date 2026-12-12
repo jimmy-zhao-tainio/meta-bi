@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <WorkspaceList>
+    <Workspace Id="w1">
+      <ModelName>MetaSchema</ModelName>
+      <Name>AdventureWorksRawVault</Name>
+    </Workspace>
+    <Workspace Id="w10">
+      <ModelName>MetaTransformBinding</ModelName>
+      <Name>AdventureWorksAnalytics binding</Name>
+    </Workspace>
+    <Workspace Id="w11">
+      <ModelName>MetaAnalytics</ModelName>
+      <Name>AdventureWorks Sales (Analytics)</Name>
+    </Workspace>
+    <Workspace Id="w12">
+      <ModelName>MetaTabular</ModelName>
+      <Name>AdventureWorks Sales (Tabular)</Name>
+    </Workspace>
+    <Workspace Id="w2">
+      <ModelName>MetaSchema</ModelName>
+      <Name>AdventureWorks2022</Name>
+    </Workspace>
+    <Workspace Id="w3">
+      <ModelName>MetaTransformScript</ModelName>
+      <Name>AdventureWorksRawVault transforms</Name>
+    </Workspace>
+    <Workspace Id="w4">
+      <ModelName>MetaTransformBinding</ModelName>
+      <Name>AdventureWorksRawVault binding</Name>
+    </Workspace>
+    <Workspace Id="w5">
+      <ModelName>MetaSchema</ModelName>
+      <Name>AdventureWorksBusinessVault</Name>
+    </Workspace>
+    <Workspace Id="w6">
+      <ModelName>MetaTransformScript</ModelName>
+      <Name>AdventureWorksBusinessVault transforms</Name>
+    </Workspace>
+    <Workspace Id="w7">
+      <ModelName>MetaTransformBinding</ModelName>
+      <Name>AdventureWorksBusinessVault binding</Name>
+    </Workspace>
+    <Workspace Id="w8">
+      <ModelName>MetaSchema</ModelName>
+      <Name>AdventureWorksAnalytics</Name>
+    </Workspace>
+    <Workspace Id="w9">
+      <ModelName>MetaTransformScript</ModelName>
+      <Name>AdventureWorksAnalytics transforms</Name>
+    </Workspace>
+  </WorkspaceList>
+</MetaLineage>

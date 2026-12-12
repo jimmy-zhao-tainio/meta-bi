@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RowsetDefinitionList>
+    <RowsetDefinition Id="orders/Table/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder" DefinitionReferenceId="dw/Table/sqlserver:AdventureWorksAnalytics:schema:dw:table:Fact_SalesOrder" RowsetId="orders" />
+    <RowsetDefinition Id="sales/Table/SalesOrders" DefinitionReferenceId="analytics/Table/SalesOrders" RowsetId="sales" />
+    <RowsetDefinition Id="tabular-sales/TabularTable/SalesOrders" DefinitionReferenceId="tabular/TabularTable/SalesOrders" RowsetId="tabular-sales" />
+  </RowsetDefinitionList>
+</MetaLineage>

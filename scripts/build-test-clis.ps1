@@ -61,6 +61,7 @@ $targets = @(
     [pscustomobject]@{ Name = "MetaDataType"; Project = "MetaDataType\Cli\MetaDataType.Cli.csproj" },
     [pscustomobject]@{ Name = "MetaDataTypeConversion"; Project = "MetaDataTypeConversion\Cli\MetaDataTypeConversion.Cli.csproj" },
     [pscustomobject]@{ Name = "MetaDataQuality"; Project = "MetaDataQuality\Cli\MetaDataQuality.Cli.csproj" },
+    [pscustomobject]@{ Name = "MetaLineage"; Project = "MetaLineage\Cli\MetaLineage.Cli.csproj" },
     [pscustomobject]@{ Name = "MetaPipeline"; Project = "MetaPipeline\Cli\MetaPipeline.Cli.csproj" },
     [pscustomobject]@{ Name = "MetaOrchestration"; Project = "MetaOrchestration\Cli\MetaOrchestration.Cli.csproj" },
     [pscustomobject]@{ Name = "MetaDataWarehouse"; Project = "MetaDataWarehouse\Cli\MetaDataWarehouse.Cli.csproj" },

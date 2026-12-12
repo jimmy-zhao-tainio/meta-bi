@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <WorkspaceRevisionList>
+    <WorkspaceRevision Id="analytics/revision" WorkspaceId="analytics">
+      <Location>Demos/AdventureWorksBiStackDemo/Runs/analytics/Analytics</Location>
+      <Revision>216796fbcbbc21b086d9d43691a98fab8c9d322a</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="dw/revision" WorkspaceId="dw">
+      <Location>Demos/AdventureWorksBiStackDemo/Runs/dw/Schema</Location>
+      <Revision>216796fbcbbc21b086d9d43691a98fab8c9d322a</Revision>
+    </WorkspaceRevision>
+    <WorkspaceRevision Id="tabular/revision" WorkspaceId="tabular">
+      <Location>Demos/AdventureWorksBiStackDemo/Runs/analytics/Tabular</Location>
+      <Revision>216796fbcbbc21b086d9d43691a98fab8c9d322a</Revision>
+    </WorkspaceRevision>
+  </WorkspaceRevisionList>
+</MetaLineage>

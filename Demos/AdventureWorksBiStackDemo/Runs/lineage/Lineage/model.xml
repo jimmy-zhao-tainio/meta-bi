@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Model name="MetaLineage">
+  <EntityList>
+    <Entity name="ActionCondition">
+      <RelationshipList>
+        <Relationship entity="RowCondition" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Aggregation">
+      <RelationshipList>
+        <Relationship entity="RowsetInput" />
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AnalyticalAttribute">
+      <RelationshipList>
+        <Relationship entity="Rowset" />
+        <Relationship entity="Value" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AnalyticalImplementation">
+      <RelationshipList>
+        <Relationship entity="Workspace" role="Implementation" />
+        <Relationship entity="Workspace" role="Specification" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AnalyticalQueryResult">
+      <RelationshipList>
+        <Relationship entity="Rowset" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AnalyticalTable">
+      <RelationshipList>
+        <Relationship entity="Rowset" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="AttributeRealization">
+      <RelationshipList>
+        <Relationship entity="AnalyticalImplementation" />
+        <Relationship entity="AnalyticalAttribute" role="Implementation" />
+        <Relationship entity="AnalyticalAttribute" role="Specification" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Calculation">
+      <RelationshipList>
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Column">
+      <RelationshipList>
+        <Relationship entity="Rowset" />
+        <Relationship entity="Value" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ConditionalSelection">
+      <RelationshipList>
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Conversion">
+      <RelationshipList>
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="CubeMeasure">
+      <RelationshipList>
+        <Relationship entity="MeasureGroup" />
+        <Relationship entity="Measure" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DefinitionReference">
+      <PropertyList>
+        <Property name="EntityName" />
+        <Property name="RecordId" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="WorkspaceRevision" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Derivation">
+      <PropertyList>
+        <Property name="Name" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Workspace" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DerivationEvidence">
+      <RelationshipList>
+        <Relationship entity="DefinitionReference" />
+        <Relationship entity="Derivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DerivationLimitation">
+      <PropertyList>
+        <Property name="Explanation" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Derivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Dimension">
+      <RelationshipList>
+        <Relationship entity="Rowset" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DimensionGranularity">
+      <RelationshipList>
+        <Relationship entity="AnalyticalAttribute" />
+        <Relationship entity="DimensionUsage" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DimensionInput">
+      <RelationshipList>
+        <Relationship entity="DimensionUsage" />
+        <Relationship entity="MeasureEvaluation" />
+        <Relationship entity="RowsetInput" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DimensionUsage">
+      <PropertyList>
+        <Property name="RoleName" isRequired="false" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="DefinitionReference" isRequired="false" />
+        <Relationship entity="Dimension" />
+        <Relationship entity="MeasureGroup" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DirectCopy">
+      <RelationshipList>
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="DuplicateElimination">
+      <RelationshipList>
+        <Relationship entity="RowCondition" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="FilterInput">
+      <RelationshipList>
+        <Relationship entity="ValueInput" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="GeneratedValue">
+      <RelationshipList>
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="GroupingKey">
+      <RelationshipList>
+        <Relationship entity="ValueInput" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="JoinCondition">
+      <RelationshipList>
+        <Relationship entity="RowCondition" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="KeyMatch">
+      <RelationshipList>
+        <Relationship entity="ValueInput" role="Left" />
+        <Relationship entity="ValueInput" role="Right" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Lookup">
+      <RelationshipList>
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Measure">
+      <RelationshipList>
+        <Relationship entity="Value" />
+        <Relationship entity="Workspace" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MeasureEvaluation">
+      <RelationshipList>
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MeasureGroup">
+      <RelationshipList>
+        <Relationship entity="Rowset" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="MeasureRealization">
+      <RelationshipList>
+        <Relationship entity="AnalyticalImplementation" />
+        <Relationship entity="Measure" role="Implementation" />
+        <Relationship entity="Measure" role="Specification" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RelationalTable">
+      <RelationshipList>
+        <Relationship entity="Rowset" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowCondition">
+      <RelationshipList>
+        <Relationship entity="DefinitionReference" />
+        <Relationship entity="Derivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowConditionInput">
+      <RelationshipList>
+        <Relationship entity="RowCondition" />
+        <Relationship entity="ValueInput" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowCount">
+      <RelationshipList>
+        <Relationship entity="Aggregation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowFilter">
+      <RelationshipList>
+        <Relationship entity="RowCondition" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Rowset">
+      <PropertyList>
+        <Property name="Name" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Workspace" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowsetDefinition">
+      <RelationshipList>
+        <Relationship entity="DefinitionReference" />
+        <Relationship entity="Rowset" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowsetDerivation">
+      <RelationshipList>
+        <Relationship entity="Derivation" />
+        <Relationship entity="Rowset" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowsetInput">
+      <PropertyList>
+        <Property name="Alias" isRequired="false" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Derivation" />
+        <Relationship entity="Rowset" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowsetRealization">
+      <RelationshipList>
+        <Relationship entity="AnalyticalImplementation" />
+        <Relationship entity="Rowset" role="Implementation" />
+        <Relationship entity="Rowset" role="Specification" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="SelectionCondition">
+      <RelationshipList>
+        <Relationship entity="ConditionalSelection" />
+        <Relationship entity="ValueInput" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="SessionContextInput">
+      <PropertyList>
+        <Property name="Key" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="DefinitionReference" />
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TargetConditionInput">
+      <RelationshipList>
+        <Relationship entity="Column" />
+        <Relationship entity="RowCondition" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="TargetMatch">
+      <RelationshipList>
+        <Relationship entity="RowCondition" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Value">
+      <PropertyList>
+        <Property name="Name" />
+      </PropertyList>
+    </Entity>
+    <Entity name="ValueContribution">
+      <RelationshipList>
+        <Relationship entity="ValueDerivation" />
+        <Relationship entity="ValueInput" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ValueDefinition">
+      <RelationshipList>
+        <Relationship entity="DefinitionReference" />
+        <Relationship entity="Value" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ValueDerivation">
+      <RelationshipList>
+        <Relationship entity="Derivation" />
+        <Relationship entity="Value" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ValueDerivationEvidence">
+      <RelationshipList>
+        <Relationship entity="DefinitionReference" />
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ValueDerivationLimitation">
+      <PropertyList>
+        <Property name="Explanation" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="ValueDerivation" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ValueInput">
+      <RelationshipList>
+        <Relationship entity="Derivation" />
+        <Relationship entity="RowsetInput" isRequired="false" />
+        <Relationship entity="Value" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Workspace">
+      <PropertyList>
+        <Property name="ModelName" />
+        <Property name="Name" />
+      </PropertyList>
+    </Entity>
+    <Entity name="WorkspaceRevision">
+      <PropertyList>
+        <Property name="Location" />
+        <Property name="Revision" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Workspace" />
+      </RelationshipList>
+    </Entity>
+  </EntityList>
+</Model>

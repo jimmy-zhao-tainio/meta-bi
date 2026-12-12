@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <OptionTokenList>
+    <OptionToken Id="token-create-connection-env" OptionId="opt-create-connection-env">
+      <Token>--connection-env</Token>
+    </OptionToken>
+    <OptionToken Id="token-create-csharp" OptionId="opt-create-csharp">
+      <Token>--csharp</Token>
+    </OptionToken>
+    <OptionToken Id="token-create-sql" OptionId="opt-create-sql">
+      <Token>--sql</Token>
+    </OptionToken>
+    <OptionToken Id="token-create-xml" OptionId="opt-create-xml">
+      <Token>--xml</Token>
+    </OptionToken>
+    <OptionToken Id="token-derive-analytics-workspace" OptionId="opt-derive-analytics-workspace">
+      <Token>--analytics-workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-derive-multidimensional-workspace" OptionId="opt-derive-multidimensional-workspace">
+      <Token>--multidimensional-workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-derive-tabular-workspace" OptionId="opt-derive-tabular-workspace">
+      <Token>--tabular-workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-derive-source-schema" OptionId="opt-derive-source-schema">
+      <Token>--source-schema</Token>
+    </OptionToken>
+    <OptionToken Id="token-derive-binding-workspace" OptionId="opt-derive-binding-workspace">
+      <Token>--binding-workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-derive-connection-env" OptionId="opt-derive-connection-env">
+      <Token>--connection-env</Token>
+    </OptionToken>
+    <OptionToken Id="token-derive-csharp" OptionId="opt-derive-csharp">
+      <Token>--csharp</Token>
+    </OptionToken>
+    <OptionToken Id="token-derive-sql" OptionId="opt-derive-sql">
+      <Token>--sql</Token>
+    </OptionToken>
+    <OptionToken Id="token-derive-xml" OptionId="opt-derive-xml">
+      <Token>--xml</Token>
+    </OptionToken>
+    <OptionToken Id="token-explain-derivation" OptionId="opt-explain-derivation">
+      <Token>--derivation</Token>
+    </OptionToken>
+    <OptionToken Id="token-explain-evidence" OptionId="opt-explain-evidence">
+      <Token>--evidence</Token>
+    </OptionToken>
+    <OptionToken Id="token-explain-ids" OptionId="opt-explain-ids">
+      <Token>--ids</Token>
+    </OptionToken>
+    <OptionToken Id="token-explain-in" OptionId="opt-explain-in">
+      <Token>--in</Token>
+    </OptionToken>
+    <OptionToken Id="token-explain-rowset" OptionId="opt-explain-rowset">
+      <Token>--rowset</Token>
+    </OptionToken>
+    <OptionToken Id="token-explain-value" OptionId="opt-explain-value">
+      <Token>--value</Token>
+    </OptionToken>
+    <OptionToken Id="token-explain-workspace" OptionId="opt-explain-workspace">
+      <Token>--workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-inspect-ids" OptionId="opt-inspect-ids">
+      <Token>--ids</Token>
+    </OptionToken>
+    <OptionToken Id="token-inspect-in" OptionId="opt-inspect-in">
+      <Token>--in</Token>
+    </OptionToken>
+    <OptionToken Id="token-inspect-rowset" OptionId="opt-inspect-rowset">
+      <Token>--rowset</Token>
+    </OptionToken>
+    <OptionToken Id="token-inspect-workspace" OptionId="opt-inspect-workspace">
+      <Token>--workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-sources-depth" OptionId="opt-sources-depth">
+      <Token>--depth</Token>
+    </OptionToken>
+    <OptionToken Id="token-sources-derivation" OptionId="opt-sources-derivation">
+      <Token>--derivation</Token>
+    </OptionToken>
+    <OptionToken Id="token-sources-ids" OptionId="opt-sources-ids">
+      <Token>--ids</Token>
+    </OptionToken>
+    <OptionToken Id="token-sources-in" OptionId="opt-sources-in">
+      <Token>--in</Token>
+    </OptionToken>
+    <OptionToken Id="token-sources-rowset" OptionId="opt-sources-rowset">
+      <Token>--rowset</Token>
+    </OptionToken>
+    <OptionToken Id="token-sources-value" OptionId="opt-sources-value">
+      <Token>--value</Token>
+    </OptionToken>
+    <OptionToken Id="token-sources-workspace" OptionId="opt-sources-workspace">
+      <Token>--workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-targets-depth" OptionId="opt-targets-depth">
+      <Token>--depth</Token>
+    </OptionToken>
+    <OptionToken Id="token-targets-derivation" OptionId="opt-targets-derivation">
+      <Token>--derivation</Token>
+    </OptionToken>
+    <OptionToken Id="token-targets-ids" OptionId="opt-targets-ids">
+      <Token>--ids</Token>
+    </OptionToken>
+    <OptionToken Id="token-targets-in" OptionId="opt-targets-in">
+      <Token>--in</Token>
+    </OptionToken>
+    <OptionToken Id="token-targets-rowset" OptionId="opt-targets-rowset">
+      <Token>--rowset</Token>
+    </OptionToken>
+    <OptionToken Id="token-targets-value" OptionId="opt-targets-value">
+      <Token>--value</Token>
+    </OptionToken>
+    <OptionToken Id="token-targets-workspace" OptionId="opt-targets-workspace">
+      <Token>--workspace</Token>
+    </OptionToken>
+  </OptionTokenList>
+</MetaCli>

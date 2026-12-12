@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <RowsetRealizationList>
+    <RowsetRealization Id="w12/TabularTable/Customer" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/Customer" SpecificationId="w11/Table/Customer" />
+    <RowsetRealization Id="w12/TabularTable/Date" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/Date" SpecificationId="w11/Table/Date" />
+    <RowsetRealization Id="w12/TabularTable/Geography" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/Geography" SpecificationId="w11/Table/Geography" />
+    <RowsetRealization Id="w12/TabularTable/OrderStatus" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/OrderStatus" SpecificationId="w11/Table/OrderStatus" />
+    <RowsetRealization Id="w12/TabularTable/Product" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/Product" SpecificationId="w11/Table/Product" />
+    <RowsetRealization Id="w12/TabularTable/SalesChannel" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/SalesChannel" SpecificationId="w11/Table/SalesChannel" />
+    <RowsetRealization Id="w12/TabularTable/SalesLines" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/SalesLines" SpecificationId="w11/Table/SalesLines" />
+    <RowsetRealization Id="w12/TabularTable/SalesOrders" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/SalesOrders" SpecificationId="w11/Table/SalesOrders" />
+    <RowsetRealization Id="w12/TabularTable/Salesperson" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/Salesperson" SpecificationId="w11/Table/Salesperson" />
+    <RowsetRealization Id="w12/TabularTable/SalespersonQuotas" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/SalespersonQuotas" SpecificationId="w11/Table/SalespersonQuotas" />
+    <RowsetRealization Id="w12/TabularTable/SalesTerritory" AnalyticalImplementationId="w12" ImplementationId="w12/TabularTable/SalesTerritory" SpecificationId="w11/Table/SalesTerritory" />
+  </RowsetRealizationList>
+</MetaLineage>

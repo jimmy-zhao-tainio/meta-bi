@@ -73,15 +73,7 @@
     <WhenClause Id="WhenClause:72" />
     <WhenClause Id="WhenClause:73" />
     <WhenClause Id="WhenClause:74" />
-    <WhenClause Id="WhenClause:75" />
-    <WhenClause Id="WhenClause:76" />
-    <WhenClause Id="WhenClause:77" />
-    <WhenClause Id="WhenClause:78" />
-    <WhenClause Id="WhenClause:79" />
     <WhenClause Id="WhenClause:8" />
-    <WhenClause Id="WhenClause:80" />
-    <WhenClause Id="WhenClause:81" />
-    <WhenClause Id="WhenClause:82" />
     <WhenClause Id="WhenClause:9" />
   </WhenClauseList>
 </MetaTransformScript>

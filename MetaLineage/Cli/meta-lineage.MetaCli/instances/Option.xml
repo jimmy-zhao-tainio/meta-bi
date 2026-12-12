@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <OptionList>
+    <Option Id="opt-create-connection-env" ParameterId="param-create-connection-env" />
+    <Option Id="opt-create-csharp" ParameterId="param-create-csharp" />
+    <Option Id="opt-create-sql" ParameterId="param-create-sql" />
+    <Option Id="opt-create-xml" ParameterId="param-create-xml" />
+    <Option Id="opt-derive-analytics-workspace" ParameterId="param-derive-analytics-workspace" />
+    <Option Id="opt-derive-multidimensional-workspace" ParameterId="param-derive-multidimensional-workspace" />
+    <Option Id="opt-derive-tabular-workspace" ParameterId="param-derive-tabular-workspace" />
+    <Option Id="opt-derive-source-schema" ParameterId="param-derive-source-schema" />
+    <Option Id="opt-derive-binding-workspace" ParameterId="param-derive-binding-workspace" />
+    <Option Id="opt-derive-connection-env" ParameterId="param-derive-connection-env" />
+    <Option Id="opt-derive-csharp" ParameterId="param-derive-csharp" />
+    <Option Id="opt-derive-sql" ParameterId="param-derive-sql" />
+    <Option Id="opt-derive-xml" ParameterId="param-derive-xml" />
+    <Option Id="opt-explain-derivation" ParameterId="param-explain-derivation" />
+    <Option Id="opt-explain-evidence" ParameterId="param-explain-evidence" />
+    <Option Id="opt-explain-ids" ParameterId="param-explain-ids" />
+    <Option Id="opt-explain-in" ParameterId="param-explain-in" />
+    <Option Id="opt-explain-rowset" ParameterId="param-explain-rowset" />
+    <Option Id="opt-explain-value" ParameterId="param-explain-value" />
+    <Option Id="opt-explain-workspace" ParameterId="param-explain-workspace" />
+    <Option Id="opt-inspect-ids" ParameterId="param-inspect-ids" />
+    <Option Id="opt-inspect-in" ParameterId="param-inspect-in" />
+    <Option Id="opt-inspect-rowset" ParameterId="param-inspect-rowset" />
+    <Option Id="opt-inspect-workspace" ParameterId="param-inspect-workspace" />
+    <Option Id="opt-sources-depth" ParameterId="param-sources-depth" />
+    <Option Id="opt-sources-derivation" ParameterId="param-sources-derivation" />
+    <Option Id="opt-sources-ids" ParameterId="param-sources-ids" />
+    <Option Id="opt-sources-in" ParameterId="param-sources-in" />
+    <Option Id="opt-sources-rowset" ParameterId="param-sources-rowset" />
+    <Option Id="opt-sources-value" ParameterId="param-sources-value" />
+    <Option Id="opt-sources-workspace" ParameterId="param-sources-workspace" />
+    <Option Id="opt-targets-depth" ParameterId="param-targets-depth" />
+    <Option Id="opt-targets-derivation" ParameterId="param-targets-derivation" />
+    <Option Id="opt-targets-ids" ParameterId="param-targets-ids" />
+    <Option Id="opt-targets-in" ParameterId="param-targets-in" />
+    <Option Id="opt-targets-rowset" ParameterId="param-targets-rowset" />
+    <Option Id="opt-targets-value" ParameterId="param-targets-value" />
+    <Option Id="opt-targets-workspace" ParameterId="param-targets-workspace" />
+  </OptionList>
+</MetaCli>

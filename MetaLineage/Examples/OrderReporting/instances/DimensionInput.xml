@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DimensionInputList>
+    <DimensionInput Id="ship-axis" DimensionUsageId="ship-date" MeasureEvaluationId="monthly-count" RowsetInputId="ship-axis" />
+  </DimensionInputList>
+</MetaLineage>

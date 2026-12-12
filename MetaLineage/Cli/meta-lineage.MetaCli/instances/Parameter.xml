@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ParameterList>
+    <Parameter Id="param-create-connection-env" ValueShapeId="shape-text">
+      <Description>Environment variable containing the SQL Server connection string.</Description>
+      <Name>connection-env</Name>
+    </Parameter>
+    <Parameter Id="param-create-csharp" ValueShapeId="shape-path">
+      <Description>Create a C# workspace at this directory.</Description>
+      <Name>csharp</Name>
+    </Parameter>
+    <Parameter Id="param-create-sql" ValueShapeId="shape-path">
+      <Description>Create a SQL workspace described by this directory.</Description>
+      <Name>sql</Name>
+    </Parameter>
+    <Parameter Id="param-create-xml" ValueShapeId="shape-path">
+      <Description>Create an XML workspace at this directory.</Description>
+      <Name>xml</Name>
+    </Parameter>
+    <Parameter Id="param-derive-analytics-workspace" ValueShapeId="shape-path">
+      <Description>Select the MetaAnalytics specification to trace and compare with its native implementations.</Description>
+      <Name>analytics-workspace</Name>
+    </Parameter>
+    <Parameter Id="param-derive-multidimensional-workspace" ValueShapeId="shape-path">
+      <Description>Include a MetaMultiDimensional workspace. Repeat for another cube deployment.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>multidimensional-workspace</Name>
+    </Parameter>
+    <Parameter Id="param-derive-tabular-workspace" ValueShapeId="shape-path">
+      <Description>Include a MetaTabular workspace. Repeat for another deployment.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>tabular-workspace</Name>
+    </Parameter>
+    <Parameter Id="param-derive-source-schema" ValueShapeId="shape-text">
+      <Description>Map a partition connection reference to a MetaSchema workspace as REFERENCE=path. Repeat for another source.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>source-schema</Name>
+    </Parameter>
+    <Parameter Id="param-derive-binding-workspace" ValueShapeId="shape-path">
+      <Description>Fresh binding workspace that identifies its transform and schema revisions. Repeat for another layer.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>binding-workspace</Name>
+    </Parameter>
+    <Parameter Id="param-derive-connection-env" ValueShapeId="shape-text">
+      <Description>Environment variable containing the SQL Server connection string.</Description>
+      <Name>connection-env</Name>
+    </Parameter>
+    <Parameter Id="param-derive-csharp" ValueShapeId="shape-path">
+      <Description>Create a C# workspace at this directory.</Description>
+      <Name>csharp</Name>
+    </Parameter>
+    <Parameter Id="param-derive-sql" ValueShapeId="shape-path">
+      <Description>Create a SQL workspace described by this directory.</Description>
+      <Name>sql</Name>
+    </Parameter>
+    <Parameter Id="param-derive-xml" ValueShapeId="shape-path">
+      <Description>Create an XML workspace at this directory.</Description>
+      <Name>xml</Name>
+    </Parameter>
+    <Parameter Id="param-explain-derivation" ValueShapeId="shape-text">
+      <Description>Select the first derivation by exact name or id.</Description>
+      <Name>derivation</Name>
+    </Parameter>
+    <Parameter Id="param-explain-evidence" ValueShapeId="shape-flag">
+      <Description>Show the source records supporting each derivation.</Description>
+      <Name>evidence</Name>
+    </Parameter>
+    <Parameter Id="param-explain-ids" ValueShapeId="shape-flag">
+      <Description>Show ids alongside names.</Description>
+      <Name>ids</Name>
+    </Parameter>
+    <Parameter Id="param-explain-in" ValueShapeId="shape-text">
+      <Description>Select a represented workspace by exact name or id.</Description>
+      <Name>in</Name>
+    </Parameter>
+    <Parameter Id="param-explain-rowset" ValueShapeId="shape-text">
+      <Description>Select a rowset by exact name or id.</Description>
+      <Name>rowset</Name>
+    </Parameter>
+    <Parameter Id="param-explain-value" ValueShapeId="shape-text">
+      <Description>Select a value by exact name or id, such as a column, attribute or measure.</Description>
+      <Name>value</Name>
+    </Parameter>
+    <Parameter Id="param-explain-workspace" ValueShapeId="shape-path">
+      <Description>MetaLineage workspace. Defaults to the current directory.</Description>
+      <Name>workspace</Name>
+    </Parameter>
+    <Parameter Id="param-inspect-ids" ValueShapeId="shape-flag">
+      <Description>Show ids alongside names.</Description>
+      <Name>ids</Name>
+    </Parameter>
+    <Parameter Id="param-inspect-in" ValueShapeId="shape-text">
+      <Description>Select a represented workspace by exact name or id.</Description>
+      <Name>in</Name>
+    </Parameter>
+    <Parameter Id="param-inspect-rowset" ValueShapeId="shape-text">
+      <Description>Select a rowset by exact name or id.</Description>
+      <Name>rowset</Name>
+    </Parameter>
+    <Parameter Id="param-inspect-workspace" ValueShapeId="shape-path">
+      <Description>MetaLineage workspace. Defaults to the current directory.</Description>
+      <Name>workspace</Name>
+    </Parameter>
+    <Parameter Id="param-sources-depth" ValueShapeId="shape-count">
+      <DefaultValue>1</DefaultValue>
+      <Description>Number of lineage steps to follow. Defaults to 1.</Description>
+      <Name>depth</Name>
+    </Parameter>
+    <Parameter Id="param-sources-derivation" ValueShapeId="shape-text">
+      <Description>Select the first derivation by exact name or id.</Description>
+      <Name>derivation</Name>
+    </Parameter>
+    <Parameter Id="param-sources-ids" ValueShapeId="shape-flag">
+      <Description>Show workspaces, input aliases, writers and IDs in the tree.</Description>
+      <Name>ids</Name>
+    </Parameter>
+    <Parameter Id="param-sources-in" ValueShapeId="shape-text">
+      <Description>Select a represented workspace by exact name or id.</Description>
+      <Name>in</Name>
+    </Parameter>
+    <Parameter Id="param-sources-rowset" ValueShapeId="shape-text">
+      <Description>Select a rowset by exact name or id.</Description>
+      <Name>rowset</Name>
+    </Parameter>
+    <Parameter Id="param-sources-value" ValueShapeId="shape-text">
+      <Description>Select a value by exact name or id, such as a column, attribute or measure.</Description>
+      <Name>value</Name>
+    </Parameter>
+    <Parameter Id="param-sources-workspace" ValueShapeId="shape-path">
+      <Description>MetaLineage workspace. Defaults to the current directory.</Description>
+      <Name>workspace</Name>
+    </Parameter>
+    <Parameter Id="param-targets-depth" ValueShapeId="shape-count">
+      <DefaultValue>1</DefaultValue>
+      <Description>Number of lineage steps to follow. Defaults to 1.</Description>
+      <Name>depth</Name>
+    </Parameter>
+    <Parameter Id="param-targets-derivation" ValueShapeId="shape-text">
+      <Description>Select the first derivation by exact name or id.</Description>
+      <Name>derivation</Name>
+    </Parameter>
+    <Parameter Id="param-targets-ids" ValueShapeId="shape-flag">
+      <Description>Show workspaces, input aliases, writers and IDs in the tree.</Description>
+      <Name>ids</Name>
+    </Parameter>
+    <Parameter Id="param-targets-in" ValueShapeId="shape-text">
+      <Description>Select a represented workspace by exact name or id.</Description>
+      <Name>in</Name>
+    </Parameter>
+    <Parameter Id="param-targets-rowset" ValueShapeId="shape-text">
+      <Description>Select a rowset by exact name or id.</Description>
+      <Name>rowset</Name>
+    </Parameter>
+    <Parameter Id="param-targets-value" ValueShapeId="shape-text">
+      <Description>Select a value by exact name or id, such as a column, attribute or measure.</Description>
+      <Name>value</Name>
+    </Parameter>
+    <Parameter Id="param-targets-workspace" ValueShapeId="shape-path">
+      <Description>MetaLineage workspace. Defaults to the current directory.</Description>
+      <Name>workspace</Name>
+    </Parameter>
+  </ParameterList>
+</MetaCli>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <MeasureGroupList>
+    <MeasureGroup Id="cube/orders" RowsetId="cube/orders" />
+  </MeasureGroupList>
+</MetaLineage>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DerivationList>
+    <Derivation Id="average" WorkspaceId="analytics">
+      <Name>Average the order totals</Name>
+    </Derivation>
+    <Derivation Id="count-orders" WorkspaceId="cube">
+      <Name>Count order rows</Name>
+    </Derivation>
+    <Derivation Id="load-parent-ratio" WorkspaceId="loads">
+      <Name>Divide each active child value by its parent value</Name>
+    </Derivation>
+    <Derivation Id="load-t" WorkspaceId="loads">
+      <Name>Subtract K.z from M.y for matching keys</Name>
+    </Derivation>
+    <Derivation Id="partition" WorkspaceId="tabular">
+      <Name>Source of Sales Orders attributes</Name>
+    </Derivation>
+    <Derivation Id="query-orders" WorkspaceId="query">
+      <Name>Evaluate Average Order Value by customer</Name>
+    </Derivation>
+    <Derivation Id="ship-month" WorkspaceId="cube">
+      <Name>Evaluate Order Count by ship month</Name>
+    </Derivation>
+    <Derivation Id="write-report" WorkspaceId="loads">
+      <Name>Write the analytical query result to SQL</Name>
+    </Derivation>
+  </DerivationList>
+</MetaLineage>

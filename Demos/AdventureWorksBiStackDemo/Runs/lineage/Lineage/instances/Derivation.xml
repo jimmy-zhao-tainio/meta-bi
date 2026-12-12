@@ -1,0 +1,455 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DerivationList>
+    <Derivation Id="measure/w11/Measure/AverageOrderValue" WorkspaceId="w11">
+      <Name>Average Order Value</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/AverageUnitPrice" WorkspaceId="w11">
+      <Name>Average Unit Price</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/DiscountAmount" WorkspaceId="w11">
+      <Name>Discount Amount</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/FreightAmount" WorkspaceId="w11">
+      <Name>Freight Amount</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/OrderCount" WorkspaceId="w11">
+      <Name>Order Count</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/OrderQuantity" WorkspaceId="w11">
+      <Name>Order Quantity</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/OrderSubtotal" WorkspaceId="w11">
+      <Name>Order Subtotal</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/QuotaAmount" WorkspaceId="w11">
+      <Name>Quota Amount</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/SalesAmount" WorkspaceId="w11">
+      <Name>Sales Amount</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/TaxAmount" WorkspaceId="w11">
+      <Name>Tax Amount</Name>
+    </Derivation>
+    <Derivation Id="measure/w11/Measure/TotalDue" WorkspaceId="w11">
+      <Name>Total Due</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/Customer_Partition" WorkspaceId="w12">
+      <Name>Customer Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/Date_Partition" WorkspaceId="w12">
+      <Name>Date Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/Geography_Partition" WorkspaceId="w12">
+      <Name>Geography Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/OrderStatus_Partition" WorkspaceId="w12">
+      <Name>OrderStatus Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/Product_Partition" WorkspaceId="w12">
+      <Name>Product Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/SalesChannel_Partition" WorkspaceId="w12">
+      <Name>SalesChannel Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/SalesLines_Partition" WorkspaceId="w12">
+      <Name>SalesLines Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/SalesOrders_Partition" WorkspaceId="w12">
+      <Name>SalesOrders Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/SalespersonQuotas_Partition" WorkspaceId="w12">
+      <Name>SalespersonQuotas Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/Salesperson_Partition" WorkspaceId="w12">
+      <Name>Salesperson Partition</Name>
+    </Derivation>
+    <Derivation Id="partition/w12/TabularPartition/SalesTerritory_Partition" WorkspaceId="w12">
+      <Name>SalesTerritory Partition</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:10:binding:validation:target:2:write" WorkspaceId="w9">
+      <Name>Dim_Date_DueDate (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:11:binding:validation:target:3:write" WorkspaceId="w9">
+      <Name>Dim_Date_ShipDate (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:12:binding:validation:target:4:write" WorkspaceId="w9">
+      <Name>Dim_Date_QuotaDate (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:13:binding:validation:target:5:write" WorkspaceId="w9">
+      <Name>Dim_Product (MERGE UPDATE)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:13:binding:validation:target:6:write" WorkspaceId="w9">
+      <Name>Dim_Product (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:14:binding:validation:target:7:write" WorkspaceId="w9">
+      <Name>Dim_Geography (MERGE UPDATE)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:14:binding:validation:target:8:write" WorkspaceId="w9">
+      <Name>Dim_Geography (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:15:binding:validation:target:10:write" WorkspaceId="w9">
+      <Name>Dim_Customer (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:15:binding:validation:target:9:write" WorkspaceId="w9">
+      <Name>Dim_Customer (MERGE UPDATE)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:16:binding:validation:target:11:write" WorkspaceId="w9">
+      <Name>Dim_Salesperson (MERGE UPDATE)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:16:binding:validation:target:12:write" WorkspaceId="w9">
+      <Name>Dim_Salesperson (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:17:binding:validation:target:13:write" WorkspaceId="w9">
+      <Name>Dim_SalesTerritory (MERGE UPDATE)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:17:binding:validation:target:14:write" WorkspaceId="w9">
+      <Name>Dim_SalesTerritory (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:18:binding:validation:target:15:write" WorkspaceId="w9">
+      <Name>Fact_SalesOrder (MERGE UPDATE)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:18:binding:validation:target:16:write" WorkspaceId="w9">
+      <Name>Fact_SalesOrder (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:19:binding:validation:target:17:write" WorkspaceId="w9">
+      <Name>Fact_SalesLine (MERGE UPDATE)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:19:binding:validation:target:18:write" WorkspaceId="w9">
+      <Name>Fact_SalesLine (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:1:binding:validation:target:1:write" WorkspaceId="w9">
+      <Name>Dim_SalesChannel_Online (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:20:binding:validation:target:20:write" WorkspaceId="w9">
+      <Name>Fact_SalespersonQuota (MERGE UPDATE)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:20:binding:validation:target:21:write" WorkspaceId="w9">
+      <Name>Fact_SalespersonQuota (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:2:binding:validation:target:19:write" WorkspaceId="w9">
+      <Name>Dim_SalesChannel_Store (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:3:binding:validation:target:22:write" WorkspaceId="w9">
+      <Name>Dim_OrderStatus_1_InProcess (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:4:binding:validation:target:23:write" WorkspaceId="w9">
+      <Name>Dim_OrderStatus_2_Approved (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:5:binding:validation:target:24:write" WorkspaceId="w9">
+      <Name>Dim_OrderStatus_3_Backordered (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:6:binding:validation:target:25:write" WorkspaceId="w9">
+      <Name>Dim_OrderStatus_4_Rejected (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:7:binding:validation:target:26:write" WorkspaceId="w9">
+      <Name>Dim_OrderStatus_5_Shipped (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:8:binding:validation:target:27:write" WorkspaceId="w9">
+      <Name>Dim_OrderStatus_6_Cancelled (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w10/TransformScript:9:binding:validation:target:28:write" WorkspaceId="w9">
+      <Name>Dim_Date_OrderDate (MERGE INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:10:binding:validation:target:2:write" WorkspaceId="w3">
+      <Name>H_SalesPersonQuotaHistory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:11:binding:validation:target:3:write" WorkspaceId="w3">
+      <Name>H_SalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:12:binding:validation:target:4:write" WorkspaceId="w3">
+      <Name>H_SpecialOfferProduct (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:13:binding:validation:target:5:write" WorkspaceId="w3">
+      <Name>H_Store (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:14:binding:validation:target:6:write" WorkspaceId="w3">
+      <Name>H_Address (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:15:binding:validation:target:7:write" WorkspaceId="w3">
+      <Name>H_StateProvince (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:16:binding:validation:target:8:write" WorkspaceId="w3">
+      <Name>H_Employee (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:17:binding:validation:target:9:write" WorkspaceId="w3">
+      <Name>HS_CountryRegion_CountryRegion (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:18:binding:validation:target:10:write" WorkspaceId="w3">
+      <Name>HS_Customer_Customer (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:19:binding:validation:target:11:write" WorkspaceId="w3">
+      <Name>HS_Person_Person (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:1:binding:validation:target:1:write" WorkspaceId="w3">
+      <Name>H_CountryRegion (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:20:binding:validation:target:13:write" WorkspaceId="w3">
+      <Name>HS_Product_Product (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:21:binding:validation:target:14:write" WorkspaceId="w3">
+      <Name>HS_ProductCategory_ProductCategory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:22:binding:validation:target:15:write" WorkspaceId="w3">
+      <Name>HS_ProductSubcategory_ProductSubcategory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:23:binding:validation:target:16:write" WorkspaceId="w3">
+      <Name>HS_SalesOrderDetail_SalesOrderDetail (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:24:binding:validation:target:17:write" WorkspaceId="w3">
+      <Name>HS_SalesOrderHeader_SalesOrderHeader (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:25:binding:validation:target:18:write" WorkspaceId="w3">
+      <Name>HS_SalesPerson_SalesPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:26:binding:validation:target:19:write" WorkspaceId="w3">
+      <Name>HS_SalesPersonQuotaHistory_SalesPersonQuotaHistory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:27:binding:validation:target:20:write" WorkspaceId="w3">
+      <Name>HS_SalesTerritory_SalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:28:binding:validation:target:21:write" WorkspaceId="w3">
+      <Name>HS_SpecialOfferProduct_SpecialOfferProduct (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:29:binding:validation:target:22:write" WorkspaceId="w3">
+      <Name>HS_Store_Store (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:2:binding:validation:target:12:write" WorkspaceId="w3">
+      <Name>H_Customer (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:30:binding:validation:target:24:write" WorkspaceId="w3">
+      <Name>HS_Address_Address (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:31:binding:validation:target:25:write" WorkspaceId="w3">
+      <Name>HS_StateProvince_StateProvince (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:32:binding:validation:target:26:write" WorkspaceId="w3">
+      <Name>L_CustomerPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:33:binding:validation:target:27:write" WorkspaceId="w3">
+      <Name>L_CustomerSalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:34:binding:validation:target:28:write" WorkspaceId="w3">
+      <Name>L_CustomerStore (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:35:binding:validation:target:29:write" WorkspaceId="w3">
+      <Name>L_ProductProductSubcategory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:36:binding:validation:target:30:write" WorkspaceId="w3">
+      <Name>L_ProductSubcategoryProductCategory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:37:binding:validation:target:31:write" WorkspaceId="w3">
+      <Name>L_SalesOrderDetailSalesOrderHeader (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:38:binding:validation:target:32:write" WorkspaceId="w3">
+      <Name>L_SalesOrderDetailSpecialOfferProduct (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:39:binding:validation:target:33:write" WorkspaceId="w3">
+      <Name>L_SalesOrderHeaderCustomer (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:3:binding:validation:target:23:write" WorkspaceId="w3">
+      <Name>H_Person (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:40:binding:validation:target:35:write" WorkspaceId="w3">
+      <Name>L_SalesOrderHeaderSalesPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:41:binding:validation:target:36:write" WorkspaceId="w3">
+      <Name>L_SalesOrderHeaderSalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:42:binding:validation:target:37:write" WorkspaceId="w3">
+      <Name>L_SalesPersonQuotaHistorySalesPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:43:binding:validation:target:38:write" WorkspaceId="w3">
+      <Name>L_SalesPersonSalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:44:binding:validation:target:39:write" WorkspaceId="w3">
+      <Name>L_SalesTerritoryCountryRegion (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:45:binding:validation:target:40:write" WorkspaceId="w3">
+      <Name>L_SpecialOfferProductProduct (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:46:binding:validation:target:41:write" WorkspaceId="w3">
+      <Name>L_StoreSalesPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:47:binding:validation:target:42:write" WorkspaceId="w3">
+      <Name>L_AddressStateProvince (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:48:binding:validation:target:43:write" WorkspaceId="w3">
+      <Name>L_StateProvinceCountryRegion (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:49:binding:validation:target:44:write" WorkspaceId="w3">
+      <Name>L_StateProvinceSalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:4:binding:validation:target:34:write" WorkspaceId="w3">
+      <Name>H_Product (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:50:binding:validation:target:46:write" WorkspaceId="w3">
+      <Name>L_SalesOrderHeaderAddress_BillToAddressID (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:51:binding:validation:target:47:write" WorkspaceId="w3">
+      <Name>L_SalesOrderHeaderAddress_ShipToAddressID (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:52:binding:validation:target:48:write" WorkspaceId="w3">
+      <Name>L_EmployeePerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:53:binding:validation:target:49:write" WorkspaceId="w3">
+      <Name>L_SalesPersonEmployee (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:5:binding:validation:target:45:write" WorkspaceId="w3">
+      <Name>H_ProductCategory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:6:binding:validation:target:50:write" WorkspaceId="w3">
+      <Name>H_ProductSubcategory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:7:binding:validation:target:51:write" WorkspaceId="w3">
+      <Name>H_SalesOrderDetail (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:8:binding:validation:target:52:write" WorkspaceId="w3">
+      <Name>H_SalesOrderHeader (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w4/TransformScript:9:binding:validation:target:53:write" WorkspaceId="w3">
+      <Name>H_SalesPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:10:binding:validation:target:2:write" WorkspaceId="w6">
+      <Name>BH_SalesPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:11:binding:validation:target:3:write" WorkspaceId="w6">
+      <Name>BH_SalesPersonQuota (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:12:binding:validation:target:4:write" WorkspaceId="w6">
+      <Name>BH_SalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:13:binding:validation:target:5:write" WorkspaceId="w6">
+      <Name>BH_StateProvince (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:14:binding:validation:target:6:write" WorkspaceId="w6">
+      <Name>BH_Store (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:15:binding:validation:target:7:write" WorkspaceId="w6">
+      <Name>BHS_Address_AddressProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:16:binding:validation:target:8:write" WorkspaceId="w6">
+      <Name>BHS_CountryRegion_CountryRegionProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:17:binding:validation:target:9:write" WorkspaceId="w6">
+      <Name>BHS_Customer_CustomerProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:18:binding:validation:target:10:write" WorkspaceId="w6">
+      <Name>BHS_Person_PersonProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:19:binding:validation:target:11:write" WorkspaceId="w6">
+      <Name>BHS_Product_ProductProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:1:binding:validation:target:1:write" WorkspaceId="w6">
+      <Name>BH_Address (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:20:binding:validation:target:13:write" WorkspaceId="w6">
+      <Name>BHS_ProductCategory_ProductCategoryProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:21:binding:validation:target:14:write" WorkspaceId="w6">
+      <Name>BHS_ProductSubcategory_ProductSubcategoryProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:22:binding:validation:target:15:write" WorkspaceId="w6">
+      <Name>BHS_SalesOrder_SalesOrderHeader (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:23:binding:validation:target:16:write" WorkspaceId="w6">
+      <Name>BHS_SalesOrderLine_SalesOrderLineDetail (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:24:binding:validation:target:17:write" WorkspaceId="w6">
+      <Name>BHS_SalesPerson_SalesPersonProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:25:binding:validation:target:18:write" WorkspaceId="w6">
+      <Name>BHS_SalesPersonQuota_SalesPersonQuotaProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:26:binding:validation:target:19:write" WorkspaceId="w6">
+      <Name>BHS_SalesTerritory_SalesTerritoryProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:27:binding:validation:target:20:write" WorkspaceId="w6">
+      <Name>BHS_StateProvince_StateProvinceProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:28:binding:validation:target:21:write" WorkspaceId="w6">
+      <Name>BHS_Store_StoreProfile (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:29:binding:validation:target:22:write" WorkspaceId="w6">
+      <Name>BL_AddressStateProvince (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:2:binding:validation:target:12:write" WorkspaceId="w6">
+      <Name>BH_CountryRegion (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:30:binding:validation:target:24:write" WorkspaceId="w6">
+      <Name>BL_CustomerPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:31:binding:validation:target:25:write" WorkspaceId="w6">
+      <Name>BL_CustomerStore (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:32:binding:validation:target:26:write" WorkspaceId="w6">
+      <Name>BL_ProductSubcategoryAssignment (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:33:binding:validation:target:27:write" WorkspaceId="w6">
+      <Name>BL_ProductSubcategoryCategory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:34:binding:validation:target:28:write" WorkspaceId="w6">
+      <Name>BL_SalesOrderBillToAddress (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:35:binding:validation:target:29:write" WorkspaceId="w6">
+      <Name>BL_SalesOrderCustomer (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:36:binding:validation:target:30:write" WorkspaceId="w6">
+      <Name>BL_SalesOrderLineProduct (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:37:binding:validation:target:31:write" WorkspaceId="w6">
+      <Name>BL_SalesOrderLineSalesOrder (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:38:binding:validation:target:32:write" WorkspaceId="w6">
+      <Name>BL_SalesOrderSalesPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:39:binding:validation:target:33:write" WorkspaceId="w6">
+      <Name>BL_SalesOrderShipToAddress (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:3:binding:validation:target:23:write" WorkspaceId="w6">
+      <Name>BH_Customer (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:40:binding:validation:target:35:write" WorkspaceId="w6">
+      <Name>BL_SalesOrderSalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:41:binding:validation:target:36:write" WorkspaceId="w6">
+      <Name>BL_SalesPersonPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:42:binding:validation:target:37:write" WorkspaceId="w6">
+      <Name>BL_SalesPersonQuotaSalesPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:43:binding:validation:target:38:write" WorkspaceId="w6">
+      <Name>BL_SalesPersonSalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:44:binding:validation:target:39:write" WorkspaceId="w6">
+      <Name>BL_SalesTerritoryCountryRegion (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:45:binding:validation:target:40:write" WorkspaceId="w6">
+      <Name>BL_StateProvinceCountryRegion (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:46:binding:validation:target:41:write" WorkspaceId="w6">
+      <Name>BL_StateProvinceSalesTerritory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:47:binding:validation:target:42:write" WorkspaceId="w6">
+      <Name>BL_StoreSalesPerson (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:4:binding:validation:target:34:write" WorkspaceId="w6">
+      <Name>BH_Person (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:5:binding:validation:target:43:write" WorkspaceId="w6">
+      <Name>BH_Product (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:6:binding:validation:target:44:write" WorkspaceId="w6">
+      <Name>BH_ProductCategory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:7:binding:validation:target:45:write" WorkspaceId="w6">
+      <Name>BH_ProductSubcategory (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:8:binding:validation:target:46:write" WorkspaceId="w6">
+      <Name>BH_SalesOrder (INSERT)</Name>
+    </Derivation>
+    <Derivation Id="w7/TransformScript:9:binding:validation:target:47:write" WorkspaceId="w6">
+      <Name>BH_SalesOrderLine (INSERT)</Name>
+    </Derivation>
+  </DerivationList>
+</MetaLineage>

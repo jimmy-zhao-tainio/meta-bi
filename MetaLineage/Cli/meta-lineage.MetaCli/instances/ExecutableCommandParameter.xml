@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ExecutableCommandParameterList>
+    <ExecutableCommandParameter Id="exec-create:parameter:param-create-connection-env" ExecutableCommandId="exec-create" ParameterId="param-create-connection-env" />
+    <ExecutableCommandParameter Id="exec-create:parameter:param-create-csharp" ExecutableCommandId="exec-create" ParameterId="param-create-csharp" />
+    <ExecutableCommandParameter Id="exec-create:parameter:param-create-sql" ExecutableCommandId="exec-create" ParameterId="param-create-sql" />
+    <ExecutableCommandParameter Id="exec-create:parameter:param-create-xml" ExecutableCommandId="exec-create" ParameterId="param-create-xml" />
+    <ExecutableCommandParameter Id="exec-derive:parameter:param-derive-analytics-workspace" ExecutableCommandId="exec-derive" ParameterId="param-derive-analytics-workspace" />
+    <ExecutableCommandParameter Id="exec-derive:parameter:param-derive-multidimensional-workspace" ExecutableCommandId="exec-derive" ParameterId="param-derive-multidimensional-workspace" />
+    <ExecutableCommandParameter Id="exec-derive:parameter:param-derive-tabular-workspace" ExecutableCommandId="exec-derive" ParameterId="param-derive-tabular-workspace" />
+    <ExecutableCommandParameter Id="exec-derive:parameter:param-derive-source-schema" ExecutableCommandId="exec-derive" ParameterId="param-derive-source-schema" />
+    <ExecutableCommandParameter Id="exec-derive:parameter:param-derive-binding-workspace" ExecutableCommandId="exec-derive" ParameterId="param-derive-binding-workspace" />
+    <ExecutableCommandParameter Id="exec-derive:parameter:param-derive-connection-env" ExecutableCommandId="exec-derive" ParameterId="param-derive-connection-env" />
+    <ExecutableCommandParameter Id="exec-derive:parameter:param-derive-csharp" ExecutableCommandId="exec-derive" ParameterId="param-derive-csharp" />
+    <ExecutableCommandParameter Id="exec-derive:parameter:param-derive-sql" ExecutableCommandId="exec-derive" ParameterId="param-derive-sql" />
+    <ExecutableCommandParameter Id="exec-derive:parameter:param-derive-xml" ExecutableCommandId="exec-derive" ParameterId="param-derive-xml" />
+    <ExecutableCommandParameter Id="exec-explain:parameter:param-explain-derivation" ExecutableCommandId="exec-explain" ParameterId="param-explain-derivation" />
+    <ExecutableCommandParameter Id="exec-explain:parameter:param-explain-evidence" ExecutableCommandId="exec-explain" ParameterId="param-explain-evidence" />
+    <ExecutableCommandParameter Id="exec-explain:parameter:param-explain-ids" ExecutableCommandId="exec-explain" ParameterId="param-explain-ids" />
+    <ExecutableCommandParameter Id="exec-explain:parameter:param-explain-in" ExecutableCommandId="exec-explain" ParameterId="param-explain-in" />
+    <ExecutableCommandParameter Id="exec-explain:parameter:param-explain-rowset" ExecutableCommandId="exec-explain" ParameterId="param-explain-rowset" />
+    <ExecutableCommandParameter Id="exec-explain:parameter:param-explain-value" ExecutableCommandId="exec-explain" ParameterId="param-explain-value" />
+    <ExecutableCommandParameter Id="exec-explain:parameter:param-explain-workspace" ExecutableCommandId="exec-explain" ParameterId="param-explain-workspace" />
+    <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-ids" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-ids" />
+    <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-in" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-in" />
+    <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-rowset" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-rowset" />
+    <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-workspace" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-workspace" />
+    <ExecutableCommandParameter Id="exec-sources:parameter:param-sources-depth" ExecutableCommandId="exec-sources" ParameterId="param-sources-depth" />
+    <ExecutableCommandParameter Id="exec-sources:parameter:param-sources-derivation" ExecutableCommandId="exec-sources" ParameterId="param-sources-derivation" />
+    <ExecutableCommandParameter Id="exec-sources:parameter:param-sources-ids" ExecutableCommandId="exec-sources" ParameterId="param-sources-ids" />
+    <ExecutableCommandParameter Id="exec-sources:parameter:param-sources-in" ExecutableCommandId="exec-sources" ParameterId="param-sources-in" />
+    <ExecutableCommandParameter Id="exec-sources:parameter:param-sources-rowset" ExecutableCommandId="exec-sources" ParameterId="param-sources-rowset" />
+    <ExecutableCommandParameter Id="exec-sources:parameter:param-sources-value" ExecutableCommandId="exec-sources" ParameterId="param-sources-value" />
+    <ExecutableCommandParameter Id="exec-sources:parameter:param-sources-workspace" ExecutableCommandId="exec-sources" ParameterId="param-sources-workspace" />
+    <ExecutableCommandParameter Id="exec-targets:parameter:param-targets-depth" ExecutableCommandId="exec-targets" ParameterId="param-targets-depth" />
+    <ExecutableCommandParameter Id="exec-targets:parameter:param-targets-derivation" ExecutableCommandId="exec-targets" ParameterId="param-targets-derivation" />
+    <ExecutableCommandParameter Id="exec-targets:parameter:param-targets-ids" ExecutableCommandId="exec-targets" ParameterId="param-targets-ids" />
+    <ExecutableCommandParameter Id="exec-targets:parameter:param-targets-in" ExecutableCommandId="exec-targets" ParameterId="param-targets-in" />
+    <ExecutableCommandParameter Id="exec-targets:parameter:param-targets-rowset" ExecutableCommandId="exec-targets" ParameterId="param-targets-rowset" />
+    <ExecutableCommandParameter Id="exec-targets:parameter:param-targets-value" ExecutableCommandId="exec-targets" ParameterId="param-targets-value" />
+    <ExecutableCommandParameter Id="exec-targets:parameter:param-targets-workspace" ExecutableCommandId="exec-targets" ParameterId="param-targets-workspace" />
+  </ExecutableCommandParameterList>
+</MetaCli>

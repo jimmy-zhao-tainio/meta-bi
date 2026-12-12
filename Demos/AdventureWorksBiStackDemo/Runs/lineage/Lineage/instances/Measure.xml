@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <MeasureList>
+    <Measure Id="measure/w11/Measure/AverageOrderValue" ValueId="measure/w11/Measure/AverageOrderValue" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/AverageUnitPrice" ValueId="measure/w11/Measure/AverageUnitPrice" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/DiscountAmount" ValueId="measure/w11/Measure/DiscountAmount" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/FreightAmount" ValueId="measure/w11/Measure/FreightAmount" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/OrderCount" ValueId="measure/w11/Measure/OrderCount" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/OrderQuantity" ValueId="measure/w11/Measure/OrderQuantity" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/OrderSubtotal" ValueId="measure/w11/Measure/OrderSubtotal" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/QuotaAmount" ValueId="measure/w11/Measure/QuotaAmount" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/SalesAmount" ValueId="measure/w11/Measure/SalesAmount" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/TaxAmount" ValueId="measure/w11/Measure/TaxAmount" WorkspaceId="w11" />
+    <Measure Id="measure/w11/Measure/TotalDue" ValueId="measure/w11/Measure/TotalDue" WorkspaceId="w11" />
+    <Measure Id="measure/w12/TabularMeasure/AverageOrderValue" ValueId="measure/w12/TabularMeasure/AverageOrderValue" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/AverageUnitPrice" ValueId="measure/w12/TabularMeasure/AverageUnitPrice" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/DiscountAmount" ValueId="measure/w12/TabularMeasure/DiscountAmount" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/FreightAmount" ValueId="measure/w12/TabularMeasure/FreightAmount" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/OrderCount" ValueId="measure/w12/TabularMeasure/OrderCount" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/OrderQuantity" ValueId="measure/w12/TabularMeasure/OrderQuantity" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/OrderSubtotal" ValueId="measure/w12/TabularMeasure/OrderSubtotal" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/QuotaAmount" ValueId="measure/w12/TabularMeasure/QuotaAmount" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/SalesAmount" ValueId="measure/w12/TabularMeasure/SalesAmount" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/TaxAmount" ValueId="measure/w12/TabularMeasure/TaxAmount" WorkspaceId="w12" />
+    <Measure Id="measure/w12/TabularMeasure/TotalDue" ValueId="measure/w12/TabularMeasure/TotalDue" WorkspaceId="w12" />
+  </MeasureList>
+</MetaLineage>

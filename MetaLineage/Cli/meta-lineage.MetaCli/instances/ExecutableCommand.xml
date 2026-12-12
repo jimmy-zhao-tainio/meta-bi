@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ExecutableCommandList>
+    <ExecutableCommand Id="exec-create" CommandId="cmd-create" />
+    <ExecutableCommand Id="exec-derive" CommandId="cmd-derive" />
+    <ExecutableCommand Id="exec-explain" CommandId="cmd-explain" />
+    <ExecutableCommand Id="exec-help" CommandId="cmd-help" />
+    <ExecutableCommand Id="exec-inspect" CommandId="cmd-inspect" />
+    <ExecutableCommand Id="exec-sources" CommandId="cmd-sources" />
+    <ExecutableCommand Id="exec-targets" CommandId="cmd-targets" />
+  </ExecutableCommandList>
+</MetaCli>

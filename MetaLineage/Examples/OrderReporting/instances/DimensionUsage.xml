@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaLineage>
+  <DimensionUsageList>
+    <DimensionUsage Id="order-date" DimensionId="cube/dates" MeasureGroupId="cube/orders">
+      <RoleName>Order Date</RoleName>
+    </DimensionUsage>
+    <DimensionUsage Id="ship-date" DimensionId="cube/dates" MeasureGroupId="cube/orders">
+      <RoleName>Ship Date</RoleName>
+    </DimensionUsage>
+  </DimensionUsageList>
+</MetaLineage>

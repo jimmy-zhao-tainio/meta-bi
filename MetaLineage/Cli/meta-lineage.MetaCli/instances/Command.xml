@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <CommandList>
+    <Command Id="cmd-create" ApplicationId="app-meta-lineage">
+      <Description>Create an empty MetaLineage workspace.</Description>
+      <Name>create</Name>
+      <Token>create</Token>
+    </Command>
+    <Command Id="cmd-derive" ApplicationId="app-meta-lineage">
+      <Description>Trace validated transforms, analytical specifications, Tabular models and cubes in one lineage workspace.</Description>
+      <Name>derive</Name>
+      <Token>derive</Token>
+    </Command>
+    <Command Id="cmd-explain" ApplicationId="app-meta-lineage">
+      <Description>Show how a rowset or value is derived from its inputs.</Description>
+      <Name>explain</Name>
+      <Token>explain</Token>
+    </Command>
+    <Command Id="cmd-help" ApplicationId="app-meta-lineage">
+      <Description>Show help.</Description>
+      <Name>help</Name>
+      <Token>help</Token>
+    </Command>
+    <Command Id="cmd-inspect" ApplicationId="app-meta-lineage">
+      <Description>List represented workspaces, rowsets and values.</Description>
+      <Name>inspect</Name>
+      <Token>inspect</Token>
+    </Command>
+    <Command Id="cmd-sources" ApplicationId="app-meta-lineage">
+      <Description>Trace the inputs to a rowset or value.</Description>
+      <Name>sources</Name>
+      <Token>sources</Token>
+    </Command>
+    <Command Id="cmd-targets" ApplicationId="app-meta-lineage">
+      <Description>Trace the outputs that depend on a rowset or value.</Description>
+      <Name>targets</Name>
+      <Token>targets</Token>
+    </Command>
+  </CommandList>
+</MetaCli>
