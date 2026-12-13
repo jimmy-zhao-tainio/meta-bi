@@ -2757,39 +2757,63 @@ WITH samples AS (
         LAG(h.EstimatedRows) OVER (PARTITION BY h.TableId ORDER BY h.RunId) AS PreviousRows,
         MAX(h.RunId) OVER (PARTITION BY h.TableId) AS LastRun,h.RunId
     FROM dbo.TableCountHistory h
-    WHERE h.SourceDatabaseName=@Source AND h.ObservedAtUtc BETWEEN @FromUtc AND @ToUtc
+    WHERE (@Source IS NULL OR h.SourceDatabaseName=@Source) AND h.ObservedAtUtc BETWEEN @FromUtc AND @ToUtc
         AND (@TableId IS NULL OR h.TableId=@TableId)
 ), changes AS (
     SELECT *,EstimatedRows-PreviousRows AS Delta,
         -- Center the counts before STDEV to preserve small changes in very large tables.
         EstimatedRows-MIN(EstimatedRows) OVER (PARTITION BY TableId) AS RelativeRows
     FROM samples
+), movements AS (
+    SELECT *,LAG(Delta) OVER (PARTITION BY TableId ORDER BY RunId) AS PreviousDelta
+    FROM changes
+), reversals AS (
+    -- Only the part of a move that reverses the preceding move counts.
+    -- An isolated large step followed by small corrections is still a small reversal.
+    SELECT *,CASE WHEN (Delta>0 AND PreviousDelta<0) OR (Delta<0 AND PreviousDelta>0)
+                  THEN CASE WHEN ABS(Delta)<ABS(PreviousDelta) THEN ABS(Delta) ELSE ABS(PreviousDelta) END
+             END AS ReversedRows
+    FROM movements
 ), stats AS (
     SELECT TableId,COUNT(EstimatedRows) AS Samples,COUNT(*)-COUNT(EstimatedRows) AS Gaps,
         MAX(ObservedAtUtc) AS ObservedAtUtc,
         MAX(CASE WHEN RunId=LastRun THEN EstimatedRows END) AS EstimatedRows,
         MAX(CASE WHEN RunId=LastRun THEN Delta END) AS RowDelta,
         MAX(CASE WHEN RunId=LastRun THEN PreviousRows END) AS PreviousRows,
-        STDEV(RelativeRows) AS CountDeviation,STDEV(Delta) AS ChangeDeviation
-    FROM changes GROUP BY TableId
+        STDEV(RelativeRows) AS CountDeviation,STDEV(Delta) AS ChangeDeviation,
+        -- Compare the last change with earlier adjacent changes for this table.
+        -- STDEV is NULL until there are two prior deltas. Gaps never count as zero.
+        AVG(CASE WHEN RunId<>LastRun THEN CONVERT(float,Delta) END) AS PriorMean,
+        STDEV(CASE WHEN RunId<>LastRun THEN Delta END) AS PriorSpread,
+        -- Discount the largest reversal so a one-off spike does not dominate the list.
+        SUM(CONVERT(decimal(38,0),ReversedRows))-MAX(ReversedRows) AS RepeatedMovement
+    FROM reversals GROUP BY TableId
 ), metrics AS (
     SELECT s.*,m.QualifiedName,
         CONVERT(decimal(28,6),CONVERT(decimal(28,6),s.RowDelta)*100/NULLIF(s.PreviousRows,0)) AS ChangePercent
     FROM dbo.MonitoredTables m JOIN stats s ON s.TableId=m.TableId
-    WHERE m.SourceDatabaseName=@Source
+    WHERE @Source IS NULL OR m.SourceDatabaseName=@Source
 ), ranked AS (
-    SELECT *,ROW_NUMBER() OVER (ORDER BY
+    SELECT TableId,Samples,Gaps,ObservedAtUtc,EstimatedRows,RowDelta,PreviousRows,
+        CountDeviation,ChangeDeviation,QualifiedName,ChangePercent,ROW_NUMBER() OVER (ORDER BY
+        CASE WHEN @RankBy=N''Swings'' THEN RepeatedMovement END DESC,
+        -- Prioritize departures from normal movement. Fill the remaining places
+        -- by size, including tables with only two observations.
+        CASE WHEN @RankBy=N''Drops'' AND RowDelta<PriorMean-3*PriorSpread THEN PriorMean-RowDelta
+             WHEN @RankBy=N''Increases'' AND RowDelta>PriorMean+3*PriorSpread THEN RowDelta-PriorMean END DESC,
         CASE WHEN @RankBy=N''Gaps'' THEN Gaps END DESC,
         CASE WHEN @RankBy=N''Rows'' THEN EstimatedRows
-             WHEN @RankBy=N''Growth'' THEN RowDelta
-             WHEN @RankBy=N''Decline'' THEN -RowDelta END DESC,
+             WHEN @RankBy IN (N''Growth'',N''Increases'') THEN RowDelta
+             WHEN @RankBy IN (N''Decline'',N''Drops'') THEN -RowDelta END DESC,
         CASE WHEN @RankBy=N''Percent'' THEN ABS(ChangePercent) END DESC,
         CASE WHEN @RankBy=N''StdDev'' THEN CountDeviation
              WHEN @RankBy=N''Volatility'' THEN ChangeDeviation END DESC,
         QualifiedName,TableId) AS Position
     FROM metrics
     WHERE @TableId IS NOT NULL OR (@RankBy=N''Gaps'' AND Gaps>0) OR (EstimatedRows IS NOT NULL AND (
-        @RankBy=N''Rows'' OR (@RankBy=N''Growth'' AND RowDelta>0) OR (@RankBy=N''Decline'' AND RowDelta<0)
+        @RankBy=N''Rows'' OR (@RankBy IN (N''Growth'',N''Increases'') AND RowDelta>0)
+        OR (@RankBy IN (N''Decline'',N''Drops'') AND RowDelta<0)
+        OR (@RankBy=N''Swings'' AND RepeatedMovement>0)
         OR (@RankBy=N''Percent'' AND ChangePercent IS NOT NULL)
         OR (@RankBy=N''StdDev'' AND CountDeviation IS NOT NULL)
         OR (@RankBy=N''Volatility'' AND ChangeDeviation IS NOT NULL)))

@@ -25,7 +25,7 @@
 
 ## Table monitoring
 
-Run `meta-data-quality nightly` with the updated tools to register tables and collect the first estimates. Grant the dashboard reader access to the following objects in addition to `dbo.MonitoringFindingLocations`. Import [table-monitoring.json](table-monitoring.json) as a separate dashboard.
+Run `meta-data-quality nightly` to register tables and start collecting estimates. For an existing installation, update [MetaDQ.Reporting.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Reporting.sql) before importing [table-monitoring.json](table-monitoring.json). Grant the dashboard reader access to these objects.
 
 ```sql
 USE [MetaDQ];
@@ -34,21 +34,13 @@ GRANT SELECT ON OBJECT::dbo.TableCountHistory TO [GrafanaReader];
 GRANT SELECT ON OBJECT::dbo.TableCountRanking TO [GrafanaReader];
 ```
 
-Select a database, time range and **Top** 5, 10 or 20. Select one **Table** to follow it regardless of rank. **Ranked tables** restores the comparison.
+The dashboard opens on 30 days of estimated row counts across all registered databases. Each line has its own scale. A gap means the count was unavailable. Hover for the count and full table name.
 
-- **Row count** uses the latest estimate. **Growth**, **decline** and **change (%)** compare the last two observations in the period. Percentage ranks by magnitude and excludes zero starting counts.
-- **Row count std. dev.** measures variation in table size. **Change std. dev.** measures variation in the net change per refresh. Each needs two valid values, so the latter needs at least three observations.
-- **Missing counts** ranks gaps in the selected period. A missing count breaks the trend. An empty table has a count of zero.
+- **5 largest tables** ranks by the latest row count.
+- **Top 5 decreases** and **Top 5 increases** compare the last two refreshes. Changes beyond three standard deviations from the table's prior average change come first, ordered by distance from that average. Remaining places go to the largest changes in rows. The comparison needs two earlier changes and skips gaps.
+- **Row count volatility** ranks repeated changes of direction. Each reversal counts the smaller of the two moves. The largest reversal is excluded so a single spike cannot dominate.
 
-The top strip covers the entire database. **Current rules** shows the latest rule status independently of the chart period. Rankings never raise alarms. Use [rules](../../scripts/DataQuality/README.md#monitor-table-changes) for explicit limits.
-
-In SSMS, the same ranking is available through
-
-```sql
-SELECT QualifiedName, EstimatedRows, RowDelta, ChangePercent, CountDeviation, ChangeDeviation
-FROM MetaDQ.dbo.TableCountRanking(N'SalesDb', DATEADD(day,-30,SYSUTCDATETIME()), SYSUTCDATETIME(), N'StdDev', 10, NULL)
-ORDER BY Position;
-```
+Rankings do not trigger alarms. Set [rules](../../scripts/DataQuality/README.md#monitor-table-changes) for explicit limits and review them in [Overview](overview.json).
 
 ## Checks and outcomes
 

@@ -23,122 +23,95 @@
     "to": "now"
   },
   "timezone": "browser",
-  "graphTooltip": 1,
+  "graphTooltip": 0,
+  "timepicker": {
+    "hidden": true
+  },
   "templating": {
     "list": [
       {
-        "name": "database",
-        "label": "Database",
+        "name": "rows",
+        "hide": 2,
         "type": "query",
         "datasource": {
           "type": "mssql",
           "uid": "${DS_METADQ}"
         },
         "refresh": 2,
-        "query": "SELECT DISTINCT SourceDatabaseName FROM dbo.MonitoredTables ORDER BY SourceDatabaseName",
-        "current": {},
+        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Rows', 5, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
+        "sort": 0,
+        "skipUrlSync": true,
+        "multi": true,
+        "includeAll": true,
         "options": [],
-        "multi": false,
-        "includeAll": false
-      },
-      {
-        "name": "rank",
-        "label": "Rank by",
-        "type": "custom",
-        "query": "Row count : Rows, Largest growth : Growth, Largest decline : Decline, Largest change (%) : Percent, Row count std. dev. : StdDev, Change std. dev. : Volatility, Missing counts : Gaps",
         "current": {
-          "text": "Row count",
-          "value": "Rows",
+          "text": "All",
+          "value": "$__all",
           "selected": true
-        },
-        "options": [
-          {
-            "text": "Row count",
-            "value": "Rows",
-            "selected": true
-          },
-          {
-            "text": "Largest growth",
-            "value": "Growth",
-            "selected": false
-          },
-          {
-            "text": "Largest decline",
-            "value": "Decline",
-            "selected": false
-          },
-          {
-            "text": "Largest change (%)",
-            "value": "Percent",
-            "selected": false
-          },
-          {
-            "text": "Row count std. dev.",
-            "value": "StdDev",
-            "selected": false
-          },
-          {
-            "text": "Change std. dev.",
-            "value": "Volatility",
-            "selected": false
-          },
-          {
-            "text": "Missing counts",
-            "value": "Gaps",
-            "selected": false
-          }
-        ],
-        "multi": false,
-        "includeAll": false
+        }
       },
       {
-        "name": "limit",
-        "label": "Top",
-        "type": "custom",
-        "query": "5, 10, 20",
-        "current": {
-          "text": "5",
-          "value": "5",
-          "selected": true
-        },
-        "options": [
-          {
-            "text": "5",
-            "value": "5",
-            "selected": true
-          },
-          {
-            "text": "10",
-            "value": "10",
-            "selected": false
-          },
-          {
-            "text": "20",
-            "value": "20",
-            "selected": false
-          }
-        ],
-        "multi": false,
-        "includeAll": false
-      },
-      {
-        "name": "table",
-        "label": "Table",
+        "name": "drops",
+        "hide": 2,
         "type": "query",
         "datasource": {
           "type": "mssql",
           "uid": "${DS_METADQ}"
         },
         "refresh": 2,
-        "query": "SELECT label AS __text, CONVERT(varchar(20),id) AS __value\nFROM (SELECT N'Ranked tables' AS label, CONVERT(bigint,0) AS id\n      UNION ALL SELECT QualifiedName, TableId FROM dbo.MonitoredTables WHERE SourceDatabaseName=N${database:sqlstring}) t\nORDER BY CASE WHEN id=0 THEN 0 ELSE 1 END,label",
-        "current": {
-          "text": "Ranked tables",
-          "value": "0",
-          "selected": true
-        },
+        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Drops', 5, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
+        "sort": 0,
+        "skipUrlSync": true,
+        "multi": true,
+        "includeAll": true,
         "options": [],
-        "multi": false,
-        "includeAll": false
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        }
+      },
+      {
+        "name": "increases",
+        "hide": 2,
+        "type": "query",
+        "datasource": {
+          "type": "mssql",
+          "uid": "${DS_METADQ}"
+        },
+        "refresh": 2,
+        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Increases', 5, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
+        "sort": 0,
+        "skipUrlSync": true,
+        "multi": true,
+        "includeAll": true,
+        "options": [],
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        }
+      },
+      {
+        "name": "swings",
+        "hide": 2,
+        "type": "query",
+        "datasource": {
+          "type": "mssql",
+          "uid": "${DS_METADQ}"
+        },
+        "refresh": 2,
+        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Swings', 5, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
+        "sort": 0,
+        "skipUrlSync": true,
+        "multi": true,
+        "includeAll": true,
+        "options": [],
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        }
       }
     ]
   },
@@ -146,13 +119,78 @@
   "panels": [
     {
       "id": 1,
+      "type": "text",
       "title": "",
-      "type": "stat",
-      "description": "Database coverage in the selected period, including tables outside the ranking. Unavailable includes tables without a measurement.",
+      "transparent": true,
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
+        "w": 6,
+        "h": 2
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">5 largest tables</div>"
+      }
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 2
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">Top 5 decreases</div>"
+      }
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 2
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">Top 5 increases</div>"
+      }
+    },
+    {
+      "id": 4,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 2
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">Row count volatility</div>"
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "${rows:text}",
+      "repeat": "rows",
+      "repeatDirection": "v",
+      "gridPos": {
+        "x": 0,
+        "y": 2,
+        "w": 6,
         "h": 3
       },
       "datasource": {
@@ -168,157 +206,60 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT COUNT(*) AS [Monitored tables], COUNT(latest.EstimatedRows) AS [Counts recorded],\n       COUNT(*)-COUNT(latest.EstimatedRows) AS [Unavailable], DATEDIFF_BIG(millisecond, '19700101', MAX(latest.ObservedAtUtc)) AS [Last refresh]\nFROM dbo.MonitoredTables m\nOUTER APPLY (SELECT TOP (1) EstimatedRows,ObservedAtUtc FROM dbo.TableCountHistory h\n    WHERE h.TableId=m.TableId AND $__timeFilter(h.ObservedAtUtc) ORDER BY h.RunId DESC) latest\nWHERE m.SourceDatabaseName=N${database:sqlstring}",
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          },
-          "noValue": "No refresh"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Unavailable"
-            },
-            "properties": [
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "text",
-                      "value": null
-                    },
-                    {
-                      "color": "orange",
-                      "value": 1
-                    }
-                  ]
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Last refresh"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dateTimeAsLocal"
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "value_and_name",
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "horizontal",
-        "wideLayout": true
-      }
-    },
-    {
-      "id": 2,
-      "title": "Estimated rows",
-      "type": "timeseries",
-      "description": "One SQL Server metadata estimate per whole-source refresh. Select a table to follow it independently of the ranking.",
-      "gridPos": {
-        "x": 0,
-        "y": 3,
-        "w": 14,
-        "h": 10
-      },
-      "datasource": {
-        "type": "mssql",
-        "uid": "${DS_METADQ}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "${DS_METADQ}"
-          },
-          "editorMode": "code",
-          "rawQuery": true,
-          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       r.QualifiedName AS metric\nFROM dbo.TableCountRanking(N${database:sqlstring}, $__timeFrom(), $__timeTo(),\n    N${rank:sqlstring}, TRY_CONVERT(int,${limit:sqlstring}), NULLIF(TRY_CONVERT(bigint,${table:sqlstring}),0)) r\nJOIN dbo.TableCountHistory h ON h.TableId=r.TableId\nWHERE $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc, r.Position",
+          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM dbo.TableCountHistory h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.TableId IN (${rows:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc",
           "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4485BD"
+          },
           "unit": "locale",
           "decimals": 0,
-          "color": {
-            "mode": "palette-classic-by-name"
-          },
           "custom": {
+            "axisPlacement": "hidden",
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
-            "fillOpacity": 4,
+            "fillOpacity": 14,
+            "gradientMode": "opacity",
             "showPoints": "auto",
-            "pointSize": 5,
             "spanNulls": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
+            "axisGridShow": false,
             "hideFrom": {
               "tooltip": false,
               "viz": false,
               "legend": false
-            }
+            },
+            "pointSize": 3
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "hidden",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": false
         },
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
+          "mode": "single"
         }
       }
     },
     {
-      "id": 3,
-      "title": "Change since previous refresh",
+      "id": 6,
       "type": "timeseries",
-      "description": "Net change between successive whole-source observations in this period. A gap breaks the comparison.",
+      "title": "${drops:text}",
+      "repeat": "drops",
+      "repeatDirection": "v",
       "gridPos": {
-        "x": 14,
-        "y": 3,
-        "w": 10,
-        "h": 10
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 3
       },
       "datasource": {
         "type": "mssql",
@@ -333,58 +274,60 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows-LAG(h.EstimatedRows) OVER (PARTITION BY h.TableId ORDER BY h.RunId) AS [value],\n       r.QualifiedName AS metric\nFROM dbo.TableCountRanking(N${database:sqlstring}, $__timeFrom(), $__timeTo(),\n    N${rank:sqlstring}, TRY_CONVERT(int,${limit:sqlstring}), NULLIF(TRY_CONVERT(bigint,${table:sqlstring}),0)) r\nJOIN dbo.TableCountHistory h ON h.TableId=r.TableId\nWHERE $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc, r.Position",
+          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM dbo.TableCountHistory h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.TableId IN (${drops:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc",
           "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#CB625E"
+          },
           "unit": "locale",
           "decimals": 0,
-          "color": {
-            "mode": "palette-classic-by-name"
-          },
           "custom": {
+            "axisPlacement": "hidden",
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
-            "fillOpacity": 4,
+            "fillOpacity": 14,
+            "gradientMode": "opacity",
             "showPoints": "auto",
-            "pointSize": 5,
             "spanNulls": false,
-            "axisCenteredZero": true,
-            "axisColorMode": "text",
+            "axisGridShow": false,
             "hideFrom": {
               "tooltip": false,
               "viz": false,
               "legend": false
-            }
+            },
+            "pointSize": 3
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "hidden",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": false
         },
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
+          "mode": "single"
         }
       }
     },
     {
-      "id": 4,
-      "title": "Table comparisons",
-      "type": "table",
-      "description": "Change compares the last two refreshes. Percentage ranking uses the magnitude of the change and excludes a zero reference. Standard deviations use all valid observations in this period. Select a table above to see it alone.",
+      "id": 7,
+      "type": "timeseries",
+      "title": "${increases:text}",
+      "repeat": "increases",
+      "repeatDirection": "v",
       "gridPos": {
-        "x": 0,
-        "y": 13,
-        "w": 24,
-        "h": 10
+        "x": 12,
+        "y": 2,
+        "w": 6,
+        "h": 3
       },
       "datasource": {
         "type": "mssql",
@@ -399,157 +342,60 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT QualifiedName AS [Table], EstimatedRows AS [Rows], RowDelta AS [Change],\n       ChangePercent AS [Change %], CountDeviation AS [Row std. dev.],\n       ChangeDeviation AS [Change std. dev.], Samples AS [Counts], Gaps\nFROM dbo.TableCountRanking(N${database:sqlstring}, $__timeFrom(), $__timeTo(),\n    N${rank:sqlstring}, TRY_CONVERT(int,${limit:sqlstring}), NULLIF(TRY_CONVERT(bigint,${table:sqlstring}),0))\nORDER BY Position",
-          "format": "table"
+          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM dbo.TableCountHistory h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.TableId IN (${increases:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc",
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "custom": {
-            "align": "auto",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "inspect": false,
-            "filterable": true
-          },
           "color": {
             "mode": "fixed",
-            "fixedColor": "text"
+            "fixedColor": "#26998B"
           },
           "unit": "locale",
           "decimals": 0,
-          "noValue": "—"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Table"
+          "custom": {
+            "axisPlacement": "hidden",
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 14,
+            "gradientMode": "opacity",
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisGridShow": false,
+            "hideFrom": {
+              "tooltip": false,
+              "viz": false,
+              "legend": false
             },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "none"
-              },
-              {
-                "id": "custom.width",
-                "value": 290
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Change %"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percent"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Row std. dev."
-            },
-            "properties": [
-              {
-                "id": "decimals",
-                "value": 2
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Change std. dev."
-            },
-            "properties": [
-              {
-                "id": "decimals",
-                "value": 2
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Counts"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 85
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Gaps"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 75
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "text",
-                      "value": null
-                    },
-                    {
-                      "color": "orange",
-                      "value": 1
-                    }
-                  ]
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-text"
-                }
-              }
-            ]
+            "pointSize": 3
           }
-        ]
+        },
+        "overrides": []
       },
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
+        "legend": {
+          "displayMode": "hidden",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
         }
       }
     },
     {
-      "id": 5,
-      "title": "Current rules",
-      "type": "table",
-      "description": "Current authored rules for the database or selected table, independent of the historical time range and Top selection. Statistical rankings alone do not trigger alarms.",
+      "id": 8,
+      "type": "timeseries",
+      "title": "${swings:text}",
+      "repeat": "swings",
+      "repeatDirection": "v",
       "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 24,
-        "h": 8
+        "x": 18,
+        "y": 2,
+        "w": 6,
+        "h": 3
       },
       "datasource": {
         "type": "mssql",
@@ -564,100 +410,46 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT f.RuleObject AS [Object], f.Finding AS [Rule], f.AlarmLevel AS [Alarm],\n       COALESCE(CASE WHEN f.IsTimedOut=1 THEN N'Timed out'\n            WHEN f.LatestAttemptOutcome IN (N'Execution error',N'Measurement unavailable',N'Run interrupted')\n            THEN f.LatestAttemptOutcome END, f.ReviewStatus) AS [Status],\n       CONCAT_WS(N' ',f.AttemptNote,f.Evidence) AS [Last result]\nFROM dbo.MonitoringFindingLocations f\nWHERE f.[Source]=N${database:sqlstring} AND f.RuleObject IS NOT NULL\n  AND (NULLIF(TRY_CONVERT(bigint,${table:sqlstring}),0) IS NULL OR EXISTS (SELECT 1 FROM dbo.MonitoredTables m\n       WHERE m.TableId=NULLIF(TRY_CONVERT(bigint,${table:sqlstring}),0) AND m.SourceDatabaseName=f.[Source]\n       AND m.QualifiedName=f.RuleObject COLLATE Latin1_General_100_BIN2))\nORDER BY CASE WHEN f.IsTimedOut=1 OR f.LatestAttemptOutcome IN (N'Execution error',N'Measurement unavailable',N'Run interrupted') THEN 0\n              WHEN f.AlarmLevel=N'Critical' THEN 1 WHEN f.AlarmLevel=N'Warning' THEN 2 ELSE 3 END, f.RuleObject, f.Finding",
-          "format": "table"
+          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM dbo.TableCountHistory h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.TableId IN (${swings:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc",
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "custom": {
-            "align": "auto",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "inspect": false,
-            "filterable": true
-          },
           "color": {
             "mode": "fixed",
-            "fixedColor": "text"
+            "fixedColor": "#8766BB"
           },
-          "unit": "none",
+          "unit": "locale",
           "decimals": 0,
-          "noValue": "—"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Alarm"
+          "custom": {
+            "axisPlacement": "hidden",
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 14,
+            "gradientMode": "opacity",
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisGridShow": false,
+            "hideFrom": {
+              "tooltip": false,
+              "viz": false,
+              "legend": false
             },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 100
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-text"
-                }
-              },
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "Critical": {
-                        "color": "red",
-                        "text": "Critical"
-                      },
-                      "Warning": {
-                        "color": "orange",
-                        "text": "Warning"
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Status"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 165
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Last result"
-            },
-            "properties": [
-              {
-                "id": "custom.wrapText",
-                "value": true
-              },
-              {
-                "id": "custom.minWidth",
-                "value": 300
-              }
-            ]
+            "pointSize": 3
           }
-        ]
+        },
+        "overrides": []
       },
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
+        "legend": {
+          "displayMode": "hidden",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
         }
       }
     }

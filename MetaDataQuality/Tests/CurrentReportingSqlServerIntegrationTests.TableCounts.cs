@@ -89,14 +89,16 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
     {
         await Execute($"""
             INSERT dbo.MonitoredTable(SourceDatabaseName,SchemaName,TableName,Active)
-            SELECT N'{database}',N'dbo',t,1 FROM (VALUES(N'Increasing'),(N'Decreasing'),(N'Flat'),(N'Gap'),(N'From zero')) v(t);
+            SELECT N'{database}',N'dbo',t,1 FROM (VALUES(N'Increasing'),(N'Decreasing'),(N'Flat'),(N'Gap'),(N'From zero'),(N'Dropped'),(N'Variable')) v(t);
             INSERT dbo.RunLog(SourceDatabaseName,Status,StartedAtUtc,CompletedAtUtc)
             VALUES (N'{database}',N'Completed','20260101','20260101'),(N'{database}',N'Completed','20260102','20260102'),
                    (N'{database}',N'CompletedWithErrors','20260103','20260103'),(N'{database}',N'Completed','20260104','20260104');
             INSERT dbo.TableRowCount(RunId,TableId,EstimatedRows)
             SELECT r.RunId,t.TableId,CASE t.TableName
                 WHEN N'Increasing' THEN r.RunId*10
-                WHEN N'Decreasing' THEN 5-r.RunId
+                WHEN N'Decreasing' THEN 4*(5-r.RunId)
+                WHEN N'Dropped' THEN CASE WHEN r.RunId=4 THEN 18 ELSE 20 END
+                WHEN N'Variable' THEN 11-r.RunId%2
                 WHEN N'Flat' THEN 9000000000
                 WHEN N'Gap' THEN CASE WHEN r.RunId<>3 THEN 100 END
                 WHEN N'From zero' THEN CASE WHEN r.RunId=4 THEN 3 ELSE 0 END END
@@ -105,19 +107,25 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
             GRANT SELECT ON dbo.MonitoredTables TO TableReader;
             GRANT SELECT ON dbo.TableCountHistory TO TableReader;
             GRANT SELECT ON dbo.TableCountRanking TO TableReader;
-            GRANT SELECT ON dbo.MonitoringFindingLocations TO TableReader;
             """);
 
         var path = Path.Combine(CliTestRunner.FindRepositoryRoot(), "MetaDataQuality", "Grafana", "table-monitoring.json");
         using var doc = JsonDocument.Parse(await File.ReadAllBytesAsync(path));
         var board = doc.RootElement;
         var panels = board.GetProperty("panels").EnumerateArray()
-            .Select(panel => panel.GetProperty("targets")[0].GetProperty("rawSql").GetString()!).ToArray();
+            .Where(p => p.GetProperty("type").GetString() == "timeseries")
+            .ToDictionary(p => p.GetProperty("repeat").GetString()!,
+                p => p.GetProperty("targets")[0].GetProperty("rawSql").GetString()!);
         var variables = board.GetProperty("templating").GetProperty("list").EnumerateArray().ToArray();
-        async Task<DataTable> Read(string query, string rank = "Rows", int top = 5, string table = "0", string from = "20260101")
+        Assert.All(variables, v => Assert.Equal(2, v.GetProperty("hide").GetInt32()));
+        var lists = variables.ToDictionary(v => v.GetProperty("name").GetString()!, v => v.GetProperty("query").GetString()!);
+        Assert.Equal(new[] { "drops", "increases", "rows", "swings" }, lists.Keys.Order());
+        Assert.Equal(lists.Keys.Order(), panels.Keys.Order());
+
+        async Task<DataTable> Read(string query, string rank = "Rows", int top = 5, string from = "20260101")
         {
             var sql = query.Replace("${database:sqlstring}", $"'{database}'").Replace("${rank:sqlstring}", $"'{rank}'")
-                .Replace("${table:sqlstring}", $"'{table}'").Replace("${limit:sqlstring}", $"'{top}'")
+                .Replace("${limit:sqlstring}", $"'{top}'")
                 .Replace("$__timeFrom()", $"'{from}'").Replace("$__timeTo()", "'20260104'")
                 .Replace("$__timeFilter(h.ObservedAtUtc)", $"h.ObservedAtUtc BETWEEN '{from}' AND '20260104'");
             return (await Query(sql)).Tables[0];
@@ -126,33 +134,55 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
         await Execute("EXECUTE AS USER = 'TableReader';");
         try
         {
-            Assert.Equal(database, (await Read(variables[0].GetProperty("query").GetString()!)).Rows[0][0]);
-            var choices = await Read(variables[3].GetProperty("query").GetString()!);
-            var gap = (string)Assert.Single(choices.AsEnumerable(), row => Equals(row["__text"], "[dbo].[Gap]"))["__value"];
-            Assert.Equal(5, (await Read(panels[0])).Rows[0]["Counts recorded"]);
-            Assert.Equal(4, (await Read(panels[1], top: 1)).Rows.Count);
-            Assert.Equal(9000000000L, (await Read(panels[1], top: 1)).Rows[0]["value"]);
-            var differences = (await Read(panels[2], table: gap)).AsEnumerable().Select(r => r["value"]);
-            Assert.Equal(new object[] { DBNull.Value, 0L, DBNull.Value, DBNull.Value }, differences);
-            var first = new[] { "Flat", "Increasing", "Decreasing", "Decreasing", "Increasing", "From zero", "Gap" };
-            var options = variables[1].GetProperty("options").EnumerateArray().ToArray();
-            Assert.Equal(first.Length, options.Length);
-            for (var i = 0; i < first.Length; i++)
+            foreach (var (group, table, expected) in new (string, string, long?[])[]
             {
-                var row = Assert.Single((await Read(panels[3], options[i].GetProperty("value").GetString()!, 1)).AsEnumerable());
-                Assert.Equal($"[dbo].[{first[i]}]", row["Table"]);
+                ("rows", "Flat", [9000000000L, 9000000000L, 9000000000L, 9000000000L]),
+                ("drops", "Dropped", [20, 20, 20, 18]),
+                ("increases", "From zero", [0, 0, 0, 3]),
+                ("swings", "Variable", [10, 11, 10, 11])
+            })
+            {
+                var ranked = await Read(lists[group]);
+                Assert.Equal(group switch { "rows" => 5, "drops" => 2, "increases" => 3, _ => 1 }, ranked.Rows.Count);
+                Assert.Equal(table, ranked.Rows[0]["__text"]);
+                var query = panels[group].Replace("${" + group + ":sqlstring}", $"'{ranked.Rows[0]["__value"]}'");
+                var history = await Read(query);
+                Assert.Equal(new[] { "time", "value", "metric" }, history.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
+                Assert.Equal($"{database}.[dbo].[{table}]", history.Rows[0]["metric"]);
+                Assert.Equal(expected, history.AsEnumerable().Select(r => r.Field<long?>("value")));
             }
-            var growth = (await Read(panels[3], "Growth", from: "20260103")).Rows;
-            Assert.Equal(2, growth.Count);
-            Assert.Equal(2, growth[0]["Counts"]);
-            Assert.Equal(Math.Sqrt(50), (double)growth[0]["Row std. dev."], 8);
-            Assert.True(growth[1].IsNull("Change %"));
-            Assert.Empty((await Read(panels[4])).Rows);
+            var gap = Assert.Single((await Read(lists["rows"])).AsEnumerable(),
+                row => Equals(row["__text"], "Gap"));
+            var gapQuery = panels["rows"].Replace("${rows:sqlstring}", $"'{gap["__value"]}'");
+            Assert.Equal(new long?[] { 100, 100, null, 100 }, (await Read(gapQuery)).AsEnumerable().Select(r => r.Field<long?>("value")));
+
+            const string ranking = """
+                SELECT QualifiedName, Samples, CountDeviation, ChangePercent, Gaps
+                FROM dbo.TableCountRanking(N${database:sqlstring}, $__timeFrom(), $__timeTo(),
+                    N${rank:sqlstring}, TRY_CONVERT(int,${limit:sqlstring}), NULL)
+                ORDER BY Position
+                """;
+            foreach (var (rank, first) in new[]
+            {
+                ("Rows", "Flat"), ("Growth", "Increasing"), ("Decline", "Decreasing"), ("Percent", "Decreasing"),
+                ("StdDev", "Increasing"), ("Volatility", "From zero"), ("Gaps", "Gap")
+            })
+            {
+                var row = Assert.Single((await Read(ranking, rank, 1)).AsEnumerable());
+                Assert.Equal($"[dbo].[{first}]", row["QualifiedName"]);
+                if (rank == "Gaps") Assert.Equal(1, row["Gaps"]);
+            }
+            var growth = (await Read(ranking, "Growth", from: "20260103")).Rows;
+            Assert.Equal(3, growth.Count);
+            Assert.Equal(2, growth[0]["Samples"]);
+            Assert.Equal(Math.Sqrt(50), (double)growth[0]["CountDeviation"], 8);
+            Assert.True(growth[1].IsNull("ChangePercent"));
+            Assert.Equal("[dbo].[Variable]", growth[2]["QualifiedName"]);
         }
         finally { await Execute("REVERT;"); }
         await Execute("DELETE dbo.CheckSource;");
-        Assert.Empty((await Read(panels[3])).Rows);
-        Assert.Equal(20, (await Query("SELECT * FROM dbo.TableCountHistory")).Tables[0].Rows.Count);
+        foreach (var query in lists.Values) Assert.Empty((await Read(query)).Rows);
+        Assert.Equal(28, (await Query("SELECT * FROM dbo.TableCountHistory")).Tables[0].Rows.Count);
     }
 
     [Fact]
