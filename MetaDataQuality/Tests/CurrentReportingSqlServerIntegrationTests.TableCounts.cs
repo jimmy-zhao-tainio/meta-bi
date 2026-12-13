@@ -144,11 +144,11 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
                 ("rows", "Flat", [9000000000L, 9000000000L, 9000000000L, 9000000000L]),
                 ("drops", "Dropped", [20, 20, 20, 18]),
                 ("increases", "From zero", [0, 0, 0, 3]),
-                ("swings", "Variable", [10, 11, 10, 11])
+                ("swings", "From zero", [0, 0, 0, 3])
             })
             {
                 var ranked = await Read(lists[group]);
-                Assert.Equal(group switch { "rows" => 5, "drops" => 2, "increases" => 3, _ => 1 }, ranked.Rows.Count);
+                Assert.Equal(group switch { "rows" => 5, "drops" => 2, _ => 3 }, ranked.Rows.Count);
                 Assert.Equal(table, ranked.Rows[0]["__text"]);
                 var query = panels[group].Replace("${" + group + ":sqlstring}", $"'{ranked.Rows[0]["__value"]}'");
                 var history = await Read(query);

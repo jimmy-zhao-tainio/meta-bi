@@ -38,7 +38,7 @@ The dashboard opens on 30 days of estimated row counts across all registered dat
 
 - **Largest tables** ranks by the latest row count.
 - **Decreases** and **Increases** compare the last two refreshes. Changes beyond three standard deviations from the table's prior average change come first, ordered by distance from that average. Remaining places go to the largest changes in rows. The comparison needs two earlier changes and skips gaps.
-- **Row count volatility** ranks repeated changes of direction. Each reversal counts the smaller of the two moves. The largest reversal is excluded so a single spike cannot dominate.
+- **Row count volatility** ranks tables by the standard deviation of daily row count changes over the last seven days. It uses the last count per UTC day and skips changes across gaps.
 
 Rankings do not trigger alarms. Set [rules](../../scripts/DataQuality/README.md#monitor-table-changes) for explicit limits and review them in [Overview](overview.json).
 
