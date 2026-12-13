@@ -34,10 +34,10 @@ GRANT SELECT ON OBJECT::dbo.TableCountHistory TO [GrafanaReader];
 GRANT SELECT ON OBJECT::dbo.TableCountRanking TO [GrafanaReader];
 ```
 
-The dashboard opens on 30 days of estimated row counts across all registered databases. Each line has its own scale. A gap means the count was unavailable. Hover for the count and full table name.
+The dashboard opens on 30 days of estimated row counts across all registered databases. **Top** sets the maximum number of tables in each column to 5 (default), 10 or 20. Each line has its own scale. A gap means the count was unavailable. Hover for the count and full table name.
 
-- **5 largest tables** ranks by the latest row count.
-- **Top 5 decreases** and **Top 5 increases** compare the last two refreshes. Changes beyond three standard deviations from the table's prior average change come first, ordered by distance from that average. Remaining places go to the largest changes in rows. The comparison needs two earlier changes and skips gaps.
+- **Largest tables** ranks by the latest row count.
+- **Decreases** and **Increases** compare the last two refreshes. Changes beyond three standard deviations from the table's prior average change come first, ordered by distance from that average. Remaining places go to the largest changes in rows. The comparison needs two earlier changes and skips gaps.
 - **Row count volatility** ranks repeated changes of direction. Each reversal counts the smaller of the two moves. The largest reversal is excluded so a single spike cannot dominate.
 
 Rankings do not trigger alarms. Set [rules](../../scripts/DataQuality/README.md#monitor-table-changes) for explicit limits and review them in [Overview](overview.json).

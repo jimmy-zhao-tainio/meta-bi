@@ -117,8 +117,13 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
             .ToDictionary(p => p.GetProperty("repeat").GetString()!,
                 p => p.GetProperty("targets")[0].GetProperty("rawSql").GetString()!);
         var variables = board.GetProperty("templating").GetProperty("list").EnumerateArray().ToArray();
-        Assert.All(variables, v => Assert.Equal(2, v.GetProperty("hide").GetInt32()));
-        var lists = variables.ToDictionary(v => v.GetProperty("name").GetString()!, v => v.GetProperty("query").GetString()!);
+        var limit = Assert.Single(variables, v => v.GetProperty("hide").GetInt32() == 0);
+        Assert.Equal("limit", limit.GetProperty("name").GetString());
+        Assert.Equal("5", limit.GetProperty("current").GetProperty("value").GetString());
+        Assert.Equal(new[] { "5", "10", "20" },
+            limit.GetProperty("options").EnumerateArray().Select(v => v.GetProperty("value").GetString()));
+        var lists = variables.Where(v => v.GetProperty("hide").GetInt32() == 2)
+            .ToDictionary(v => v.GetProperty("name").GetString()!, v => v.GetProperty("query").GetString()!);
         Assert.Equal(new[] { "drops", "increases", "rows", "swings" }, lists.Keys.Order());
         Assert.Equal(lists.Keys.Order(), panels.Keys.Order());
 
@@ -151,6 +156,8 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
                 Assert.Equal($"{database}.[dbo].[{table}]", history.Rows[0]["metric"]);
                 Assert.Equal(expected, history.AsEnumerable().Select(r => r.Field<long?>("value")));
             }
+            Assert.Equal(7, (await Read(lists["rows"], top: 10)).Rows.Count);
+            Assert.Equal(5, (await Read(lists["rows"], top: 999)).Rows.Count);
             var gap = Assert.Single((await Read(lists["rows"])).AsEnumerable(),
                 row => Equals(row["__text"], "Gap"));
             var gapQuery = panels["rows"].Replace("${rows:sqlstring}", $"'{gap["__value"]}'");

@@ -30,6 +30,38 @@
   "templating": {
     "list": [
       {
+        "name": "limit",
+        "label": "Top",
+        "type": "custom",
+        "hide": 0,
+        "query": "5, 10, 20",
+        "current": {
+          "text": "5",
+          "value": "5",
+          "selected": true
+        },
+        "options": [
+          {
+            "text": "5",
+            "value": "5",
+            "selected": true
+          },
+          {
+            "text": "10",
+            "value": "10",
+            "selected": false
+          },
+          {
+            "text": "20",
+            "value": "20",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false,
+        "allowCustomValue": false
+      },
+      {
         "name": "rows",
         "hide": 2,
         "type": "query",
@@ -38,7 +70,7 @@
           "uid": "${DS_METADQ}"
         },
         "refresh": 2,
-        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Rows', 5, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
+        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Rows',\n    CASE ${limit:sqlstring} WHEN '10' THEN 10 WHEN '20' THEN 20 ELSE 5 END, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
         "sort": 0,
         "skipUrlSync": true,
         "multi": true,
@@ -59,7 +91,7 @@
           "uid": "${DS_METADQ}"
         },
         "refresh": 2,
-        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Drops', 5, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
+        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Drops',\n    CASE ${limit:sqlstring} WHEN '10' THEN 10 WHEN '20' THEN 20 ELSE 5 END, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
         "sort": 0,
         "skipUrlSync": true,
         "multi": true,
@@ -80,7 +112,7 @@
           "uid": "${DS_METADQ}"
         },
         "refresh": 2,
-        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Increases', 5, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
+        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Increases',\n    CASE ${limit:sqlstring} WHEN '10' THEN 10 WHEN '20' THEN 20 ELSE 5 END, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
         "sort": 0,
         "skipUrlSync": true,
         "multi": true,
@@ -101,7 +133,7 @@
           "uid": "${DS_METADQ}"
         },
         "refresh": 2,
-        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Swings', 5, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
+        "query": "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MonitoredTables other\n                       WHERE other.TableName=m.TableName AND other.TableId<>m.TableId)\n            THEN CONCAT(m.TableName,N'  ·  ',m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.SchemaName)\n            ELSE m.TableName END AS __text, CONVERT(varchar(20),r.TableId) AS __value\nFROM dbo.TableCountRanking(NULL, $__timeFrom(), $__timeTo(), N'Swings',\n    CASE ${limit:sqlstring} WHEN '10' THEN 10 WHEN '20' THEN 20 ELSE 5 END, NULL) r\nJOIN dbo.MonitoredTables m ON m.TableId=r.TableId\nORDER BY r.Position",
         "sort": 0,
         "skipUrlSync": true,
         "multi": true,
@@ -130,7 +162,7 @@
       },
       "options": {
         "mode": "html",
-        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">5 largest tables</div>"
+        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">Largest tables</div>"
       }
     },
     {
@@ -146,7 +178,7 @@
       },
       "options": {
         "mode": "html",
-        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">Top 5 decreases</div>"
+        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">Decreases</div>"
       }
     },
     {
@@ -162,7 +194,7 @@
       },
       "options": {
         "mode": "html",
-        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">Top 5 increases</div>"
+        "content": "<div style=\"font-size:17px;font-weight:600;line-height:28px;padding-top:10px\">Increases</div>"
       }
     },
     {
