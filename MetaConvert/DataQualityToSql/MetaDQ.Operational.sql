@@ -476,6 +476,53 @@ IF COL_LENGTH(N''dbo.CheckSource'',N''AssessmentId'') IS NULL
     ALTER TABLE dbo.CheckSource ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
 IF COL_LENGTH(N''dbo.RunLog'',N''AssessmentId'') IS NULL
     ALTER TABLE dbo.RunLog ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
+IF COL_LENGTH(N''dbo.RunCheck'',N''CheckedRows'') IS NULL
+    ALTER TABLE dbo.RunCheck ADD CheckedRows bigint NULL;
+IF OBJECT_ID(N''dbo.AssessmentRule'', N''U'') IS NULL
+    CREATE TABLE dbo.AssessmentRule (
+        AssessmentId bigint NOT NULL, CandidateNo int NOT NULL,
+        CandidateId nvarchar(256) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        ObjectName nvarchar(517) NOT NULL, Expectation nvarchar(max) NOT NULL, IsUniqueKey bit NOT NULL,
+        WarningRows bigint NULL, WarningPercent decimal(9,6) NULL,
+        CriticalRows bigint NULL, CriticalPercent decimal(9,6) NULL,
+        PRIMARY KEY (AssessmentId,CandidateId),
+        FOREIGN KEY (AssessmentId,CandidateNo) REFERENCES dbo.AssessmentCandidate);
+IF OBJECT_ID(N''dbo.AssessmentCountRule'', N''U'') IS NULL
+    CREATE TABLE dbo.AssessmentCountRule (
+        AssessmentId bigint NOT NULL, CandidateId nvarchar(256) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        ReferenceKind nvarchar(20) NOT NULL CHECK (ReferenceKind IN (N''PreviousRefresh'',N''PreviousRun'',N''InitialCount'')),
+        CheckGrowth bit NOT NULL, CheckShrinkage bit NOT NULL, CHECK (CheckGrowth=1 OR CheckShrinkage=1),
+        PRIMARY KEY (AssessmentId,CandidateId),
+        FOREIGN KEY (AssessmentId,CandidateId) REFERENCES dbo.AssessmentRule);
+IF OBJECT_ID(N''dbo.TableObservation'', N''U'') IS NULL
+    CREATE TABLE dbo.TableObservation (
+        RunId bigint NOT NULL, CandidateId nvarchar(256) NOT NULL,
+        ReferenceRunId bigint NULL, ObservedRows bigint NOT NULL CHECK (ObservedRows>=0),
+        ContentHash binary(32) NULL,
+        PRIMARY KEY (RunId,CandidateId),
+        FOREIGN KEY (RunId,CandidateId) REFERENCES dbo.RunCheck,
+        FOREIGN KEY (ReferenceRunId,CandidateId) REFERENCES dbo.TableObservation,
+        INDEX IX_TableObservation_Candidate (CandidateId,RunId DESC));
+-- A table keeps its identity across deployments until it leaves the selected schema.
+-- Retiring it or unregistering its database must not delete its measurements.
+IF OBJECT_ID(N''dbo.MonitoredTable'', N''U'') IS NULL
+BEGIN
+    CREATE TABLE dbo.MonitoredTable (
+        TableId bigint IDENTITY PRIMARY KEY,
+        SourceDatabaseName sysname NOT NULL,
+        SchemaName sysname COLLATE Latin1_General_100_BIN2 NOT NULL,
+        TableName sysname COLLATE Latin1_General_100_BIN2 NOT NULL,
+        Active bit NOT NULL);
+    CREATE UNIQUE INDEX IX_MonitoredTable_Current ON dbo.MonitoredTable(SourceDatabaseName,SchemaName,TableName)
+        WHERE Active=1;
+END;
+IF OBJECT_ID(N''dbo.TableRowCount'', N''U'') IS NULL
+    CREATE TABLE dbo.TableRowCount (
+        RunId bigint NOT NULL REFERENCES dbo.RunLog,
+        TableId bigint NOT NULL REFERENCES dbo.MonitoredTable,
+        EstimatedRows bigint NULL CHECK (EstimatedRows>=0),
+        PRIMARY KEY(RunId,TableId),
+        INDEX IX_TableRowCount_Table (TableId,RunId) INCLUDE (EstimatedRows));
 COMMIT;
 ';
 GO
@@ -498,6 +545,30 @@ LEFT JOIN dbo.AssessmentTransform t ON t.AssessmentId=p.AssessmentId AND t.Trans
 GO
 
 EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER VIEW dbo.TableChanges AS
+SELECT l.SourceDatabaseName, s.RunId, s.CandidateId, c.CheckName AS RuleName, b.ObjectName AS RuleObject,
+       c.CompletedAtUtc AS CheckedAtUtc, s.ReferenceRunId, ref.ObservedRows AS ReferenceRows, s.ObservedRows,
+       CONVERT(bit,CASE WHEN s.ContentHash IS NULL THEN 1 ELSE 0 END) AS IsEstimate,
+       d.RowDelta, CONVERT(decimal(28,6), CONVERT(decimal(28,6),d.RowDelta)*100/NULLIF(ref.ObservedRows,0)) AS ChangePercent,
+       d.ContentChanged,policy.ReferenceKind,policy.CheckGrowth,policy.CheckShrinkage,
+       CASE WHEN d.ContentChanged=1 THEN N''Critical''
+            WHEN (d.RowDelta>0 AND policy.CheckGrowth=1) OR (d.RowDelta<0 AND policy.CheckShrinkage=1) THEN CASE
+                WHEN ABS(d.RowDelta)>=b.CriticalRows OR CONVERT(decimal(21,0),ABS(d.RowDelta))*100>=ref.ObservedRows*b.CriticalPercent THEN N''Critical''
+                WHEN ABS(d.RowDelta)>=b.WarningRows OR CONVERT(decimal(21,0),ABS(d.RowDelta))*100>=ref.ObservedRows*b.WarningPercent THEN N''Warning''
+            END END AS AlarmLevel
+FROM dbo.TableObservation s JOIN dbo.RunLog l ON l.RunId=s.RunId
+JOIN dbo.RunCheck c ON c.RunId=s.RunId AND c.CandidateId=s.CandidateId
+JOIN dbo.AssessmentRule b ON b.AssessmentId=l.AssessmentId AND b.CandidateId=s.CandidateId COLLATE Latin1_General_100_BIN2
+LEFT JOIN dbo.AssessmentCountRule policy ON policy.AssessmentId=b.AssessmentId AND policy.CandidateId=b.CandidateId
+LEFT JOIN dbo.TableObservation ref ON ref.RunId=s.ReferenceRunId AND ref.CandidateId=s.CandidateId
+CROSS APPLY (VALUES (s.ObservedRows-ref.ObservedRows, CONVERT(bit,
+    CASE WHEN s.ContentHash IS NOT NULL AND ref.RunId IS NOT NULL THEN
+        CASE WHEN s.ContentHash<>ref.ContentHash OR s.ObservedRows<>ref.ObservedRows THEN 1 ELSE 0 END
+    END))) d(RowDelta,ContentChanged);
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW [dbo].[CheckReview] AS
 SELECT r.[RunId], r.[SourceDatabaseName], r.AssessmentId, r.[Status] AS [RunStatus], c.[CandidateId], r.[TransformName],
        ROW_NUMBER() OVER (PARTITION BY c.[RunId] ORDER BY c.[CandidateId]) AS [CheckNo],
@@ -506,17 +577,28 @@ SELECT r.[RunId], r.[SourceDatabaseName], r.AssessmentId, r.[Status] AS [RunStat
             WHEN N''JoinMultiplicityExplosion'' THEN N''Join may repeat rows''
             WHEN N''OutputDuplicateRisk'' THEN CASE WHEN f.FindingTitle = N''Repeated output key'' THEN f.FindingTitle ELSE N''Possible duplicate rows'' END
             WHEN N''OuterJoinNullExpansion'' THEN N''Missing matches in outer joins''
-            ELSE f.[FindingTitle]
+            ELSE COALESCE(f.[FindingTitle],t.RuleName)
        END AS [FindingTitle],
        result.Outcome,
        CASE WHEN review.ReviewedAtUtc IS NOT NULL THEN review.Disposition
-            WHEN result.Outcome IN (N''Transform pattern identified'',N''Suspect rows found'') THEN N''Awaiting review''
+            WHEN result.Outcome IN (N''Transform pattern identified'',N''Suspect rows found'',N''Table changed'') THEN N''Awaiting review''
             ELSE N''Not applicable'' END AS ReviewDisposition,
        f.[CheckedRelationship], f.[Transforms], f.[FindingGroups], f.[SuspectRows],
        COALESCE(c.[ErrorMessage], f.[Explanation]) AS [Explanation],
-       c.[CompletedAtUtc] AS [CheckedAtUtc], review.[ReviewedAtUtc], review.[ReviewedBy], review.[Reason] AS [ReviewReason]
+       c.[CompletedAtUtc] AS [CheckedAtUtc], review.[ReviewedAtUtc], review.[ReviewedBy], review.[Reason] AS [ReviewReason],
+       b.ObjectName AS RuleObject, b.Expectation, c.CheckedRows, b.IsUniqueKey,
+       b.WarningRows,b.WarningPercent,b.CriticalRows,b.CriticalPercent,
+       CONVERT(decimal(9,6), CONVERT(decimal(28,6),f.SuspectRows)*100/NULLIF(c.CheckedRows,0)) AS ViolationPercent,
+       t.RunId AS ObservationRunId, t.ReferenceRunId,t.ReferenceRows,t.ObservedRows,t.IsEstimate,t.RowDelta,t.ChangePercent,t.ContentChanged,
+       CASE WHEN t.RunId IS NOT NULL THEN t.AlarmLevel
+            WHEN b.CandidateId IS NOT NULL AND f.SuspectRows>0 THEN CASE
+           WHEN f.SuspectRows>=b.CriticalRows OR CONVERT(decimal(21,0),f.SuspectRows)*100>=c.CheckedRows*b.CriticalPercent THEN N''Critical''
+           WHEN f.SuspectRows>=b.WarningRows OR CONVERT(decimal(21,0),f.SuspectRows)*100>=c.CheckedRows*b.WarningPercent THEN N''Warning''
+       END END AS AlarmLevel
 FROM [dbo].[RunLog] AS r
 JOIN [dbo].[RunCheck] AS c ON c.[RunId] = r.[RunId]
+LEFT JOIN dbo.AssessmentRule b ON b.AssessmentId=r.AssessmentId AND b.CandidateId=c.CandidateId COLLATE Latin1_General_100_BIN2
+LEFT JOIN dbo.TableChanges t ON t.RunId=c.RunId AND t.CandidateId=c.CandidateId
 LEFT JOIN [dbo].[FindingReview] AS review ON review.[RunId] = c.[RunId] AND review.[CandidateId] = c.[CandidateId]
     AND review.TransformNo IS NULL
 OUTER APPLY
@@ -544,10 +626,27 @@ CROSS APPLY (VALUES (CASE WHEN c.TimeoutSeconds IS NOT NULL THEN N''Timed out''
     WHEN c.CompletedAtUtc IS NULL AND r.Status <> N''Running'' THEN N''Run interrupted''
     WHEN c.CompletedAtUtc IS NULL AND c.StartedAtUtc IS NULL THEN N''Waiting to run''
     WHEN c.CompletedAtUtc IS NULL THEN N''Running''
+    WHEN t.AlarmLevel IS NOT NULL THEN N''Table changed''
+    WHEN t.RunId IS NOT NULL AND t.ReferenceRunId IS NULL THEN N''Baseline recorded''
+    WHEN t.IsEstimate=1 THEN N''Within limits''
+    WHEN t.ContentChanged=0 THEN N''Unchanged''
+    WHEN c.CheckedRows=0 THEN N''No rows to check''
     WHEN f.OutputMode=N''SemanticReviewFinding'' THEN N''Transform pattern identified''
     WHEN f.FindingGroups>0 THEN N''Suspect rows found''
     WHEN f.FindingGroups=0 THEN N''No suspect rows''
     ELSE N''Measurement unavailable'' END)) result(Outcome);
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER VIEW dbo.RuleMeasurements AS
+SELECT SourceDatabaseName,AssessmentId,RunId,CandidateId,FindingTitle AS RuleName,RuleObject,Expectation,CheckedAtUtc,
+       CheckedRows,SuspectRows AS ViolatingRows,ViolationPercent,
+       CASE WHEN IsUniqueKey=1 THEN FindingGroups END AS RepeatedKeys,
+       CASE WHEN IsUniqueKey=1 THEN SuspectRows-FindingGroups END AS ExcessRows,
+       WarningRows,WarningPercent,CriticalRows,CriticalPercent,AlarmLevel,
+       ReferenceRunId,ReferenceRows,ObservedRows,IsEstimate,RowDelta,ChangePercent,ContentChanged
+FROM dbo.CheckReview WHERE RuleObject IS NOT NULL AND (SuspectRows IS NOT NULL OR ObservationRunId IS NOT NULL);
 ';
 GO
 
@@ -561,9 +660,34 @@ SELECT r.*, c.CheckName,
             WHEN r.Outcome = N''Measurement unavailable'' THEN N''The saved check has no measurement or pattern evidence.''
             WHEN observation.Text IS NOT NULL THEN observation.Text
             ELSE CONCAT_WS(N'' '', N''Not yet checked.'', c.CheckHint)
-        END AS [Why look], observation.Text AS [Saved observation]
+        END AS [Why look], observation.Text AS [Saved observation],
+        CASE WHEN r.IsEstimate=0 THEN N''Critical on any change'' ELSE NULLIF(CONCAT_WS(N''. '',
+            CASE WHEN r.WarningRows IS NOT NULL THEN CONCAT(N''Warning at '',r.WarningRows, CASE WHEN r.WarningRows=1 THEN N'' row'' ELSE N'' rows'' END)
+                 WHEN r.WarningPercent IS NOT NULL THEN CONCAT(N''Warning at '',FORMAT(r.WarningPercent,''0.######'',''en-US''),N''%'') END,
+            CASE WHEN r.CriticalRows IS NOT NULL THEN CONCAT(N''Critical at '',r.CriticalRows, CASE WHEN r.CriticalRows=1 THEN N'' row'' ELSE N'' rows'' END)
+                 WHEN r.CriticalPercent IS NOT NULL THEN CONCAT(N''Critical at '',FORMAT(r.CriticalPercent,''0.######'',''en-US''),N''%'') END),N'''') END AS Thresholds
 FROM dbo.CheckReview r JOIN dbo.RunCheck c ON c.RunId=r.RunId AND c.CandidateId=r.CandidateId
-CROSS APPLY (VALUES (CASE r.Outcome
+CROSS APPLY (VALUES (CASE
+    WHEN r.ObservationRunId IS NOT NULL AND r.ReferenceRunId IS NULL THEN
+        CONCAT(N''Baseline recorded with '',r.ObservedRows,CASE WHEN r.IsEstimate=1 THEN N'' estimated'' END,N'' rows.'')
+    WHEN r.IsEstimate=1 AND r.RowDelta=0 THEN CONCAT(N''Estimated row count unchanged at '',r.ObservedRows,N'' since run '',r.ReferenceRunId,N''.'')
+    WHEN r.IsEstimate=1 THEN CONCAT(N''Estimated rows changed from '',r.ReferenceRows,N'' to '',r.ObservedRows,
+        N'' ('',CASE WHEN r.RowDelta>0 THEN N''+'' END,r.RowDelta,
+        CASE WHEN r.ChangePercent IS NOT NULL THEN CONCAT(N'', '',FORMAT(r.ChangePercent,''0.######'',''en-US''),N''%'') END,
+        N'') since run '',r.ReferenceRunId,N''.'')
+    WHEN r.IsEstimate=0 THEN CONCAT(
+        CASE WHEN r.ContentChanged=1 THEN N''Table differs from baseline run '' ELSE N''Table matches baseline run '' END,
+        r.ReferenceRunId,N''. '',CASE WHEN r.RowDelta=0 THEN CONCAT(N''Row count unchanged at '',r.ObservedRows,N''.'')
+            ELSE CONCAT(N''Row count changed from '',r.ReferenceRows,N'' to '',r.ObservedRows,N''.'') END)
+    WHEN r.RuleObject IS NOT NULL AND r.CheckedRows IS NULL AND r.SuspectRows IS NOT NULL
+        THEN CONCAT(N''The query returned '',r.SuspectRows,CASE WHEN r.SuspectRows=1 THEN N'' violating row.'' ELSE N'' violating rows.'' END)
+    WHEN r.CheckedRows=0 THEN N''No rows met the rule conditions. No percentage or alarm was calculated.''
+    WHEN r.CheckedRows IS NOT NULL THEN CONCAT(r.SuspectRows,N'' of '',r.CheckedRows,
+        CASE WHEN r.CheckedRows=1 THEN N'' row violated the rule'' ELSE N'' rows violated the rule'' END,
+        CASE WHEN r.WarningPercent IS NOT NULL OR r.CriticalPercent IS NOT NULL
+             THEN CONCAT(N'' ('',FORMAT(r.ViolationPercent,''0.######'',''en-US''),N''%)'') END,N''.'',
+        CASE WHEN r.IsUniqueKey=1 THEN CONCAT(N'' Repeated keys: '',r.FindingGroups,N''. Excess rows: '',r.SuspectRows-r.FindingGroups,N''.'') END)
+    ELSE CASE r.Outcome
     WHEN N''No suspect rows'' THEN N''The last run found no rows for this check.''
     WHEN N''Transform pattern identified'' THEN CONCAT_WS(N'' '', N''The transform differs from the common pattern.'', c.CheckHint)
     WHEN N''Suspect rows found'' THEN CONCAT_WS(N'' '',
@@ -580,7 +704,7 @@ CROSS APPLY (VALUES (CASE r.Outcome
             WHEN r.CandidateKind = N''ImpliedUniqueKeyViolation'' THEN CONCAT(r.FindingGroups, N'' lookup keys repeated.'')
             ELSE COALESCE(r.Explanation,N''The last run found evidence to review.'')
         END, c.CheckHint)
-END)) observation(Text);
+END END)) observation(Text);
 ';
 GO
 
@@ -605,7 +729,30 @@ RETURNS TABLE AS RETURN (
     JOIN dbo.RunCheck reviewedCheck ON reviewedCheck.RunId=review.RunId AND reviewedCheck.CandidateId=review.CandidateId
     JOIN dbo.CheckReview originalResult ON originalResult.RunId=review.RunId AND originalResult.CandidateId=review.CandidateId
     WHERE measured.RunId=@RunId AND currentCheck.CandidateId COLLATE Latin1_General_100_BIN2=@CandidateId COLLATE Latin1_General_100_BIN2
-      AND @TransformScriptId IS NOT NULL AND @TransformName IS NOT NULL
+      AND (
+        -- Business rules are scoped to a source and never borrow a transform placement.
+        (@TransformScriptId IS NULL AND review.TransformNo IS NULL AND originalResult.RuleObject IS NOT NULL
+         AND currentCheck.CandidateId=review.CandidateId
+         AND currentCheck.ReviewDefinitionHash=reviewedCheck.ReviewDefinitionHash
+         -- A count delta is a single event. A fixed-table deviation stays
+         -- reviewed only while the same content persists against that baseline.
+         AND (originalResult.ObservationRunId IS NULL OR original.RunId=measured.RunId OR
+             (originalResult.IsEstimate=0 AND original.RunId<measured.RunId AND EXISTS (
+                 SELECT 1 FROM dbo.TableObservation reviewedTable
+                 JOIN dbo.TableObservation currentTable ON currentTable.CandidateId=reviewedTable.CandidateId
+                     AND currentTable.ReferenceRunId=reviewedTable.ReferenceRunId
+                     AND currentTable.ContentHash=reviewedTable.ContentHash
+                 WHERE reviewedTable.RunId=original.RunId AND reviewedTable.CandidateId=review.CandidateId
+                   AND currentTable.RunId=measured.RunId
+                   AND NOT EXISTS (SELECT 1 FROM dbo.TableObservation intervening
+                       WHERE intervening.CandidateId=reviewedTable.CandidateId
+                         AND intervening.ReferenceRunId=reviewedTable.ReferenceRunId
+                         AND intervening.RunId BETWEEN original.RunId AND measured.RunId
+                         AND intervening.ContentHash<>reviewedTable.ContentHash))))
+         AND EXISTS (SELECT 1 FROM dbo.AssessmentRule b WHERE b.AssessmentId=measured.AssessmentId
+                     AND b.CandidateId=currentCheck.CandidateId COLLATE Latin1_General_100_BIN2))
+        OR
+        (@TransformScriptId IS NOT NULL AND @TransformName IS NOT NULL
       AND reviewed.TransformScriptId IS NOT NULL
       AND (
           ((measured.AssessmentId=original.AssessmentId OR (measured.AssessmentId IS NULL AND original.AssessmentId IS NULL))
@@ -628,6 +775,7 @@ RETURNS TABLE AS RETURN (
                WHERE t.[Transform]=@TransformName COLLATE Latin1_General_100_BIN2
                  AND ((t.AssessmentId=measured.AssessmentId AND t.TransformScriptId<>@TransformScriptId COLLATE Latin1_General_100_BIN2)
                    OR (t.AssessmentId=original.AssessmentId AND t.TransformScriptId<>reviewed.TransformScriptId))))
+        ))
       )
       AND (
           -- The decision can always be read on its own saved result. Carrying
@@ -760,6 +908,13 @@ BEGIN
         VALUES (@SourceDatabaseName, N''Running'', @TransformScriptId, @transformName, @assessment, @CandidateId);
         SET @RunId = SCOPE_IDENTITY();
 
+        -- Freeze membership under the same registration lock as the check plan.
+        -- A missing observation is a gap, never evidence of an empty table.
+        IF @CandidateId IS NULL AND @TransformScriptId IS NULL
+            INSERT dbo.TableRowCount(RunId,TableId)
+                SELECT @RunId,TableId FROM dbo.MonitoredTable
+                WHERE SourceDatabaseName=@SourceDatabaseName AND Active=1;
+
         DECLARE @selected TABLE (CandidateId nvarchar(256) COLLATE Latin1_General_100_BIN2 PRIMARY KEY, SkipCheck bit);
         INSERT @selected (CandidateId,SkipCheck)
         SELECT c.CandidateId,CASE WHEN t.RunId IS NOT NULL AND ISNULL(@RetryTimedOut,0)=0 THEN 1 ELSE 0 END
@@ -792,9 +947,11 @@ FROM ('';
 
         INSERT dbo.RunCheck (RunId,CandidateId,SummaryView,DetailSql,MatchProbe,EvidenceQuery,PerInputRow,CheckName,CheckHint,ReviewDefinitionHash,MeasurementSql)
         SELECT @RunId,c.CandidateId,c.SummaryView,c.DetailSql,c.MatchProbe,c.EvidenceQuery,c.PerInputRow,c.CheckName,c.CheckHint,c.ReviewDefinitionHash,
-               @context + c.WithClause + NCHAR(10) + @projection + NCHAR(10) + c.SummaryBody + NCHAR(10)
-               + N'') AS result WHERE [CandidateId] = N'' + CHAR(39) + REPLACE(c.CandidateId,CHAR(39),CHAR(39)+CHAR(39)) + CHAR(39) + N'';''
+               CASE WHEN b.CandidateId IS NOT NULL THEN @context + c.SummaryBody
+                    ELSE @context + c.WithClause + NCHAR(10) + @projection + NCHAR(10) + c.SummaryBody + NCHAR(10)
+                    + N'') AS result WHERE [CandidateId] = N'' + CHAR(39) + REPLACE(c.CandidateId,CHAR(39),CHAR(39)+CHAR(39)) + CHAR(39) + N'';'' END
         FROM dbo.CheckCatalog c JOIN @selected s ON s.CandidateId=c.CandidateId
+        LEFT JOIN dbo.AssessmentRule b ON b.AssessmentId=@assessment AND b.CandidateId=c.CandidateId
         WHERE c.SourceDatabaseName=@SourceDatabaseName AND s.SkipCheck=0;
         INSERT dbo.RunCheckJoin(RunId,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
         SELECT c.RunId,c.CandidateId,j.JoinNo,j.LeftInput,j.RightInput,j.CheckedSide,j.JoinCondition,j.LeftKeysSql,j.RightKeysSql
@@ -805,6 +962,30 @@ FROM ('';
     BEGIN CATCH
         IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
         THROW;
+    END CATCH;
+    -- Read partition metadata once per database, outside the registration transaction.
+    -- Only the heap or clustered index contributes to the table total.
+    IF EXISTS (SELECT 1 FROM dbo.TableRowCount WHERE RunId=@RunId)
+    BEGIN TRY
+        DECLARE @capture nvarchar(max)=@context+N''
+            SET LOCK_TIMEOUT 30000;
+            WITH sizes AS (
+                SELECT s.name COLLATE Latin1_General_100_BIN2 AS SchemaName,
+                       t.name COLLATE Latin1_General_100_BIN2 AS TableName,SUM(p.[rows]) AS EstimatedRows
+                FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id
+                JOIN sys.partitions p ON p.object_id=t.object_id AND p.index_id IN (0,1)
+                WHERE t.is_memory_optimized=0 AND t.is_external=0
+                GROUP BY s.name,t.name
+            )
+            UPDATE counts SET EstimatedRows=s.EstimatedRows
+            FROM [MetaDQ].dbo.TableRowCount counts
+            JOIN [MetaDQ].dbo.MonitoredTable m ON m.TableId=counts.TableId
+            JOIN sizes s ON s.SchemaName=m.SchemaName AND s.TableName=m.TableName
+            WHERE counts.RunId=@run;'';
+        EXEC sys.sp_executesql @capture,N''@run bigint'',@RunId;
+    END TRY
+    BEGIN CATCH
+        UPDATE dbo.RunLog SET ErrorMessage=LEFT(CONCAT(N''Table counts: '',ERROR_MESSAGE()),4000) WHERE RunId=@RunId;
     END CATCH;
     IF @EmitPlan=1
         SELECT CandidateId FROM dbo.RunCheck WHERE RunId=@RunId ORDER BY CandidateId;
@@ -833,6 +1014,13 @@ BEGIN
         SELECT @measurementSql=MeasurementSql,@detail=@context+DetailSql
         FROM dbo.RunCheck WHERE RunId=@RunId AND CandidateId=@CandidateId;
 
+        DECLARE @checkedRows bigint, @object nvarchar(517), @kind nvarchar(100), @referenceKind nvarchar(20);
+        SELECT @object=b.ObjectName, @kind=a.Kind, @referenceKind=policy.ReferenceKind
+        FROM dbo.RunLog l JOIN dbo.AssessmentRule b ON b.AssessmentId=l.AssessmentId
+        JOIN dbo.AssessmentCandidate a ON a.AssessmentId=b.AssessmentId AND a.CandidateNo=b.CandidateNo
+        LEFT JOIN dbo.AssessmentCountRule policy ON policy.AssessmentId=b.AssessmentId AND policy.CandidateId=b.CandidateId
+        WHERE l.RunId=@RunId AND b.CandidateId=@CandidateId;
+
         -- The source batch returns the measurement. Persist its rows in MetaDQ separately.
         SELECT TOP (0)
             [DQView], [Issue], [FindingTitle], [FindingCategory], [OutputMode], [CandidateId],
@@ -850,18 +1038,94 @@ BEGIN
             [RuntimeCountStatus], [ReviewQuery], [TransformViewQuery], [SupportingTransformQuery]
         INTO #measurement FROM dbo.FindingLog;
 
-        INSERT #measurement EXEC sys.sp_executesql @measurementSql;
-        IF NOT EXISTS (SELECT 1 FROM #measurement)
+        DECLARE @snapshot TABLE (ObservedRows bigint NOT NULL, ContentHash binary(32) NULL);
+        IF @kind IN (N''FixedTable'',N''RowCountChange'')
+        BEGIN
+            IF @kind=N''RowCountChange'' AND @referenceKind IS NULL
+                THROW 51000, N''Missing row-count comparison settings. Regenerate and deploy the rules.'', 1;
+            -- A whole-source rule evaluates the same observation plotted by the dashboard.
+            -- A scoped check (or a pack without a monitored schema) measures independently.
+            DECLARE @estimate bigint,@monitored bit=0;
+            IF @kind=N''RowCountChange''
+                SELECT @monitored=1,@estimate=c.EstimatedRows
+                FROM dbo.TableRowCount c JOIN dbo.MonitoredTable m ON c.TableId=m.TableId
+                WHERE c.RunId=@RunId AND QUOTENAME(m.SchemaName)+N''.''+QUOTENAME(m.TableName)=@object COLLATE Latin1_General_100_BIN2;
+            IF @monitored=0
+                INSERT @snapshot EXEC sys.sp_executesql @measurementSql;
+            ELSE IF @estimate IS NOT NULL
+                INSERT @snapshot (ObservedRows) VALUES (@estimate);
+            IF (SELECT COUNT(*) FROM @snapshot)<>1 OR EXISTS (SELECT 1 FROM @snapshot
+                WHERE (@kind=N''FixedTable'' AND ContentHash IS NULL) OR (@kind=N''RowCountChange'' AND ContentHash IS NOT NULL))
+                THROW 51000, N''Table missing, inaccessible or unsupported for change monitoring.'', 1;
+        END
+        ELSE IF @object IS NULL
+            INSERT #measurement EXEC sys.sp_executesql @measurementSql;
+        ELSE
+        BEGIN
+            -- A violation query returns exceptions only. Its population size is unknown.
+            DECLARE @counts TABLE (CheckedRows bigint NULL, FindingGroups bigint NOT NULL, ViolatingRows bigint NOT NULL);
+            INSERT @counts EXEC sys.sp_executesql @measurementSql;
+            IF (SELECT COUNT(*) FROM @counts)<>1 OR EXISTS (SELECT 1 FROM @counts
+                WHERE FindingGroups<0 OR FindingGroups>ViolatingRows OR ViolatingRows>CheckedRows
+                   OR (CheckedRows IS NULL AND FindingGroups<>ViolatingRows))
+                THROW 51000, N''Invalid business rule measurement.'', 1;
+            SELECT @checkedRows=CheckedRows FROM @counts;
+            INSERT #measurement (DQView,Issue,FindingTitle,FindingCategory,OutputMode,CandidateId,CandidateKind,
+                Relationship,TransformViews,RowsReturned,ResultRowCount,FindingGroupCount,TotalSuspectCount,SuspectRowCount,
+                FindingExplanation,RecommendedAction,ReviewQuery)
+            SELECT c.SummaryView,N''Business rule'',c.CheckName,N''Business rule'',N''RuntimeCheck'',c.CandidateId,N''BusinessRule'',
+                N'''',N'''',v.FindingGroups,v.FindingGroups,v.FindingGroups,v.ViolatingRows,v.ViolatingRows,
+                c.CheckHint,N''Review rows that violate the rule'',c.DetailSql
+            FROM dbo.RunCheck c CROSS JOIN @counts v WHERE c.RunId=@RunId AND c.CandidateId=@CandidateId;
+        END;
+        IF NOT EXISTS (SELECT 1 FROM #measurement) AND NOT EXISTS (SELECT 1 FROM @snapshot)
             THROW 51000, N''The check did not return its expected summary.'', 1;
 
         -- The result and completion are atomic. A late cancellation must never
         -- replace a committed result, or attach findings to a timed-out attempt.
         BEGIN TRANSACTION;
-        UPDATE dbo.RunCheck SET CompletedAtUtc=SYSUTCDATETIME()
+        UPDATE dbo.RunCheck SET CompletedAtUtc=SYSUTCDATETIME(),CheckedRows=@checkedRows
         WHERE RunId=@RunId AND CandidateId=@CandidateId AND CompletedAtUtc IS NULL;
         IF @@ROWCOUNT=0
         BEGIN
             ROLLBACK TRANSACTION;
+            RETURN;
+        END;
+
+        IF EXISTS (SELECT 1 FROM @snapshot)
+        BEGIN
+            -- Reuse successful observations across deployments of this exact
+            -- definition. Only an explicit reset starts a new fixed baseline.
+            DECLARE @reference bigint;
+            -- Repeat the latest refresh''s comparison on a manual retry.
+            -- If the refresh failed for this check, its comparison would
+            -- have used the last successful count itself.
+            SELECT TOP (1) @reference=CASE WHEN @referenceKind=N''PreviousRefresh''
+                    AND thisRun.RequestedCandidateId IS NOT NULL AND previousRun.RequestedCandidateId IS NULL
+                    AND NOT EXISTS (
+                        SELECT 1 FROM dbo.RunLog later
+                        JOIN dbo.RunCheck attempted ON attempted.RunId=later.RunId
+                        WHERE later.SourceDatabaseName=thisRun.SourceDatabaseName
+                          AND later.RunId>s.RunId AND later.RunId<@RunId
+                          AND later.RequestedCandidateId IS NULL AND later.TransformScriptId IS NULL AND later.TransformName IS NULL
+                          AND attempted.CandidateId=s.CandidateId AND attempted.ReviewDefinitionHash=thisCheck.ReviewDefinitionHash)
+                    THEN COALESCE(s.ReferenceRunId,s.RunId) ELSE s.RunId END
+            FROM dbo.TableObservation s
+            JOIN dbo.RunCheck prior ON prior.RunId=s.RunId AND prior.CandidateId=s.CandidateId
+            JOIN dbo.RunLog previousRun ON previousRun.RunId=s.RunId
+            JOIN dbo.RunLog thisRun ON thisRun.RunId=@RunId AND thisRun.SourceDatabaseName=previousRun.SourceDatabaseName
+            JOIN dbo.RunCheck thisCheck ON thisCheck.RunId=thisRun.RunId AND thisCheck.CandidateId=s.CandidateId
+                AND thisCheck.ReviewDefinitionHash=prior.ReviewDefinitionHash
+            WHERE s.CandidateId=@CandidateId AND s.RunId<@RunId
+            -- Before the first full refresh, the first successful count is
+            -- the reference. Repeating a manual check never moves it.
+            ORDER BY CASE WHEN @referenceKind=N''PreviousRun'' THEN s.RunId
+                          WHEN @referenceKind=N''PreviousRefresh'' AND previousRun.RequestedCandidateId IS NULL
+                            AND previousRun.TransformScriptId IS NULL AND previousRun.TransformName IS NULL THEN s.RunId
+                          ELSE -s.RunId END DESC;
+            INSERT dbo.TableObservation(RunId,CandidateId,ReferenceRunId,ObservedRows,ContentHash)
+            SELECT @RunId,@CandidateId,@reference,ObservedRows,ContentHash FROM @snapshot;
+            COMMIT TRANSACTION;
             RETURN;
         END;
 
@@ -932,18 +1196,26 @@ CREATE OR ALTER PROCEDURE dbo.FinishCheckRun @RunId bigint, @Interrupted bit=0, 
 AS
 BEGIN
     SET NOCOUNT ON;
-    DECLARE @planned int,@finished int,@errors int,@timedOut int;
+    DECLARE @planned int,@finished int,@errors int,@timedOut int,@tables int,@counted int;
+    SELECT @tables=COUNT(*),@counted=COUNT(EstimatedRows) FROM dbo.TableRowCount WHERE RunId=@RunId;
     SELECT @planned=COUNT(*),@finished=COUNT(CompletedAtUtc),@timedOut=COUNT(TimeoutSeconds),
            @errors=COUNT(CASE WHEN TimeoutSeconds IS NULL THEN ErrorMessage END)
     FROM dbo.RunCheck WHERE RunId=@RunId;
 
     UPDATE dbo.RunLog SET CompletedAtUtc=SYSUTCDATETIME(),
         Status=CASE WHEN @Interrupted=1 OR @finished<>@planned THEN N''Failed''
-                    WHEN @errors+@timedOut>0 THEN N''CompletedWithErrors'' ELSE N''Completed'' END
+                    WHEN @errors+@timedOut>0 OR @tables<>@counted THEN N''CompletedWithErrors'' ELSE N''Completed'' END
     WHERE RunId=@RunId AND Status=N''Running'';
     IF @EmitResults=1
-        SELECT Status,@finished AS Finished,@errors AS Errors,@timedOut AS TimedOut,SkippedChecks AS Skipped
-        FROM dbo.RunLog WHERE RunId=@RunId;
+        SELECT Status,@finished AS Finished,@errors AS Errors,@timedOut AS TimedOut,SkippedChecks AS Skipped,
+            alarms.CriticalAlarms,alarms.Warnings,@counted AS TablesCounted,@tables-@counted AS TablesUnavailable
+        FROM dbo.RunLog
+        CROSS JOIN (
+            SELECT COUNT(CASE WHEN AlarmLevel=N''Critical'' THEN 1 END) AS CriticalAlarms,
+                   COUNT(CASE WHEN AlarmLevel=N''Warning'' THEN 1 END) AS Warnings
+            FROM dbo.RuleMeasurements WHERE RunId=@RunId
+        ) alarms
+        WHERE RunId=@RunId;
 END;
 ';
 GO
@@ -1000,6 +1272,8 @@ BEGIN
         (SELECT COUNT_BIG(*) FROM [dbo].[RunCheck] WHERE [RunId] = @RunId AND [CompletedAtUtc] IS NOT NULL) AS [ChecksExecuted],
         (SELECT COUNT_BIG(*) FROM [dbo].[RunCheck] WHERE [RunId] = @RunId AND [ErrorMessage] IS NOT NULL) AS [ChecksFailed],
         MAX(r.SkippedChecks) AS [ChecksSkipped],
+        (SELECT COUNT(EstimatedRows) FROM dbo.TableRowCount WHERE RunId=@RunId) AS TablesCounted,
+        (SELECT COUNT(*) FROM dbo.TableRowCount WHERE RunId=@RunId AND EstimatedRows IS NULL) AS TablesUnavailable,
         COUNT(f.[FindingId]) AS [FindingsExecuted],
         SUM(CASE WHEN f.[RowsReturned] IS NULL THEN 0 ELSE f.[RowsReturned] END) AS [RuntimeFindingGroupCount],
         SUM(CASE WHEN f.[TotalSuspectCount] IS NULL THEN 0 ELSE f.[TotalSuspectCount] END) AS [RuntimeSuspectRowCount]

@@ -37,6 +37,35 @@ public sealed class CliTests
     }
 
     [Fact]
+    public void ExtractSqlServer_EmptyDatabaseRequiresExplicitFullScope()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        var database = "SchemaEmpty_" + id;
+        var workspace = Path.Combine(Path.GetTempPath(), database);
+        var variable = "META_SCHEMA_TEST_" + id;
+        const string master = "Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Pooling=false";
+        try
+        {
+            CreateDatabase(master, database);
+            Environment.SetEnvironmentVariable(variable, new SqlConnectionStringBuilder(master) { InitialCatalog = database }.ConnectionString);
+            var extract = $"extract sqlserver --output-xml \"{workspace}\" --connection-env {variable} --system Sales";
+            Assert.NotEqual(0, RunCli(extract + " --all-schemas --all-tables").ExitCode);
+            Assert.NotEqual(0, RunCli(extract + " --schema dbo --all-tables --allow-empty-database").ExitCode);
+            var result = RunCli(extract + " --all-schemas --all-tables --allow-empty-database");
+            Assert.True(result.ExitCode == 0, result.Output);
+            var model = Meta.Integration.TypedWorkspaceModelMapper.Load(workspace, new MetaSchemaWorkspaceBinding());
+            Assert.Equal("Sales", Assert.Single(model.SystemList).Name);
+            Assert.Empty(model.SchemaObjectList);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, null);
+            DropDatabase(master, database);
+            DeleteDirectoryIfExists(workspace);
+        }
+    }
+
+    [Fact]
     public void ExtractSqlServer_FailsWhenConnectionEnvironmentVariableIsMissing()
     {
         var workspacePath = Path.Combine(Path.GetTempPath(), "metaschema-tests", Guid.NewGuid().ToString("N"));

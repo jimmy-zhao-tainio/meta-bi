@@ -112,12 +112,16 @@
       <IsRequired>true</IsRequired>
       <Name>out</Name>
     </Parameter>
+    <Parameter Id="param-data-quality-to-sql-monitor-schema" ValueShapeId="shape-path">
+      <Description>Use all tables in this source's MetaSchema workspace for row-count monitoring. Omit to keep existing monitoring.</Description>
+      <Name>monitor-schema</Name>
+    </Parameter>
     <Parameter Id="param-data-quality-to-sql-source-database" ValueShapeId="shape-text">
-      <Description>SQL database to read. Defaults to the database selected when registering the checks.</Description>
+      <Description>SQL database to read. Must match --rules when supplied. Otherwise defaults to the database selected at registration.</Description>
       <Name>source-database</Name>
     </Parameter>
     <Parameter Id="param-data-quality-to-sql-workspace" ValueShapeId="shape-path">
-      <Description>Source workspace path. Defaults to the current directory.</Description>
+      <Description>Discovered checks. Defaults to the current directory only when neither --rules nor --monitor-schema is supplied.</Description>
       <Name>workspace</Name>
     </Parameter>
     <Parameter Id="param-data-warehouse-to-sql-data-type-conversion-workspace" ValueShapeId="shape-path">
@@ -373,6 +377,10 @@
     <Parameter Id="param-transform-script-to-sql-workspace" ValueShapeId="shape-path">
       <Description>Source MetaTransformScript workspace path. Defaults to the current directory.</Description>
       <Name>workspace</Name>
+    </Parameter>
+    <Parameter Id="param-data-quality-to-sql-rules" ValueShapeId="shape-path">
+      <Description>Application-owned MetaDataQualityRule workspace. Supply --workspace as well to include discovered checks.</Description>
+      <Name>rules</Name>
     </Parameter>
   </ParameterList>
 </MetaCli>

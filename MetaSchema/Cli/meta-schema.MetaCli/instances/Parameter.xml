@@ -13,6 +13,12 @@
       <IsRequired>false</IsRequired>
       <Name>all-tables</Name>
     </Parameter>
+    <Parameter Id="param-extract-sqlserver-allow-empty-database" ValueShapeId="shape-flag">
+      <Description>Keep the system when a full database has no objects. Requires --all-schemas, --all-tables and database VIEW DEFINITION.</Description>
+      <IsRepeatable>false</IsRepeatable>
+      <IsRequired>false</IsRequired>
+      <Name>allow-empty-database</Name>
+    </Parameter>
     <Parameter Id="param-extract-sqlserver-connection-env" ValueShapeId="shape-text">
       <Description>Environment variable containing the SQL Server connection string.</Description>
       <IsRepeatable>false</IsRepeatable>

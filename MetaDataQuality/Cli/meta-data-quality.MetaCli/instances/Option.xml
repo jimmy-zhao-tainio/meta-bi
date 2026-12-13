@@ -28,5 +28,28 @@
     <Option Id="opt-setup-key" ParameterId="param-setup-key" />
     <Option Id="opt-setup-reference" ParameterId="param-setup-reference" />
     <Option Id="opt-setup-target-view-suffix" ParameterId="param-setup-target-view-suffix" />
+    <Option Id="opt-rule-database" ParameterId="param-rule-database" />
+    <Option Id="opt-rule-name" ParameterId="param-rule-name" />
+    <Option Id="opt-rule-schema" ParameterId="param-rule-schema" />
+    <Option Id="opt-rule-query" ParameterId="param-rule-query" />
+    <Option Id="opt-rule-column" ParameterId="param-rule-column" />
+    <Option Id="opt-rule-min" ParameterId="param-rule-min" />
+    <Option Id="opt-rule-max" ParameterId="param-rule-max" />
+    <Option Id="opt-rule-allow" ParameterId="param-rule-allow" />
+    <Option Id="opt-rule-fixed" ParameterId="param-rule-fixed" />
+    <Option Id="opt-rule-row-count" ParameterId="param-rule-row-count" />
+    <Option Id="opt-rule-reset-baseline" ParameterId="param-rule-reset-baseline" />
+    <Option Id="opt-rule-table" ParameterId="param-rule-table" />
+    <Option Id="opt-rule-required" ParameterId="param-rule-required" />
+    <Option Id="opt-rule-unique" ParameterId="param-rule-unique" />
+    <Option Id="opt-rule-start" ParameterId="param-rule-start" />
+    <Option Id="opt-rule-end" ParameterId="param-rule-end" />
+    <Option Id="opt-rule-when" ParameterId="param-rule-when" />
+    <Option Id="opt-rule-equals" ParameterId="param-rule-equals" />
+    <Option Id="opt-rule-warn-at" ParameterId="param-rule-warn-at" />
+    <Option Id="opt-rule-critical-at" ParameterId="param-rule-critical-at" />
+    <Option Id="opt-rule-compare-to" ParameterId="param-rule-compare-to" />
+    <Option Id="opt-rule-direction" ParameterId="param-rule-direction" />
+    <Option Id="opt-rule-clear-filter" ParameterId="param-rule-clear-filter" />
   </OptionList>
 </MetaCli>

@@ -31,6 +31,8 @@
              Link="DataQuality\MetaDataQualityApplication\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Workspaces\MetaDataQualityApplication\instances\*.xml"
              Link="DataQuality\MetaDataQualityApplication\instances\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Workspaces\MetaDataQualityRule\workspace.meta;..\Workspaces\MetaDataQualityRule\model.xml"
+             Link="DataQuality\MetaDataQualityRule\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

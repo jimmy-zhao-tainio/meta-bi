@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Meta.Integration;
 using MetaBi.Tests.Common;
 using MetaDataQuality.Cli.Application;
+using MetaDataQuality.Core.Rules;
 
 namespace MetaDataQuality.Tests;
 
@@ -83,6 +84,142 @@ public sealed class DataQualityMeshTests : IDisposable
         CliTestRunner.RunStandardCli("meta-data-quality", arguments, workingDirectory: site ?? root, timeout: TimeSpan.FromSeconds(45));
 
     [Fact, Trait("Category", "Integration")]
+    public void RulesUseTheConnectionCatalogWhenTheBindingSystemIsAnAlias()
+    {
+        var variable = "DQ_TEST_" + Guid.NewGuid().ToString("N");
+        var source = new QualitySystem("Orders", "Sales", null, variable, "dbo", true, true, true, ["Orders"], [], []);
+        new ApplicationSettings(4, 1800, 120, [source]).Save(Template, Path.Combine(root, "Settings"));
+        var setup = Run("setup --configuration Settings --application Site");
+        Assert.True(setup.ExitCode == 0, setup.Output);
+        var site = Path.Combine(root, "Site");
+        Environment.SetEnvironmentVariable(variable, "Server=unused;Database=Sales_QA;Integrated Security=true");
+        try
+        {
+            var saved = Run("rule set --name Volume --table Events --row-count", site);
+            Assert.True(saved.ExitCode == 0, saved.Output);
+            Assert.Equal("Sales_QA", RuleSet.Load(Path.Combine(site, "Rules", "Orders")).DatabaseName);
+            var listed = Run("rule list --database Sales_QA", site);
+            Assert.True(listed.ExitCode == 0, listed.Output);
+            Assert.Contains("Volume", listed.Output);
+            Assert.DoesNotContain("Server=unused", saved.Output + listed.Output);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, null);
+        }
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void ApplicationRulesRoundTripAndInvalidEditsLeaveTheSavedRuleIntact()
+    {
+        var site = Path.Combine(root, "Team's DQ");
+        var setup = Run($"setup --application \"{site}\" --database Sales");
+        Assert.True(setup.ExitCode == 0, setup.Output);
+        const string rule = "rule set --name \"Order key\" --table Orders --unique Region --unique Number --when State --equals \"O'Brien\"";
+        var saved = Run(rule + " --warn-at 0.125% --critical-at 2%", site);
+        Assert.True(saved.ExitCode == 0, saved.Output);
+        var path = Assert.Single(Directory.GetDirectories(Path.Combine(site, "Rules")));
+        var first = Assert.IsType<TableRule>(Assert.Single(RuleSet.Load(path).Rules));
+        Assert.Equal(new[] { "Region", "Number" }, Assert.IsType<UniqueKey>(first.Expectation).Columns);
+        Assert.Equal(new EqualityFilter("State", "O'Brien"), first.Population.Filter);
+        Assert.NotEqual(0, Run(rule + " --warn-at 1 --critical-at 2%", site).ExitCode);
+        Assert.Equal(new Percentage(0.125m), Assert.Single(RuleSet.Load(path).Rules).Warning);
+        Assert.NotEqual(0, Run(rule + " --critical-at 2", site).ExitCode);
+        Assert.Equal(0, Run(rule + " --warn-at off --critical-at 2", site).ExitCode);
+        var updated = Assert.Single(RuleSet.Load(path).Rules);
+        Assert.Equal(first.Id, updated.Id);
+        Assert.Null(updated.Warning);
+        Assert.Equal(new RowCount(2), updated.Critical);
+        Assert.Contains("unique (Region, Number)", Run($"rule list --application \"{site}\"").Output);
+        Assert.Equal(0, Run("rule remove --name \"Order key\"", site).ExitCode);
+        Assert.Empty(RuleSet.Load(path).Rules);
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void GuidedCountShowsAndSavesTheChosenPolicyAndCancellationWritesNothing()
+    {
+        var prompts = new List<string>();
+        var answers = new Queue<string>(["2", "ref.Events", "3", "3", "5%", "25", "4%", "25%", "", "y"]);
+        var rules = new RuleSet("Sales", []);
+        var rule = MetaDataQualityCommandHandlers.GuidedRule(rules, "dbo", root, root, prompts.Add, answers.Dequeue);
+        var count = Assert.IsType<TableRule>(rule);
+        Assert.Equal(new Population("ref", "Events"), count.Population);
+        Assert.Equal(new RowCountChange(CountReference.InitialCount, false, true), count.Expectation);
+        Assert.Equal(new Percentage(5), count.Warning);
+        Assert.Equal(new Percentage(25), count.Critical);
+        Assert.Equal(1, prompts.Count(s => s.StartsWith("Warn at", StringComparison.Ordinal)));
+        Assert.Equal(3, prompts.Count(s => s.StartsWith("Critical at", StringComparison.Ordinal)));
+        Assert.Contains(prompts, s => s.Contains("shrinkage vs fixed baseline") && s.Contains("critical at 25%"));
+        Assert.Null(MetaDataQualityCommandHandlers.GuidedRule(rules, "dbo", root, root, prompts.Add, () => null));
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void EditingOneAlarmPreservesOtherSettingsAndExplicitlyDisablesOnlyTheSelectedLimit()
+    {
+        var site = Path.Combine(root, "Team rules");
+        Assert.Equal(0, Run($"setup --application \"{site}\" --database Sales").ExitCode);
+        const string rule = "rule set --name Volume --table Events --row-count";
+        Assert.Equal(0, Run(rule + " --warn-at 10% --critical-at 50%", site).ExitCode);
+        BusinessRule Reload() => Assert.Single(RuleSet.Load(Path.Combine(site, "Rules", "Sales")).Rules);
+        var id = Reload().Id;
+        Assert.Equal(0, Run(rule + " --warn-at 15%", site).ExitCode);
+        Assert.Equal(new Percentage(50), Reload().Critical);
+        Assert.Equal(0, Run("rule set --name Volume --critical-at off", site).ExitCode);
+        Assert.Equal(new Percentage(15), Reload().Warning);
+        Assert.Null(Reload().Critical);
+        Assert.Equal(id, Reload().Id);
+        Assert.NotEqual(0, Run("rule set --name Volume --warn-at off", site).ExitCode);
+        Assert.Equal(new Percentage(15), Reload().Warning);
+        Assert.Equal(0, Run("rule set --name Volume --direction growth --compare-to baseline", site).ExitCode);
+        Assert.Equal(new RowCountChange(CountReference.InitialCount, true, false), Assert.IsType<TableRule>(Reload()).Expectation);
+        Assert.Equal(0, Run("rule set --name Volume --reset-baseline", site).ExitCode);
+        Assert.NotEqual(id, Reload().Id);
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void TableMonitoringRequiresAnExplicitResetToReplaceTheFixedBaseline()
+    {
+        var site = Path.Combine(root, "Change monitoring");
+        Assert.Equal(0, Run($"setup --application \"{site}\" --database Sales").ExitCode);
+        const string rule = "rule set --name Laws --table Laws --fixed";
+        Assert.Equal(0, Run(rule, site).ExitCode);
+        BusinessRule Reload() => Assert.Single(RuleSet.Load(Path.Combine(site, "Rules", "Sales")).Rules);
+        var first = Reload();
+        Assert.IsType<FixedTable>(Assert.IsType<TableRule>(first).Expectation);
+        Assert.NotEqual(0, Run(rule + " --warn-at 5", site).ExitCode);
+        Assert.NotEqual(0, Run(rule + " --row-count", site).ExitCode);
+        Assert.Equal(0, Run(rule, site).ExitCode);
+        Assert.Equal(first.Id, Reload().Id);
+        Assert.Equal(0, Run(rule + " --reset-baseline", site).ExitCode);
+        Assert.NotEqual(first.Id, Reload().Id);
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void QueryRulesRequireOneSelectAndReloadTheAuthoredFileAtGeneration()
+    {
+        var site = Path.Combine(root, "Team");
+        Assert.Equal(0, Run($"setup --application \"{site}\" --database Sales").ExitCode);
+        var sql = Path.Combine(site, "Rules", "invalid totals.sql");
+        const string rule = "rule set --name Balance --query \"Rules/invalid totals.sql\"";
+        File.WriteAllText(sql, ";WITH totals AS (SELECT 1 AS Missing) SELECT * FROM totals;");
+        Assert.NotEqual(0, Run(rule + " --warn-at 1%", site).ExitCode);
+        Assert.NotEqual(0, Run(rule + " --table Sales", site).ExitCode);
+        var result = Run(rule, site);
+        Assert.True(result.ExitCode == 0, result.Output);
+        var workspace = Path.Combine(site, "Rules", "Sales");
+        var query = Assert.IsType<ViolationQuery>(Assert.Single(RuleSet.Load(workspace).Rules));
+        Assert.Equal("invalid totals.sql", query.RelativePath);
+        foreach (var invalid in new[] { "DELETE FROM dbo.Orders;", "SELECT 1; SELECT 2;", "SELECT * INTO dbo.Copy FROM dbo.Orders;" })
+        {
+            File.WriteAllText(sql, invalid);
+            var failure = Assert.Throws<InvalidOperationException>(() => new MetaConvert.DataQualityToSql.DataQualityToSqlConverter()
+                .Convert(null, Path.Combine(root, "pack.sql"), null, "Sales", workspace));
+            Assert.Contains(sql, failure.Message);
+        }
+        Assert.False(File.Exists(Path.Combine(root, "pack.sql")));
+    }
+
+    [Fact, Trait("Category", "Integration")]
     public async Task UnattendedSetupNeedsNoInputOrPowerShellAndRefusesToOverwrite()
     {
         var site = Path.Combine(root, "Team's DQ application");
@@ -116,9 +253,11 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.Equal("Sales Månad's", system.SystemName);
         Assert.Equal(system.SystemName, system.ExpectedDatabase);
         Assert.Equal(variable, system.ConnectionEnv);
+        Assert.True(system.AllowEmptyTransforms);
         Assert.Equal(new TargetMapping("^(.+)_Load$", "$1"), Assert.Single(system.TargetMappings));
-        Assert.Equal(new[] { ".gitignore", ApplicationSetup.Configuration, ApplicationSetup.Mesh },
+        Assert.Equal(new[] { ".gitignore", ApplicationSetup.Configuration, ApplicationSetup.Mesh, "Rules" },
             Directory.GetFileSystemEntries(site).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(site, "Rules")));
         Assert.DoesNotContain(Directory.GetFiles(site, "*", SearchOption.AllDirectories),
             file => Path.GetExtension(file) is ".ps1" or ".cmd" or ".exe" or ".dll");
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(Starter)!, "*.ps1", SearchOption.AllDirectories));
@@ -358,21 +497,17 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.Contains("Windows authentication", status.Output);
     }
 
-    [Fact]
-    public async Task StoreOperationsSkipOnlyConfirmedSchemaOnlyDatabases()
+    [Theory]
+    [InlineData("")]
+    [InlineData("CREATE VIEW dbo.v AS SELECT 1 AS Id;")]
+    public async Task StoreOperationsRequireAMonitoringPackEvenWithoutTransforms(string export)
     {
         var source = new QualitySystem("Source", "Source", "Source", null, "dbo", true, true, true, ["Source"], [], []);
         var settings = new ApplicationSettings(4, 1800, 120, [source]);
         var output = new List<string>();
         var phase = new ApplicationPhase(root, settings, output.Add);
         var raw = Path.Combine(root, "Source-Views.txt");
-        File.WriteAllText(raw, "");
-        SqlModules.Split(root, settings);
-        foreach (var name in new[] { "verify-targets", "deploy", "run" })
-            await phase.ExecuteAsync(name, default);
-        Assert.Contains(output, line => line.Contains("Source contributes its schema only"));
-
-        File.WriteAllText(raw, "CREATE VIEW dbo.v AS SELECT 1 AS Id;");
+        File.WriteAllText(raw, export);
         SqlModules.Split(root, settings);
         foreach (var name in new[] { "verify-targets", "deploy", "run" })
         {
@@ -412,7 +547,7 @@ public sealed class DataQualityMeshTests : IDisposable
         var setup = Run($"setup --application \"{site}\" --database Sales --connection-env MESH_DQ_TEST_{Guid.NewGuid():N}");
         Assert.True(setup.ExitCode == 0, setup.Output);
         var mesh = Path.Combine(site, ApplicationSetup.Mesh);
-        var failed = operation == "nightly" ? Run($"nightly --application \"{site}\"") : Run("import", site);
+        var failed = Run($"{operation} --application \"{site}\"");
         Assert.Equal(4, failed.ExitCode);
         Assert.Contains("[1/6]  Read SQL definitions", failed.Output);
         Assert.Single(failed.Output.Split('\n'), line => line.Trim() == "Failed step: sync");

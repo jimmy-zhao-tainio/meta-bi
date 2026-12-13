@@ -12,6 +12,16 @@ public sealed partial class MetaTransformScriptSqlParser
         CreateWrappedModule
     }
 
+    public MetaTransformScriptModel ParseSelect(string sqlCode, string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sqlCode);
+        var tokens = new MetaTransformScriptSqlLexer(sqlCode).Tokenize();
+        var builder = new MetaTransformScriptSqlModelBuilder();
+        var parser = new Parser(sqlCode, tokens, builder, null, name);
+        parser.ParseSelectDocument();
+        return builder.Build();
+    }
+
     public MetaTransformScriptModel ParseSqlCode(
         string sqlCode,
         string? sourcePath = null,

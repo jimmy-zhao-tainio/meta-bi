@@ -58,6 +58,9 @@
     <OptionToken Id="token-business-datavault-to-sql-workspace" OptionId="opt-business-datavault-to-sql-workspace">
       <Token>--workspace</Token>
     </OptionToken>
+    <OptionToken Id="token-data-quality-to-sql-monitor-schema" OptionId="opt-data-quality-to-sql-monitor-schema">
+      <Token>--monitor-schema</Token>
+    </OptionToken>
     <OptionToken Id="token-data-quality-to-sql-out" OptionId="opt-data-quality-to-sql-out">
       <Token>--out</Token>
     </OptionToken>
@@ -213,6 +216,9 @@
     </OptionToken>
     <OptionToken Id="token-transform-script-to-sql-workspace" OptionId="opt-transform-script-to-sql-workspace">
       <Token>--workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-data-quality-to-sql-rules" OptionId="opt-data-quality-to-sql-rules">
+      <Token>--rules</Token>
     </OptionToken>
   </OptionTokenList>
 </MetaCli>

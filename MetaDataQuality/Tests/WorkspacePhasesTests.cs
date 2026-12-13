@@ -107,7 +107,7 @@ public sealed class WorkspacePhasesTests
     [Theory]
     [InlineData("")]
     [InlineData("CREATE FUNCTION dw.f() RETURNS INT AS BEGIN RETURN 1; END")]
-    public async Task EmptyOptionalImportsClearObsoleteWorkspacesAndCheckPacks(string export)
+    public async Task EmptyOptionalImportsClearObsoleteOutputsAndStillRequireAMonitoringSchema(string export)
     {
         var root = Directory.CreateTempSubdirectory("quality-schema-only-");
         try
@@ -127,9 +127,12 @@ public sealed class WorkspacePhasesTests
 
             var messages = new List<string>();
             var phases = new WorkspacePhases(root.FullName, settings, new ApplicationTools(root.FullName, root.FullName, messages.Add));
-            foreach (var phase in new[] { "import-transforms", "bind", "generate", "inspect" })
+            foreach (var phase in new[] { "import-transforms", "bind" })
                 await phases.ExecuteAsync(phase, default);
-            Assert.Contains(messages, line => line.Contains("Sales Warehouse") && line.Contains("schema only"));
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => phases.ExecuteAsync("generate", default));
+            Assert.Contains(Path.Combine("SchemaWS", "Sales"), failure.Message);
+            Assert.Contains(messages, line => line.Contains("Sales Warehouse") && line.Contains("no views or inline table-valued functions"));
+            await phases.ExecuteAsync("inspect", default);
             Assert.All(folders, folder => Assert.False(Directory.Exists(Path.Combine(root.FullName, folder))));
             Assert.False(File.Exists(pack));
         }

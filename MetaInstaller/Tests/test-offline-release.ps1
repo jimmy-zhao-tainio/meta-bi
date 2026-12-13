@@ -146,7 +146,9 @@ FROM dbo.Item AS i INNER JOIN dbo.Reference AS r ON i.RefId = r.RefId;
         foreach ($name in @('MetaMesh', 'MetaDataQuality')) {
             Invoke-InstalledCommand "$bin\meta.exe" @('status', '--workspace', "$bin\$name")
         }
-        if (!(Test-Path -LiteralPath "$bin\Grafana\overview.json" -PathType Leaf)) { throw 'Missing Grafana dashboard.' }
+        foreach ($artifact in @('overview.json', 'table-monitoring.json', 'rule-alarms.sql')) {
+            if (!(Test-Path -LiteralPath "$bin\Grafana\$artifact" -PathType Leaf)) { throw "Missing Grafana artifact $artifact." }
+        }
 
         if ((Test-Path -LiteralPath "$bin\meta-dq.ps1") -or
             (Get-ChildItem -LiteralPath "$bin\DataQuality" -Recurse -File -Filter '*.ps1')) {

@@ -30,7 +30,7 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
                     throw new InvalidOperationException($"No views or inline table-valued functions were found for {system.Key}.");
                 if (!SqlModules.IsSchemaOnly(root, system, modules))
                     throw new InvalidOperationException($"Cannot confirm an empty import for {system.Key}. Check the split manifest and unmatched SQL batches.");
-                tools.Info($"{system.SystemName} contributes its schema only. No views or inline table-valued functions were found.");
+                tools.Info($"{system.SystemName} has no views or inline table-valued functions to import.");
             }
             imports.AddRange(inputs);
         }

@@ -9,6 +9,9 @@ public sealed class TransformScriptSqlFragmentWriter(MetaTransformScriptModel mo
 {
     private readonly MetaTransformScriptSqlEmitter.MetaTransformScriptSqlModelIndex index = new();
 
+    public (string Prefix, string Body) Write(SelectStatement statement) =>
+        new MetaTransformScriptSqlEmitter(model, index).RenderSelectParts(statement);
+
     public TransformScriptSqlFragment Write(TableReference table, Func<NamedTableReference, string?> namedSourceSql) =>
         Capture(emitter => emitter.RenderTableReference(table), namedSourceSql, null);
 
@@ -35,6 +38,10 @@ public sealed class TransformScriptSqlFragmentWriter(MetaTransformScriptModel mo
 
 internal sealed partial class MetaTransformScriptSqlEmitter
 {
+    internal (string Prefix, string Body) RenderSelectParts(SelectStatement statement) =>
+        (RenderStatementWithCtesAndXmlNamespaces(statement.StatementWithCtesAndXmlNamespaces, string.Empty),
+         RenderSelectStatementBody(statement));
+
     internal HashSet<string>? TableReferences { get; init; }
     internal HashSet<string>? ColumnReferences { get; init; }
     internal Func<NamedTableReference, string?>? NamedSourceSql { get; init; }

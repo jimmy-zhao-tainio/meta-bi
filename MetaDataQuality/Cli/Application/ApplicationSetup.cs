@@ -75,6 +75,7 @@ internal static class ApplicationSetup
             foreach (var file in Directory.EnumerateFiles(Path.Combine(mesh, "instances"), "*.xml"))
                 File.Copy(file, Path.Combine(instances.FullName, Path.GetFileName(file)));
             File.Copy(Path.Combine(mesh, "application.gitignore"), Path.Combine(stage, ".gitignore"));
+            Directory.CreateDirectory(Path.Combine(stage, "Rules"));
             settings.Save(template, Path.Combine(stage, Configuration));
             Directory.Move(stage, site);
         }
@@ -116,7 +117,7 @@ internal static class ApplicationSetup
             var check = i < databases.Count;
             string[] sources = check ? [keys[i], .. keys.Where(other => other != keys[i])] : [keys[i]];
             return new QualitySystem(keys[i], name, name, variable, "dbo",
-                ImportTransforms: check, AllowEmptyTransforms: check && variable is null, GenerateDataQuality: check, sources,
+                ImportTransforms: check, AllowEmptyTransforms: check, GenerateDataQuality: check, sources,
                 check ? mappings : [], [], LocalWindowsAuthentication: variable is null);
         }).ToArray();
         return defaults with { Systems = systems };

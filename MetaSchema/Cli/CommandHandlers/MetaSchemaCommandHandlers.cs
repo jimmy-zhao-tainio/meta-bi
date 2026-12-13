@@ -53,7 +53,8 @@ internal sealed class MetaSchemaCommandHandlers
             SchemaName = invocation.Optional("schema") ?? string.Empty,
             AllSchemas = invocation.Flag("all-schemas"),
             TableName = invocation.Optional("table") ?? string.Empty,
-            AllTables = invocation.Flag("all-tables")
+            AllTables = invocation.Flag("all-tables"),
+            AllowEmptyDatabase = invocation.Flag("allow-empty-database")
         };
 
         try

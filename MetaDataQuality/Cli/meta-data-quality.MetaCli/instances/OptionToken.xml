@@ -82,5 +82,74 @@
     <OptionToken Id="token-setup-target-view-suffix" OptionId="opt-setup-target-view-suffix">
       <Token>--target-view-suffix</Token>
     </OptionToken>
+    <OptionToken Id="token-rule-database" OptionId="opt-rule-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-name" OptionId="opt-rule-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-schema" OptionId="opt-rule-schema">
+      <Token>--schema</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-query" OptionId="opt-rule-query">
+      <Token>--query</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-column" OptionId="opt-rule-column">
+      <Token>--column</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-min" OptionId="opt-rule-min">
+      <Token>--min</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-max" OptionId="opt-rule-max">
+      <Token>--max</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-allow" OptionId="opt-rule-allow">
+      <Token>--allow</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-fixed" OptionId="opt-rule-fixed">
+      <Token>--fixed</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-row-count" OptionId="opt-rule-row-count">
+      <Token>--row-count</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-reset-baseline" OptionId="opt-rule-reset-baseline">
+      <Token>--reset-baseline</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-table" OptionId="opt-rule-table">
+      <Token>--table</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-required" OptionId="opt-rule-required">
+      <Token>--required</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-unique" OptionId="opt-rule-unique">
+      <Token>--unique</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-start" OptionId="opt-rule-start">
+      <Token>--start</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-end" OptionId="opt-rule-end">
+      <Token>--end</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-when" OptionId="opt-rule-when">
+      <Token>--when</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-equals" OptionId="opt-rule-equals">
+      <Token>--equals</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-warn-at" OptionId="opt-rule-warn-at">
+      <Token>--warn-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-critical-at" OptionId="opt-rule-critical-at">
+      <Token>--critical-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-compare-to" OptionId="opt-rule-compare-to">
+      <Token>--compare-to</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-direction" OptionId="opt-rule-direction">
+      <Token>--direction</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-clear-filter" OptionId="opt-rule-clear-filter">
+      <Token>--clear-filter</Token>
+    </OptionToken>
   </OptionTokenList>
 </MetaCli>

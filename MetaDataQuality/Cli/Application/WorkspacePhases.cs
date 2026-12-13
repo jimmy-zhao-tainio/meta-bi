@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MetaDataQuality.Core.Rules;
 
 namespace MetaDataQuality.Cli.Application;
 
@@ -28,9 +28,14 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
         foreach (var (system, connection) in inputs)
         {
             tools.Info(system.SystemName);
-            var result = await tools.DoAsync("meta-schema",
-                ["extract", "sqlserver", "--output-xml", Workspace("SchemaWS", system),
-                    "--connection-env", variable, "--system", system.SystemName, "--all-schemas", "--all-tables"],
+            var arguments = new List<string>
+            {
+                "extract", "sqlserver", "--output-xml", Workspace("SchemaWS", system),
+                "--connection-env", variable, "--system", system.SystemName, "--all-schemas", "--all-tables"
+            };
+            if (system.GenerateDataQuality && system.AllowEmptyTransforms)
+                arguments.Add("--allow-empty-database");
+            var result = await tools.DoAsync("meta-schema", arguments,
                 token, new Dictionary<string, string> { [variable] = connection }, diagnosticsOnly: true, activity: "Reading schema");
             if (result != 0)
                 failures.Add(system.Key);
@@ -77,40 +82,53 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
             return;
         }
 
-        var systems = WithInputs(CheckSystems, "TransformWS", "BindingWS").ToList();
+        var discovered = WithInputs(CheckSystems, "TransformWS", "BindingWS").ToHashSet();
         ApplicationTools.RemoveOutput(root, "DataQualityWS");
         foreach (var system in CheckSystems)
             File.Delete(PackPath(system));
 
         var failures = new List<string>();
-        foreach (var system in systems)
+        foreach (var system in CheckSystems)
         {
+            var schema = Workspace("SchemaWS", system);
+            if (!File.Exists(Path.Combine(schema, "workspace.meta")))
+                throw new InvalidOperationException($"Missing schema for {system.Key}. Run meta-data-quality import to create {schema}.");
+            var rules = Workspace("Rules", system);
+            var hasRules = Directory.Exists(rules);
             tools.Info(system.SystemName);
             var quality = Workspace("DataQualityWS", system);
-            var convert = new List<string> { "data-quality-to-sql", "--workspace", quality, "--out", PackPath(system) };
-            if (SourceDatabase(system) is { Length: > 0 } source)
-                convert.AddRange(["--source-database", source]);
-
-            if (await tools.DoAsync("meta-data-quality",
+            var convert = new List<string>
+            {
+                "data-quality-to-sql", "--out", PackPath(system),
+                "--source-database", ApplicationTools.DatabaseName(system), "--monitor-schema", schema
+            };
+            if (hasRules)
+                convert.AddRange(["--rules", rules]);
+            if (discovered.Contains(system))
+            {
+                convert.AddRange(["--workspace", quality]);
+                if (await tools.DoAsync("meta-data-quality",
                     ["from-transform-workspace", "--transform-workspace", Workspace("TransformWS", system),
                         "--binding-workspace", Workspace("BindingWS", system), "--output-xml", quality], token, activity: "Generating checks") != 0 ||
-                await tools.DoAsync("meta-data-quality", ["inspect", "--workspace", quality], token, diagnosticsOnly: true, activity: "Inspecting checks") != 0 ||
-                await tools.DoAsync("meta-convert", convert, token, diagnosticsOnly: true, activity: "Writing SQL") != 0)
+                    await tools.DoAsync("meta-data-quality", ["inspect", "--workspace", quality], token, diagnosticsOnly: true, activity: "Inspecting checks") != 0)
+                {
+                    failures.Add(system.Key);
+                    continue;
+                }
+            }
+            if (await tools.DoAsync("meta-convert", convert, token, diagnosticsOnly: true, activity: "Writing SQL") != 0)
+            {
                 failures.Add(system.Key);
-            else
-                tools.Info($"Created {Path.GetFileName(PackPath(system))}");
+                continue;
+            }
+            if (hasRules)
+            {
+                var count = RuleSet.Load(rules).Rules.Count;
+                tools.Info($"{count} business {(count == 1 ? "rule" : "rules")}");
+            }
+            tools.Info($"Created {Path.GetFileName(PackPath(system))}");
         }
         RequireSuccess("Check generation", failures);
-    }
-
-    private static string? SourceDatabase(QualitySystem system)
-    {
-        if (system.ExpectedDatabase is { Length: > 0 })
-            return system.ExpectedDatabase;
-        if (system.ConnectionEnv is { Length: > 0 } variable &&
-            Environment.GetEnvironmentVariable(variable) is { Length: > 0 })
-            return new SqlConnectionStringBuilder(ApplicationTools.Connection(system)).InitialCatalog;
-        return null;
     }
 
     private async Task InspectAsync(CancellationToken token)

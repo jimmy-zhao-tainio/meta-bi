@@ -214,13 +214,14 @@ foreach ($workspace in $workspaces) {
     Copy-SanctionedWorkspace -Source $workspace.Source -Target $workspace.Target
 }
 
-# Both application templates ship with the compiled meta-data-quality CLI.
+# The mesh, application and rule templates ship with the compiled meta-data-quality CLI.
 $applicationTarget = Join-Path $payloadDir 'DataQuality'
 foreach ($entry in @(
     'DataQuality.MetaMesh\workspace.meta', 'DataQuality.MetaMesh\model.xml',
     'DataQuality.MetaMesh\instances\OperationStep.xml', 'DataQuality.MetaMesh\application.gitignore',
     'MetaDataQualityApplication\workspace.meta', 'MetaDataQualityApplication\model.xml',
-    'MetaDataQualityApplication\instances\Application.xml'
+    'MetaDataQualityApplication\instances\Application.xml',
+    'MetaDataQualityRule\workspace.meta', 'MetaDataQualityRule\model.xml'
 )) {
     if (!(Test-Path -LiteralPath (Join-Path $applicationTarget $entry) -PathType Leaf)) {
         throw "Missing application template file '$entry'. Rebuild MetaDataQuality before packaging."

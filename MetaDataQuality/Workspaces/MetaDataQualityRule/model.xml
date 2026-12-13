@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Model name="MetaDataQualityRule">
+  <EntityList>
+    <Entity name="EqualityFilter">
+      <PropertyList>
+        <Property name="ColumnName" />
+        <Property name="Value" />
+      </PropertyList>
+    </Entity>
+    <Entity name="FixedTable">
+      <RelationshipList>
+        <Relationship entity="TableRule" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="InitialCount">
+      <RelationshipList>
+        <Relationship entity="RowCountChange" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="KeyPart">
+      <PropertyList>
+        <Property name="ColumnName" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="KeyPart" role="PreviousPart" isRequired="false" />
+        <Relationship entity="UniqueKey" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="OrderedPair">
+      <PropertyList>
+        <Property name="StartColumn" />
+        <Property name="EndColumn" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TableRule" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Percentage">
+      <PropertyList>
+        <Property name="Percent" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Threshold" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="PermittedValue">
+      <PropertyList>
+        <Property name="Value" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="ValueSet" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Population">
+      <PropertyList>
+        <Property name="SchemaName" />
+        <Property name="ObjectName" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="EqualityFilter" isRequired="false" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="PreviousRefresh">
+      <RelationshipList>
+        <Relationship entity="RowCountChange" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="PreviousRun">
+      <RelationshipList>
+        <Relationship entity="RowCountChange" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RequiredValue">
+      <PropertyList>
+        <Property name="ColumnName" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TableRule" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowCount">
+      <PropertyList>
+        <Property name="Count" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Threshold" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RowCountChange">
+      <PropertyList>
+        <Property name="CheckGrowth" />
+        <Property name="CheckShrinkage" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TableRule" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Rule">
+      <PropertyList>
+        <Property name="Name" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="RuleSet" />
+        <Relationship entity="Threshold" role="Critical" isRequired="false" />
+        <Relationship entity="Threshold" role="Warning" isRequired="false" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="RuleSet">
+      <PropertyList>
+        <Property name="DatabaseName" />
+      </PropertyList>
+    </Entity>
+    <Entity name="TableRule">
+      <RelationshipList>
+        <Relationship entity="Population" />
+        <Relationship entity="Rule" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="Threshold" />
+    <Entity name="UniqueKey">
+      <RelationshipList>
+        <Relationship entity="TableRule" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ValueRange">
+      <PropertyList>
+        <Property name="ColumnName" />
+        <Property name="Maximum" isRequired="false" />
+        <Property name="Minimum" isRequired="false" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TableRule" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ValueSet">
+      <PropertyList>
+        <Property name="ColumnName" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="TableRule" />
+      </RelationshipList>
+    </Entity>
+    <Entity name="ViolationQuery">
+      <PropertyList>
+        <Property name="RelativePath" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="Rule" />
+      </RelationshipList>
+    </Entity>
+  </EntityList>
+</Model>

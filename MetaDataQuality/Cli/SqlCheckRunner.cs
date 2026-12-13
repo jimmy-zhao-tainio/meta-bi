@@ -2,7 +2,8 @@ using System.Data;
 using System.Data.Common;
 using Microsoft.Data.SqlClient;
 
-internal sealed record CheckRunSummary(long RunId, string Status, int Finished, int Errors, int TimedOut, int Skipped);
+internal sealed record CheckRunSummary(long RunId, string Status, int Finished, int Errors, int TimedOut, int Skipped,
+    int CriticalAlarms, int Warnings, int TablesCounted, int TablesUnavailable);
 internal readonly record struct CheckRunProgress(int Completed, int Total, int Active);
 
 internal sealed class SqlCheckRunner
@@ -146,6 +147,8 @@ internal sealed class SqlCheckRunner
         if (!await result.ReadAsync())
             throw new InvalidOperationException($"Missing summary for run {runId}.");
         return new CheckRunSummary(runId, result.GetString("Status"), result.GetInt32("Finished"),
-            result.GetInt32("Errors"), result.GetInt32("TimedOut"), result.GetInt32("Skipped"));
+            result.GetInt32("Errors"), result.GetInt32("TimedOut"), result.GetInt32("Skipped"),
+            result.GetInt32("CriticalAlarms"), result.GetInt32("Warnings"),
+            result.GetInt32("TablesCounted"), result.GetInt32("TablesUnavailable"));
     }
 }

@@ -12,7 +12,7 @@ meta-data-quality setup
 
 Select the databases you want together by number on the local default SQL Server instance (`.`). Include upstream databases that supply tables. Confirm a new folder outside the installation. Setup uses your current Windows account and saves no credentials.
 
-Every import makes all selected schemas available for binding and discovers views and inline table-valued functions in each database. Databases without these transforms contribute their schemas only. New views are picked up on the next import.
+Every import makes all selected schemas available for binding and discovers views and inline table-valued functions. Each `--database` also gets automatic [table monitoring](../../MetaDataQuality/Grafana/README.md#table-monitoring), even when it contains no transforms. A `--reference` database supplies schema only.
 
 For PowerShell ISE or unattended setup, repeat `--database` for each database in the chain.
 
@@ -27,7 +27,104 @@ if ($LASTEXITCODE) { throw 'Application setup failed.' }
 - Use `--target-view-suffix _Load` to map `dbo.Orders_Load` to `dbo.Orders`. Without a mapping, transforms remain targetless.
 - `meta-data-quality setup --application C:\Apps\second-site --configuration C:\Apps\data-quality\DataQuality.MetaDataQualityApplication` reuses a modeled configuration in a fresh folder.
 
-Keep `.gitignore`, `DataQuality.MetaMesh/` and `DataQuality.MetaDataQualityApplication/` in the application repository. The ignore file excludes exports, generated workspaces, SQL packs and logs. Existing script-based applications need a new setup. Recreate their settings in the application workspace. Setup does not execute or migrate previous settings scripts.
+Keep `.gitignore`, `DataQuality.MetaMesh/`, `DataQuality.MetaDataQualityApplication/` and `Rules/` in the application repository. The ignore file excludes exports, generated workspaces, SQL packs and logs. Existing script-based applications need a new setup. Recreate their settings in the application workspace. Setup does not execute or migrate previous settings scripts.
+
+## Add business rules
+
+In an interactive terminal, run `meta-data-quality rule add` from the application folder. Choose a database and check, review the settings and confirm. Enter accepts the suggestion in brackets. Type `:q` to cancel.
+
+For scripts and PowerShell ISE, use `rule set`. The commands `status`, `import`, `deploy`, `run`, `nightly` and `rule` subcommands accept `--application` from another directory.
+
+**One violation raises a critical alarm by default.** Use your own table or view and column names. Add `--schema` to override the default schema. With one check database you can omit `--database`.
+
+```powershell
+Set-Location 'C:\Apps\data-quality'
+meta-data-quality rule set --database SalesDb --name "Closed orders need dates" --table Orders --when State --equals Closed --required ClosedAt
+meta-data-quality rule set --database SalesDb --name "Order key" --table Orders --unique Region --unique OrderNo
+meta-data-quality rule set --database SalesDb --name "Date order" --table Orders --start OpenedAt --end ClosedAt
+meta-data-quality rule set --database SalesDb --name "Discount range" --table Orders --column Discount --min 0 --max 100
+meta-data-quality rule set --database SalesDb --name "Known states" --table Orders --column State --allow Open --allow Closed
+meta-data-quality rule list
+```
+
+- `--required` counts NULLs. `--start` and `--end` check start ≤ end among rows with both values present.
+- `--unique` counts all rows in repeated key groups, including matching NULLs. Three rows with the same key give three affected rows, one repeated key and two excess rows.
+- `--min` and `--max` are inclusive. Either bound can stand alone. Repeat `--allow` for each permitted value. SQL Server compares according to the column type and collation. Both checks exclude NULLs. Use a separate `--required` rule when the value is mandatory.
+- `--when` and `--equals` restrict the population to one column matching a literal. An empty population has no percentage or alarm.
+- For a new rule, `--warn-at 1 --critical-at 5` warns on the first violation and escalates at five. Table rules also accept percentages of checked rows. The highest threshold reached wins. Every violation is a finding regardless of alarm level.
+
+### Monitor table changes
+
+Each whole-source run reads SQL Server partition metadata once for the physical tables in the deployed MetaSchema. The next nightly refresh picks up new tables and retires removed ones. Previous counts remain in `MetaDQ.dbo.TableCountHistory`. A table reintroduced after retirement starts a new series. A single-check retry leaves these trends untouched.
+
+An unavailable estimate leaves a gap. The run continues, prints a query identifying the affected tables and returns a failure code. Check permissions and rerun `nightly` after schema changes. Memory-optimized and external tables lack a supported estimate.
+
+Monitoring alone adds no DQ checks. To raise alarms, choose a rule per table. Both use the existing nightly run and require no SQL Server Change Tracking configuration.
+
+```powershell
+meta-data-quality rule set --database SalesDb --name "Legal provisions" --table Laws --fixed
+meta-data-quality rule set --database SalesDb --name "Event volume" --table Events --row-count --warn-at 5% --critical-at 10%
+meta-data-quality nightly
+```
+
+- **Fixed** reads the entire table. Use it for small reference tables. The first successful scan sets the baseline. Any different content raises a critical alarm, even when the row count stays the same. Row order is irrelevant. Duplicates, NULLs, trailing spaces and column definitions matter. Unsupported types, masked or encrypted columns fail the check. MetaDQ stores a count and a SHA-256 fingerprint. It cannot show the old row values or detect edits reversed between scans.
+- **Row count** sums SQL Server's estimated [partition counts](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-partitions-transact-sql) without reading table rows. Use absolute limits such as `--warn-at 10000` or percentages of the reference. Growth from zero has no percentage and trips the highest configured percentage alarm when monitoring growth. Omitting limits on a new rule makes any count change critical. Equal counts cannot reveal edits.
+
+| Row-count setting | Behavior |
+|---|---|
+| `--compare-to refresh` (default) | Each successful whole-source run advances the comparison. A single-check retry repeats the comparison. Before the first refresh the first successful count is the reference. |
+| `--compare-to run` | Each successful measurement advances the comparison, including manual retries. |
+| `--compare-to baseline` | Compare with the first count until you explicitly reset it. |
+| `--direction both` (default), `growth` or `shrinkage` | To set different limits in each direction, create two named rules. |
+
+Review the initial baseline. To accept an intended change, verify the table and run the following together. The next successful scan sets a new baseline. Previous measurements remain in `MetaDQ.dbo.TableChanges`.
+
+```powershell
+meta-data-quality rule set --database SalesDb --name "Legal provisions" --reset-baseline
+meta-data-quality nightly
+```
+
+Expand a rule in Grafana or run `EXEC MetaDQ.dbo.Dashboard;` for the comparison. [Set up notifications](../../MetaDataQuality/Grafana/README.md#notify-the-bi-team) to alert the BI team.
+
+### Write a query that returns violations
+
+Save a single SQL Server SELECT in `Rules/Balance.sql` under the application folder. Create `Rules` first for an older application. Return enough information to locate and correct each exception.
+
+```sql
+WITH Totals AS (
+    SELECT AccountId, SUM(Amount) AS Posted
+    FROM dbo.Postings
+    GROUP BY AccountId
+)
+SELECT b.AccountId, b.Budget, t.Posted, b.Budget - COALESCE(t.Posted, 0) AS Difference
+FROM dbo.Budgets AS b
+LEFT JOIN Totals AS t ON t.AccountId = b.AccountId
+WHERE b.Budget <> COALESCE(t.Posted, 0)
+ORDER BY b.AccountId;
+```
+
+```powershell
+meta-data-quality rule set --database SalesDb --name "Unbalanced account" --query .\Rules\Balance.sql
+meta-data-quality nightly
+```
+
+Each returned row is a violation. Zero rows is clean. A query returning `COUNT(*)` alone always returns a row, even when the count is zero. Query rules take row-count alarms only.
+
+Commit the SQL file alongside the rule. Generation rereads it using MetaTransformScript and stops on unsupported SQL, multiple statements or writes. Use the supported SELECT syntax, including CTEs. The saved check records the query and counts. In SSMS, open **Check SQL** and run **Investigate** for up to 20 rows from current data.
+
+### Change rules
+
+Edit a rule by name. Omitted alarm limits and filters stay in place. Use `off` to remove one limit and `--clear-filter` to remove a filter. Use matching units and keep the critical limit above the warning limit.
+
+```powershell
+meta-data-quality rule set --database SalesDb --name "Event volume" --warn-at 7%
+meta-data-quality rule list --database SalesDb
+meta-data-quality rule remove --database SalesDb --name "Date order"
+```
+
+Commit the changed `Rules/` workspace, even when empty. Avoid sensitive filter values because literals are saved with the rule.
+
+The next `meta-data-quality nightly` imports, deploys and runs the updated checks together. A standalone `run` uses the last deployment. SQL Server resolves object and column references at execution. A missing column is an execution error. An alarm leaves the run successful if execution succeeded.
 
 ## Import, deploy and run
 
@@ -96,8 +193,8 @@ Edit the records in `DataQuality.MetaDataQualityApplication/instances/`. The [sa
 | `DatabaseSystem` | Use a unique local key as `Id`. Set `SystemName` for binding and `DefaultSchema`. Every system contributes a schema. For a custom connection, set `ConnectionEnvironmentVariable` and optionally `ExpectedDatabase` to check the catalog. |
 | `LocalWindowsAuthentication` | Link a database system to use Windows authentication on the local SQL Server. Set `ExpectedDatabase` and omit `ConnectionEnvironmentVariable`. |
 | `TransformImport` | Link a system whose views and inline table-valued functions should be imported. At least one system needs an import. |
-| `OptionalImport` | Allow an import to have no transform modules. |
-| `CheckGeneration` | Link an import whose checks should be generated, deployed and run. |
+| `OptionalImport` | Allow an import to have no transform modules. For monitored databases, a complete empty schema can also retire the last table. |
+| `CheckGeneration` | Generate and run checks and monitor every modeled table. Configure each target database once. |
 | `SourceSystem` | Link an import to each additional database system visible during binding. The executing system is always included first. |
 | `TargetMapping` | Link an import to a regular expression and replacement. `PreviousMappingId` establishes precedence. |
 | `IgnoredTargetColumn` | Name a target column to ignore if present when binding this import. |
@@ -132,11 +229,13 @@ EXEC MetaDQ.dbo.Diagnostics;
 
 **Checks** counts each registered check once per source. **Checks with results** includes successful clean results. **Open findings** counts target contract violations plus checks with at least one flagged placement awaiting review. Analysis limitations, execution errors and timeouts are separate. Diagnostics includes the binding, validation, generation and execution details.
 
-The dashboard lists every placement, including **Not run** and **No suspect rows**. Copy **Check SQL** from SSMS or [Grafana](../../MetaDataQuality/Grafana/README.md). `dbo.[Check]` runs a pending check or opens saved evidence.
+The first grid summarizes the selected scope. The second lists every check placement, including **Not run** and **No suspect rows**. Failed attempts come first. The **Object** column identifies a transform, table or query. Use `@Details=1` for category totals or transform diagnostics. Copy **Check SQL** from SSMS or [Grafana](../../MetaDataQuality/Grafana/README.md). `dbo.[Check]` runs a pending check or opens saved evidence.
 
 - **Dismiss finding** records a `dbo.MarkNoIssue` decision for that placement, including after a whole-source run. Dismissing the final flagged placement closes the finding and preserves the outcome.
 - **Run again** (`@Run=1`) explicitly retries one check. Direct SQL execution is synchronous and uses the SQL client's timeout. Use the CLI for parallelism and per-check timeout recording.
-- **Investigate** (`@Investigate=1`) requests live evidence. **Saved check query** returns the SQL captured for the run, including clean results and SQL errors. **Left input keys** and **Right input keys** return distinct, ordered key queries for each join comparison. Running these queries reads current source data.
+- **Failed attempt** opens the error when a newer attempt failed after a valid result.
+- **Show SQL** returns the saved query and any investigation queries without executing them. **Left input keys** and **Right input keys** include all join key columns.
+- **Investigate** requests current evidence. For table changes it reads the last 20 saved observations.
 
 The last valid result and review decision stay visible if a later attempt fails. Without a valid result the outcome is unknown. A later clean result clears the finding. A source-wide run applies to every placement of a check. A scoped run applies only to its selected transformation.
 

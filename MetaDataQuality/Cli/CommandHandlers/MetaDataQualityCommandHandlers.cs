@@ -6,7 +6,7 @@ using MetaDataQuality;
 using MetaDataQuality.Core;
 using MetaDataQuality.Cli.Application;
 
-internal sealed class MetaDataQualityCommandHandlers
+internal sealed partial class MetaDataQualityCommandHandlers
 {
     private readonly ConsolePresenter presenter;
     private readonly MetaDataQualityWorkspaceService workspaceService;
@@ -46,16 +46,22 @@ internal sealed class MetaDataQualityCommandHandlers
                     source.Workspace = Path.GetRelativePath(Path.GetFullPath(output), source.Workspace);
             await workspaces.CreateAsync("output", result.Model, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding()).ConfigureAwait(false);
 
-            if (!CliProgress.IsForwarded)
-                presenter.WriteInfo($"Workspace: {output}");
+            if (CliProgress.IsForwarded)
+            {
+                presenter.WriteInfo($"{result.CheckCount} discovered {(result.CheckCount == 1 ? "check" : "checks")}");
+                if (result.NonExecutableCount > 0) presenter.WriteInfo($"{result.NonExecutableCount} skipped. See Diagnostics.");
+                if (result.BindingSkippedTransformScriptCount > 0)
+                    presenter.WriteInfo($"{result.BindingSkippedTransformScriptCount} transforms skipped during binding.");
+                return;
+            }
+            presenter.WriteInfo($"Workspace: {output}");
             presenter.WriteInfo($"Checks ready for SQL: {result.CheckCount}");
             if (result.NonExecutableCount > 0) presenter.WriteInfo($"Checks skipped: {result.NonExecutableCount}. Run inspect for reasons.");
             presenter.WriteInfo($"Relationships captured: {result.JoinPatternOccurrenceCount}");
             if (result.BindingWorkspaceProvided)
             {
                 presenter.WriteInfo($"Transform scripts scanned: {result.AnalyzedTransformScriptCount}/{result.TransformScriptCount}");
-                if (!CliProgress.IsForwarded || result.BindingSkippedTransformScriptCount > 0)
-                    presenter.WriteInfo($"Transform scripts skipped by BindingWS: {result.BindingSkippedTransformScriptCount}");
+                presenter.WriteInfo($"Transform scripts skipped by BindingWS: {result.BindingSkippedTransformScriptCount}");
             }
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
@@ -85,7 +91,7 @@ internal sealed class MetaDataQualityCommandHandlers
             }
             presenter.WriteInfo($"Created {directory}");
             presenter.WriteInfo($"Set-Location -LiteralPath '{directory.Replace("'", "''")}'");
-            presenter.WriteInfo("meta-data-quality status");
+            presenter.WriteInfo("# To add a business rule, run meta-data-quality rule add");
             presenter.WriteInfo("meta-data-quality import");
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
@@ -121,7 +127,7 @@ internal sealed class MetaDataQualityCommandHandlers
 
     public async Task RunApplicationAsync(MetaCliInvocation invocation)
     {
-        var root = ApplicationRoot(invocation.Command.Name == "nightly" ? invocation.Optional("application") : null);
+        var root = ApplicationRoot(invocation.Optional("application"));
         var mesh = Path.Combine(root, ApplicationSetup.Mesh);
         using var operationLock = invocation.Command.Name == "status" ? null : LockApplication(root);
         var command = ApplicationTools.Command(root, "meta-mesh",
@@ -132,6 +138,17 @@ internal sealed class MetaDataQualityCommandHandlers
             await process.WaitForExitAsync();
             if (process.ExitCode != 0)
                 throw new MetaCliExitException(process.ExitCode);
+            var next = invocation.Command.Name switch
+            {
+                "import" => "deploy",
+                "deploy" => "run",
+                _ => null
+            };
+            if (next is not null)
+            {
+                var location = invocation.IsPresent("application") ? $" --application '{root.Replace("'", "''")}'" : "";
+                presenter.WriteInfo($"meta-data-quality {next}{location}");
+            }
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
@@ -203,6 +220,8 @@ internal sealed class MetaDataQualityCommandHandlers
             await RunApplicationAsync(invocation);
             return;
         }
+        if (invocation.IsPresent("application"))
+            Fail("Choose either --application or --connection-env.", "use --application to run the deployed checks in your application.");
         var variable = invocation.Required("connection-env");
         if (variable.Contains('='))
             Fail("--connection-env requires an environment variable name.", "store the connection string in an environment variable and supply its name.");
@@ -234,6 +253,7 @@ internal sealed class MetaDataQualityCommandHandlers
                 Fail("No sources are registered.", "deploy checks to the selected store first.", 4);
 
             var failed = false;
+            var missingCounts = false;
             foreach (var database in sources)
             {
                 presenter.WriteInfo($"{database}  |  {ApplicationPhase.CheckLimits(parallelism, timeoutSeconds)}");
@@ -246,14 +266,29 @@ internal sealed class MetaDataQualityCommandHandlers
                 }
                 var successful = result.Finished - result.Errors - result.TimedOut;
                 var errors = result.Errors == 1 ? "1 error" : $"{result.Errors} errors";
-                presenter.WriteInfo($"  Run {result.RunId}  |  {successful} succeeded, {errors}, " +
-                                    $"{result.TimedOut} timed out, {result.Skipped} skipped");
+                var tables = result.TablesCounted + result.TablesUnavailable;
+                if (result.Finished + result.Skipped > 0 || tables == 0)
+                    presenter.WriteInfo($"  Run {result.RunId}  |  {successful} succeeded, {errors}, " +
+                                        $"{result.TimedOut} timed out, {result.Skipped} skipped");
+                if (tables > 0)
+                    presenter.WriteInfo($"  Table counts  |  {result.TablesCounted}/{tables} recorded" +
+                        (result.TablesUnavailable == 0 ? "" : $"  |  {result.TablesUnavailable} unavailable in run {result.RunId}"));
+                if (result.TablesUnavailable > 0)
+                {
+                    missingCounts = true;
+                    presenter.WriteInfo($"  SELECT SchemaName, TableName FROM MetaDQ.dbo.TableCountHistory WHERE RunId = {result.RunId} AND EstimatedRows IS NULL;");
+                }
+                if (result.CriticalAlarms > 0 || result.Warnings > 0)
+                    presenter.WriteInfo($"  Rule alarms  |  {result.CriticalAlarms} critical, {result.Warnings} " +
+                                        (result.Warnings == 1 ? "warning" : "warnings"));
                 if (result.TimedOut > 0 || result.Skipped > 0)
                     presenter.WriteInfo("  Timed-out checks are skipped until a manual retry succeeds.");
                 failed |= result.Errors > 0 || result.TimedOut > 0 || result.Status == "Failed";
             }
             if (failed)
-                throw new MetaCliExitException(4, "Review unsuccessful checks in dbo.Dashboard.");
+                throw new MetaCliExitException(4, "Review unsuccessful checks with EXEC MetaDQ.dbo.Dashboard;");
+            if (missingCounts)
+                throw new MetaCliExitException(4, "Some table counts are unavailable. Check table access and refresh the schema.");
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
         {

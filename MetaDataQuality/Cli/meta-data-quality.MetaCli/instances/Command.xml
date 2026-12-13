@@ -56,5 +56,30 @@
       <Name>status</Name>
       <Token>status</Token>
     </Command>
+    <Command Id="cmd-rule" ApplicationId="app-meta-data-quality">
+      <Description>Start with rule add for guided setup. Use rule list to see your settings.</Description>
+      <Name>rule</Name>
+      <Token>rule</Token>
+    </Command>
+    <Command Id="cmd-rule-set" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
+      <Description>Create or edit a named rule. Try rule set --name Volume --table Events --row-count --warn-at 5%. Edit only its limit with rule set --name Volume --warn-at 10%. For guided setup use rule add.</Description>
+      <Name>rule-set</Name>
+      <Token>set</Token>
+    </Command>
+    <Command Id="cmd-rule-list" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
+      <Description>List the saved business rules and alarm thresholds.</Description>
+      <Name>rule-list</Name>
+      <Token>list</Token>
+    </Command>
+    <Command Id="cmd-rule-remove" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
+      <Description>Remove a named rule from the next deployment. Saved results are retained.</Description>
+      <Name>rule-remove</Name>
+      <Token>remove</Token>
+    </Command>
+    <Command Id="cmd-rule-add" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
+      <Description>Choose what to check, preview the settings and save a new rule.</Description>
+      <Name>rule-add</Name>
+      <Token>add</Token>
+    </Command>
   </CommandList>
 </MetaCli>

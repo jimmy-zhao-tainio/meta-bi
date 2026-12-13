@@ -8,6 +8,7 @@
     <Option Id="opt-business-datavault-to-sql-database-name" ParameterId="param-business-datavault-to-sql-database-name" />
     <Option Id="opt-business-datavault-to-sql-implementation-workspace" ParameterId="param-business-datavault-to-sql-implementation-workspace" />
     <Option Id="opt-business-datavault-to-sql-workspace" ParameterId="param-business-datavault-to-sql-workspace" />
+    <Option Id="opt-data-quality-to-sql-monitor-schema" ParameterId="param-data-quality-to-sql-monitor-schema" />
     <Option Id="opt-data-quality-to-sql-out" ParameterId="param-data-quality-to-sql-out" />
     <Option Id="opt-data-quality-to-sql-source-database" ParameterId="param-data-quality-to-sql-source-database" />
     <Option Id="opt-data-quality-to-sql-workspace" ParameterId="param-data-quality-to-sql-workspace" />
@@ -72,5 +73,6 @@
     <Option Id="option-transform-script-to-sql-output-csharp" ParameterId="param-transform-script-to-sql-output-csharp" />
     <Option Id="option-transform-script-to-sql-output-sql" ParameterId="param-transform-script-to-sql-output-sql" />
     <Option Id="option-transform-script-to-sql-output-xml" ParameterId="param-transform-script-to-sql-output-xml" />
+    <Option Id="opt-data-quality-to-sql-rules" ParameterId="param-data-quality-to-sql-rules" />
   </OptionList>
 </MetaCli>

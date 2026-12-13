@@ -160,14 +160,18 @@ internal sealed class MetaConvertCommandHandlers
 
     public async Task<int> RunDataQualityToSqlAsync(MetaCliInvocation invocation)
     {
-        var workspacePath = ReadWorkspacePath(invocation);
+        var rulesPath = invocation.Optional("rules");
+        var monitorSchemaPath = invocation.Optional("monitor-schema");
+        var workspacePath = invocation.IsPresent("workspace") || (rulesPath is null && monitorSchemaPath is null)
+            ? ReadWorkspacePath(invocation) : null;
         var outputPath = Path.GetFullPath(invocation.Required("out"));
 
         try
         {
             var result = await RunWithProgressAsync(
                 "Converting data quality to SQL",
-                () => Task.FromResult(new DataQualityToSqlConverter().Convert(workspacePath, outputPath, null, invocation.Optional("source-database"))))
+                () => Task.FromResult(new DataQualityToSqlConverter().Convert(workspacePath, outputPath, null,
+                    invocation.Optional("source-database"), rulesPath, monitorSchemaPath)))
                 .ConfigureAwait(false);
             presenter.WriteInfo(
                 $"Generated {result.CandidateViewCount} data quality check{(result.CandidateViewCount == 1 ? string.Empty : "s")}, " +

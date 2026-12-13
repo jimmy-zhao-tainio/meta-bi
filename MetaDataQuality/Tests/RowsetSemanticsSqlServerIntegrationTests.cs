@@ -33,7 +33,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             var store = await InstallCatalogAsync(Materialize(model, root), connection);
             await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
             var notes = new Dictionary<string, string>();
-            await using (var command = new SqlCommand($"EXEC [{store}].dbo.[Check] @RunId=1,@CheckNo=1;", connection))
+            await using (var command = new SqlCommand($"EXEC [{store}].dbo.[Check] @RunId=1,@CheckNo=1,@ShowSql=1;", connection))
             await using (var reader = await command.ExecuteReaderAsync())
                 while (await reader.ReadAsync()) notes.Add(reader.GetString(0), reader.GetString(1));
 

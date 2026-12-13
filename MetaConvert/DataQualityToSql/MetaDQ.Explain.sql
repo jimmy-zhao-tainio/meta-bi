@@ -20,12 +20,16 @@ CREATE OR ALTER PROCEDURE [dbo].[Check]
     @CheckNo bigint = NULL,
     @TransformScriptId nvarchar(512) = NULL,
     @Run bit = 0,
-    @Investigate bit = 0
+    @Investigate bit = 0,
+    @ShowSql bit = 0
 AS
 BEGIN
     SET NOCOUNT ON;
 
     SET @Run=ISNULL(@Run,0);
+    IF @ShowSql=1 AND @RunId IS NULL
+        THROW 51000, N''Open a saved result with @RunId and @CheckNo to show its SQL.'', 1;
+    IF @Investigate=1 SET @ShowSql=1;
     DECLARE @LatestAttemptRunId bigint, @LatestAttemptOutcome nvarchar(64), @RetrySql nvarchar(max), @Held bit=0;
     IF @CheckNo IS NOT NULL OR @RunId IS NOT NULL
     BEGIN
@@ -49,7 +53,7 @@ BEGIN
                    r.[Why look],
                    CONCAT(N''EXEC [MetaDQ].dbo.[Check] @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step], r.Outcome
             FROM dbo.ReviewDetails r
-            WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome<>N''No suspect rows'')
+            WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome NOT IN (N''No suspect rows'',N''Baseline recorded'',N''Within limits'',N''Unchanged''))
             ORDER BY [Transform], [Check], r.CandidateId;
             RETURN;
         END;
@@ -99,7 +103,9 @@ BEGIN
             @ScopedTransform nvarchar(512), @PlacementId nvarchar(512), @PlacementName nvarchar(512), @AssessmentId bigint,
             @PlacementNo int, @ReviewTransformScriptId nvarchar(512), @CanReview bit=0,
             @ReviewedBy sysname, @ReviewReason nvarchar(1000), @ReviewDisposition nvarchar(40),
-            @ReviewRunId bigint, @ReviewCheckNo bigint;
+            @ReviewRunId bigint, @ReviewCheckNo bigint,
+            @RuleObject nvarchar(517), @RuleAlarm nvarchar(20), @Expectation nvarchar(max),
+            @Thresholds nvarchar(256), @RuleObservation nvarchar(max), @IsEstimate bit;
 
     SELECT @Kind = r.[CandidateKind], @Mode = r.[OutputMode], @Outcome = r.[Outcome],
            @Title = COALESCE(r.[FindingTitle], c.[CheckName], r.[CandidateId]),
@@ -109,10 +115,12 @@ BEGIN
            @Groups = r.[FindingGroups], @Rows = r.[SuspectRows], @PerInputRow = c.[PerInputRow],
            @ScopedTransform = r.[TransformName], @ReviewedBy = r.[ReviewedBy], @ReviewReason = r.[ReviewReason],
            @ReviewDisposition = r.[ReviewDisposition], @AssessmentId = r.AssessmentId,
+           @RuleObject=r.RuleObject, @RuleAlarm=r.AlarmLevel, @Expectation=r.Expectation,
+           @Thresholds=r.Thresholds, @RuleObservation=r.[Saved observation],@IsEstimate=r.IsEstimate,
            @CanReview = CASE WHEN r.RunStatus IN (N''Completed'', N''CompletedWithErrors'')
-                              AND r.Outcome IN (N''Suspect rows found'', N''Transform pattern identified'') THEN 1 ELSE 0 END,
+                              AND r.Outcome IN (N''Suspect rows found'', N''Transform pattern identified'', N''Table changed'') THEN 1 ELSE 0 END,
            @Error = CASE WHEN r.[Outcome] IN (N''Execution error'', N''Timed out'') THEN r.[Explanation] END
-    FROM [MetaDQ].[dbo].[CheckReview] AS r
+    FROM [MetaDQ].[dbo].[ReviewDetails] AS r
     JOIN dbo.RunCheck AS c ON c.RunId=r.RunId AND c.CandidateId=r.CandidateId
     WHERE r.[RunId] = @RunId AND r.[SourceDatabaseName] = @SourceDatabase AND r.[CheckNo] = @CheckNo;
 
@@ -158,13 +166,19 @@ BEGIN
 
     -- A saved command can still be the current result after a newer attempt
     -- failed. Keep that warning scoped to the same result and placement.
-    IF @LatestAttemptRunId IS NULL AND @RunId IS NOT NULL AND @Run=0
-        SELECT @LatestAttemptRunId=r.LatestAttemptRunId, @LatestAttemptOutcome=r.LatestAttemptOutcome
+    DECLARE @failedAttempt nvarchar(max);
+    IF @RunId IS NOT NULL AND @Run=0
+        SELECT @LatestAttemptRunId=r.LatestAttemptRunId, @LatestAttemptOutcome=r.LatestAttemptOutcome,
+            @failedAttempt=CASE WHEN r.LatestAttemptRunId<>@RunId AND r.LatestAttemptOutcome IN
+                (N''Execution error'',N''Timed out'',N''Run interrupted'',N''Measurement unavailable'') THEN r.LatestAttemptSql END
         FROM dbo.CurrentCheckResults(0) r
         WHERE r.SourceDatabaseName=@SourceDatabase AND r.CandidateId=@CandidateId AND r.RunId=@RunId
           AND (r.TransformScriptId=@PlacementId OR (r.TransformScriptId IS NULL AND @PlacementId IS NULL));
 
-    IF @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'')
+    IF @failedAttempt IS NOT NULL
+        SELECT @Error=ErrorMessage FROM dbo.RunCheck WHERE RunId=@LatestAttemptRunId AND CandidateId=@CandidateId;
+
+    IF @ReviewedBy IS NULL AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'', N''Table changed'')
     BEGIN
         SELECT @ReviewedBy=d.ReviewedBy, @ReviewReason=d.Reason, @ReviewDisposition=d.Disposition,
                @ReviewRunId=d.RunId, @ReviewCheckNo=d.CheckNo, @ReviewTransformScriptId=d.ReviewTransformScriptId
@@ -259,12 +273,21 @@ BEGIN
             ELSE N''Compare the common and different conditions below. Confirm which one represents the relationship for the listed transform before changing it.''
             END;
     END
+    ELSE IF @Outcome IN (N''Table changed'',N''Baseline recorded'',N''Within limits'',N''Unchanged'')
+    BEGIN
+        SET @ShowSample=1;
+        SET @Decision=CASE WHEN @Outcome=N''Table changed'' AND @IsEstimate=0
+            THEN N''Verify the change with the table owner. Dismissing the finding keeps the baseline and alarm.'' END;
+    END
     ELSE IF @Outcome = N''No suspect rows''
         SET @Observed = N''This check found zero suspect groups in the saved run.'';
     ELSE IF @Outcome = N''Execution error''
-        SET @Decision = N''SQL Server stopped this check. Resolve the error below, then rerun the checks to obtain a result.'';
+        SET @Decision = N''Correct the SQL error, then use Run again.'';
     ELSE IF @Outcome = N''Timed out'' OR @Held=1
         SET @Decision = N''This check timed out. Automatic runs skip it until you explicitly run it again.'';
+
+    IF @RuleObject IS NOT NULL
+        SELECT @Observed=@RuleObservation, @Transforms=NULL;
 
     IF @JoinCount > 0 AND @Outcome=N''Suspect rows found''
     BEGIN
@@ -331,37 +354,44 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
     FROM (VALUES
         (0, N''Check'', CONVERT(nvarchar(max), @Title)),
         (1, N''Outcome'', @Outcome),
-        (2, N''Saved result'', COALESCE(@Observed, N''-'')),
+        (2, N''Saved result'', COALESCE(@Observed, CASE WHEN @Outcome IN (N''Execution error'',N''Timed out'',N''Run interrupted'',N''Measurement unavailable'') THEN N''Unknown'' END)),
         (3, N''Latest attempt'', CASE WHEN @LatestAttemptRunId<>@RunId THEN @LatestAttemptOutcome END),
+        (4, N''Failed attempt'', @failedAttempt),
         (4, N''Transform'', @Transforms),
         (5, N''Relationship'', @Relationship),
         (6, N''What the data shows now'', @Current),
         (7, N''What to do'', @Decision),
-        (8, N''SQL error'', @Error),
+        (3, N''SQL error'', @Error),
         (9, N''Match check error'', @EvidenceError),
-        (10, N''Saved check query'', @MeasurementSql),
+        (32, N''Saved check query'', @MeasurementSql),
         (11, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(@ReviewDisposition, N'' ('', @ReviewedBy, N'')'') END),
         (12, N''Review reason'', @ReviewReason),
-        (13, N''Review decision'', CASE WHEN @ScopedTransform IS NULL AND @PlacementNo IS NULL AND @ReviewedBy IS NULL AND @CanReview=1
+        (13, N''Review decision'', CASE WHEN @RuleObject IS NULL AND @ScopedTransform IS NULL AND @PlacementNo IS NULL AND @ReviewedBy IS NULL AND @CanReview=1
             THEN N''Select the saved placement with @TransformScriptId to review one transform.'' END),
-        (14, N''Dismiss finding'', CASE WHEN (@ScopedTransform IS NOT NULL OR @PlacementNo IS NOT NULL) AND @ReviewedBy IS NULL AND @CanReview=1 THEN
+        (14, N''Dismiss finding'', CASE WHEN (@RuleObject IS NOT NULL OR @ScopedTransform IS NOT NULL OR @PlacementNo IS NOT NULL) AND @ReviewedBy IS NULL AND @CanReview=1 THEN
             CONCAT(N''EXEC [MetaDQ].dbo.MarkNoIssue @RunId = '', @RunId,
                    N'', @CheckNo = '', @CheckNo,
                    CASE WHEN @PlacementNo IS NOT NULL THEN N'', @TransformScriptId = ''+@PlacementSql END,N'';'') END),
         (15, N''Saved check definition'', CASE WHEN @RunId IS NOT NULL AND @MeasurementSql IS NULL THEN N''The exact check SQL was not captured for this historical run.'' END),
-        (16, N''Check detail query'', @DetailSql),
-        (17, N''Evidence query'', @EvidenceQuery),
-        (18, N''Match probe query'', CASE WHEN @Probe IS NOT NULL THEN
+        (31, N''Check detail query'', CASE WHEN @DetailSql<>@EvidenceQuery OR @EvidenceQuery IS NULL THEN @DetailSql END),
+        (30, N''Evidence query'', @EvidenceQuery),
+        (33, N''Match probe query'', CASE WHEN @Probe IS NOT NULL THEN
             CONVERT(nvarchar(max),N''DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;'') + NCHAR(10) + @Probe
             + NCHAR(10) + N'';SELECT @Matched AS Matched, @Repeated AS Repeated, @Maximum AS MaximumMatches;'' END),
         (19, N''Original review evidence'', CASE WHEN @ReviewRunId<>@RunId THEN
             CONCAT(N''EXEC [MetaDQ].dbo.[Check] @CheckNo = '', @ReviewCheckNo, N'', @RunId = '', @ReviewRunId,
                    N'', @TransformScriptId = N''+CHAR(39)+REPLACE(@ReviewTransformScriptId,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39),N'';'') END),
-        (20, N''Investigate'', CASE WHEN @Investigate=0 AND (@Probe IS NOT NULL OR @EvidenceQuery IS NOT NULL)
-            AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'', N''No suspect rows'') THEN
+        (10, N''Investigate'', CASE WHEN @Investigate=0 AND (@Probe IS NOT NULL OR @EvidenceQuery IS NOT NULL)
+            AND @Outcome IN (N''Suspect rows found'', N''Transform pattern identified'', N''Table changed'', N''Baseline recorded'',N''Within limits'',N''Unchanged'', N''No suspect rows'') THEN
             CONCAT(N''EXEC [MetaDQ].dbo.[Check] @CheckNo = '', @CheckNo, N'', @RunId = '', @RunId,
                    CASE WHEN @ScopedTransform IS NULL THEN N'', @TransformScriptId = ''+@PlacementSql END,N'', @Investigate = 1;'') END),
-        (21, N''Run again'', @RetrySql)
+        (13, N''Run again'', @RetrySql),
+        (16, N''Show SQL'', CASE WHEN @ShowSql=0 AND @RunId IS NOT NULL THEN
+            CONCAT(N''EXEC [MetaDQ].dbo.[Check] @CheckNo = '', @CheckNo, N'', @RunId = '', @RunId,
+                   CASE WHEN @ScopedTransform IS NULL THEN N'', @TransformScriptId = ''+@PlacementSql END,N'', @ShowSql = 1;'') END),
+        (4, N''Expected'', @Expectation),
+        (5, N''Thresholds'', @Thresholds),
+        (6, CASE WHEN @failedAttempt IS NULL THEN N''Alarm'' ELSE N''Saved alarm'' END, @RuleAlarm)
     ) AS notes([Position], [Topic], [WhatToKnow])
     UNION ALL
     SELECT info.Position,j.JoinNo,
@@ -371,14 +401,15 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (19,N''Checked input'',CASE j.CheckedSide WHEN ''Left'' THEN j.LeftInput + N'' (left)'' ELSE j.RightInput + N'' (right)'' END),
         (20,N''Compared input'',CASE j.CheckedSide WHEN ''Left'' THEN j.RightInput + N'' (right)'' ELSE j.LeftInput + N'' (left)'' END),
         (21,N''Join condition'',j.JoinCondition),
-        (22,N''Left input keys'',@context+j.LeftKeysSql),
-        (23,N''Right input keys'',@context+j.RightKeysSql)
+        (34,N''Left input keys'',@context+j.LeftKeysSql),
+        (35,N''Right input keys'',@context+j.RightKeysSql)
     ) info(Position,Topic,WhatToKnow)
     WHERE j.RunId=@RunId AND j.CandidateId=@CandidateId
     )
     SELECT [Topic],[WhatToKnow] FROM explanation
     WHERE NULLIF([WhatToKnow], N'''') IS NOT NULL
-    ORDER BY JoinNo,[Position];
+      AND (@ShowSql=1 OR [Position]<30)
+    ORDER BY CASE WHEN [Position]>=30 THEN 2 WHEN JoinNo>0 THEN 1 ELSE 0 END,JoinNo,[Position],[Topic];
 
     IF @Investigate=1 AND @ShowSample=1 AND @EvidenceQuery IS NOT NULL
     BEGIN TRY
@@ -417,12 +448,17 @@ BEGIN
     FROM dbo.CheckReview r JOIN dbo.RunLog l ON l.RunId=r.RunId
     WHERE r.RunId=@RunId AND r.CheckNo=@CheckNo
       AND r.RunStatus IN (N''Completed'', N''CompletedWithErrors'')
-      AND r.Outcome IN (N''Suspect rows found'', N''Transform pattern identified'');
+      AND r.Outcome IN (N''Suspect rows found'', N''Transform pattern identified'', N''Table changed'');
 
     IF @CandidateId IS NULL
         THROW 51000, N''No reviewable finding was found. Use the Dismiss finding command from [MetaDQ].dbo.[Check].'', 1;
 
-    IF @ScopedId IS NULL AND @ScopedName IS NULL
+    IF EXISTS (SELECT 1 FROM dbo.AssessmentRule WHERE AssessmentId=@AssessmentId AND CandidateId=@CandidateId)
+    BEGIN
+        IF @TransformScriptId IS NOT NULL
+            THROW 51000, N''A business rule has no transformation placement.'', 1;
+    END
+    ELSE IF @ScopedId IS NULL AND @ScopedName IS NULL
     BEGIN
         SELECT @TransformNo=MIN(TransformNo) FROM dbo.CandidateCoverage
         WHERE AssessmentId=@AssessmentId AND CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2

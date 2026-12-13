@@ -271,7 +271,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
                     SELECT COUNT_BIG(*) FROM [{logDatabase}].dbo.MonitoringFindingLocations
                     WHERE Finding=N'Missing references' OR ReviewStatus=N'Marked no issue';
                     SELECT TOP (1) DismissedChecks FROM [{logDatabase}].dbo.DashboardSummary(NULL);
-                    {openDashboard};
+                    {openDashboard} @Details=1;
                     """, master);
                 await using var reader = await command.ExecuteReaderAsync();
                 Assert.True(await reader.ReadAsync());
@@ -282,7 +282,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 Assert.True(await reader.NextResultAsync());
                 Assert.True(await reader.ReadAsync());
                 Assert.Equal(0L, reader.GetInt64(reader.GetOrdinal("Marked no issue")));
-                Assert.True(await reader.NextResultAsync()); // Categories.
+                Assert.True(await reader.NextResultAsync()); // Categories requested with @Details.
                 Assert.True(await reader.NextResultAsync()); // Findings.
                 var findings = await ReadEvidenceGrid(reader);
                 Assert.DoesNotContain(findings.Rows, row => Equals(row[Array.IndexOf(findings.Columns, "Check")], finding.Check));
@@ -383,7 +383,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var replayError = await Assert.ThrowsAsync<SqlException>(() => Replay(master, failedSql));
             Assert.Contains("AbsentTestTable", replayError.Message, StringComparison.Ordinal);
             Assert.Equal(savedMeasurement, (await Explain(master, clean)).Notes["Saved check query"]);
-            Assert.Equal("-", failureExplanation.Notes["Saved result"]);
+            Assert.Equal("Unknown", failureExplanation.Notes["Saved result"]);
             Assert.Empty(failureExplanation.Grids);
             await RunReview(master, diagnosticDashboard, hasSummary: true);
             // A second source can deploy the very same candidate IDs. Its missing tables

@@ -7,6 +7,9 @@
     <OptionToken Id="token-extract-sqlserver-all-tables" OptionId="opt-extract-sqlserver-all-tables">
       <Token>--all-tables</Token>
     </OptionToken>
+    <OptionToken Id="token-extract-sqlserver-allow-empty-database" OptionId="opt-extract-sqlserver-allow-empty-database">
+      <Token>--allow-empty-database</Token>
+    </OptionToken>
     <OptionToken Id="token-extract-sqlserver-connection-env" OptionId="opt-extract-sqlserver-connection-env">
       <Token>--connection-env</Token>
     </OptionToken>

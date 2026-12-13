@@ -1,4 +1,5 @@
 using System.Data;
+using MetaCli.Core;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Cli.Application;
@@ -92,16 +93,17 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         foreach (var system in settings.Systems)
         {
             var pack = Pack(system);
-            var role = system.GenerateDataQuality ? "check" : system.ImportTransforms ? "import" : "reference";
+            var role = system.GenerateDataQuality ? "monitor and check" : system.ImportTransforms ? "import" : "reference";
+            if (system.GenerateDataQuality && !File.Exists(pack))
+                role = "no check pack yet";
             if (system.LocalWindowsAuthentication)
             {
-                if (system.GenerateDataQuality && system.AllowEmptyTransforms && !File.Exists(pack))
-                    role = SqlModules.IsSchemaOnly(root, system) ? "schema only" : "no check pack yet";
                 info($"{system.ExpectedDatabase}  {role}  (local SQL Server, Windows authentication)");
             }
             else
                 info($"{system.Key} ({system.SystemName})  {role}  sources: {string.Join(", ", system.SourceSystems)}");
-            foreach (var family in new[] { "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS" })
+            if (!verbose) continue;
+            foreach (var family in new[] { "Rules", "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS" })
             {
                 var directory = Path.Combine(root, family, system.Key);
                 if (File.Exists(Path.Combine(directory, "workspace.meta")))
@@ -113,12 +115,18 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         if (LatestReport("*") is not { } latest)
         {
             info("No phase reports yet.");
+            info("Start with meta-data-quality import");
             return;
         }
-        info($"Latest report: {latest}");
+        if (verbose) info($"Latest report: {latest}");
         var summary = Path.Combine(latest, "import-summary.txt");
         if (File.Exists(summary))
-            info(File.ReadAllText(summary).TrimEnd());
+        {
+            var status = File.ReadAllText(summary).TrimEnd();
+            info(status);
+            if (!verbose && status.Contains("FAILED", StringComparison.Ordinal))
+                info($"Report: {latest}");
+        }
     }
 
     private string Pack(QualitySystem system) => Path.Combine(root, $"DataQualityViews-{system.Key}.sql");
@@ -136,38 +144,39 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         // shared by sources on one SQL Server and uses the first connection.
         SqlConnectionStringBuilder? store = null;
         string? server = null;
+        var targetKeys = new Dictionary<int, string>();
         var eligible = new List<(string Source, string Pack)>();
         foreach (var system in targets)
         {
             var pack = Pack(system);
-            if (system.AllowEmptyTransforms && !File.Exists(pack))
-            {
-                if (!SqlModules.IsSchemaOnly(root, system))
-                    throw new InvalidOperationException($"Missing check pack for {system.SystemName}. Run meta-data-quality import.");
-                info($"{system.SystemName} contributes its schema only.");
-                continue;
-            }
+            if (!File.Exists(pack))
+                throw new InvalidOperationException($"Missing check pack for {system.SystemName}. Run meta-data-quality import.");
             var builder = new SqlConnectionStringBuilder(ApplicationTools.Connection(system));
+            var source = system.ExpectedDatabase ?? builder.InitialCatalog;
             await using var connection = new SqlConnection(builder.ConnectionString);
             await connection.OpenAsync(token);
             await using var command = connection.CreateCommand();
             command.CommandText = """
-                SELECT CONVERT(nvarchar(128),SERVERPROPERTY('ServerName'))
+                SELECT CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')), CONVERT(int, DB_ID())
                 WHERE DB_ID()>4 AND DB_ID()<>ISNULL(DB_ID(N'MetaDQ'),0) AND DB_ID(@expected)=DB_ID();
                 """;
-            command.Parameters.Add("@expected", SqlDbType.NVarChar, 128).Value = system.ExpectedDatabase ?? builder.InitialCatalog;
-            if (await command.ExecuteScalarAsync(token) is not string instance)
+            command.Parameters.Add("@expected", SqlDbType.NVarChar, 128).Value = source;
+            await using var reader = await command.ExecuteReaderAsync(token);
+            if (!await reader.ReadAsync(token) || reader.IsDBNull(0))
                 throw new InvalidOperationException($"Check the configured source database for {system.Key}.");
+            var instance = reader.GetString(0);
             if (server is not null && !string.Equals(server, instance, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Check sources must be on the same SQL Server instance.");
             server = instance;
+            var databaseId = reader.GetInt32(1);
+            if (!targetKeys.TryAdd(databaseId, system.Key))
+                throw new InvalidOperationException($"{targetKeys[databaseId]} and {system.Key} both target {source}. Enable check generation for only one of them.");
             store ??= builder;
-            var source = system.ExpectedDatabase ?? builder.InitialCatalog;
             if (phase == "deploy")
                 ValidatePack(pack, source);
             eligible.Add((source, pack));
         }
-        if (phase == "verify-targets" || eligible.Count == 0)
+        if (phase == "verify-targets")
             return;
 
         if (phase == "deploy")
@@ -197,10 +206,16 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
                 throw new OperationCanceledException();
             failed |= code != 0;
         }
+        if (failed)
+        {
+            // The child command has already shown its diagnostics. Keep the
+            // failed-step report without adding a second configuration error.
+            if (phase == "run")
+                throw new MetaCliExitException(4);
+            throw new InvalidOperationException($"Operation {phase} reported failures. See {tools.ReportDirectory}.");
+        }
         if (phase == "run")
             info("Open saved results in SQL Server with EXEC MetaDQ.dbo.Dashboard;");
-        if (failed)
-            throw new InvalidOperationException($"Operation {phase} reported failures. See {tools.ReportDirectory}.");
     }
 
     internal static void ValidatePack(string path, string source)

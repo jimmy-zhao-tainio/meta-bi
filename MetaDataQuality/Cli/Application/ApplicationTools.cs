@@ -21,10 +21,14 @@ internal sealed class ApplicationTools(string root, string reportDirectory, Acti
         TrustServerCertificate = true
     }.ConnectionString;
 
-    public static string Connection(QualitySystem system)
+    public static string DatabaseName(QualitySystem system) =>
+        system.ExpectedDatabase ?? ConfiguredConnection(system).Database;
+
+    public static string Connection(QualitySystem system) =>
+        system.LocalWindowsAuthentication ? LocalConnection(system.ExpectedDatabase!) : ConfiguredConnection(system).ConnectionString;
+
+    private static (string ConnectionString, string Database) ConfiguredConnection(QualitySystem system)
     {
-        if (system.LocalWindowsAuthentication)
-            return LocalConnection(system.ExpectedDatabase!);
         if (system.ConnectionEnv is not { Length: > 0 } variable)
             throw new InvalidOperationException($"Configure a connection environment variable for {system.Key}.");
         var value = Environment.GetEnvironmentVariable(variable);
@@ -36,7 +40,7 @@ internal sealed class ApplicationTools(string root, string reportDirectory, Acti
             if (string.IsNullOrWhiteSpace(builder.InitialCatalog) ||
                 system.ExpectedDatabase is { } expected && !builder.InitialCatalog.Equals(expected, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Check the configured source database for {system.Key}.");
-            return value;
+            return (value, builder.InitialCatalog);
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException)
         {

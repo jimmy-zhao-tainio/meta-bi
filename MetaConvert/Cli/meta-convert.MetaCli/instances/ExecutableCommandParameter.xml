@@ -20,6 +20,7 @@
     <ExecutableCommandParameter Id="exec-business-datavault-to-sql:parameter:param-business-datavault-to-sql-output-sql" ExecutableCommandId="exec-business-datavault-to-sql" ParameterId="param-business-datavault-to-sql-output-sql" />
     <ExecutableCommandParameter Id="exec-business-datavault-to-sql:parameter:param-business-datavault-to-sql-output-xml" ExecutableCommandId="exec-business-datavault-to-sql" ParameterId="param-business-datavault-to-sql-output-xml" />
     <ExecutableCommandParameter Id="exec-business-datavault-to-sql:parameter:param-business-datavault-to-sql-workspace" ExecutableCommandId="exec-business-datavault-to-sql" ParameterId="param-business-datavault-to-sql-workspace" />
+    <ExecutableCommandParameter Id="exec-data-quality-to-sql:parameter:param-data-quality-to-sql-monitor-schema" ExecutableCommandId="exec-data-quality-to-sql" ParameterId="param-data-quality-to-sql-monitor-schema" />
     <ExecutableCommandParameter Id="exec-data-quality-to-sql:parameter:param-data-quality-to-sql-out" ExecutableCommandId="exec-data-quality-to-sql" ParameterId="param-data-quality-to-sql-out" />
     <ExecutableCommandParameter Id="exec-data-quality-to-sql:parameter:param-data-quality-to-sql-source-database" ExecutableCommandId="exec-data-quality-to-sql" ParameterId="param-data-quality-to-sql-source-database" />
     <ExecutableCommandParameter Id="exec-data-quality-to-sql:parameter:param-data-quality-to-sql-workspace" ExecutableCommandId="exec-data-quality-to-sql" ParameterId="param-data-quality-to-sql-workspace" />
@@ -72,5 +73,6 @@
     <ExecutableCommandParameter Id="exec-transform-script-to-sql:parameter:param-transform-script-to-sql-output-sql" ExecutableCommandId="exec-transform-script-to-sql" ParameterId="param-transform-script-to-sql-output-sql" />
     <ExecutableCommandParameter Id="exec-transform-script-to-sql:parameter:param-transform-script-to-sql-output-xml" ExecutableCommandId="exec-transform-script-to-sql" ParameterId="param-transform-script-to-sql-output-xml" />
     <ExecutableCommandParameter Id="exec-transform-script-to-sql:parameter:param-transform-script-to-sql-workspace" ExecutableCommandId="exec-transform-script-to-sql" ParameterId="param-transform-script-to-sql-workspace" />
+    <ExecutableCommandParameter Id="exec-data-quality-to-sql:parameter:param-data-quality-to-sql-rules" ExecutableCommandId="exec-data-quality-to-sql" ParameterId="param-data-quality-to-sql-rules" />
   </ExecutableCommandParameterList>
 </MetaCli>

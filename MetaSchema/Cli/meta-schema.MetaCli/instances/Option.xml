@@ -3,6 +3,7 @@
   <OptionList>
     <Option Id="opt-extract-sqlserver-all-schemas" ParameterId="param-extract-sqlserver-all-schemas" />
     <Option Id="opt-extract-sqlserver-all-tables" ParameterId="param-extract-sqlserver-all-tables" />
+    <Option Id="opt-extract-sqlserver-allow-empty-database" ParameterId="param-extract-sqlserver-allow-empty-database" />
     <Option Id="opt-extract-sqlserver-connection-env" ParameterId="param-extract-sqlserver-connection-env" />
     <Option Id="opt-extract-sqlserver-data-type-workspace" ParameterId="param-extract-sqlserver-data-type-workspace" />
     <Option Id="opt-extract-sqlserver-schema" ParameterId="param-extract-sqlserver-schema" />

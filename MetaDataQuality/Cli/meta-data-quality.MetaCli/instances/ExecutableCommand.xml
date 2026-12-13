@@ -12,5 +12,9 @@
     <ExecutableCommand Id="exec-setup" CommandId="cmd-setup" />
     <ExecutableCommand Id="exec-setup-schedule" CommandId="cmd-setup-schedule" />
     <ExecutableCommand Id="exec-status" CommandId="cmd-status" />
+    <ExecutableCommand Id="exec-rule-set" CommandId="cmd-rule-set" />
+    <ExecutableCommand Id="exec-rule-list" CommandId="cmd-rule-list" />
+    <ExecutableCommand Id="exec-rule-remove" CommandId="cmd-rule-remove" />
+    <ExecutableCommand Id="exec-rule-add" CommandId="cmd-rule-add" />
   </ExecutableCommandList>
 </MetaCli>

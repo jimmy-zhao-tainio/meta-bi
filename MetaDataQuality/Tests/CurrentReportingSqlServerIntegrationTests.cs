@@ -2,6 +2,8 @@ using System.Data;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MetaBi.Tests.Common;
+using MetaConvert.DataQualityToSql;
+using MetaDataQuality.Core.Rules;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Tests;
@@ -11,6 +13,234 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
 {
     private readonly string database = "DqCurrent_" + Guid.NewGuid().ToString("N");
     private readonly SqlConnection connection = new("Server=.;Database=master;Integrated Security=true;TrustServerCertificate=true;Encrypt=false;Pooling=false");
+
+    private Task Deploy(params BusinessRule[] rules) => DeployRules(null, rules);
+
+    private async Task DeployRules(string? query, params BusinessRule[] rules)
+    {
+        var temp = Directory.CreateTempSubdirectory("DqRules-");
+        try
+        {
+            var workspace = Path.Combine(temp.FullName, "Checks");
+            if (query is not null) await File.WriteAllTextAsync(Path.Combine(temp.FullName, "balance.sql"), query);
+            var pack = Path.Combine(temp.FullName, "checks.sql");
+            new RuleSet(database, rules).Save(workspace, Path.Combine(AppContext.BaseDirectory, "DataQuality", "MetaDataQualityRule"));
+            new DataQualityToSqlConverter().Convert(null, pack, null, database, workspace);
+            var sql = await File.ReadAllTextAsync(pack);
+            var registration = sql[sql.IndexOf("DECLARE @source sysname", StringComparison.Ordinal)..];
+            await Execute(Regex.Split(registration, @"(?m)^GO\s*$")[0].Replace("[MetaDQ]", $"[{database}]", StringComparison.Ordinal));
+        }
+        finally { temp.Delete(true); }
+    }
+
+    [Fact]
+    public async Task FixedTableDetectsSameSizeEditsAndKeepsTheOriginalBaselineAcrossDeployments()
+    {
+        await Execute("""
+            CREATE TABLE dbo.Laws (SectionNo int, [Text] nvarchar(80), Note nvarchar(80));
+            INSERT dbo.Laws VALUES (1,N'Årlig avgift',NULL),(1,N'Årlig avgift',NULL),(2,N'Övrigt',N'');
+            """);
+        var laws = new TableRule("laws", "Law changes", new Population("dbo", "Laws"), new FixedTable());
+        await Deploy(laws);
+        await Measure();
+        async Task<DataRow> LawCheck() => Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable(),
+            r => Equals(r["Finding"], "Law changes"));
+        Assert.Equal("Baseline recorded", (await LawCheck())["Outcome"]);
+        await Execute("""
+            DELETE dbo.Laws;
+            INSERT dbo.Laws VALUES (2,N'Övrigt',N''),(1,N'Årlig avgift',NULL),(1,N'Årlig avgift',NULL);
+            """);
+        await Measure();
+        Assert.Equal("Unchanged", (await LawCheck())["Outcome"]);
+        await Execute("UPDATE TOP (1) dbo.Laws SET [Text]=N'Årlig avgift ' WHERE SectionNo=1;");
+        await Measure();
+        var change = await LawCheck();
+        Assert.Equal("Critical", change["AlarmLevel"]);
+        Assert.Equal("Table changed", change["Outcome"]);
+        Assert.Equal("Table differs from baseline run 1. Row count unchanged at 3.", change["Evidence"]);
+        var notes = await CheckNotes((string)change["CheckSql"]);
+        Assert.Equal(change["Evidence"], notes["Saved result"]);
+        var history = (await Query(notes["Investigate"])).Tables[1];
+        Assert.Equal(3, history.Rows.Count);
+        Assert.Equal(true, history.Rows[0]["ContentChanged"]);
+        Assert.Equal(0L, history.Rows[0]["RowDelta"]);
+        await Deploy(laws, new TableRule("size", "Law count", laws.Population, new RowCountChange()));
+        await Measure();
+        Assert.Equal(change["Evidence"], (await LawCheck())["Evidence"]);
+        Assert.Equal(1L, (await Query("EXEC dbo.Dashboard")).Tables[0].Rows[0]["Open findings"]);
+        await Execute(notes["Dismiss finding"]);
+        await Measure();
+        Assert.Equal("Marked no issue", (await LawCheck())["ReviewStatus"]);
+        await Execute("UPDATE dbo.Laws SET [Text]=N'Årlig avgift', Note=N'' WHERE SectionNo=1;");
+        await Measure();
+        var next = await LawCheck();
+        Assert.Equal("Critical", next["AlarmLevel"]);
+        Assert.Equal("Awaiting review", next["ReviewStatus"]);
+        await Execute("UPDATE dbo.Laws SET Note=NULL WHERE SectionNo=1;");
+        await Measure();
+        Assert.Equal("Unchanged", (await LawCheck())["Outcome"]);
+        await Execute("UPDATE TOP (1) dbo.Laws SET [Text]=N'Årlig avgift ' WHERE SectionNo=1;");
+        await Measure();
+        Assert.Equal("Awaiting review", (await LawCheck())["ReviewStatus"]);
+    }
+
+    [Fact]
+    public async Task RowCountChangeComparesMetadataInBothDirectionsAndSkipsFailedObservations()
+    {
+        await Execute("""
+            CREATE TABLE dbo.Events (Id int);
+            CREATE INDEX IX_Events ON dbo.Events (Id);
+            INSERT dbo.Events VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10);
+            """);
+        await Deploy(new TableRule("growth", "Event count", new Population("dbo", "Events"),
+            new RowCountChange(), new Percentage(10), new Percentage(20)));
+        await Measure();
+        await Execute("INSERT dbo.Events VALUES (11);");
+        await Measure();
+        Assert.Equal(1L, (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0]["WarningAlarms"]);
+        await Execute("DROP TABLE dbo.Events;");
+        await Measure();
+        var failed = Assert.Single((await Query("SELECT * FROM dbo.DashboardChecks")).Tables[0].AsEnumerable());
+        Assert.Equal("Execution error", failed["LatestAttemptOutcome"]);
+        Assert.Equal(2L, failed["RunId"]);
+        await Execute("CREATE TABLE dbo.Events (Id int PRIMARY KEY); INSERT dbo.Events VALUES (1),(2),(3),(4),(5),(6),(7),(8);");
+        await Measure();
+        await Measure();
+        await Execute("TRUNCATE TABLE dbo.Events;");
+        await Measure();
+        await Execute("INSERT dbo.Events VALUES (1);");
+        await Measure();
+        var rows = (await Query("SELECT * FROM dbo.RuleMeasurements ORDER BY RunId")).Tables[0];
+        Assert.Equal(6, rows.Rows.Count);
+        Assert.Equal(true, rows.Rows[0]["IsEstimate"]);
+        Assert.Equal(10L, rows.Rows[0]["ObservedRows"]);
+        Assert.True(rows.Rows[0].IsNull("AlarmLevel"));
+        Assert.Equal(10m, rows.Rows[1]["ChangePercent"]);
+        Assert.Equal("Warning", rows.Rows[1]["AlarmLevel"]);
+        Assert.Equal(2L, rows.Rows[2]["ReferenceRunId"]);
+        Assert.Equal(-3L, rows.Rows[2]["RowDelta"]);
+        Assert.Equal(-27.272727m, rows.Rows[2]["ChangePercent"]);
+        Assert.Equal("Critical", rows.Rows[2]["AlarmLevel"]);
+        Assert.True(rows.Rows[3].IsNull("AlarmLevel"));
+        Assert.Equal(-100m, rows.Rows[4]["ChangePercent"]);
+        Assert.True(rows.Rows[5].IsNull("ChangePercent"));
+        Assert.Equal("Critical", rows.Rows[5]["AlarmLevel"]);
+    }
+
+    [Fact]
+    public async Task SingleReconciliationDifferenceIsCriticalAndKeepsItsExactValueForInvestigation()
+    {
+        await Execute("""
+            CREATE TABLE dbo.Budgets (AccountId int, Budget decimal(18,2));
+            CREATE TABLE dbo.Postings (AccountId int, Amount decimal(18,2), Score int, State nvarchar(10));
+            INSERT dbo.Budgets VALUES (1,1000000000.00),(2,8);
+            INSERT dbo.Postings VALUES (1,800000000.00,0,N'Öppen'),(1,199999994.00,100,N'Closed'),
+                (2,8,101,N'Bad'),(2,0,NULL,NULL);
+            """);
+        var postings = new Population("dbo", "Postings");
+        await DeployRules("""
+            WITH Totals AS (
+                SELECT AccountId, SUM(Amount) AS Posted
+                FROM dbo.Postings
+                GROUP BY AccountId
+            )
+            SELECT b.AccountId, b.Budget, t.Posted, b.Budget - COALESCE(t.Posted, 0) AS Difference
+            FROM dbo.Budgets AS b
+            LEFT JOIN Totals AS t ON t.AccountId = b.AccountId
+            WHERE b.Budget <> COALESCE(t.Posted, 0)
+            ORDER BY b.AccountId;
+            """,
+            new ViolationQuery("balance", "Balance", "balance.sql"),
+            new TableRule("score", "Score", postings, new ValueRange("Score", "0", "100")),
+            new TableRule("states", "Status", postings, new PermittedValues("State", ["Closed", "Öppen"])));
+        await Measure();
+        var rows = (await Query("SELECT * FROM dbo.RuleMeasurements")).Tables[0].AsEnumerable().ToDictionary(r => (string)r["RuleName"]);
+        Assert.Equal(3, rows.Count);
+        Assert.All(rows.Values, row =>
+        {
+            Assert.Equal(1L, row["ViolatingRows"]);
+            Assert.Equal("Critical", row["AlarmLevel"]);
+        });
+        Assert.Equal(3L, rows["Score"]["CheckedRows"]);
+        Assert.Equal(3L, rows["Status"]["CheckedRows"]);
+        Assert.True(rows["Balance"].IsNull("CheckedRows"));
+        Assert.True(rows["Balance"].IsNull("ViolationPercent"));
+        var summary = (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0];
+        Assert.Equal(3L, summary["CriticalAlarms"]);
+        Assert.Equal(3L, summary["TotalOpenFindings"]);
+        var balance = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable(), r => Equals(r["Finding"], "Balance"));
+        Assert.Equal("The query returned 1 violating row.", balance["Evidence"]);
+        var notes = await CheckNotes((string)balance["CheckSql"]);
+        var evidence = Assert.Single((await Query(notes["Investigate"])).Tables[1].AsEnumerable());
+        Assert.Equal(1, evidence["AccountId"]);
+        Assert.Equal(6.00m, evidence["Difference"]);
+        await Execute("INSERT dbo.Postings VALUES (1,6,50,N'Closed');");
+        await Measure();
+        var clean = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable(), r => Equals(r["Finding"], "Balance"));
+        Assert.Equal("No suspect rows", clean["Outcome"]);
+        Assert.True(clean.IsNull("AlarmLevel"));
+    }
+
+    [Fact]
+    public async Task AuthoredRulesUseTheirOwnPopulationAndSaveThresholdsSeparatelyFromReview()
+    {
+        await Execute("""
+            CREATE TABLE dbo.Orders (Region int, Number int, State nvarchar(10), Opened int, Closed int);
+            INSERT dbo.Orders VALUES (1,1,N'O''Brien',1,NULL),(1,1,N'O''Brien',4,3),
+                (2,1,N'O''Brien',1,1),(1,2,N'O''Brien',1,3),(1,3,N'Other',1,NULL);
+            """);
+        var all = new Population("dbo", "Orders");
+        var selected = all with { Filter = new EqualityFilter("State", "O'Brien") };
+        var unique = new TableRule("key", "Order key", all, new UniqueKey(["Region", "Number"]), new Percentage(40));
+
+        await Deploy(unique,
+            new TableRule("dates", "Date order", all, new OrderedPair("Opened", "Closed"), new Percentage(33.333334m)),
+            new TableRule("end", "End required", selected, new RequiredValue("Closed"), new RowCount(1), new RowCount(2)),
+            new TableRule("empty", "No orders", all with { Filter = new EqualityFilter("State", "New") },
+                new RequiredValue("Closed"), Critical: new Percentage(1)));
+        await Measure();
+        var rows = (await Query("SELECT * FROM dbo.RuleMeasurements")).Tables[0].AsEnumerable().ToDictionary(r => (string)r["RuleName"]);
+        Assert.Equal(5L, rows["Order key"]["CheckedRows"]);
+        Assert.Equal(2L, rows["Order key"]["ViolatingRows"]);
+        Assert.Equal(1L, rows["Order key"]["RepeatedKeys"]);
+        Assert.Equal(1L, rows["Order key"]["ExcessRows"]);
+        Assert.Equal(3L, rows["Date order"]["CheckedRows"]);
+        Assert.True(rows["Date order"].IsNull("AlarmLevel"));
+        Assert.Equal(25m, rows["End required"]["ViolationPercent"]);
+        Assert.True(rows["No orders"].IsNull("ViolationPercent"));
+        Assert.True(rows["No orders"].IsNull("AlarmLevel"));
+        var dashboard = await Query("EXEC dbo.Dashboard @Details=1");
+        Assert.Equal(2L, dashboard.Tables[0].Rows[0]["Warnings"]);
+        Assert.Equal(3L, dashboard.Tables[0].Rows[0]["Open findings"]);
+        Assert.Equal("Business rules", Assert.Single(dashboard.Tables[1].AsEnumerable())["Category"]);
+        var panel = (await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable().ToDictionary(r => (string)r["Finding"]);
+        Assert.Equal("No rows to check", panel["No orders"]["Outcome"]);
+        Assert.Equal("[dbo].[Orders]", panel["Order key"]["RuleObject"]);
+        var notes = await CheckNotes((string)panel["Order key"]["CheckSql"]);
+        Assert.Equal("Warning", notes["Alarm"]);
+        await Execute(notes["Dismiss finding"]);
+
+        await Deploy(unique with { Critical = new Percentage(40), Warning = new Percentage(20) });
+        await Measure();
+        var summary = (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0];
+        Assert.Equal(0L, summary["TotalOpenFindings"]);
+        Assert.Equal(1L, summary["CriticalAlarms"]);
+        Assert.Equal(0L, summary["WarningAlarms"]);
+        var history = (await Query("SELECT WarningPercent FROM dbo.RuleMeasurements WHERE RuleName=N'Order key' ORDER BY RunId")).Tables[0];
+        Assert.Equal(new[] { 40m, 20m }, history.AsEnumerable().Select(r => (decimal)r[0]));
+        await Execute("UPDATE dbo.Orders SET Number=4 WHERE Opened=4;");
+        await Measure();
+        var clean = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable());
+        Assert.Equal("No suspect rows", clean["Outcome"]);
+        Assert.True(clean.IsNull("AlarmLevel"));
+        await Deploy(unique with { Expectation = new UniqueKey(["Number"]) });
+        await Measure();
+        var changed = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable());
+        Assert.Equal("Awaiting review", changed["ReviewStatus"]);
+        await Deploy();
+        Assert.Empty((await Query(GrafanaPanel(1).Sql)).Tables[0].Rows.Cast<DataRow>());
+        Assert.Equal(7L, (await Query("SELECT COUNT_BIG(*) FROM dbo.RuleMeasurements")).Tables[0].Rows[0][0]);
+    }
 
     [Fact]
     public async Task PendingChecksAreDiscoverableAndCanBeMeasuredOnePlacementAtATime()
@@ -33,7 +263,7 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
             Assert.Equal(ssms["Checks"], grafana["TotalChecks"]);
             Assert.Equal(findingCount, ssms["Open findings"]);
             Assert.Equal(ssms["Open findings"], grafana["TotalOpenFindings"]);
-            var pending = dashboard.Tables[2].AsEnumerable().Where(r => Equals(r["Outcome"], "Not run")).ToArray();
+            var pending = dashboard.Tables[1].AsEnumerable().Where(r => Equals(r["Outcome"], "Not run")).ToArray();
             var panel = (await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable().ToArray();
             Assert.Equal(findingCount + pendingCount, panel.LongLength);
             Assert.Equal(pendingCount, pending.Length);
@@ -43,11 +273,11 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
         }
 
         var rows = await ReadWorklist(0, 3, 0);
-        var first = Assert.Single(rows, r => Equals(r["Check"], "shared") && Equals(r["Transform"], "Orders"));
+        var first = Assert.Single(rows, r => Equals(r["Check"], "shared") && Equals(r["Object"], "Orders"));
         await Execute((string)first["Check SQL"]);
         Assert.Equal(1L, (await Query("SELECT COUNT_BIG(*) FROM dbo.RunCheck WHERE RunId=1")).Tables[0].Rows[0][0]);
         rows = await ReadWorklist(1, 2, 1);
-        Assert.Contains(rows, r => Equals(r["Check"], "shared") && Equals(r["Transform"], "Invoices"));
+        Assert.Contains(rows, r => Equals(r["Check"], "shared") && Equals(r["Object"], "Invoices"));
         await Execute((string)Assert.Single(rows, r => Equals(r["Check"], "clean"))["Check SQL"]);
         await ReadWorklist(1, 1, 2);
         var transform = Assert.Single((await Query("EXEC dbo.Dashboard @Transform=N't1'")).Tables[0].AsEnumerable());
@@ -72,9 +302,10 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
             var panel = (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0];
             Assert.Equal(open, summary["Open findings"]);
             Assert.Equal(open, panel["TotalOpenFindings"]);
-            Assert.Equal(open, summary["Checks awaiting review"]);
+            var breakdown = await Query("EXEC dbo.Dashboard @Details=1");
+            Assert.Equal(open, breakdown.Tables[0].Rows[0]["Checks awaiting review"]);
             Assert.Equal(1L, summary["Checks with results"]);
-            var rows = dashboard.Tables[2].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
+            var rows = dashboard.Tables[1].AsEnumerable().ToDictionary(row => (string)row["Object"]);
             Assert.Equal(2, rows.Count);
             Assert.Equal(ordersDecision, rows["Orders"]["Review decision"]);
             Assert.Equal(invoicesDecision, rows["Invoices"]["Review decision"]);
@@ -95,6 +326,77 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
     }
 
     [Fact]
+    public async Task CleanCheckWithAFailedRetryShowsBothResultsAndTheErrorInBothDashboards()
+    {
+        await Register("orders", "t1", "Orders", 0);
+        await Measure();
+        await Execute("UPDATE dbo.CheckCatalog SET SummaryBody=N'SELECT * FROM dbo.MissingOrders';");
+        await Measure();
+        var panel = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable());
+        var dashboard = await Query("EXEC dbo.Dashboard @Transform=N't1'");
+        Assert.Equal(2, dashboard.Tables.Count);
+        Assert.Equal(1L, dashboard.Tables[0].Rows[0]["Errors"]);
+        Assert.Equal(1L, dashboard.Tables[0].Rows[0]["Checks with results"]);
+        var row = Assert.Single(dashboard.Tables[1].AsEnumerable());
+        Assert.Equal("No suspect rows", row["Outcome"]);
+        Assert.Equal("Execution error", row["Latest attempt"]);
+        Assert.Equal(row["Outcome"], panel["Outcome"]);
+        Assert.Equal(row["Check SQL"], panel["CheckSql"]);
+        Assert.Equal(row["Latest attempt"], panel["LatestAttemptOutcome"]);
+        var notes = await CheckNotes((string)row["Check SQL"]);
+        Assert.DoesNotContain("Saved check query", notes.Keys);
+        var saved = await CheckNotes(notes["Show SQL"]);
+        Assert.Contains("dbo.TestMeasurement", saved["Saved check query"]);
+        Assert.Contains("MissingOrders", notes["SQL error"]);
+        Assert.Contains("@RunId = 2", notes["Failed attempt"]);
+        var failed = await CheckNotes(notes["Failed attempt"]);
+        Assert.Equal(notes["SQL error"], failed["SQL error"]);
+        await AssertDashboardTotals(0, 1, 0);
+    }
+
+    [Fact]
+    public async Task CountsCanWatchOneDirectionAgainstAnInitialCountOrThePreviousRun()
+    {
+        await Execute("CREATE TABLE dbo.Events (Id int); INSERT dbo.Events VALUES (1),(2);");
+        var table = new Population("dbo", "Events");
+        await Deploy(
+            new TableRule("down", "Loss", table, new RowCountChange(CountReference.InitialCount, CheckGrowth: false)),
+            new TableRule("up", "Increase", table, new RowCountChange(CountReference.PreviousRun, CheckShrinkage: false)));
+        await Measure();
+        await Execute("INSERT dbo.Events VALUES (3);");
+        await Measure();
+        var changes = (await Query("SELECT * FROM dbo.TableChanges WHERE RunId=2")).Tables[0];
+        Assert.Equal("Critical", changes.Select("RuleName='Increase'")[0]["AlarmLevel"]);
+        Assert.True(changes.Select("RuleName='Loss'")[0].IsNull("AlarmLevel"));
+        await Execute("DELETE dbo.Events WHERE Id>1;");
+        await Measure();
+        var latest = (await Query("SELECT * FROM dbo.TableChanges WHERE RunId=3")).Tables[0];
+        Assert.Equal(1L, latest.Select("RuleName='Loss'")[0]["ReferenceRunId"]);
+        Assert.Equal("Critical", latest.Select("RuleName='Loss'")[0]["AlarmLevel"]);
+        Assert.Equal(2L, latest.Select("RuleName='Increase'")[0]["ReferenceRunId"]);
+        Assert.True(latest.Select("RuleName='Increase'")[0].IsNull("AlarmLevel"));
+    }
+
+    [Fact]
+    public async Task ManualCountRetryDoesNotConsumeTheWholeSourceComparison()
+    {
+        await Execute("CREATE TABLE dbo.Events (Id int); INSERT dbo.Events VALUES (1),(2),(3);");
+        await Deploy(new TableRule("growth", "Growth", new Population("dbo", "Events"),
+            new RowCountChange(), new Percentage(10), new Percentage(50)));
+        await Measure();
+        await Execute("INSERT dbo.Events VALUES (4);");
+        await Measure();
+        var row = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable());
+        var notes = await CheckNotes((string)row["CheckSql"]);
+        var retry = await CheckNotes(notes["Run again"]);
+        Assert.Equal("Warning", retry["Alarm"]);
+        Assert.Equal(notes["Saved result"], retry["Saved result"]);
+        await Measure();
+        var refs = (await Query("SELECT ReferenceRunId FROM dbo.TableChanges ORDER BY RunId")).Tables[0];
+        Assert.Equal(new object[] { DBNull.Value, 1L, 1L, 2L }, refs.AsEnumerable().Select(r => r[0]));
+    }
+
+    [Fact]
     public async Task FailedWholeSourceRunKeepsLastSuccessfulFinding()
     {
         await Register("orders", "t1", "Orders", 5);
@@ -104,7 +406,7 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
         await Execute("UPDATE dbo.CheckCatalog SET SummaryBody=N'SELECT * FROM dbo.MissingOrders' WHERE CandidateId=N'orders';");
         await Measure();
         await AssertDashboardTotals(1L, 1L, 0L);
-        var ssmsFinding = Assert.Single((await Query("EXEC dbo.Dashboard")).Tables[2].AsEnumerable());
+        var ssmsFinding = Assert.Single((await Query("EXEC dbo.Dashboard")).Tables[1].AsEnumerable());
         var grafanaFinding = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable());
         Assert.Equal($"EXEC [{database}].dbo.[Check] @CheckNo = 1, @RunId = 1, @TransformScriptId = N't1';", ssmsFinding["Check SQL"]);
         Assert.Equal(ssmsFinding["Check SQL"], grafanaFinding["CheckSql"]);
@@ -135,8 +437,10 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
             """);
         await Measure();
         await AssertDashboardTotals(0L, 1L, 1L);
-        Assert.Empty((await Query(GrafanaPanel(1).Sql)).Tables[0].Rows);
-        var outcomes = (await Query("EXEC dbo.Dashboard")).Tables[2].AsEnumerable().Select(r => (string)r["Outcome"]);
+        var failure = Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable());
+        Assert.Equal("Execution error", failure["Outcome"]);
+        Assert.Equal("Payments", failure["Transform"]);
+        var outcomes = (await Query("EXEC dbo.Dashboard")).Tables[1].AsEnumerable().Select(r => (string)r["Outcome"]);
         Assert.Equal(new[] { "Execution error", "No suspect rows", "No suspect rows" }, outcomes);
 
         await Execute("UPDATE dbo.CheckCatalog SET SummaryBody=N'SELECT * FROM dbo.TestMeasurement' WHERE CandidateId=N'payments';");
@@ -174,15 +478,15 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
             var dashboard = await Query("EXEC dbo.Dashboard");
             var summary = dashboard.Tables[0].Rows[0];
             var panel = (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0];
-            Assert.Equal(3L, summary["Timed out checks"]);
-            Assert.Equal(summary["Timed out checks"], panel["TimedOutChecks"]);
-            Assert.Equal(0L, summary["Checks with execution errors"]);
+            Assert.Equal(3L, summary["Timed out"]);
+            Assert.Equal(summary["Timed out"], panel["TimedOutChecks"]);
+            Assert.Equal(0L, summary["Errors"]);
             Assert.Equal(0L, panel["ExecutionErrors"]);
             Assert.Equal(open, summary["Open findings"]);
             Assert.Equal(open, panel["TotalOpenFindings"]);
             Assert.Equal(measured, summary["Checks with results"]);
             Assert.Equal(measured, panel["MeasuredChecks"]);
-            var rows = dashboard.Tables[2].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
+            var rows = dashboard.Tables[1].AsEnumerable().ToDictionary(row => (string)row["Object"]);
             var details = (await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
             Assert.Equal(4, rows.Count);
             Assert.Equal(4, details.Count);
@@ -296,7 +600,7 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
 
         await Execute("UPDATE dbo.TestMeasurement SET TotalSuspectCount=17;");
         await Measure();
-        var ssms = (await Query("EXEC dbo.Dashboard")).Tables[2].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
+        var ssms = (await Query("EXEC dbo.Dashboard")).Tables[1].AsEnumerable().ToDictionary(row => (string)row["Object"]);
         Assert.Equal("Dismissed by reviewer", ssms["Orders"]["Review decision"]);
         Assert.Equal("Awaiting review", ssms["Other orders"]["Review decision"]);
         Assert.Equal("17 rows had no match.", ssms["Orders"]["Evidence"]);
@@ -340,13 +644,13 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
         await Execute("UPDATE dbo.TestMeasurement SET FindingGroupCount=0,TotalSuspectCount=0;");
         await Measure("t2");
 
-        var placements = (await Query("EXEC dbo.Dashboard")).Tables[2].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
+        var placements = (await Query("EXEC dbo.Dashboard")).Tables[1].AsEnumerable().ToDictionary(row => (string)row["Object"]);
         Assert.Equal("Dismissed by reviewer", placements["Transform A"]["Review decision"]);
         Assert.Equal("No suspect rows", placements["Transform B"]["Outcome"]);
         string savedCheck = (string)placements["Transform A"]["Check SQL"];
 
         await Execute("DELETE dbo.CheckTransform; DELETE dbo.CheckCatalog; DELETE dbo.CheckSource;");
-        Assert.Empty((await Query("EXEC dbo.Dashboard")).Tables[2].Rows);
+        Assert.Empty((await Query("EXEC dbo.Dashboard")).Tables[1].Rows);
         Assert.Empty((await Query(GrafanaPanel(1).Sql)).Tables[0].Rows);
         var summary = Assert.Single((await Query(GrafanaPanel(0).Sql)).Tables[0].AsEnumerable());
         Assert.Equal(0L, summary["SourceCount"]);
@@ -433,7 +737,7 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
         Assert.Equal((object?)findings ?? DBNull.Value, grafana["TotalOpenFindings"]);
         Assert.Equal(grafana["TotalOpenFindings"], ssms["Open findings"]);
         Assert.Equal(errors, grafana["ExecutionErrors"]);
-        Assert.Equal(errors, ssms["Checks with execution errors"]);
+        Assert.Equal(errors, ssms["Errors"]);
         Assert.Equal(unknown, grafana["UnknownChecks"]);
         Assert.Equal(grafana["MeasuredChecks"], ssms["Checks with results"]);
     }

@@ -4,6 +4,7 @@ using Meta.Integration;
 using Meta.Operations.Domain;
 using MetaDataQuality;
 using MetaDataQuality.Core;
+using MetaDataQuality.Core.Rules;
 using MetaSql;
 using MetaWeave.Core;
 using MetaWeaveScript.Execution;
@@ -30,13 +31,31 @@ public sealed partial class DataQualityToSqlConverter
         => Convert(workspacePath, outputPath, progress: null);
 
     public DataQualityToSqlResult Convert(
-        string workspacePath,
+        string? workspacePath,
         string outputPath,
-        Action<MetaWeaveScriptExecutionProgress>? progress, string? sourceDatabase = null)
+        Action<MetaWeaveScriptExecutionProgress>? progress, string? sourceDatabase = null, string? rulesPath = null,
+        string? monitorSchemaPath = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(workspacePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+        if (rulesPath is null && monitorSchemaPath is null) ArgumentException.ThrowIfNullOrWhiteSpace(workspacePath);
+        var plan = workspacePath is null ? new CheckPlan([], [], "", null, 0) : Discover(workspacePath, progress);
+        if (rulesPath is not null)
+        {
+            var rules = RuleSet.Load(rulesPath);
+            sourceDatabase ??= rules.DatabaseName;
+            if (!sourceDatabase.Equals(rules.DatabaseName, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Rules for '{rules.DatabaseName}' cannot be deployed to '{sourceDatabase}'.");
+            plan = AddBusinessRules(plan, rules, rulesPath);
+        }
+        var catalog = RegisterChecks(plan.Checks, plan.Transforms, sourceDatabase, plan.Assessment, plan.AnalysisId, monitorSchemaPath);
+        return WriteOutput(outputPath, plan.Checks, catalog);
+    }
 
+    private sealed record CheckPlan(RegisteredCheck[] Checks, CheckTransform[] Transforms, string Assessment,
+        string? AnalysisId, int CandidateCount);
+
+    private static CheckPlan Discover(string workspacePath, Action<MetaWeaveScriptExecutionProgress>? progress)
+    {
         var sourceState = TypedWorkspaceModelMapper.LoadStateAsync(workspacePath).GetAwaiter().GetResult();
         var source = new MetaDataQualityWorkspaceBinding().Read(sourceState);
         var binding = BindingAssessmentInspection.LoadReferencedAnalysis(source.BindingAssessmentSourceList.SingleOrDefault(),
@@ -66,7 +85,11 @@ public sealed partial class DataQualityToSqlConverter
             if (t.ScriptId.Length > 512 || t.Name.Length > 512)
                 throw new InvalidOperationException($"Transform '{t.ScriptId}' exceeds the 512-character runtime scope identifier or name limit.");
         var assessment = BuildAssessmentRegistration(source, binding, checks, scope);
-        var catalog = RegisterChecks(checks, transforms, sourceDatabase, assessment, binding?.BindingAnalysisList.Single().Id);
+        return new CheckPlan(checks, transforms, assessment, binding?.BindingAnalysisList.Single().Id, candidateById.Count);
+    }
+
+    private static DataQualityToSqlResult WriteOutput(string outputPath, RegisteredCheck[] checks, string catalog)
+    {
         var operational = string.Join(Environment.NewLine, OperationalSql.Value, ExplainSql.Value, ReportingSql.Value);
         if (IsSqlFilePath(outputPath))
         {
@@ -88,7 +111,7 @@ public sealed partial class DataQualityToSqlConverter
         File.WriteAllText(Path.Combine(outputDirectory, "MetaDQ.Catalog.sql"), catalog);
         File.WriteAllText(Path.Combine(outputDirectory, OperationalSqlFileName), operational);
 
-        return CreateResult(outputDirectory, candidateViews.Length);
+        return CreateResult(outputDirectory, checks.Length);
     }
 
     private static (MetaSqlModel Model, MetaWeaveScriptQueryOutput JoinContexts) Materialize(
@@ -180,7 +203,7 @@ public sealed partial class DataQualityToSqlConverter
     }
 
     private static string RegisterChecks(RegisteredCheck[] checks, CheckTransform[] transforms, string? sourceDatabase,
-        string assessment, string? analysisId)
+        string assessment, string? analysisId, string? monitorSchemaPath)
     {
         if (sourceDatabase is not null && !IsSqlIdentifier(sourceDatabase))
             throw new ArgumentException("Supply a SQL Server database name of 1 to 128 characters.", nameof(sourceDatabase));
@@ -224,8 +247,50 @@ public sealed partial class DataQualityToSqlConverter
             """);
         sql.Append(assessment).AppendLine("END;");
         sql.AppendLine("UPDATE [MetaDQ].dbo.CheckSource SET AssessmentId=@assessment WHERE SourceDatabaseName=@source;");
+        // A table entering or leaving monitoring does not change the check assessment.
+        if (monitorSchemaPath is not null)
+            RegisterMonitoredTables(sql, monitorSchemaPath);
         sql.AppendLine("COMMIT;").AppendLine("GO");
         return sql.ToString();
+    }
+
+    private static void RegisterMonitoredTables(StringBuilder sql, string monitorSchemaPath)
+    {
+        var schema = TypedWorkspaceModelMapper.Load(monitorSchemaPath, new MetaSchema.MetaSchemaWorkspaceBinding(), searchUpward: false);
+        if (schema.SystemList.Count != 1)
+            throw new InvalidOperationException("Supply a MetaSchema workspace for a single source system in --monitor-schema.");
+
+        sql.AppendLine("""
+            CREATE TABLE #TableScope (
+                SchemaName sysname COLLATE Latin1_General_100_BIN2 NOT NULL,
+                TableName sysname COLLATE Latin1_General_100_BIN2 NOT NULL,
+                PRIMARY KEY (SchemaName,TableName));
+            """);
+        var tables = schema.TableList.Select(table => table.SchemaObject)
+            .OrderBy(table => table.Schema.Name, StringComparer.Ordinal).ThenBy(table => table.Name, StringComparer.Ordinal);
+        foreach (var batch in tables.Chunk(1000))
+        {
+            sql.AppendLine("INSERT #TableScope (SchemaName,TableName) VALUES");
+            for (var i = 0; i < batch.Length; i++)
+            {
+                var table = batch[i];
+                if (!IsSqlIdentifier(table.Schema.Name) || !IsSqlIdentifier(table.Name))
+                    throw new InvalidOperationException("Monitored schema and table names must have 1 to 128 characters.");
+                sql.Append($"({SqlString(table.Schema.Name)},{SqlString(table.Name)})").AppendLine(i == batch.Length - 1 ? ";" : ",");
+            }
+        }
+        sql.AppendLine("""
+            UPDATE m SET Active=0
+            FROM [MetaDQ].dbo.MonitoredTable m
+            WHERE m.SourceDatabaseName=@source AND m.Active=1
+              AND NOT EXISTS (SELECT 1 FROM #TableScope t WHERE t.SchemaName=m.SchemaName AND t.TableName=m.TableName);
+
+            INSERT [MetaDQ].dbo.MonitoredTable (SourceDatabaseName,SchemaName,TableName,Active)
+            SELECT @source,t.SchemaName,t.TableName,1 FROM #TableScope t
+            WHERE NOT EXISTS (SELECT 1 FROM [MetaDQ].dbo.MonitoredTable m
+                WHERE m.SourceDatabaseName=@source AND m.Active=1 AND m.SchemaName=t.SchemaName AND m.TableName=t.TableName);
+            DROP TABLE #TableScope;
+            """);
     }
 
     private static string SqlString(string value) => "N'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
@@ -497,7 +562,7 @@ public sealed partial class DataQualityToSqlConverter
             OutputPath = outputPath,
             CandidateViewCount = candidateViewCount,
             DashboardViewCount = 1,
-            OperationalTableCount = 14,
+            OperationalTableCount = 19,
             OperationalProcedureCount = 10,
         };
 

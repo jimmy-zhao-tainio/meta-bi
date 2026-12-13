@@ -117,5 +117,100 @@
       <Description>Map a view ending in this suffix to the corresponding target table.</Description>
       <Name>target-view-suffix</Name>
     </Parameter>
+    <Parameter Id="param-rule-database" ValueShapeId="shape-text">
+      <Description>Configured database name. Required for changes when more than one database generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-name" ValueShapeId="shape-text">
+      <Description>Rule name, unique within this database.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-schema" ValueShapeId="shape-text">
+      <Description>Object schema. Defaults to the configured default schema.</Description>
+      <Name>schema</Name>
+    </Parameter>
+    <Parameter Id="param-rule-query" ValueShapeId="shape-path">
+      <Description>A .sql file under Rules, relative to the application folder. One SELECT returning one row per violation. Count alarms only.</Description>
+      <Name>query</Name>
+    </Parameter>
+    <Parameter Id="param-rule-column" ValueShapeId="shape-text">
+      <Description>Column to compare against a range or a set of permitted values. NULLs are excluded.</Description>
+      <Name>column</Name>
+    </Parameter>
+    <Parameter Id="param-rule-min" ValueShapeId="shape-text">
+      <Description>Inclusive minimum value. Use with --column.</Description>
+      <Name>min</Name>
+    </Parameter>
+    <Parameter Id="param-rule-max" ValueShapeId="shape-text">
+      <Description>Inclusive maximum value. Use with --column.</Description>
+      <Name>max</Name>
+    </Parameter>
+    <Parameter Id="param-rule-allow" ValueShapeId="shape-text">
+      <Description>Permitted value. Repeat this option for each value. Use with --column.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>allow</Name>
+    </Parameter>
+    <Parameter Id="param-rule-fixed" ValueShapeId="shape-flag">
+      <Description>For small tables. Read all rows and columns. Raise a critical alarm if content differs from the first successful run.</Description>
+      <Name>fixed</Name>
+    </Parameter>
+    <Parameter Id="param-rule-row-count" ValueShapeId="shape-flag">
+      <Description>Compare estimated row counts using SQL Server metadata. Defaults to both directions and the last whole-source refresh.</Description>
+      <Name>row-count</Name>
+    </Parameter>
+    <Parameter Id="param-rule-reset-baseline" ValueShapeId="shape-flag">
+      <Description>Replace a fixed baseline on the next successful scan or count. Keeps history.</Description>
+      <Name>reset-baseline</Name>
+    </Parameter>
+    <Parameter Id="param-rule-table" ValueShapeId="shape-text">
+      <Description>Unqualified table or view name.</Description>
+      <Name>table</Name>
+    </Parameter>
+    <Parameter Id="param-rule-required" ValueShapeId="shape-text">
+      <Description>Count rows where this column is NULL.</Description>
+      <Name>required</Name>
+    </Parameter>
+    <Parameter Id="param-rule-unique" ValueShapeId="shape-text">
+      <Description>Count every row in a repeated key. Repeat this option for a composite key. NULLs group together.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>unique</Name>
+    </Parameter>
+    <Parameter Id="param-rule-start" ValueShapeId="shape-text">
+      <Description>First column of an ordered pair. Only rows with both values present are checked.</Description>
+      <Name>start</Name>
+    </Parameter>
+    <Parameter Id="param-rule-end" ValueShapeId="shape-text">
+      <Description>Last column of an ordered pair. It must be greater than or equal to the first.</Description>
+      <Name>end</Name>
+    </Parameter>
+    <Parameter Id="param-rule-when" ValueShapeId="shape-text">
+      <Description>Select rows where this column matches --equals.</Description>
+      <Name>when</Name>
+    </Parameter>
+    <Parameter Id="param-rule-equals" ValueShapeId="shape-text">
+      <Description>Literal value for the population filter. SQL Server compares it using the column type.</Description>
+      <Name>equals</Name>
+    </Parameter>
+    <Parameter Id="param-rule-warn-at" ValueShapeId="shape-text">
+      <Description>Warn at this count or percentage, e.g. 10 or 1%. Use off to disable. Omit to keep the current setting.</Description>
+      <Name>warn-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-critical-at" ValueShapeId="shape-text">
+      <Description>Critical at this count or percentage. Use off to disable. Omit to keep the current setting.</Description>
+      <Name>critical-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-compare-to" ValueShapeId="shape-text">
+      <Description>Reference for --row-count. Use refresh (previous whole-source run), run (include manual checks) or baseline (first count).</Description>
+      <Name>compare-to</Name>
+    </Parameter>
+    <Parameter Id="param-rule-direction" ValueShapeId="shape-text">
+      <Description>Changes that trigger a row-count alarm. Choose both, growth or shrinkage.</Description>
+      <Name>direction</Name>
+    </Parameter>
+    <Parameter Id="param-rule-clear-filter" ValueShapeId="shape-flag">
+      <Description>Remove the existing --when condition.</Description>
+      <Name>clear-filter</Name>
+    </Parameter>
   </ParameterList>
 </MetaCli>

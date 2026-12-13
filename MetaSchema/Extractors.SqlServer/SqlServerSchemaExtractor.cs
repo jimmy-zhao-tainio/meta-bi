@@ -84,9 +84,20 @@ public sealed class SqlServerSchemaExtractor
             throw new InvalidOperationException("extract sqlserver does not allow --table with --all-tables.");
         }
 
+        if (request.AllowEmptyDatabase && (!request.AllSchemas || !request.AllTables))
+            throw new InvalidOperationException("--allow-empty-database requires --all-schemas and --all-tables.");
+
         var types = new MS.SqlServerSchemaTypeValidator(MetaDataTypeWorkspaceProvider.LoadOrDefault(request.DataTypeWorkspacePath));
         using var connection = new SqlConnection(request.ConnectionString);
         connection.Open();
+
+        if (request.AllowEmptyDatabase)
+        {
+            using var visibility = connection.CreateCommand();
+            visibility.CommandText = "SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION');";
+            if (visibility.ExecuteScalar() is not 1)
+                throw new InvalidOperationException("--allow-empty-database requires database-level VIEW DEFINITION.");
+        }
 
         var databaseName = string.IsNullOrWhiteSpace(connection.Database)
             ? "(default)"
@@ -101,7 +112,7 @@ public sealed class SqlServerSchemaExtractor
             .ThenBy(static row => row.TableName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(static row => row.TableName, StringComparer.Ordinal)
             .ToList();
-        if (tableRows.Count == 0)
+        if (tableRows.Count == 0 && !request.AllowEmptyDatabase)
         {
             var filterDescription = (schemaFilter, tableFilter) switch
             {
@@ -796,4 +807,5 @@ public sealed class SqlServerExtractRequest
     public bool AllSchemas { get; set; }
     public string TableName { get; set; } = string.Empty;
     public bool AllTables { get; set; }
+    public bool AllowEmptyDatabase { get; set; }
 }

@@ -6,6 +6,13 @@ public sealed partial class MetaTransformScriptSqlParser
 {
     private sealed partial class Parser
     {
+        public void ParseSelectDocument()
+        {
+            SkipSemicolons();
+            if (ParseDocument() != TopLevelStatementShape.BareSelect)
+                throw Unsupported("Expected one SELECT statement, optionally preceded by WITH.");
+        }
+
         public TopLevelStatementShape ParseDocument()
         {
             if (MatchKeyword("CREATE"))
