@@ -37,7 +37,7 @@
       <Token>run</Token>
     </Command>
     <Command Id="cmd-setup" ApplicationId="app-meta-data-quality">
-      <Description>Choose databases on the local SQL Server using Windows authentication. For unattended setup supply --database or reuse --configuration.</Description>
+      <Description>Choose local SQL Server databases using Windows authentication. In PowerShell ISE or unattended jobs, repeat --database for each database or reuse --configuration.</Description>
       <Name>setup</Name>
       <Token>setup</Token>
     </Command>

@@ -16,12 +16,13 @@ internal static partial class SqlModules
         ORDER BY s.name, o.name, o.object_id;
         """;
 
-    public static async Task SyncAsync(string root, ApplicationSettings settings, CancellationToken token,
+    public static async Task<int> SyncAsync(string root, ApplicationSettings settings, CancellationToken token,
         bool includeDataQualityViews = false, int timeoutSeconds = 120)
     {
         var stage = Directory.CreateDirectory(Path.Combine(root, ".sync-" + Guid.NewGuid().ToString("N")));
         try
         {
+            var count = 0;
             foreach (var system in settings.Systems.Where(s => s.ImportTransforms))
             {
                 var connection = new SqlConnectionStringBuilder(ApplicationTools.Connection(system)) { PersistSecurityInfo = false };
@@ -41,7 +42,7 @@ internal static partial class SqlModules
                 await using var reader = await command.ExecuteReaderAsync(token);
                 await using var output = new StreamWriter(Path.Combine(stage.FullName, $"{system.Key}-Views.txt"), false, Encoding.UTF8);
                 output.WriteLine();
-                var hasModules = false;
+                var previous = count;
                 while (await reader.ReadAsync(token))
                 {
                     var schema = reader.GetString(0);
@@ -56,10 +57,10 @@ internal static partial class SqlModules
                     output.WriteLine(definition);
                     output.WriteLine("GO");
                     output.WriteLine();
-                    hasModules = true;
+                    count++;
                 }
 
-                if (!hasModules && !system.AllowEmptyTransforms)
+                if (previous == count && !system.AllowEmptyTransforms)
                     throw new InvalidOperationException($"Required transform database {system.Key} contains no visible SQL views or functions.");
             }
 
@@ -67,6 +68,7 @@ internal static partial class SqlModules
             token.ThrowIfCancellationRequested();
             foreach (var file in stage.GetFiles())
                 File.Move(file.FullName, Path.Combine(root, file.Name), overwrite: true);
+            return count;
         }
         finally
         {

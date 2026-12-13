@@ -39,7 +39,13 @@ internal static class ApplicationSetup
         else
         {
             if (Console.IsInputRedirected || Console.IsOutputRedirected)
-                throw new InvalidOperationException("Open a terminal for guided setup or run meta-data-quality setup --database <name> without prompts.");
+            {
+                var folder = destination is null ? "" : $" --application '{destination.Replace("'", "''")}'";
+                throw new InvalidOperationException(
+                    "This host cannot display the database selection prompt. Supply --database once for each database." +
+                    Environment.NewLine + "Replace the example names with yours and run" +
+                    Environment.NewLine + $"  meta-data-quality setup --database 'Sales' --database 'Reporting'{folder}");
+            }
 
             info("MetaDataQuality setup");
             info("Local SQL Server (.)  |  Windows authentication");

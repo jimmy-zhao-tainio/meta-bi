@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\..\Build\CliProgress.cs" Link="CliProgress.cs" />
     <None Include="meta-transform-binding.MetaCli\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

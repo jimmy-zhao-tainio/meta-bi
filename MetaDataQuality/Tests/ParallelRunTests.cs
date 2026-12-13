@@ -51,6 +51,9 @@ public sealed class ParallelRunTests
 
             var first = await Run($"--source-database {database} --parallelism 2 --timeout-seconds 2");
             Assert.True(first.ExitCode == 4, first.Output);
+            Assert.Contains("Checks  1/3", first.Output);
+            Assert.Contains("Checks  3/3", first.Output);
+            Assert.DoesNotContain("\u001b", first.Output, StringComparison.Ordinal);
             Assert.Contains("2 succeeded", first.Output);
             Assert.Contains("1 timed out", first.Output);
             Assert.Equal("Timed out", await Scalar("SELECT Outcome FROM dbo.CheckReview WHERE RunId=1 AND CandidateId=N'a-slow'"));
@@ -69,6 +72,8 @@ public sealed class ParallelRunTests
             var second = await Run("");
             Assert.True(second.ExitCode == 0, second.Output);
             Assert.Contains("1 skipped", second.Output);
+            Assert.Contains("Checks  2/2", second.Output);
+            Assert.DoesNotContain("3/3", second.Output);
             Assert.Equal(0, await Scalar("SELECT COUNT(*) FROM dbo.RunCheck WHERE RunId=2 AND CandidateId=N'a-slow'"));
             Assert.Equal(2, await Scalar("SELECT COUNT(*) FROM dbo.CheckReview WHERE RunId=2 AND Outcome=N'Suspect rows found'"));
             await Execute($"EXEC dbo.[Check] @SourceDatabaseName=N'{database}', @CandidateId=N'a-slow';");
@@ -80,6 +85,38 @@ public sealed class ParallelRunTests
             Assert.True(resumed.ExitCode == 0, resumed.Output);
             Assert.Contains("0 skipped", resumed.Output);
             Assert.Equal(3, await Scalar("SELECT COUNT(*) FROM dbo.CheckReview WHERE RunId=4 AND Outcome=N'Suspect rows found'"));
+
+            // A saved SQL error is a completed attempt. No worker may publish a stale count.
+            await Execute("DELETE dbo.TestMeasurement WHERE CandidateId=N'b-fast';");
+            var runner = new SqlCheckRunner(settings.ConnectionString);
+            var updates = new List<CheckRunProgress>();
+            var summary = await runner.RunAsync(database, 2, 10, CancellationToken.None, updates.Add);
+            Assert.Equal(1, summary.Errors);
+            Assert.Equal(3, summary.Finished);
+            Assert.Equal(new CheckRunProgress(0, 3, 0), updates[0]);
+            Assert.Equal(new CheckRunProgress(3, 3, 0), updates[^1]);
+            Assert.Equal(7, updates.Count);
+            for (var i = 1; i < updates.Count; ++i)
+            {
+                var previous = updates[i - 1];
+                var current = updates[i];
+                Assert.Equal(3, current.Total);
+                Assert.InRange(current.Active, 0, Math.Min(2, current.Total - current.Completed));
+                Assert.True((current.Completed - previous.Completed, current.Active - previous.Active) is (0, 1) or (1, -1));
+            }
+
+            // Interrupt before the worker opens its connection. It must leave the active count
+            // without claiming a completed check, and the original cancellation must propagate.
+            updates.Clear();
+            using var stop = new CancellationTokenSource();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(database, 1, 10, stop.Token, progress =>
+            {
+                updates.Add(progress);
+                if (progress.Active == 1)
+                    stop.Cancel();
+            }));
+            Assert.Equal(new CheckRunProgress(0, 3, 1), updates[1]);
+            Assert.Equal(new CheckRunProgress(0, 3, 0), updates[^1]);
         }
         finally
         {

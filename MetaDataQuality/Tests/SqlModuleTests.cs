@@ -125,7 +125,7 @@ public sealed class SqlModuleTests : IDisposable
             File.WriteAllText(file, "previous");
             await Assert.ThrowsAsync<InvalidOperationException>(() => SqlModules.SyncAsync(root, Settings(source), default));
             Assert.Equal("previous", File.ReadAllText(file));
-            await SqlModules.SyncAsync(root, Settings(source with { AllowEmptyTransforms = true }), default);
+            Assert.Equal(0, await SqlModules.SyncAsync(root, Settings(source with { AllowEmptyTransforms = true }), default));
             Assert.True(string.IsNullOrWhiteSpace(File.ReadAllText(file)));
 
             await Execute("CREATE SCHEMA dq");
@@ -137,7 +137,7 @@ public sealed class SqlModuleTests : IDisposable
             await Assert.ThrowsAsync<InvalidOperationException>(() => SqlModules.SyncAsync(root, Settings(source, wrong), default));
             Assert.True(string.IsNullOrWhiteSpace(File.ReadAllText(file)));
             var reference = SystemFor("Reference") with { ImportTransforms = false, GenerateDataQuality = false };
-            await SqlModules.SyncAsync(root, Settings(source, reference), default);
+            Assert.Equal(1, await SqlModules.SyncAsync(root, Settings(source, reference), default));
             var view = Assert.Single(SqlModules.Split(root, Settings(source, reference)));
             var sql = File.ReadAllText(view.FilePath);
             Assert.Contains("SET QUOTED_IDENTIFIER OFF", sql);

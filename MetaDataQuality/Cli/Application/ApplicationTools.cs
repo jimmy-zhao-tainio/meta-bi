@@ -3,11 +3,12 @@ using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Cli.Application;
 
-internal sealed class ApplicationTools(string root, string reportDirectory, Action<string> info)
+internal sealed class ApplicationTools(string root, string reportDirectory, Action<string> info, bool verbose = false)
 {
     private int logIndex;
 
     public string ReportDirectory { get; } = reportDirectory;
+    public bool Verbose { get; } = verbose;
     public string? LastLogFile { get; private set; }
 
     public void Info(string message) => info(message);
@@ -60,15 +61,24 @@ internal sealed class ApplicationTools(string root, string reportDirectory, Acti
     }
 
     public async Task<int> DoAsync(string executable, IEnumerable<string> arguments, CancellationToken token,
-        IReadOnlyDictionary<string,string>? environment = null)
+        IReadOnlyDictionary<string,string>? environment = null, bool diagnosticsOnly = false, string? activity = null)
     {
         token.ThrowIfCancellationRequested();
         var start = Command(root, executable, arguments);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
+        start.CreateNoWindow = true;
         if (environment is not null)
             foreach (var (name, value) in environment)
                 start.Environment[name] = value;
+
+        using var progress = new CommandProgress(info);
+        string? progressToken = null;
+        if (!Verbose && activity is not null)
+        {
+            progressToken = CliProgress.Enable(start);
+            progress.Report(new(activity, 0, 0, null));
+        }
 
         LastLogFile = Path.Combine(ReportDirectory, $"{++logIndex:D3}-{executable}.log");
         using var log = new StreamWriter(LastLogFile);
@@ -85,14 +95,30 @@ internal sealed class ApplicationTools(string root, string reportDirectory, Acti
             {
                 lock (log)
                 {
+                    if (progressToken is not null && CliProgress.TryRead(line, progressToken, out var update))
+                    {
+                        progress.Report(update);
+                        continue;
+                    }
                     log.WriteLine(line);
-                    Info(line);
+                    if (Verbose || !diagnosticsOnly)
+                    {
+                        progress.Clear();
+                        Info(line);
+                    }
                 }
             }
         }
 
         await Task.WhenAll(DrainAsync(process.StandardOutput), DrainAsync(process.StandardError), process.WaitForExitAsync());
+        progress.Clear();
         token.ThrowIfCancellationRequested();
+        if (diagnosticsOnly && !Verbose && process.ExitCode != 0)
+        {
+            log.Close();
+            foreach (var line in File.ReadLines(LastLogFile))
+                Info(line);
+        }
         return process.ExitCode;
     }
 

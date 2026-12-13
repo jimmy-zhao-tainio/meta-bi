@@ -3,6 +3,7 @@ using System.Data.Common;
 using Microsoft.Data.SqlClient;
 
 internal sealed record CheckRunSummary(long RunId, string Status, int Finished, int Errors, int TimedOut, int Skipped);
+internal readonly record struct CheckRunProgress(int Completed, int Total, int Active);
 
 internal sealed class SqlCheckRunner
 {
@@ -33,15 +34,46 @@ internal sealed class SqlCheckRunner
         return sources;
     }
 
-    public async Task<CheckRunSummary> RunAsync(string source, int parallelism, int timeoutSeconds, CancellationToken cancellationToken)
+    public async Task<CheckRunSummary> RunAsync(string source, int parallelism, int timeoutSeconds,
+        CancellationToken cancellationToken, Action<CheckRunProgress>? reportProgress = null)
     {
         var (runId, candidates) = await StartAsync(source, cancellationToken);
         var interrupted = true;
         CheckRunSummary summary;
         try
         {
+            // The plan already excludes skipped checks. Only FinishCheckRun classifies the saved outcomes.
+            var sync = new object();
+            var completed = 0;
+            var active = 0;
+            void Report() => reportProgress?.Invoke(new CheckRunProgress(completed, candidates.Count, active));
+
+            Report();
             var options = new ParallelOptions { MaxDegreeOfParallelism = parallelism, CancellationToken = cancellationToken };
-            await Parallel.ForEachAsync(candidates, options, (candidate, token) => ExecuteAsync(runId, candidate, timeoutSeconds, token));
+            await Parallel.ForEachAsync(candidates, options, async (candidate, token) =>
+            {
+                var finished = false;
+                try
+                {
+                    lock (sync)
+                    {
+                        active++;
+                        Report();
+                    }
+                    await ExecuteAsync(runId, candidate, timeoutSeconds, token);
+                    finished = true;
+                }
+                finally
+                {
+                    lock (sync)
+                    {
+                        active--;
+                        if (finished)
+                            completed++;
+                        Report();
+                    }
+                }
+            });
             interrupted = false;
         }
         finally

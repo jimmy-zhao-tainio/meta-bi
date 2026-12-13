@@ -151,6 +151,9 @@ internal sealed partial class MetaTransformScriptCommandHandlers
 
                 if (!verbose)
                 {
+                    if (CliProgress.IsForwarded)
+                        CliProgress.Report("Importing transforms", progress.Index, progress.Total,
+                            failureCount == 0 ? null : $"{failureCount} failed");
                     meter?.Report(
                         progress.Index,
                         progress.Total,
@@ -166,7 +169,9 @@ internal sealed partial class MetaTransformScriptCommandHandlers
             ImportSqlFilesToWorkspaceResult result;
             try
             {
-                if (!verbose)
+                if (CliProgress.IsForwarded)
+                    CliProgress.Report("Importing transforms", 0, requests.Count);
+                else if (!verbose)
                 {
                     meter = MetaCliProgressMeter.TryStart(
                         initialDetail: "0 failed",
@@ -215,6 +220,7 @@ internal sealed partial class MetaTransformScriptCommandHandlers
 
             if (output is not null)
             {
+                CliProgress.Report("Saving transforms", 0, 0);
                 await workspaces.CreateAsync("output", model, global::MetaTransformScript.Sql.MetaTransformScriptModels.LoadContract(), new global::MetaTransformScript.MetaTransformScriptWorkspaceBinding()).ConfigureAwait(false);
             }
 

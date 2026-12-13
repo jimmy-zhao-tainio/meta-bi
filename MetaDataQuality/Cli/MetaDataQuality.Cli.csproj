@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\Build\CliProgress.cs" Link="CliProgress.cs" />
     <None Include="meta-data-quality.MetaCli\**\*" CopyToOutputDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="MetaDataQuality.Tests" />
     <Content Include="..\..\scripts\DataQuality\DataQuality.MetaMesh\workspace.meta;..\..\scripts\DataQuality\DataQuality.MetaMesh\model.xml;..\..\scripts\DataQuality\DataQuality.MetaMesh\application.gitignore"

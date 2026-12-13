@@ -50,7 +50,7 @@ Set-Location 'C:\Apps\data-quality'
 meta-data-quality status
 meta-data-quality import
 if ($LASTEXITCODE) { throw 'Import, bind, or generation failed.' }
-meta-mesh run --workspace .\DataQuality.MetaMesh --operation inspect --verbose
+meta-mesh run --workspace .\DataQuality.MetaMesh --operation inspect
 if ($LASTEXITCODE) { throw 'Inspection failed.' }
 ```
 

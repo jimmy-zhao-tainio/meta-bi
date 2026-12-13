@@ -37,34 +37,40 @@
       <Arguments>phase --name generate</Arguments>
     </OperationStep>
     <OperationStep Id="step:import:sync" OperationId="operation:import">
+      <Description>Read SQL definitions</Description>
       <Name>sync</Name>
       <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation sync --verbose</Arguments>
+      <Arguments>run --workspace "{mesh.workspace}" --operation sync</Arguments>
     </OperationStep>
     <OperationStep Id="step:import:split" OperationId="operation:import" PreviousStepId="step:import:sync">
+      <Description>Split definitions into modules</Description>
       <Name>split</Name>
       <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation split --verbose</Arguments>
+      <Arguments>run --workspace "{mesh.workspace}" --operation split</Arguments>
     </OperationStep>
     <OperationStep Id="step:import:import-transforms" OperationId="operation:import" PreviousStepId="step:import:split">
+      <Description>Import transforms</Description>
       <Name>import-transforms</Name>
       <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation import-transforms --verbose</Arguments>
+      <Arguments>run --workspace "{mesh.workspace}" --operation import-transforms</Arguments>
     </OperationStep>
     <OperationStep Id="step:import:extract-schemas" OperationId="operation:import" PreviousStepId="step:import:import-transforms">
+      <Description>Extract database schemas</Description>
       <Name>extract-schemas</Name>
       <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation extract-schemas --verbose</Arguments>
+      <Arguments>run --workspace "{mesh.workspace}" --operation extract-schemas</Arguments>
     </OperationStep>
     <OperationStep Id="step:import:bind" OperationId="operation:import" PreviousStepId="step:import:extract-schemas">
+      <Description>Bind and validate transforms</Description>
       <Name>bind</Name>
       <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation bind --verbose</Arguments>
+      <Arguments>run --workspace "{mesh.workspace}" --operation bind</Arguments>
     </OperationStep>
     <OperationStep Id="step:import:generate" OperationId="operation:import" PreviousStepId="step:import:bind">
+      <Description>Generate checks and write SQL</Description>
       <Name>generate</Name>
       <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation generate --verbose</Arguments>
+      <Arguments>run --workspace "{mesh.workspace}" --operation generate</Arguments>
     </OperationStep>
     <OperationStep Id="step:inspect:inspect" OperationId="operation:inspect">
       <Name>inspect</Name>
@@ -72,11 +78,13 @@
       <Arguments>phase --name inspect</Arguments>
     </OperationStep>
     <OperationStep Id="step:deploy:verify-targets" OperationId="operation:deploy">
+      <Description>Verify target databases</Description>
       <Name>verify-targets</Name>
       <Executable>meta-data-quality</Executable>
       <Arguments>phase --name verify-targets</Arguments>
     </OperationStep>
     <OperationStep Id="step:deploy:deploy" OperationId="operation:deploy" PreviousStepId="step:deploy:verify-targets">
+      <Description>Deploy checks</Description>
       <Name>deploy</Name>
       <Executable>meta-data-quality</Executable>
       <Arguments>phase --name deploy</Arguments>

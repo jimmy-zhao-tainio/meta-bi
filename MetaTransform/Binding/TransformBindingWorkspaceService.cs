@@ -8,6 +8,12 @@ using MetaTransformScript.Sql;
 
 namespace MetaTransform.Binding;
 
+public enum TransformBindingStage { ReadingSources, Binding, Validation }
+
+// Each pass has its own population. Only scripts that bound successfully reach validation.
+public readonly record struct TransformBindingProgress(
+    TransformBindingStage Stage, int Completed, int Total, int Skipped = 0);
+
 public sealed class TransformBindingWorkspaceService
 {
     public BindToWorkspaceResult BindValidatedToXmlWorkspace(
@@ -44,7 +50,8 @@ public sealed class TransformBindingWorkspaceService
         string? executeSystemDefaultSchemaName,
         TransformBindingValidationOptions? validationOptions = null,
         bool allowPartial = false,
-        string? dataTypeWorkspacePath = null)
+        string? dataTypeWorkspacePath = null,
+        Action<TransformBindingProgress>? progress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(transformWorkspacePath);
         ArgumentNullException.ThrowIfNull(sourceSchemaWorkspacePaths);
@@ -86,7 +93,7 @@ public sealed class TransformBindingWorkspaceService
         var transformModel = new MetaTransformScriptWorkspaceBinding().Read(transformState);
         var transformFingerprint = BindingInputSnapshot.Fingerprint(transformState);
         var transformScripts = ResolveScripts(transformModel);
-        var sourceIdentifiers = CollectSourceIdentifierUsages(transformModel, transformScripts);
+        var sourceIdentifiers = CollectSourceIdentifierUsages(transformModel, transformScripts, progress);
 
         var hasOnePartSourceIdentifier = sourceIdentifiers.Any(item => item.PartCount == 1);
         var hasOneOrTwoPartSourceIdentifier = sourceIdentifiers.Any(item => item.PartCount is 1 or 2);
@@ -128,7 +135,7 @@ public sealed class TransformBindingWorkspaceService
                 sourceResolver,
                 targetResolver,
                 normalizedExecuteSystemName,
-                normalizedExecuteSystemDefaultSchemaName, dataTypes);
+                normalizedExecuteSystemDefaultSchemaName, dataTypes, progress);
             EnsureBindingSucceeded(packages);
 
             var bindingModel = BuildCombinedBindingModel(packages);
@@ -137,7 +144,7 @@ public sealed class TransformBindingWorkspaceService
                 sourceSchemaModel: combinedSourceSchemaModel,
                 targetSchemaModel: targetSchema.Model,
                 packages.Select(item => item.Bound).ToArray(),
-                resolvedOptions);
+                resolvedOptions, progress);
         }
         else
         {
@@ -180,8 +187,12 @@ public sealed class TransformBindingWorkspaceService
                 targetResolver,
                 normalizedExecuteSystemName,
                 normalizedExecuteSystemDefaultSchemaName, dataTypes,
-                recorders);
+                recorders, progress);
 
+            var completed = 0;
+            var skipped = 0;
+            if (packages.Count > 0)
+                progress?.Invoke(new(TransformBindingStage.Validation, 0, packages.Count));
             foreach (var package in packages)
             {
                 var recorder = recorders[package.TransformScript.Id];
@@ -201,6 +212,10 @@ public sealed class TransformBindingWorkspaceService
                 {
                     recorder.ValidationBlocked(ex);
                 }
+                if (recorder.HasObservations)
+                    skipped++;
+                completed++;
+                progress?.Invoke(new(TransformBindingStage.Validation, completed, packages.Count, skipped));
             }
         }
 
@@ -405,8 +420,10 @@ public sealed class TransformBindingWorkspaceService
         MetaSchemaTableResolver targetResolver,
         string executeSystemName,
         string executeSystemDefaultSchemaName,
-        MetaDataTypeModel dataTypes)
+        MetaDataTypeModel dataTypes,
+        Action<TransformBindingProgress>? progress)
     {
+        progress?.Invoke(new(TransformBindingStage.Binding, 0, transformScripts.Count));
         var context = new TransformBindingContext(
             transformModel,
             sourceResolver,
@@ -420,6 +437,7 @@ public sealed class TransformBindingWorkspaceService
             var target = CreateTargetFromTransformScript(transformModel, context.Navigator, transformScript);
             var bound = context.Bind(transformScript);
             packages.Add(new ScriptBindingPackage(transformScript, bound, target));
+            progress?.Invoke(new(TransformBindingStage.Binding, packages.Count, transformScripts.Count));
         }
 
         return packages;
@@ -433,8 +451,10 @@ public sealed class TransformBindingWorkspaceService
         string executeSystemName,
         string executeSystemDefaultSchemaName,
         MetaDataTypeModel dataTypes,
-        IReadOnlyDictionary<string, TransformAssessmentRecorder> recorders)
+        IReadOnlyDictionary<string, TransformAssessmentRecorder> recorders,
+        Action<TransformBindingProgress>? progress)
     {
+        progress?.Invoke(new(TransformBindingStage.Binding, 0, transformScripts.Count));
         var context = new TransformBindingContext(
             transformModel,
             sourceResolver,
@@ -443,6 +463,7 @@ public sealed class TransformBindingWorkspaceService
             executeSystemDefaultSchemaName, dataTypes);
         var packages = new List<ScriptBindingPackage>(transformScripts.Count);
 
+        var completed = 0;
         foreach (var transformScript in transformScripts)
         {
             try
@@ -454,10 +475,11 @@ public sealed class TransformBindingWorkspaceService
                 {
                     foreach (var issue in bound.Issues)
                         recorders[transformScript.Id].BindingBlocked(issue.Code, issue.Message, issue.MetaTransformScriptEntityId);
-                    continue;
                 }
-
-                packages.Add(new ScriptBindingPackage(transformScript, bound, target));
+                else
+                {
+                    packages.Add(new ScriptBindingPackage(transformScript, bound, target));
+                }
             }
             catch (TransformBindingValidationException ex)
             {
@@ -467,6 +489,8 @@ public sealed class TransformBindingWorkspaceService
             {
                 recorders[transformScript.Id].BindingBlocked(ex.GetType().Name, ex.Message, null);
             }
+            completed++;
+            progress?.Invoke(new(TransformBindingStage.Binding, completed, transformScripts.Count, completed - packages.Count));
         }
 
         return packages;
@@ -633,10 +657,13 @@ public sealed class TransformBindingWorkspaceService
 
     private static IReadOnlyList<SourceIdentifierUsage> CollectSourceIdentifierUsages(
         MetaTransformScriptModel transformModel,
-        IReadOnlyList<TransformScript> transformScripts)
+        IReadOnlyList<TransformScript> transformScripts,
+        Action<TransformBindingProgress>? progress)
     {
+        progress?.Invoke(new(TransformBindingStage.ReadingSources, 0, transformScripts.Count));
         var context = new TransformBindingContext(transformModel);
         var usages = new List<SourceIdentifierUsage>();
+        var completed = 0;
 
         foreach (var transformScript in transformScripts)
         {
@@ -652,6 +679,8 @@ public sealed class TransformBindingWorkspaceService
 
                 usages.Add(new SourceIdentifierUsage(transformScript.Name, sourceRowset.SqlIdentifier!, partCount));
             }
+            completed++;
+            progress?.Invoke(new(TransformBindingStage.ReadingSources, completed, transformScripts.Count));
         }
 
         return usages;

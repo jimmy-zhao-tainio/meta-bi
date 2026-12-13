@@ -3,7 +3,7 @@ using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Cli.Application;
 
-internal sealed class ApplicationPhase(string root, ApplicationSettings settings, Action<string> info)
+internal sealed class ApplicationPhase(string root, ApplicationSettings settings, Action<string> info, bool verbose = false)
 {
     private string Reports => Path.Combine(root, "TestRuns");
 
@@ -20,7 +20,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             throw new InvalidOperationException($"Unknown DataQuality operation '{phase}'.");
 
         var directory = Directory.CreateDirectory(Path.Combine(Reports, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}_{phase}"));
-        var tools = new ApplicationTools(root, directory.FullName, info);
+        var tools = new ApplicationTools(root, directory.FullName, info, verbose);
         var summary = Path.Combine(directory.FullName, "import-summary.txt");
         var passed = false;
         try
@@ -28,11 +28,19 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             switch (phase)
             {
                 case "sync":
-                    await SqlModules.SyncAsync(root, settings, token);
+                    using (var reading = new CommandProgress(info))
+                    {
+                        reading.Report(new("Reading definitions", 0, 0, null));
+                        var count = await SqlModules.SyncAsync(root, settings, token);
+                        reading.Clear();
+                        info($"{count} SQL {(count == 1 ? "definition" : "definitions")}");
+                    }
                     break;
                 case "split":
                     var modules = SqlModules.Split(root, settings);
-                    info($"Split {modules.Count} modules.");
+                    var eligible = modules.Count(m => m.IsTransform);
+                    info($"{eligible} {(eligible == 1 ? "transform" : "transforms")} to import" +
+                         (eligible == modules.Count ? "" : $"  |  {modules.Count - eligible} other functions skipped"));
                     break;
                 case "verify-targets":
                 case "deploy":
@@ -50,7 +58,8 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         finally
         {
             File.WriteAllText(summary, $"Final status: {phase} {(passed ? "PASSED" : "FAILED")}{Environment.NewLine}");
-            info($"Report: {directory.FullName}");
+            if (verbose || !passed)
+                info($"Report: {directory.FullName}");
         }
     }
 
@@ -69,10 +78,17 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             throw new InvalidOperationException($"The latest transform import did not complete cleanly. See {latest}.");
     }
 
+    internal static string CheckLimits(int parallelism, int timeoutSeconds)
+    {
+        var timeout = timeoutSeconds % 60 == 0 ? $"{timeoutSeconds / 60} min" : $"{timeoutSeconds} s";
+        var concurrency = parallelism == 1 ? "One check at a time" : $"Up to {parallelism} checks in parallel";
+        return $"{concurrency}  |  {timeout} per check";
+    }
+
     private void ShowStatus()
     {
         info($"Application: {root}");
-        info($"Parallel checks: {settings.DqParallelism} | Timeout per check: {settings.DqCheckTimeoutSeconds}s");
+        info(CheckLimits(settings.DqParallelism, settings.DqCheckTimeoutSeconds));
         foreach (var system in settings.Systems)
         {
             var pack = Pack(system);
@@ -168,11 +184,14 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         var failed = false;
         foreach (var (source, pack) in eligible)
         {
+            if (phase == "deploy")
+                info($"Deploying checks for {source}");
             var code = phase == "deploy"
                 ? await tools.DoAsync("meta-sql", ["execute", "--file", pack, "--connection-env", "META_DQ_STORE",
-                    "--timeout-seconds", settings.DqDeployTimeoutSeconds.ToString(), "--quiet"], token, environment)
+                    "--timeout-seconds", settings.DqDeployTimeoutSeconds.ToString(), "--quiet"], token, environment, activity: "Deploying checks")
                 : await tools.DoAsync("meta-data-quality", ["run", "--connection-env", "META_DQ_STORE", "--source-database",
-                    source, "--parallelism", settings.DqParallelism.ToString(), "--timeout-seconds", settings.DqCheckTimeoutSeconds.ToString()], token, environment);
+                    source, "--parallelism", settings.DqParallelism.ToString(), "--timeout-seconds", settings.DqCheckTimeoutSeconds.ToString()],
+                    token, environment, activity: "Planning checks");
             token.ThrowIfCancellationRequested();
             if (code == 130)
                 throw new OperationCanceledException();

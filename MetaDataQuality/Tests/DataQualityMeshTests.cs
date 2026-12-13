@@ -13,6 +13,39 @@ public sealed class DataQualityMeshTests : IDisposable
 
     public void Dispose() => Directory.Delete(root, recursive: true);
 
+    [Fact, Trait("Category", "Integration")]
+    public async Task NestedToolUpdatesStayOutOfLogsAndDoNotHideDiagnostics()
+    {
+        var output = new List<string>();
+        var tools = new ApplicationTools(root, root, output.Add);
+        const string command = "echo %META_CLI_PROGRESS_TOKEN%\tImporting\t1\t2\t1 failed& echo error details& exit /b 4";
+        var code = await tools.DoAsync("cmd", ["/d", "/c", command], default,
+            diagnosticsOnly: true, activity: "Loading");
+        Assert.Equal(4, code);
+        Assert.Equal("error details", Assert.Single(File.ReadAllLines(tools.LastLogFile!)));
+        Assert.Collection(output,
+            line => Assert.Contains("Importing  1/2  1 failed", line),
+            line => Assert.Equal("error details", line));
+    }
+
+    [Theory, Trait("Category", "Integration")]
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 4)]
+    [InlineData(true, 4)]
+    public async Task InternalToolDetailsAreLoggedAndShownOnceOnFailureOrInVerboseMode(bool verbose, int exitCode)
+    {
+        var output = new List<string>();
+        var tools = new ApplicationTools(root, root, output.Add, verbose);
+        var code = await tools.DoAsync("cmd", ["/d", "/c", $"echo diagnostic& exit /b {exitCode}"], default, diagnosticsOnly: true);
+        Assert.Equal(exitCode, code);
+        Assert.Equal("diagnostic", Assert.Single(File.ReadAllLines(tools.LastLogFile!)));
+        if (verbose || code != 0)
+            Assert.Equal("diagnostic", Assert.Single(output));
+        else
+            Assert.Empty(output);
+    }
+
     [Fact]
     public void DeploymentRequiresACurrentPackForTheSelectedSource()
     {
@@ -202,7 +235,7 @@ public sealed class DataQualityMeshTests : IDisposable
             var name = next.Values["Name"];
             names.Add(name);
             Assert.Equal("meta-mesh", next.Values["Executable"]);
-            Assert.Contains($"--operation {name} --verbose", next.Values["Arguments"]);
+            Assert.Equal($"run --workspace \"{{mesh.workspace}}\" --operation {name}", next.Values["Arguments"]);
             previous = next.Id;
             steps.Remove(next);
         }
@@ -305,6 +338,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.Contains("Sales (SalesDb)", status.Output);
         Assert.Contains("sources: Sales, Reference", status.Output);
         Assert.Contains("No phase reports yet.", status.Output);
+        Assert.DoesNotContain("exit-code", status.Output);
         var run = Run("run", site);
         Assert.True(run.ExitCode == 0, run.Output);
         Assert.Contains("No systems have GenerateDataQuality enabled.", run.Output);
@@ -318,7 +352,11 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.True(setup.ExitCode == 0, setup.Output);
         var mesh = Path.Combine(site, ApplicationSetup.Mesh);
         var failed = Run("import", site);
-        Assert.NotEqual(0, failed.ExitCode);
+        Assert.Equal(4, failed.ExitCode);
+        Assert.Contains("[1/6]  Read SQL definitions", failed.Output);
+        Assert.Single(failed.Output.Split('\n'), line => line.Trim() == "Failed step: sync");
+        Assert.Contains("Report:", failed.Output);
+        Assert.DoesNotContain("exit-code", failed.Output);
         Assert.EndsWith("_sync", Assert.Single(Directory.GetDirectories(Path.Combine(site, "TestRuns"))));
         var fixture = Path.Combine(CliTestRunner.FindRepositoryRoot(), "scripts", "DataQuality", "Tests", "sample-objects.sql");
         File.Copy(fixture, Path.Combine(site, "Sales-Views.txt"));

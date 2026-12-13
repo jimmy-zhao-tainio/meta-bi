@@ -42,7 +42,8 @@ internal sealed class MetaTransformBindingCommandHandlers
                 parse.ExecuteSystemName,
                 parse.ExecuteSystemDefaultSchemaName);
 
-            using var activity = CliActivityLine.Start("Binding");
+            var forwardProgress = CliProgress.IsForwarded;
+            using var activity = forwardProgress ? null : CliActivityLine.Start("Binding");
             var result = service.BindValidated(
                 parse.TransformWorkspacePath,
                 parse.SourceSchemaWorkspacePaths,
@@ -51,17 +52,21 @@ internal sealed class MetaTransformBindingCommandHandlers
                 parse.ExecuteSystemDefaultSchemaName,
                 validationOptions: options,
                 allowPartial: parse.AllowPartial,
-                dataTypeWorkspacePath: dataTypeWorkspacePath);
+                dataTypeWorkspacePath: dataTypeWorkspacePath,
+                progress: forwardProgress ? ReportProgress : null);
+            CliProgress.Report("Saving bindings", 0, 0);
             if ((invocation.Optional("output-xml") ?? invocation.Optional("output-csharp")) is { } output)
                 TransformBindingModels.MakeInputPathsRelative(result.Model, output);
             await workspaces.CreateAsync("output", result.Model, TransformBindingModels.LoadContract(), new MetaTransformBindingWorkspaceBinding()).ConfigureAwait(false);
 
             var partialReportFullPath = partialReportService.Write(parse.PartialReportPath, result.ObjectIssues ?? []);
 
-            activity.Succeed(FormatBindingActivityResult(result));
+            activity?.Succeed(FormatBindingActivityResult(result));
 
             if (parse.AllowPartial && result.SkippedTransformScriptCount > 0)
             {
+                if (forwardProgress)
+                    presenter.WriteInfo(FormatBindingActivityResult(result));
                 WritePartialBindingSummary(result);
                 if (!string.IsNullOrWhiteSpace(partialReportFullPath))
                 {
@@ -104,6 +109,18 @@ internal sealed class MetaTransformBindingCommandHandlers
                     $"  {ex.Message}",
                 });
         }
+    }
+
+    private static void ReportProgress(TransformBindingProgress item)
+    {
+        var label = item.Stage switch
+        {
+            TransformBindingStage.ReadingSources => "Reading sources",
+            TransformBindingStage.Binding => "Binding transforms",
+            TransformBindingStage.Validation => "Validating transforms",
+            _ => throw new ArgumentOutOfRangeException(nameof(item))
+        };
+        CliProgress.Report(label, item.Completed, item.Total, item.Skipped > 0 ? $"{item.Skipped} skipped" : null);
     }
 
     private static BindArgs ReadBindArgs(MetaCliInvocation invocation)

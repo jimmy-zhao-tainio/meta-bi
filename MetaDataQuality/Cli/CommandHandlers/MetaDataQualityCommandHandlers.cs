@@ -40,19 +40,22 @@ internal sealed class MetaDataQualityCommandHandlers
                 transformWorkspacePathValue,
                 bindingWorkspacePathValue,
                 invocation.Values("candidate-kind"));
+            CliProgress.Report("Saving checks", 0, 0);
             if (invocation.IsPresent("output-xml") || invocation.IsPresent("output-csharp"))
                 foreach (var source in result.Model.BindingAssessmentSourceList)
                     source.Workspace = Path.GetRelativePath(Path.GetFullPath(output), source.Workspace);
             await workspaces.CreateAsync("output", result.Model, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding()).ConfigureAwait(false);
 
-            presenter.WriteInfo($"Workspace: {output}");
+            if (!CliProgress.IsForwarded)
+                presenter.WriteInfo($"Workspace: {output}");
             presenter.WriteInfo($"Checks ready for SQL: {result.CheckCount}");
             if (result.NonExecutableCount > 0) presenter.WriteInfo($"Checks skipped: {result.NonExecutableCount}. Run inspect for reasons.");
             presenter.WriteInfo($"Relationships captured: {result.JoinPatternOccurrenceCount}");
             if (result.BindingWorkspaceProvided)
             {
                 presenter.WriteInfo($"Transform scripts scanned: {result.AnalyzedTransformScriptCount}/{result.TransformScriptCount}");
-                presenter.WriteInfo($"Transform scripts skipped by BindingWS: {result.BindingSkippedTransformScriptCount}");
+                if (!CliProgress.IsForwarded || result.BindingSkippedTransformScriptCount > 0)
+                    presenter.WriteInfo($"Transform scripts skipped by BindingWS: {result.BindingSkippedTransformScriptCount}");
             }
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
@@ -101,7 +104,7 @@ internal sealed class MetaDataQualityCommandHandlers
                 "run from the application folder or use meta-data-quality setup to create a new application.");
 
         var command = ApplicationTools.Command(root, "meta-mesh",
-            ["run", "--workspace", mesh, "--operation", invocation.Command.Name, "--verbose"]);
+            ["run", "--workspace", mesh, "--operation", invocation.Command.Name]);
         try
         {
             using var process = Process.Start(command) ?? throw new InvalidOperationException("Cannot start meta-mesh.");
@@ -130,7 +133,9 @@ internal sealed class MetaDataQualityCommandHandlers
         try
         {
             var settings = ApplicationSettings.Load(Path.Combine(root, ApplicationSetup.Configuration));
-            var operation = new ApplicationPhase(root, settings, message => presenter.WriteInfo(message));
+            bool.TryParse(Environment.GetEnvironmentVariable("META_MESH_VERBOSE"), out var verbose);
+            var indent = !verbose && phase is not ("status" or "inspect" or "run") ? "  " : "";
+            var operation = new ApplicationPhase(root, settings, message => presenter.WriteInfo(indent + message), verbose);
             await operation.ExecuteAsync(phase, stop.Token);
         }
         catch (OperationCanceledException)
@@ -189,15 +194,24 @@ internal sealed class MetaDataQualityCommandHandlers
             var failed = false;
             foreach (var database in sources)
             {
-                presenter.WriteInfo($"{database} | running up to {parallelism} checks at once, {timeoutSeconds}s per check");
-                var result = await runner.RunAsync(database, parallelism, timeoutSeconds, stop.Token);
+                presenter.WriteInfo($"{database}  |  {ApplicationPhase.CheckLimits(parallelism, timeoutSeconds)}");
+                CheckRunSummary result;
+                using (var progress = new CommandProgress(message => presenter.WriteInfo(message)))
+                {
+                    progress.Report(new("Planning checks", 0, 0, null));
+                    result = await runner.RunAsync(database, parallelism, timeoutSeconds, stop.Token,
+                        p => progress.Report(new("Checks", p.Completed, p.Total, p.Active > 0 ? $"{p.Active} running" : null)));
+                }
                 var successful = result.Finished - result.Errors - result.TimedOut;
-                presenter.WriteInfo($"{database} | run {result.RunId} | {successful} succeeded, " +
-                                    $"{result.Errors} errors, {result.TimedOut} timed out, {result.Skipped} skipped after earlier timeouts");
+                var errors = result.Errors == 1 ? "1 error" : $"{result.Errors} errors";
+                presenter.WriteInfo($"  Run {result.RunId}  |  {successful} succeeded, {errors}, " +
+                                    $"{result.TimedOut} timed out, {result.Skipped} skipped");
+                if (result.TimedOut > 0 || result.Skipped > 0)
+                    presenter.WriteInfo("  Timed-out checks are skipped until a manual retry succeeds.");
                 failed |= result.Errors > 0 || result.TimedOut > 0 || result.Status == "Failed";
             }
             if (failed)
-                Fail("Some checks did not complete successfully.", "review them in dbo.Dashboard. Timed-out checks require a manual retry.", 4);
+                throw new MetaCliExitException(4, "Review unsuccessful checks in dbo.Dashboard.");
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
         {

@@ -20,13 +20,16 @@ internal sealed class TransformBindingValidationService
         MetaSchemaModel sourceSchemaModel,
         MetaSchemaModel targetSchemaModel,
         IReadOnlyList<TransformBindingResult> boundResults,
-        TransformBindingValidationOptions? options = null)
+        TransformBindingValidationOptions? options = null,
+        Action<TransformBindingProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(bindingModel);
         ArgumentNullException.ThrowIfNull(sourceSchemaModel);
         ArgumentNullException.ThrowIfNull(targetSchemaModel);
         ArgumentNullException.ThrowIfNull(boundResults);
 
+        var total = bindingModel.TransformBindingList.Count;
+        progress?.Invoke(new(TransformBindingStage.Validation, 0, total));
         foreach (var binding in bindingModel.TransformBindingList)
             if (!boundResults.Any(result => binding.MetaTransformScriptTransformScriptId == result.TransformScriptId))
                 throw new TransformBindingValidationException("ExpressionEvidenceMissing",
@@ -78,6 +81,7 @@ internal sealed class TransformBindingValidationService
                 result => (IReadOnlyDictionary<string, RuntimeColumn>)result.TopLevelRowset!.Columns.ToDictionary(column => column.Id, StringComparer.Ordinal),
                 StringComparer.Ordinal);
 
+        var completed = 0;
         foreach (var binding in bindingModel.TransformBindingList)
         {
             ApplyValidation(
@@ -111,6 +115,8 @@ internal sealed class TransformBindingValidationService
                 mergeDeletes,
                 truncates,
                 targetColumnReferences);
+            completed++;
+            progress?.Invoke(new(TransformBindingStage.Validation, completed, total));
         }
 
         bindingModel.ValidationList.Clear();

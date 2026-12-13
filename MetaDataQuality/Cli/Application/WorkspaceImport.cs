@@ -84,9 +84,10 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
     {
         var workspace = Path.Combine(root, "TransformWS", key);
         var corpus = key == "Corpus";
+        var source = corpus ? "Combined workspace" : inputs[0].System.SystemName;
         var phase = corpus ? "CorpusImport" : "DatabaseImport";
 
-        async Task<(int ExitCode, string Report)> RunAsync(IEnumerable<Input> files, string name)
+        async Task<(int ExitCode, string Report)> RunAsync(IReadOnlyList<Input> files, string name)
         {
             var manifest = Path.Combine(tools.ReportDirectory, $"{name}.manifest.tsv");
             var report = Path.Combine(tools.ReportDirectory, $"{name}.report.tsv");
@@ -101,8 +102,12 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
                     writer.WriteLine($"{file.Module.FilePath}\t{target}\t{file.System.Key}\t{file.Module.Kind}");
                 }
             }
-            var code = await tools.DoAsync("meta-transform-script",
-                ["from", "sql-files", "--manifest", manifest, "--report", report, "--verbose", "--output-xml", workspace], token);
+            var arguments = new List<string> { "from", "sql-files", "--manifest", manifest, "--report", report, "--output-xml", workspace };
+            if (tools.Verbose)
+                arguments.Add("--verbose");
+            tools.Info(name == key ? source : $"Saving {files.Count} successful imports for diagnosis");
+            var code = await tools.DoAsync("meta-transform-script", arguments, token, diagnosticsOnly: true,
+                activity: "Loading SQL files");
             return (code, report);
         }
 
@@ -145,7 +150,8 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
         }
         if (accepted.Count > 0 && !File.Exists(Path.Combine(workspace, "workspace.meta")))
             throw new InvalidOperationException($"Import reported success without creating {workspace}.");
-        tools.Info($"{key} imported {accepted.Count} transforms, {rejected} failed.");
+        if (rejected > 0 || tools.Verbose)
+            tools.Info($"  {accepted.Count} imported, {rejected} failed.");
         return rejected;
     }
 

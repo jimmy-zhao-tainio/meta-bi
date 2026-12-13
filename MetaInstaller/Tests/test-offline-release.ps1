@@ -183,7 +183,7 @@ FROM dbo.Item AS i INNER JOIN dbo.Reference AS r ON i.RefId = r.RefId;
 
         if ($SqlConnectionEnv) {
             Invoke-ApplicationCommand 'import'
-            Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', 'inspect', '--verbose')
+            Invoke-InstalledCommand "$bin\meta-mesh.exe" @('run', '--workspace', $mesh, '--operation', 'inspect')
             if (!(Test-Path -LiteralPath "$app\DataQualityViews-Fixture.sql" -PathType Leaf)) { throw 'Import did not generate the SQL pack.' }
             if ($git) {
                 Invoke-InstalledCommand $git.Source @('-C', $app, 'init', '--quiet')

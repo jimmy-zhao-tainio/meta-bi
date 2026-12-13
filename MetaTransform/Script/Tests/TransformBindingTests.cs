@@ -4605,6 +4605,61 @@ GO
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BindingWorkspaceService_ReportsProgressForEachPassAndCountsSkippedTransformsOnce(bool partial)
+    {
+        var scripts = new MetaTransformScriptSqlService().ImportFromSqlCode("""
+            CREATE VIEW dbo.Valid AS SELECT s.CustomerId FROM dbo.SourceTable AS s;
+            GO
+            """ + (partial ? """
+
+            CREATE VIEW dbo.BadSource AS SELECT s.Missing, s.AlsoMissing FROM dbo.SourceTable AS s;
+            GO
+            CREATE VIEW dbo.BadTarget AS SELECT s.CustomerId FROM dbo.SourceTable AS s;
+            GO
+            """ : ""));
+        foreach (var script in scripts.TransformScriptList)
+            SetViewTargetSqlIdentifier(scripts, script, script.Name == "dbo.BadTarget" ? "dbo.Missing" : "dbo.Target");
+        var schema = CreateSchema("TestSystem",
+            ("dbo", "SourceTable", ["CustomerId"]), ("dbo", "Target", ["CustomerId"]));
+        var root = Directory.CreateTempSubdirectory("binding-progress-").FullName;
+        try
+        {
+            var source = Path.Combine(root, "Schema");
+            var transforms = Path.Combine(root, "Transforms");
+            MetaTransformScriptTestHelper.SaveXml(schema, source);
+            MetaTransformScriptTestHelper.SaveXml(scripts, transforms);
+            var updates = new List<TransformBindingProgress>();
+            var result = new TransformBindingWorkspaceService().BindValidated(
+                transforms, [source], source, "TestSystem", "dbo", allowPartial: partial, progress: updates.Add);
+
+            var total = partial ? 3 : 1;
+            var skipped = partial ? 1 : 0;
+            Assert.Collection(updates.GroupBy(item => item.Stage),
+                group => AssertPass(group, TransformBindingStage.ReadingSources, total, 0),
+                group => AssertPass(group, TransformBindingStage.Binding, total, skipped),
+                group => AssertPass(group, TransformBindingStage.Validation, total - skipped, skipped));
+            Assert.Equal(1, result.TransformBindingCount);
+            Assert.Equal(skipped * 2, result.SkippedTransformScriptCount);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+
+        static void AssertPass(IGrouping<TransformBindingStage, TransformBindingProgress> pass,
+            TransformBindingStage stage, int total, int skipped)
+        {
+            Assert.Equal(stage, pass.Key);
+            Assert.Equal(Enumerable.Range(0, total + 1), pass.Select(item => item.Completed));
+            Assert.All(pass, item => Assert.Equal(total, item.Total));
+            Assert.Equal(0, pass.First().Skipped);
+            Assert.Equal(skipped, pass.Last().Skipped);
+        }
+    }
+
     [Fact]
     public void BindingWorkspaceService_WithAllowPartial_SavesOnlyBindingSuccessfulScripts()
     {

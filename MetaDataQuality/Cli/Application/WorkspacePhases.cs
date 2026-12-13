@@ -27,10 +27,11 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
         const string variable = "META_DQ_SQL_SOURCE";
         foreach (var (system, connection) in inputs)
         {
+            tools.Info(system.SystemName);
             var result = await tools.DoAsync("meta-schema",
                 ["extract", "sqlserver", "--output-xml", Workspace("SchemaWS", system),
                     "--connection-env", variable, "--system", system.SystemName, "--all-schemas", "--all-tables"],
-                token, new Dictionary<string, string> { [variable] = connection });
+                token, new Dictionary<string, string> { [variable] = connection }, diagnosticsOnly: true, activity: "Reading schema");
             if (result != 0)
                 failures.Add(system.Key);
         }
@@ -44,7 +45,9 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
         var failures = new List<string>();
         foreach (var system in systems)
         {
-            var result = await tools.DoAsync("meta-transform-binding", BindingArguments(root, tools.ReportDirectory, system), token);
+            tools.Info(system.SystemName);
+            var result = await tools.DoAsync("meta-transform-binding", BindingArguments(root, tools.ReportDirectory, system),
+                token, activity: "Loading workspaces");
             if (result != 0)
                 failures.Add(system.Key);
         }
@@ -82,6 +85,7 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
         var failures = new List<string>();
         foreach (var system in systems)
         {
+            tools.Info(system.SystemName);
             var quality = Workspace("DataQualityWS", system);
             var convert = new List<string> { "data-quality-to-sql", "--workspace", quality, "--out", PackPath(system) };
             if (SourceDatabase(system) is { Length: > 0 } source)
@@ -89,10 +93,12 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
 
             if (await tools.DoAsync("meta-data-quality",
                     ["from-transform-workspace", "--transform-workspace", Workspace("TransformWS", system),
-                        "--binding-workspace", Workspace("BindingWS", system), "--output-xml", quality], token) != 0 ||
-                await tools.DoAsync("meta-data-quality", ["inspect", "--workspace", quality], token) != 0 ||
-                await tools.DoAsync("meta-convert", convert, token) != 0)
+                        "--binding-workspace", Workspace("BindingWS", system), "--output-xml", quality], token, activity: "Generating checks") != 0 ||
+                await tools.DoAsync("meta-data-quality", ["inspect", "--workspace", quality], token, diagnosticsOnly: true, activity: "Inspecting checks") != 0 ||
+                await tools.DoAsync("meta-convert", convert, token, diagnosticsOnly: true, activity: "Writing SQL") != 0)
                 failures.Add(system.Key);
+            else
+                tools.Info($"Created {Path.GetFileName(PackPath(system))}");
         }
         RequireSuccess("Check generation", failures);
     }

@@ -38,7 +38,7 @@ Set-Location 'C:\Apps\data-quality'
 meta-data-quality status
 meta-data-quality import
 if ($LASTEXITCODE) { throw 'Import, binding or generation failed.' }
-meta-mesh run --workspace .\DataQuality.MetaMesh --operation inspect --verbose
+meta-mesh run --workspace .\DataQuality.MetaMesh --operation inspect
 if ($LASTEXITCODE) { throw 'Inspection failed.' }
 ```
 
@@ -85,12 +85,14 @@ The first matching target rule wins. Patterns use case-insensitive, culture-inva
 `import` runs `sync` → `split` → `import-transforms` → `extract-schemas` → `bind` → `generate`. Each step is also a MetaMesh operation. For example, to repeat binding and generation after correcting the binding settings, run
 
 ```powershell
-meta-mesh run --workspace .\DataQuality.MetaMesh --operation bind --verbose
+meta-mesh run --workspace .\DataQuality.MetaMesh --operation bind
 if ($LASTEXITCODE) { throw 'Binding failed.' }
-meta-mesh run --workspace .\DataQuality.MetaMesh --operation generate --verbose
+meta-mesh run --workspace .\DataQuality.MetaMesh --operation generate
 if ($LASTEXITCODE) { throw 'Generation failed.' }
 meta-data-quality inspect --workspace .\DataQualityWS\SalesDb --show-cases
 ```
+
+The terminal shows a live progress bar. PowerShell ISE and redirected output use plain text with counts and elapsed time. Each import and binding pass has its own total. During a run, the count shows finished attempts out of the checks scheduled this time. The summary lists successes, errors, timeouts and checks skipped after earlier timeouts. For diagnostics, append `--verbose` to a `meta-mesh run` command.
 
 `status` shows configured systems, available outputs and the latest report. Check `TestRuns/` for import failures and partial binding reports. Keep `TransformWS/`, `SchemaWS/`, `BindingWS/` and `DataQualityWS/` together when moving generated outputs. The application generates all supported checks. To select a subset manually, pass `--candidate-kind` once per family to `meta-data-quality from-transform-workspace`.
 
