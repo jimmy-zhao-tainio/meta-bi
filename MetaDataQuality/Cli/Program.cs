@@ -35,9 +35,11 @@ internal static class Program
                 handlers.RunFromTransformWorkspaceAsync)
             .Bind("exec-import", handlers.RunApplicationAsync)
             .Bind("exec-inspect", handlers.RunInspect)
+            .Bind("exec-nightly", handlers.RunApplicationAsync)
             .Bind("exec-phase", handlers.RunPhaseAsync)
             .Bind("exec-run", handlers.RunChecksAsync)
             .Bind("exec-setup", handlers.SetupApplication)
+            .Bind("exec-setup-schedule", handlers.SetupScheduleAsync)
             .Bind("exec-status", handlers.RunApplicationAsync);
 
         runtime.Run(args);

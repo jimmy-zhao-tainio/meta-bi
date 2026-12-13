@@ -5,6 +5,10 @@
       <Description>Choose local databases using Windows authentication. For unattended setup use meta-data-quality setup --database &lt;name&gt;.</Description>
       <Name>setup</Name>
     </Operation>
+    <Operation Id="operation:setup-schedule" MeshId="mesh:default">
+      <Description>Choose a daily time for the nightly operation in Windows Task Scheduler.</Description>
+      <Name>setup-schedule</Name>
+    </Operation>
     <Operation Id="operation:sync" MeshId="mesh:default">
       <Description>Fetch view and function definitions from the configured SQL Server databases.</Description>
       <Name>sync</Name>
@@ -44,6 +48,10 @@
     <Operation Id="operation:run" MeshId="mesh:default">
       <Description>Run checks in parallel using the configured per-check timeout and skip checks awaiting a manual retry.</Description>
       <Name>run</Name>
+    </Operation>
+    <Operation Id="operation:nightly" MeshId="mesh:default">
+      <Description>Refresh the application, deploy the new checks and run them unattended.</Description>
+      <Name>nightly</Name>
     </Operation>
     <Operation Id="operation:status" MeshId="mesh:default">
       <Description>Show configured systems, available workspaces and the latest phase report.</Description>

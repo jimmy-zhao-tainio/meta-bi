@@ -16,6 +16,10 @@
     <ExecutableCommandParameter Id="exec-run:parameter:param-run-parallelism" ExecutableCommandId="exec-run" ParameterId="param-run-parallelism" />
     <ExecutableCommandParameter Id="exec-run:parameter:param-run-source-database" ExecutableCommandId="exec-run" ParameterId="param-run-source-database" />
     <ExecutableCommandParameter Id="exec-run:parameter:param-run-timeout-seconds" ExecutableCommandId="exec-run" ParameterId="param-run-timeout-seconds" />
+    <ExecutableCommandParameter Id="exec-nightly:parameter:param-existing-application" ExecutableCommandId="exec-nightly" ParameterId="param-existing-application" />
+    <ExecutableCommandParameter Id="exec-setup-schedule:parameter:param-existing-application" ExecutableCommandId="exec-setup-schedule" ParameterId="param-existing-application" />
+    <ExecutableCommandParameter Id="exec-setup-schedule:parameter:param-schedule-at" ExecutableCommandId="exec-setup-schedule" ParameterId="param-schedule-at" />
+    <ExecutableCommandParameter Id="exec-setup-schedule:parameter:param-schedule-preview" ExecutableCommandId="exec-setup-schedule" ParameterId="param-schedule-preview" />
     <ExecutableCommandParameter Id="exec-phase:parameter:param-phase-name" ExecutableCommandId="exec-phase" ParameterId="param-phase-name" />
     <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-application" ExecutableCommandId="exec-setup" ParameterId="param-setup-application" />
     <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-configuration" ExecutableCommandId="exec-setup" ParameterId="param-setup-configuration" />

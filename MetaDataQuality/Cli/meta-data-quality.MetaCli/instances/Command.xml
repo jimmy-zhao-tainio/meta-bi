@@ -26,6 +26,11 @@
       <Name>inspect</Name>
       <Token>inspect</Token>
     </Command>
+    <Command Id="cmd-nightly" ApplicationId="app-meta-data-quality">
+      <Description>Import current definitions, deploy the generated checks and run them unattended. Timed-out checks still require a manual retry.</Description>
+      <Name>nightly</Name>
+      <Token>nightly</Token>
+    </Command>
     <Command Id="cmd-phase" ApplicationId="app-meta-data-quality">
       <Description>Execute one application step from a DataQuality.MetaMesh operation.</Description>
       <Name>phase</Name>
@@ -40,6 +45,11 @@
       <Description>Choose local SQL Server databases using Windows authentication. In PowerShell ISE or unattended jobs, repeat --database for each database or reuse --configuration.</Description>
       <Name>setup</Name>
       <Token>setup</Token>
+    </Command>
+    <Command Id="cmd-setup-schedule" ApplicationId="app-meta-data-quality">
+      <Description>Schedule nightly import, deployment and execution on this computer under your Windows account. Run without --at for guided setup.</Description>
+      <Name>setup-schedule</Name>
+      <Token>setup-schedule</Token>
     </Command>
     <Command Id="cmd-status" ApplicationId="app-meta-data-quality">
       <Description>Show configured systems, available workspaces and the latest phase report for the current application.</Description>

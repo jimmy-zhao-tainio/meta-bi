@@ -6,6 +6,11 @@
       <Executable>meta-data-quality</Executable>
       <Arguments>setup --interactive</Arguments>
     </OperationStep>
+    <OperationStep Id="step:setup-schedule:setup-schedule" OperationId="operation:setup-schedule">
+      <Name>setup-schedule</Name>
+      <Executable>meta-data-quality</Executable>
+      <Arguments>setup-schedule</Arguments>
+    </OperationStep>
     <OperationStep Id="step:sync:sync" OperationId="operation:sync">
       <Name>sync</Name>
       <Executable>meta-data-quality</Executable>
@@ -93,6 +98,24 @@
       <Name>run</Name>
       <Executable>meta-data-quality</Executable>
       <Arguments>phase --name run</Arguments>
+    </OperationStep>
+    <OperationStep Id="step:nightly:import" OperationId="operation:nightly">
+      <Description>Refresh definitions and generate checks</Description>
+      <Name>import</Name>
+      <Executable>meta-mesh</Executable>
+      <Arguments>run --workspace "{mesh.workspace}" --operation import</Arguments>
+    </OperationStep>
+    <OperationStep Id="step:nightly:deploy" OperationId="operation:nightly" PreviousStepId="step:nightly:import">
+      <Description>Verify targets and deploy checks</Description>
+      <Name>deploy</Name>
+      <Executable>meta-mesh</Executable>
+      <Arguments>run --workspace "{mesh.workspace}" --operation deploy</Arguments>
+    </OperationStep>
+    <OperationStep Id="step:nightly:run" OperationId="operation:nightly" PreviousStepId="step:nightly:deploy">
+      <Description>Run eligible checks</Description>
+      <Name>run</Name>
+      <Executable>meta-mesh</Executable>
+      <Arguments>run --workspace "{mesh.workspace}" --operation run</Arguments>
     </OperationStep>
     <OperationStep Id="step:status:status" OperationId="operation:status">
       <Name>status</Name>

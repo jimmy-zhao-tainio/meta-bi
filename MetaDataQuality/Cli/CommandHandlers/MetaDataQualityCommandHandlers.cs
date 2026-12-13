@@ -94,15 +94,36 @@ internal sealed class MetaDataQualityCommandHandlers
         }
     }
 
+    public async Task SetupScheduleAsync(MetaCliInvocation invocation)
+    {
+        try
+        {
+            var root = ApplicationRoot(invocation.Optional("application"));
+            await ApplicationSchedule.SetupAsync(root, invocation.Optional("at"), invocation.Flag("preview"),
+                message => presenter.WriteInfo(message));
+        }
+        catch (Exception ex) when (ex is not MetaCliExitException)
+        {
+            presenter.WriteInfo($"Scheduling failed. {ex.Message}");
+            throw new MetaCliExitException(4);
+        }
+    }
+
+    private string ApplicationRoot(string? folder)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder ?? Directory.GetCurrentDirectory()));
+        if (!File.Exists(Path.Combine(root, ApplicationSetup.Mesh, "workspace.meta")) ||
+            !File.Exists(Path.Combine(root, ApplicationSetup.Configuration, "workspace.meta")))
+            Fail($"Missing a DataQuality application workspace in {root}.",
+                "run from the application folder or use meta-data-quality setup to create a new application.");
+        return root;
+    }
+
     public async Task RunApplicationAsync(MetaCliInvocation invocation)
     {
-        var root = Directory.GetCurrentDirectory();
+        var root = ApplicationRoot(invocation.Command.Name == "nightly" ? invocation.Optional("application") : null);
         var mesh = Path.Combine(root, ApplicationSetup.Mesh);
-        if (!File.Exists(Path.Combine(mesh, "workspace.meta")) ||
-            !File.Exists(Path.Combine(root, ApplicationSetup.Configuration, "workspace.meta")))
-            Fail("The current folder is missing a DataQuality application workspace.",
-                "run from the application folder or use meta-data-quality setup to create a new application.");
-
+        using var operationLock = invocation.Command.Name == "status" ? null : LockApplication(root);
         var command = ApplicationTools.Command(root, "meta-mesh",
             ["run", "--workspace", mesh, "--operation", invocation.Command.Name]);
         try
@@ -115,6 +136,27 @@ internal sealed class MetaDataQualityCommandHandlers
         catch (System.ComponentModel.Win32Exception ex)
         {
             Fail("Cannot start meta-mesh.", "install Meta and make meta-mesh available on PATH.", 4, [ex.Message]);
+        }
+    }
+
+    private FileStream LockApplication(string root)
+    {
+        var reports = Path.Combine(root, "TestRuns");
+        try
+        {
+            Directory.CreateDirectory(reports);
+            return new FileStream(Path.Combine(reports, "application.lock"), FileMode.OpenOrCreate,
+                FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (IOException ex) when ((ex.HResult & 0xffff) == 32) // Windows sharing violation
+        {
+            Fail($"Another DataQuality operation is running in {root}.", "wait for it to finish and retry.", 4);
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Fail($"Cannot lock the application in {root}.", $"check write access to {reports}.", 4, [ex.Message]);
+            throw;
         }
     }
 

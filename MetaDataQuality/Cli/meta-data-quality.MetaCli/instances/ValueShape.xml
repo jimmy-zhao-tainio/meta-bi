@@ -21,6 +21,10 @@
       <Name>Text</Name>
       <ValueLabel>&lt;value&gt;</ValueLabel>
     </ValueShape>
+    <ValueShape Id="shape-time" ValueArityId="arity-one">
+      <Name>Time of day</Name>
+      <ValueLabel>&lt;HH:mm&gt;</ValueLabel>
+    </ValueShape>
     <ValueShape Id="shape-token" ValueArityId="arity-one">
       <AllowsOptionLikeValue>true</AllowsOptionLikeValue>
       <Name>Token</Name>

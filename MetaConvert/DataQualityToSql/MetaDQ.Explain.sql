@@ -172,22 +172,24 @@ BEGIN
     END;
 
     DECLARE @PlacementSql nvarchar(max)=N''N''+CHAR(39)+REPLACE(@PlacementId,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39);
-    DECLARE @RetryPlacementId nvarchar(512)=@PlacementId;
-    IF @Outcome=N''Timed out'' AND EXISTS (SELECT 1 FROM dbo.TimedOutChecks h
+    DECLARE @RetryPlacementId nvarchar(512)=@PlacementId, @RetryCandidateId nvarchar(256)=@CandidateId;
+    IF @Outcome=N''Timed out''
+        SELECT @RetryCandidateId=h.CandidateId, @RetryPlacementId=(
+            SELECT MIN(t.TransformScriptId) FROM dbo.CheckTransform t
+            WHERE t.SourceDatabaseName=h.SourceDatabaseName AND t.CandidateId=h.CandidateId AND t.[Transform]=@PlacementName
+            HAVING COUNT(DISTINCT t.TransformScriptId)=1)
+        FROM dbo.TimedOutChecks h
         JOIN dbo.CheckSource s ON s.SourceDatabaseName=h.SourceDatabaseName
-        WHERE h.RunId=@RunId AND h.CandidateId=@CandidateId AND s.AssessmentId<>@AssessmentId)
-        SELECT @RetryPlacementId=CASE WHEN COUNT(DISTINCT TransformScriptId)=1 THEN MIN(TransformScriptId) END
-        FROM dbo.CheckTransform
-        WHERE SourceDatabaseName=@SourceDatabase AND CandidateId=@CandidateId AND [Transform]=@PlacementName;
+        WHERE h.RunId=@RunId AND h.CheckNo=@CheckNo AND s.AssessmentId<>@AssessmentId;
     IF EXISTS (SELECT 1 FROM dbo.CheckSource s JOIN dbo.CheckCatalog c ON c.SourceDatabaseName=s.SourceDatabaseName
-        WHERE s.SourceDatabaseName=@SourceDatabase AND c.CandidateId=@CandidateId
+        WHERE s.SourceDatabaseName=@SourceDatabase AND c.CandidateId=@RetryCandidateId
           AND (s.AssessmentId=@AssessmentId OR (s.AssessmentId IS NULL AND @AssessmentId IS NULL)
-              OR EXISTS (SELECT 1 FROM dbo.TimedOutChecks h WHERE h.RunId=@RunId AND h.CandidateId=c.CandidateId))
+              OR EXISTS (SELECT 1 FROM dbo.TimedOutChecks h WHERE h.RunId=@RunId AND h.CheckNo=@CheckNo AND h.CandidateId=c.CandidateId))
           AND (@PlacementId IS NULL OR EXISTS (SELECT 1 FROM dbo.CheckTransform t
               WHERE t.SourceDatabaseName=s.SourceDatabaseName AND t.CandidateId=c.CandidateId AND t.TransformScriptId=@RetryPlacementId)))
         SET @RetrySql=CONCAT(N''EXEC [MetaDQ].dbo.[Check] @SourceDatabaseName = N'',QUOTENAME(@SourceDatabase,CHAR(39)),
             N'', @Transform = N''+CHAR(39)+REPLACE(@RetryPlacementId,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39),
-            N'', @CandidateId = N'',CHAR(39),REPLACE(@CandidateId,CHAR(39),CHAR(39)+CHAR(39)),CHAR(39),N'', @Run = 1;'');
+            N'', @CandidateId = N'',CHAR(39),REPLACE(@RetryCandidateId,CHAR(39),CHAR(39)+CHAR(39)),CHAR(39),N'', @Run = 1;'');
 
     DECLARE @Observed nvarchar(max), @Decision nvarchar(max), @Current nvarchar(max), @EvidenceError nvarchar(max);
     DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;

@@ -46,6 +46,15 @@
     <OptionToken Id="token-run-timeout-seconds" OptionId="opt-run-timeout-seconds">
       <Token>--timeout-seconds</Token>
     </OptionToken>
+    <OptionToken Id="token-existing-application" OptionId="opt-existing-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-schedule-at" OptionId="opt-schedule-at">
+      <Token>--at</Token>
+    </OptionToken>
+    <OptionToken Id="token-schedule-preview" OptionId="opt-schedule-preview">
+      <Token>--preview</Token>
+    </OptionToken>
     <OptionToken Id="token-phase-name" OptionId="opt-phase-name">
       <Token>--name</Token>
     </OptionToken>

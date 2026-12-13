@@ -6,9 +6,11 @@
     <ExecutableCommand Id="exec-help" CommandId="cmd-help" />
     <ExecutableCommand Id="exec-import" CommandId="cmd-import" />
     <ExecutableCommand Id="exec-inspect" CommandId="cmd-inspect" />
+    <ExecutableCommand Id="exec-nightly" CommandId="cmd-nightly" />
     <ExecutableCommand Id="exec-phase" CommandId="cmd-phase" />
     <ExecutableCommand Id="exec-run" CommandId="cmd-run" />
     <ExecutableCommand Id="exec-setup" CommandId="cmd-setup" />
+    <ExecutableCommand Id="exec-setup-schedule" CommandId="cmd-setup-schedule" />
     <ExecutableCommand Id="exec-status" CommandId="cmd-status" />
   </ExecutableCommandList>
 </MetaCli>

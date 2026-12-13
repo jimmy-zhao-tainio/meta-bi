@@ -196,7 +196,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.DoesNotContain("setup-mesh", help.Output);
         Assert.DoesNotContain("import-snapshot", help.Output);
         Assert.Contains("from-transform-workspace", help.Output);
-        foreach (var command in new[] { "setup", "import", "deploy", "run", "status", "phase" })
+        foreach (var command in new[] { "setup", "setup-schedule", "import", "deploy", "run", "nightly", "status", "phase" })
             Assert.Contains(command, help.Output);
     }
 
@@ -216,7 +216,7 @@ public sealed class DataQualityMeshTests : IDisposable
     }
 
     [Fact, Trait("Category", "Integration")]
-    public async Task MeshRunsTheCompiledPhasesInOrderAndKeepsWritesSeparate()
+    public async Task MeshKeepsImportReadOnlyAndDeploysBeforeTheNightlyRun()
     {
         var mesh = await TypedWorkspaceModelMapper.LoadStateAsync(Starter);
         foreach (var step in mesh.Instance.RecordsByEntity["OperationStep"])
@@ -224,24 +224,83 @@ public sealed class DataQualityMeshTests : IDisposable
             var executable = step.Values["Executable"];
             Assert.True(executable is "meta-data-quality" or "meta-mesh");
             if (executable == "meta-data-quality")
-                Assert.Equal(step.Values["Name"] == "setup" ? "setup --interactive" : $"phase --name {step.Values["Name"]}", step.Values["Arguments"]);
+                Assert.Equal(step.Values["Name"] switch
+                {
+                    "setup" => "setup --interactive",
+                    "setup-schedule" => "setup-schedule",
+                    var name => $"phase --name {name}"
+                }, step.Values["Arguments"]);
         }
-        var steps = mesh.Instance.RecordsByEntity["OperationStep"].Where(s => s.RelationshipIds["OperationId"] == "operation:import").ToList();
-        string? previous = null;
-        var names = new List<string>();
-        while (steps.Count != 0)
-        {
-            var next = Assert.Single(steps, s => s.RelationshipIds.GetValueOrDefault("PreviousStepId") == previous);
-            var name = next.Values["Name"];
-            names.Add(name);
-            Assert.Equal("meta-mesh", next.Values["Executable"]);
-            Assert.Equal($"run --workspace \"{{mesh.workspace}}\" --operation {name}", next.Values["Arguments"]);
-            previous = next.Id;
-            steps.Remove(next);
-        }
-        Assert.Equal(new[] { "sync", "split", "import-transforms", "extract-schemas", "bind", "generate" }, names);
         var operations = mesh.Instance.RecordsByEntity["Operation"].Select(r => r.Values["Name"]).ToArray();
-        Assert.All(names.Concat(["setup", "inspect", "deploy", "run", "status"]), name => Assert.Contains(name, operations));
+        Assert.All(new[] { "setup", "setup-schedule", "inspect", "status" }, name => Assert.Contains(name, operations));
+        CheckSteps("import", ["sync", "split", "import-transforms", "extract-schemas", "bind", "generate"]);
+        CheckSteps("nightly", ["import", "deploy", "run"]);
+
+        void CheckSteps(string operation, string[] expected)
+        {
+            Assert.Contains(operation, operations);
+            var steps = mesh.Instance.RecordsByEntity["OperationStep"].Where(s => s.RelationshipIds["OperationId"] == $"operation:{operation}").ToList();
+            string? previous = null;
+            foreach (var name in expected)
+            {
+                var next = Assert.Single(steps, s => s.RelationshipIds.GetValueOrDefault("PreviousStepId") == previous);
+                Assert.Contains(name, operations);
+                Assert.Equal(name, next.Values["Name"]);
+                Assert.Equal("meta-mesh", next.Values["Executable"]);
+                Assert.Equal($"run --workspace \"{{mesh.workspace}}\" --operation {name}", next.Values["Arguments"]);
+                previous = next.Id;
+                steps.Remove(next);
+            }
+            Assert.Empty(steps);
+        }
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void ScheduleSetupSupportsPreviewAndNeverPromptsInRedirectedHosts()
+    {
+        var site = Path.Combine(root, "Team's DQ & checks");
+        var setup = Run($"setup --application \"{site}\" --database Sales");
+        Assert.True(setup.ExitCode == 0, setup.Output);
+        var redirected = CliTestRunner.RunMeshOperation(Path.Combine(site, ApplicationSetup.Mesh), "setup-schedule",
+            pathPrefix: AppContext.BaseDirectory);
+        Assert.NotEqual(0, redirected.ExitCode);
+        Assert.Contains("--at 02:00 --preview", redirected.Output);
+        var preview = Run($"setup-schedule --application \"{site}\" --at 23:07 --preview");
+        Assert.True(preview.ExitCode == 0, preview.Output);
+        Assert.Equal(new[]
+        {
+            "Preview only. Would run daily at 23:07 local time.",
+            "To turn it off, disable \"MetaDataQuality - Team's DQ & checks\" in Task Scheduler Library."
+        }, preview.Output.TrimEnd().Split(Environment.NewLine));
+        Assert.False(Directory.Exists(Path.Combine(site, "TestRuns")));
+        var invalid = Run("setup-schedule --at 24:00 --preview", site);
+        Assert.Equal(4, invalid.ExitCode);
+        Assert.Equal("Scheduling failed. Use 24-hour local time in HH:mm format, for example 02:00.", invalid.Output.TrimEnd());
+    }
+
+    [Fact]
+    public void DailyTaskUsesTheNextLocalTimeAndRunsTheInstalledCliDirectly()
+    {
+        var answers = new Queue<string>(["26:00", "01:30", "q"]);
+        var time = ApplicationSchedule.ChooseTime(null, _ => { }, answers.Dequeue);
+        Assert.NotNull(time);
+        Assert.Equal(new TimeOnly(1, 30), time);
+        Assert.Null(ApplicationSchedule.ChooseTime(null, _ => { }, answers.Dequeue));
+        var task = new ApplicationSchedule(@"C:\Team's DQ & checks", @"C:\Program Files\Meta\meta-data-quality.exe", time.Value);
+        var file = Path.Combine(root, "schedule.xml");
+        task.WriteDefinition(file, "S-1-5-21-1-2-3-1000", new DateTime(2026, 12, 31, 23, 0, 0));
+        var definition = System.Xml.Linq.XDocument.Load(file);
+        Assert.Equal("utf-16", definition.Declaration?.Encoding);
+        System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+        string Value(string name) => Assert.Single(definition.Descendants(ns + name)).Value;
+        Assert.Equal("2027-01-01T01:30:00", Value("StartBoundary"));
+        Assert.Equal("1", Value("DaysInterval"));
+        Assert.Equal("IgnoreNew", Value("MultipleInstancesPolicy"));
+        Assert.Equal("S4U", Value("LogonType"));
+        Assert.Equal("S-1-5-21-1-2-3-1000", Value("UserId"));
+        Assert.Equal("LeastPrivilege", Value("RunLevel"));
+        Assert.Equal(task.Executable, Value("Command"));
+        Assert.Equal("nightly --application \"C:\\Team's DQ & checks\"", Value("Arguments"));
     }
 
     [Fact, Trait("Category", "Integration")]
@@ -344,14 +403,16 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.Contains("No systems have GenerateDataQuality enabled.", run.Output);
     }
 
-    [Fact, Trait("Category", "Integration")]
-    public void ResumesAtSplitWithAManualExportAndStopsImportIfSyncFails()
+    [Theory, Trait("Category", "Integration")]
+    [InlineData("import")]
+    [InlineData("nightly")]
+    public void StopsAtFailedSyncAndAllowsManualSplit(string operation)
     {
-        var site = Path.Combine(root, "Application");
-        var setup = Run($"setup --application Application --database Sales --connection-env MESH_DQ_TEST_{Guid.NewGuid():N}");
+        var site = Path.Combine(root, "Test application");
+        var setup = Run($"setup --application \"{site}\" --database Sales --connection-env MESH_DQ_TEST_{Guid.NewGuid():N}");
         Assert.True(setup.ExitCode == 0, setup.Output);
         var mesh = Path.Combine(site, ApplicationSetup.Mesh);
-        var failed = Run("import", site);
+        var failed = operation == "nightly" ? Run($"nightly --application \"{site}\"") : Run("import", site);
         Assert.Equal(4, failed.ExitCode);
         Assert.Contains("[1/6]  Read SQL definitions", failed.Output);
         Assert.Single(failed.Output.Split('\n'), line => line.Trim() == "Failed step: sync");

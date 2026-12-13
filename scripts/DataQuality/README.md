@@ -42,7 +42,7 @@ meta-mesh run --workspace .\DataQuality.MetaMesh --operation inspect
 if ($LASTEXITCODE) { throw 'Inspection failed.' }
 ```
 
-Review `DataQualityViews-SalesDb.sql` before deployment. Schedule `run` from the application folder after deployment.
+Review `DataQualityViews-SalesDb.sql` before the first deployment.
 
 ```powershell
 meta-data-quality deploy
@@ -51,7 +51,33 @@ meta-data-quality run
 if ($LASTEXITCODE) { throw 'Review the run in MetaDQ.dbo.Dashboard.' }
 ```
 
-Sources run in sequence. By default, up to four checks run concurrently per source. Each has 1,800 seconds from the start of execution. A timeout saves **Timed out** and lets other checks continue. New failures produce a nonzero exit code. Later runs skip a timed-out check until a manual retry succeeds. Redeploying the unchanged pack keeps the hold.
+Sources run in sequence. By default, up to four checks run concurrently per source. Each has 1,800 seconds from the start of execution. A timeout saves **Timed out** and lets other checks continue. New failures produce a nonzero exit code. Later runs skip a timed-out check until a manual retry succeeds.
+
+## Schedule a nightly refresh
+
+For local SQL Server with Windows authentication, run `meta-data-quality setup-schedule` in the application folder. Choose a time and confirm the task. The same setup is available as the `setup-schedule` Mesh operation.
+
+In PowerShell ISE or an unattended shell, preview the task and then create it with an explicit local time.
+
+```powershell
+meta-data-quality setup-schedule --application 'C:\Apps\data-quality' --at 02:00 --preview
+meta-data-quality setup-schedule --application 'C:\Apps\data-quality' --at 02:00
+```
+
+Windows runs the task daily under the account that created it, with local access only and no saved password. The account needs write access to the application folder and the SQL permissions above. Setup leaves existing tasks alone. To change the time or disable the task, open **Task Scheduler Library** and find **MetaDataQuality - data-quality** (the suffix is the application folder name).
+
+For network access, configure the job account in Task Scheduler and use the installed `meta-data-quality.exe` with arguments `nightly --application "C:\Apps\data-quality"`. To run the refresh immediately, use
+
+```powershell
+meta-data-quality nightly --application 'C:\Apps\data-quality'
+if ($LASTEXITCODE) { throw 'Check the latest report in C:\Apps\data-quality\TestRuns.' }
+```
+
+`nightly` runs the application's `import`, `deploy` and `run` operations in order. A failed import stops before deployment. A failed deployment stops before execution. Each source deploys separately. The CLI rejects overlapping application operations in the same folder and leaves `status` available.
+
+Reviews carry forward when the same check and transformation can be identified. A timed-out check stays paused across refreshes even if its ID changes, provided its definition uniquely identifies the check in both assessments. Use **Run again** in SSMS to retry it.
+
+To run only the deployed checks, schedule `run` with the application folder as the working directory. If your application predates the `nightly` operation, use `setup --configuration` as shown above to create a fresh application with your current settings.
 
 To run directly against a deployed store, supply the variable containing its connection string. Omit `--source-database` to run all registered sources.
 

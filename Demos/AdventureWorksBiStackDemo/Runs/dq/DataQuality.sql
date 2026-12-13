@@ -669,28 +669,42 @@ GO
 EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.TimedOutChecks AS
 -- A timeout belongs to the executable check, even when several transforms use it.
--- Only a successful subsequent execution releases it for scheduled runs.
-SELECT c.SourceDatabaseName,c.CandidateId,t.RunId,t.TimeoutSeconds,t.CompletedAtUtc AS CheckedAtUtc,
-       (SELECT COUNT_BIG(*) FROM dbo.RunCheck x WHERE x.RunId=t.RunId AND x.CandidateId<=t.CandidateId) AS CheckNo
-FROM dbo.CheckCatalog c
-CROSS APPLY (
-    SELECT TOP (1) h.RunId,h.CandidateId,h.TimeoutSeconds,h.CompletedAtUtc
+-- Discovery can renumber checks. Match a different ID only when the definition
+-- identifies one check in both the saved assessment and the current catalog.
+WITH attempts AS (
+    SELECT c.SourceDatabaseName,c.CandidateId,h.CandidateId AS SavedCandidateId,
+           h.RunId,h.TimeoutSeconds,h.CompletedAtUtc,h.ErrorMessage
     FROM dbo.RunCheck h JOIN dbo.RunLog r ON r.RunId=h.RunId
-    WHERE h.TimeoutSeconds IS NOT NULL AND r.SourceDatabaseName=c.SourceDatabaseName
-      AND h.CandidateId COLLATE Latin1_General_100_BIN2=c.CandidateId
-      AND (h.ReviewDefinitionHash=c.ReviewDefinitionHash OR
-           (h.ReviewDefinitionHash IS NULL AND c.ReviewDefinitionHash IS NULL
-            AND CONVERT(varbinary(max),h.DetailSql)=CONVERT(varbinary(max),c.DetailSql)))
-    ORDER BY h.RunId DESC
-) t
-WHERE NOT EXISTS (
-    SELECT 1 FROM dbo.RunCheck h JOIN dbo.RunLog r ON r.RunId=h.RunId
-    WHERE r.SourceDatabaseName=c.SourceDatabaseName AND h.RunId>t.RunId
-      AND h.CandidateId=t.CandidateId AND h.CompletedAtUtc IS NOT NULL
+    JOIN dbo.CheckSource s ON s.SourceDatabaseName=r.SourceDatabaseName
+    JOIN dbo.CheckCatalog c ON c.SourceDatabaseName=s.SourceDatabaseName AND c.ReviewDefinitionHash=h.ReviewDefinitionHash
+    WHERE h.CandidateId COLLATE Latin1_General_100_BIN2=c.CandidateId OR (
+        r.AssessmentId<>s.AssessmentId
+        AND h.CandidateId COLLATE Latin1_General_100_BIN2=(
+            SELECT MIN(a.CandidateId) FROM dbo.AssessmentCandidate a
+            WHERE a.AssessmentId=r.AssessmentId AND a.ReviewDefinitionHash=h.ReviewDefinitionHash
+            HAVING COUNT(*)=1)
+        AND NOT EXISTS (SELECT 1 FROM dbo.CheckCatalog other
+            WHERE other.SourceDatabaseName=c.SourceDatabaseName AND other.ReviewDefinitionHash=c.ReviewDefinitionHash
+              AND other.CandidateId<>c.CandidateId))
+    UNION ALL
+    SELECT c.SourceDatabaseName,c.CandidateId,h.CandidateId,h.RunId,h.TimeoutSeconds,h.CompletedAtUtc,h.ErrorMessage
+    FROM dbo.RunCheck h JOIN dbo.RunLog r ON r.RunId=h.RunId
+    JOIN dbo.CheckCatalog c ON c.SourceDatabaseName=r.SourceDatabaseName
+        AND c.CandidateId=h.CandidateId COLLATE Latin1_General_100_BIN2
+    WHERE h.ReviewDefinitionHash IS NULL AND c.ReviewDefinitionHash IS NULL
+      AND CONVERT(varbinary(max),h.DetailSql)=CONVERT(varbinary(max),c.DetailSql)
+), timeouts AS (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY SourceDatabaseName,CandidateId ORDER BY RunId DESC) AS AttemptNo
+    FROM attempts WHERE TimeoutSeconds IS NOT NULL
+)
+SELECT t.SourceDatabaseName,t.CandidateId,t.RunId,t.TimeoutSeconds,t.CompletedAtUtc AS CheckedAtUtc,
+       (SELECT COUNT_BIG(*) FROM dbo.RunCheck x WHERE x.RunId=t.RunId AND x.CandidateId<=t.SavedCandidateId) AS CheckNo
+FROM timeouts t
+WHERE t.AttemptNo=1 AND NOT EXISTS (
+    SELECT 1 FROM attempts h
+    WHERE h.SourceDatabaseName=t.SourceDatabaseName AND h.CandidateId=t.CandidateId
+      AND h.RunId>t.RunId AND h.CompletedAtUtc IS NOT NULL
       AND h.TimeoutSeconds IS NULL AND h.ErrorMessage IS NULL
-      AND (h.ReviewDefinitionHash=c.ReviewDefinitionHash OR
-           (h.ReviewDefinitionHash IS NULL AND c.ReviewDefinitionHash IS NULL
-            AND CONVERT(varbinary(max),h.DetailSql)=CONVERT(varbinary(max),c.DetailSql)))
 );
 ';
 GO
@@ -1375,22 +1389,24 @@ BEGIN
     END;
 
     DECLARE @PlacementSql nvarchar(max)=N''N''+CHAR(39)+REPLACE(@PlacementId,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39);
-    DECLARE @RetryPlacementId nvarchar(512)=@PlacementId;
-    IF @Outcome=N''Timed out'' AND EXISTS (SELECT 1 FROM dbo.TimedOutChecks h
+    DECLARE @RetryPlacementId nvarchar(512)=@PlacementId, @RetryCandidateId nvarchar(256)=@CandidateId;
+    IF @Outcome=N''Timed out''
+        SELECT @RetryCandidateId=h.CandidateId, @RetryPlacementId=(
+            SELECT MIN(t.TransformScriptId) FROM dbo.CheckTransform t
+            WHERE t.SourceDatabaseName=h.SourceDatabaseName AND t.CandidateId=h.CandidateId AND t.[Transform]=@PlacementName
+            HAVING COUNT(DISTINCT t.TransformScriptId)=1)
+        FROM dbo.TimedOutChecks h
         JOIN dbo.CheckSource s ON s.SourceDatabaseName=h.SourceDatabaseName
-        WHERE h.RunId=@RunId AND h.CandidateId=@CandidateId AND s.AssessmentId<>@AssessmentId)
-        SELECT @RetryPlacementId=CASE WHEN COUNT(DISTINCT TransformScriptId)=1 THEN MIN(TransformScriptId) END
-        FROM dbo.CheckTransform
-        WHERE SourceDatabaseName=@SourceDatabase AND CandidateId=@CandidateId AND [Transform]=@PlacementName;
+        WHERE h.RunId=@RunId AND h.CheckNo=@CheckNo AND s.AssessmentId<>@AssessmentId;
     IF EXISTS (SELECT 1 FROM dbo.CheckSource s JOIN dbo.CheckCatalog c ON c.SourceDatabaseName=s.SourceDatabaseName
-        WHERE s.SourceDatabaseName=@SourceDatabase AND c.CandidateId=@CandidateId
+        WHERE s.SourceDatabaseName=@SourceDatabase AND c.CandidateId=@RetryCandidateId
           AND (s.AssessmentId=@AssessmentId OR (s.AssessmentId IS NULL AND @AssessmentId IS NULL)
-              OR EXISTS (SELECT 1 FROM dbo.TimedOutChecks h WHERE h.RunId=@RunId AND h.CandidateId=c.CandidateId))
+              OR EXISTS (SELECT 1 FROM dbo.TimedOutChecks h WHERE h.RunId=@RunId AND h.CheckNo=@CheckNo AND h.CandidateId=c.CandidateId))
           AND (@PlacementId IS NULL OR EXISTS (SELECT 1 FROM dbo.CheckTransform t
               WHERE t.SourceDatabaseName=s.SourceDatabaseName AND t.CandidateId=c.CandidateId AND t.TransformScriptId=@RetryPlacementId)))
         SET @RetrySql=CONCAT(N''EXEC [MetaDQ].dbo.[Check] @SourceDatabaseName = N'',QUOTENAME(@SourceDatabase,CHAR(39)),
             N'', @Transform = N''+CHAR(39)+REPLACE(@RetryPlacementId,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39),
-            N'', @CandidateId = N'',CHAR(39),REPLACE(@CandidateId,CHAR(39),CHAR(39)+CHAR(39)),CHAR(39),N'', @Run = 1;'');
+            N'', @CandidateId = N'',CHAR(39),REPLACE(@RetryCandidateId,CHAR(39),CHAR(39)+CHAR(39)),CHAR(39),N'', @Run = 1;'');
 
     DECLARE @Observed nvarchar(max), @Decision nvarchar(max), @Current nvarchar(max), @EvidenceError nvarchar(max);
     DECLARE @Matched bigint, @Repeated bigint, @Maximum bigint;

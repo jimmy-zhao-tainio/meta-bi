@@ -54,7 +54,7 @@ meta-mesh run --workspace .\DataQuality.MetaMesh --operation inspect
 if ($LASTEXITCODE) { throw 'Inspection failed.' }
 ```
 
-After reviewing the generated pack, deploy it. Schedule `run` to execute the registered checks.
+After reviewing the generated pack, deploy it and run the registered checks.
 
 ```powershell
 meta-data-quality deploy
@@ -62,6 +62,8 @@ if ($LASTEXITCODE) { throw 'Deployment failed.' }
 meta-data-quality run
 if ($LASTEXITCODE) { throw 'Check the run in MetaDQ.dbo.Dashboard.' }
 ```
+
+For daily refresh, deployment and execution on local SQL Server, run `meta-data-quality setup-schedule` from the application folder. In ISE, use `meta-data-quality setup-schedule --at 02:00`. Append `--preview` to see the task without creating it. To run only deployed checks, schedule `run` from the application folder.
 
 The default is four concurrent checks and a 30-minute timeout per check. [Application settings and manual retry instructions](../../scripts/DataQuality/README.md) cover scheduling and review. The Grafana dashboard and import instructions ship in `bin\Grafana`.
 

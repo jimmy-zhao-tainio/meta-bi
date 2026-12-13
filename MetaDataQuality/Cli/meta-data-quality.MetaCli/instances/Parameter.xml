@@ -66,6 +66,18 @@
       <Description>Time limit in seconds for each check after it starts.</Description>
       <Name>timeout-seconds</Name>
     </Parameter>
+    <Parameter Id="param-existing-application" ValueShapeId="shape-path">
+      <Description>Existing DataQuality application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-schedule-at" ValueShapeId="shape-time">
+      <Description>Create the daily task without prompting at this local time, for example 02:00.</Description>
+      <Name>at</Name>
+    </Parameter>
+    <Parameter Id="param-schedule-preview" ValueShapeId="shape-flag">
+      <Description>Show the proposed task without creating it.</Description>
+      <Name>preview</Name>
+    </Parameter>
     <Parameter Id="param-phase-name" ValueShapeId="shape-text">
       <Description>Application operation selected by the MetaMesh workspace.</Description>
       <IsRequired>true</IsRequired>

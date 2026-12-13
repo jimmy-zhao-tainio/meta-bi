@@ -225,6 +225,40 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
     }
 
     [Fact]
+    public async Task NightlyRefreshKeepsTimeoutOnTheSameDefinitionWhenCandidateIdsShift()
+    {
+        await Register("first", "t1", "Orders", 5);
+        await Execute($"""
+            UPDATE dbo.CheckCatalog SET ReviewDefinitionHash=0x42;
+            INSERT dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform]) VALUES (1,1,N't1',N'Orders');
+            INSERT dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,GenerationOutcome,ReviewDefinitionHash)
+            VALUES (1,1,N'first',N'Orders',N'Generated measurement',0x42);
+            INSERT dbo.AssessmentPlacement VALUES (1,1,1);
+            DECLARE @run bigint;
+            EXEC dbo.StartCheckRun @SourceDatabaseName=N'{database}', @RunId=@run OUTPUT, @EmitPlan=0;
+            EXEC dbo.RecordCheckTimeout @RunId=@run,@CandidateId=N'first',@TimeoutSeconds=1800;
+            EXEC dbo.FinishCheckRun @RunId=@run;
+
+            INSERT dbo.Assessment(SourceDatabaseName,PackHash) VALUES (N'{database}',0x02);
+            UPDATE dbo.CheckSource SET AssessmentId=2;
+            UPDATE dbo.CheckCatalog SET ReviewDefinitionHash=0x43;
+            UPDATE dbo.CheckTransform SET [Transform]=N'Invoices';
+            """);
+        await Register("second", "t2", "Orders", 5);
+        await Execute("UPDATE dbo.CheckCatalog SET ReviewDefinitionHash=0x42 WHERE CandidateId=N'second';");
+        await Measure();
+        var plan = (await Query("SELECT CandidateId FROM dbo.RunCheck WHERE RunId=2")).Tables[0];
+        Assert.Equal("first", Assert.Single(plan.AsEnumerable())["CandidateId"]);
+        var held = await CheckNotes($"EXEC dbo.[Check] @SourceDatabaseName=N'{database}', @CandidateId=N'second', @Transform=N't2';");
+        Assert.Equal("Not run", held["Outcome"]);
+        var original = await CheckNotes("EXEC dbo.[Check] @RunId=1, @CheckNo=1, @TransformScriptId=N't1';");
+        Assert.Equal(held["Run again"], original["Run again"]);
+        await Execute(held["Run again"]);
+        await Measure();
+        Assert.Equal(2, (await Query("SELECT COUNT(*) FROM dbo.RunCheck WHERE RunId=4")).Tables[0].Rows[0][0]);
+    }
+
+    [Fact]
     public async Task SkippingEveryCheckDoesNotEstablishACleanResultOrReleaseAFailedRetry()
     {
         await Register("slow", "t1", "Orders", 5);

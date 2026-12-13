@@ -16,6 +16,9 @@
     <Option Id="option-from-transform-workspace-output-csharp" ParameterId="param-from-transform-workspace-output-csharp" />
     <Option Id="option-from-transform-workspace-output-sql" ParameterId="param-from-transform-workspace-output-sql" />
     <Option Id="option-from-transform-workspace-output-xml" ParameterId="param-from-transform-workspace-output-xml" />
+    <Option Id="opt-existing-application" ParameterId="param-existing-application" />
+    <Option Id="opt-schedule-at" ParameterId="param-schedule-at" />
+    <Option Id="opt-schedule-preview" ParameterId="param-schedule-preview" />
     <Option Id="opt-phase-name" ParameterId="param-phase-name" />
     <Option Id="opt-setup-application" ParameterId="param-setup-application" />
     <Option Id="opt-setup-configuration" ParameterId="param-setup-configuration" />
