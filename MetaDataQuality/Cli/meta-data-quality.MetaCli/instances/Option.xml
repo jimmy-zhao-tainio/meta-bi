@@ -12,6 +12,23 @@
     <Option Id="opt-inspect-show-cases" ParameterId="param-inspect-show-cases" />
     <Option Id="opt-inspect-top-cases" ParameterId="param-inspect-top-cases" />
     <Option Id="opt-inspect-workspace" ParameterId="param-inspect-workspace" />
+    <Option Id="opt-mapping-edit-application" ParameterId="param-mapping-edit-application" />
+    <Option Id="opt-mapping-edit-database" ParameterId="param-mapping-edit-database" />
+    <Option Id="opt-mapping-list-application" ParameterId="param-mapping-list-application" />
+    <Option Id="opt-mapping-list-database" ParameterId="param-mapping-list-database" />
+    <Option Id="opt-mapping-preview-application" ParameterId="param-mapping-preview-application" />
+    <Option Id="opt-mapping-preview-database" ParameterId="param-mapping-preview-database" />
+    <Option Id="opt-mapping-set-application" ParameterId="param-mapping-set-application" />
+    <Option Id="opt-mapping-set-clear-ignored" ParameterId="param-mapping-set-clear-ignored" />
+    <Option Id="opt-mapping-set-copy-from" ParameterId="param-mapping-set-copy-from" />
+    <Option Id="opt-mapping-set-database" ParameterId="param-mapping-set-database" />
+    <Option Id="opt-mapping-set-ignore-column" ParameterId="param-mapping-set-ignore-column" />
+    <Option Id="opt-mapping-set-none" ParameterId="param-mapping-set-none" />
+    <Option Id="opt-mapping-set-pattern" ParameterId="param-mapping-set-pattern" />
+    <Option Id="opt-mapping-set-preview" ParameterId="param-mapping-set-preview" />
+    <Option Id="opt-mapping-set-replace-with" ParameterId="param-mapping-set-replace-with" />
+    <Option Id="opt-mapping-set-replacement" ParameterId="param-mapping-set-replacement" />
+    <Option Id="opt-mapping-set-suffix" ParameterId="param-mapping-set-suffix" />
     <Option Id="opt-phase-name" ParameterId="param-phase-name" />
     <Option Id="opt-rule-add-duplicate-key-application" ParameterId="param-rule-add-duplicate-key-application" />
     <Option Id="opt-rule-add-duplicate-key-column" ParameterId="param-rule-add-duplicate-key-column" />
@@ -116,10 +133,12 @@
     <Option Id="opt-setup-configuration" ParameterId="param-setup-configuration" />
     <Option Id="opt-setup-connection-env" ParameterId="param-setup-connection-env" />
     <Option Id="opt-setup-database" ParameterId="param-setup-database" />
+    <Option Id="opt-setup-ignore-column" ParameterId="param-setup-ignore-column" />
     <Option Id="opt-setup-interactive" ParameterId="param-setup-interactive" />
     <Option Id="opt-setup-key" ParameterId="param-setup-key" />
     <Option Id="opt-setup-reference" ParameterId="param-setup-reference" />
     <Option Id="opt-setup-schedule-application" ParameterId="param-setup-schedule-application" />
+    <Option Id="opt-setup-target-table-suffix" ParameterId="param-setup-target-table-suffix" />
     <Option Id="opt-setup-target-view-suffix" ParameterId="param-setup-target-view-suffix" />
     <Option Id="opt-status-application" ParameterId="param-status-application" />
     <Option Id="option-from-transform-workspace-output-connection-env" ParameterId="param-from-transform-workspace-output-connection-env" />

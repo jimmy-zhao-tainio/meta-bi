@@ -31,6 +31,31 @@
       <Name>inspect</Name>
       <Token>inspect</Token>
     </Command>
+    <Command Id="cmd-mapping" ApplicationId="app-meta-data-quality">
+      <Description>Configure how views map to destination tables.</Description>
+      <Name>mapping</Name>
+      <Token>mapping</Token>
+    </Command>
+    <Command Id="cmd-mapping-edit" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-mapping">
+      <Description>Choose and preview destination mappings interactively.</Description>
+      <Name>mapping-edit</Name>
+      <Token>edit</Token>
+    </Command>
+    <Command Id="cmd-mapping-list" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-mapping">
+      <Description>Show the ordered mappings and ignored columns without connecting to SQL Server.</Description>
+      <Name>mapping-list</Name>
+      <Token>list</Token>
+    </Command>
+    <Command Id="cmd-mapping-preview" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-mapping">
+      <Description>Check configured mappings against live views and tables without importing.</Description>
+      <Name>mapping-preview</Name>
+      <Token>preview</Token>
+    </Command>
+    <Command Id="cmd-mapping-set" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-mapping">
+      <Description>Set a suffix, ordered patterns or a copy of another database's mappings. Reimport to apply.</Description>
+      <Name>mapping-set</Name>
+      <Token>set</Token>
+    </Command>
     <Command Id="cmd-nightly" ApplicationId="app-meta-data-quality">
       <Description>Import, deploy and run checks. Skip timed-out checks.</Description>
       <Name>nightly</Name>

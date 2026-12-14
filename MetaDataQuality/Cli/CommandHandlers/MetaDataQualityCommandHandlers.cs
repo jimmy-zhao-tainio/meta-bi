@@ -51,7 +51,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
                 presenter.WriteInfo($"{result.CheckCount} discovered {(result.CheckCount == 1 ? "check" : "checks")}");
                 if (result.NonExecutableCount > 0) presenter.WriteInfo($"{result.NonExecutableCount} skipped. See Diagnostics.");
                 if (result.BindingSkippedTransformScriptCount > 0)
-                    presenter.WriteInfo($"{result.BindingSkippedTransformScriptCount} transforms skipped during binding.");
+                    presenter.WriteInfo($"Transforms excluded from check discovery: {result.BindingSkippedTransformScriptCount}");
                 return;
             }
             presenter.WriteInfo($"Workspace: {output}");
@@ -62,7 +62,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
             {
                 presenter.WriteInfo($"Transform scripts scanned: {result.AnalyzedTransformScriptCount}/{result.TransformScriptCount}");
                 if (result.BindingSkippedTransformScriptCount > 0)
-                    presenter.WriteInfo($"Transform scripts skipped during binding: {result.BindingSkippedTransformScriptCount}");
+                    presenter.WriteInfo($"Transforms excluded from check discovery: {result.BindingSkippedTransformScriptCount}");
             }
         }
         catch (Exception ex) when (ex is not MetaCliExitException)

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using MetaCli.Core;
 using Microsoft.Data.SqlClient;
 
@@ -24,6 +23,10 @@ internal static class ApplicationSetup
         var key = invocation.Optional("key");
         var variable = invocation.Optional("connection-env");
         var suffix = invocation.Optional("target-view-suffix");
+        var replacement = invocation.Optional("target-table-suffix");
+        var ignored = invocation.Values("ignore-column");
+        if (suffix is null && (replacement is not null || ignored.Count > 0))
+            throw new InvalidOperationException("Supply --target-view-suffix with --target-table-suffix or --ignore-column.");
         if (databases.Count == 0 && (references.Count != 0 || key is not null || variable is not null || suffix is not null))
             throw new InvalidOperationException("Supply --database with --reference, --key, --connection-env or --target-view-suffix.");
         if (new[] { databases.Count != 0, configuration is not null, invocation.Flag("interactive") }.Count(x => x) > 1)
@@ -35,7 +38,8 @@ internal static class ApplicationSetup
         if (configuration is not null)
             settings = ApplicationSettings.Load(Path.GetFullPath(configuration));
         else if (databases.Count != 0)
-            settings = Configure(ApplicationSettings.Load(template), databases, references, key, variable, suffix);
+            settings = Configure(ApplicationSettings.Load(template), databases, references, key, variable,
+                suffix is null ? [] : [TargetMapping.ForSuffix(suffix, replacement ?? "")], ignored);
         else
         {
             if (Console.IsInputRedirected || Console.IsOutputRedirected)
@@ -48,15 +52,12 @@ internal static class ApplicationSetup
             }
 
             info("Local SQL Server (.) with Windows authentication");
-            var selection = Guided(LocalDatabases(), destination, info, () =>
-            {
-                Console.Write("> ");
-                return Console.ReadLine();
-            });
+            var selection = Guided(LocalDatabases(), destination, ApplicationSettings.Load(template),
+                DestinationCatalog.Read, info, DestinationEditor.ReadConsole);
             if (selection is null)
                 return null;
             destination = selection.Value.Folder;
-            settings = Configure(ApplicationSettings.Load(template), selection.Value.Databases, []);
+            settings = selection.Value.Settings;
         }
 
         settings.Validate();
@@ -83,11 +84,14 @@ internal static class ApplicationSetup
             if (Directory.Exists(stage))
                 Directory.Delete(stage, recursive: true);
         }
+        if ((databases.Count > 0 || configuration is not null) && settings.Systems.All(system => system.TargetMappings.Count == 0))
+            info("Destination validation is inactive. Use meta-data-quality mapping edit to configure it.");
         return site;
     }
 
     private static ApplicationSettings Configure(ApplicationSettings defaults, IReadOnlyList<string> databases,
-        IReadOnlyList<string> references, string? key = null, string? variable = null, string? suffix = null)
+        IReadOnlyList<string> references, string? key = null, string? variable = null,
+        IReadOnlyList<TargetMapping>? mappings = null, IReadOnlyList<string>? ignored = null)
     {
         var names = databases.Concat(references).ToArray();
         var reserved = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
@@ -110,14 +114,13 @@ internal static class ApplicationSetup
         }
 
         var keys = names.Select(KeyFor).ToArray();
-        TargetMapping[] mappings = suffix is null ? [] : [new TargetMapping("^(.+)" + Regex.Escape(suffix) + "$", "$1")];
         var systems = names.Select((name, i) =>
         {
             var check = i < databases.Count;
             string[] sources = check ? [keys[i], .. keys.Where(other => other != keys[i])] : [keys[i]];
             return new QualitySystem(keys[i], name, name, variable, "dbo",
                 ImportTransforms: check, AllowEmptyTransforms: check, GenerateDataQuality: check, sources,
-                check ? mappings : [], [], LocalWindowsAuthentication: variable is null);
+                check ? mappings ?? [] : [], check ? ignored ?? [] : [], LocalWindowsAuthentication: variable is null);
         }).ToArray();
         return defaults with { Systems = systems };
     }
@@ -146,8 +149,9 @@ internal static class ApplicationSetup
         }
     }
 
-    internal static (string Folder, string[] Databases)? Guided(
-        IReadOnlyList<string> available, string? destination, Action<string> info, Func<string?> read)
+    internal static (string Folder, ApplicationSettings Settings)? Guided(
+        IReadOnlyList<string> available, string? destination, ApplicationSettings defaults,
+        Func<QualitySystem, DestinationCatalog> catalog, Action<string> info, Func<string?> read)
     {
         if (available.Count == 0)
             throw new InvalidOperationException("No user databases are available to this Windows account on the local SQL Server.");
@@ -194,6 +198,12 @@ internal static class ApplicationSetup
         if (databases is null)
             return null;
 
+        var settings = Configure(defaults, databases, []);
+        var editor = new DestinationEditor(catalog, info, read);
+        var configured = editor.Edit(settings, settings.Systems);
+        if (configured is null)
+            return null;
+
         while (destination is null)
         {
             var folder = Ask("New application folder [DataQuality]");
@@ -212,7 +222,7 @@ internal static class ApplicationSetup
         {
             switch (answer.ToLowerInvariant())
             {
-                case "": case "y": case "yes": return (destination, databases);
+                case "": case "y": case "yes": return (destination, configured);
                 case "n": case "no": return null;
                 default: info("Enter y or n."); break;
             }

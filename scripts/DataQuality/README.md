@@ -10,7 +10,7 @@ In a terminal, run
 meta-data-quality setup
 ```
 
-Select the databases you want together by number on the local default SQL Server instance (`.`). Include upstream databases that supply tables. Confirm a new folder outside the installation. Setup uses your current Windows account and saves no credentials.
+Select databases by number on the local default SQL Server instance (`.`). Include upstream databases that supply tables. For each database, choose a suggested mapping, enter your own, reuse another database's settings or leave destinations unmapped. Review the preview and confirm a new folder outside the installation. Setup uses your current Windows account and saves no credentials.
 
 Every import makes all selected schemas available for binding and discovers views and inline table-valued functions. Each `--database` also gets automatic [table monitoring](../../MetaDataQuality/Grafana/README.md#table-monitoring), even when it contains no transforms. A `--reference` database supplies schema only.
 
@@ -24,10 +24,37 @@ if ($LASTEXITCODE) { throw 'Application setup failed.' }
 
 - Use `--reference ReferenceDb` if you explicitly want only the schema from a database even when it contains views.
 - For a single database on another server, use `--database SalesDb --connection-env DQ_SALES_SQL`. Set that variable to its connection string in the shell or scheduler before running the application.
-- Use `--target-view-suffix _Load` to map `dbo.Orders_Load` to `dbo.Orders`. Without a mapping, transforms remain targetless.
+- Use `--target-view-suffix _Load` to map `dbo.Orders_Load` to `dbo.Orders`. Add `--target-table-suffix _Live` to map it to `dbo.Orders_Live`. Repeat `--ignore-column` for destination columns to skip if present.
 - `meta-data-quality setup --application C:\Apps\second-site --configuration C:\Apps\data-quality\DataQuality.MetaDataQualityApplication` reuses a modeled configuration in a fresh folder.
 
 Keep `.gitignore`, `DataQuality.MetaMesh/`, `DataQuality.MetaDataQualityApplication/` and `Rules/` in the application repository. The ignore file excludes exports, generated workspaces, SQL packs and logs. Existing script-based applications need a new setup. Recreate their settings in the application workspace. Setup does not execute or migrate previous settings scripts.
+
+## Destination validation
+
+Source binding resolves the inputs of a transform. Destination validation checks a mapped view's output against its table. It is inactive without a mapping. The preview reads names from SQL Server and counts matches per view. A table can exist and still fail validation during import.
+
+Run these in the existing application folder. `mapping list` works offline. Preview and interactive editing require database access and VIEW DEFINITION.
+
+```powershell
+meta-data-quality mapping list
+meta-data-quality mapping edit --database SalesDb
+meta-data-quality mapping preview
+```
+
+In scripts, use `mapping set`. Append `--preview` to try a change without saving. The first matching pattern wins. Quote regexes and replacements with single quotes in PowerShell.
+
+```powershell
+meta-data-quality mapping set --database SalesDb --suffix _Load --ignore-column LoadedAt
+meta-data-quality mapping set --database SourceDb --copy-from SalesDb
+meta-data-quality mapping set --database ReportingDb --suffix _Load --replace-with _Live
+meta-data-quality mapping set --database ReportingDb `
+    --pattern '^(dbo\.Summary.+)_Load$' --replacement '$1' `
+    --pattern '^(.+)_Load$' --replacement '${1}_Live'
+meta-data-quality import
+meta-data-quality status
+```
+
+`--copy-from` copies mappings and ignored columns once. Changing a suffix or pattern keeps the ignored columns unless you supply a new list or `--clear-ignored`. Use `--none` to remove both. After any change, run `import` to rebuild and validate the transforms, then `deploy` to update the assessment. The next `nightly` also performs both steps.
 
 ## Add business rules
 

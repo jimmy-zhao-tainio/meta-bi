@@ -58,23 +58,11 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
 
     internal static IReadOnlyList<Input> Prepare(QualitySystem system, IEnumerable<SqlModule> modules)
     {
-        var mappings = system.TargetMappings.Select(m => (Regex: m.CreateRegex(), m.Replacement)).ToArray();
+        var mapper = new DestinationMapper(system.TargetMappings);
         var inputs = new List<Input>();
         foreach (var module in modules.Where(m => m.IsTransform))
         {
-            string? target = null;
-            if (module.Kind == "View")
-            {
-                foreach (var mapping in mappings)
-                {
-                    if (!mapping.Regex.IsMatch(module.BaseName))
-                        continue;
-                    target = mapping.Regex.Replace(module.BaseName, mapping.Replacement, 1);
-                    if (string.IsNullOrWhiteSpace(target))
-                        throw new InvalidOperationException($"The target mapping for {system.Key} produced an empty target for {module.BaseName}.");
-                    break;
-                }
-            }
+            var target = module.Kind == "View" ? mapper.Resolve(module.BaseName) : null;
             inputs.Add(new Input(system, module, target));
         }
         return inputs;

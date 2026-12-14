@@ -5,6 +5,14 @@ namespace MetaDataQuality.Cli.Application;
 
 public sealed record TargetMapping(string Pattern, string Replacement)
 {
+    public static TargetMapping ForSuffix(string suffix, string replacement = "")
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(suffix);
+        // Keep the capture separate from literal digits and dollar signs in the new suffix.
+        var target = replacement.Length == 0 ? "$1" : "${1}" + replacement.Replace("$", "$$", StringComparison.Ordinal);
+        return new TargetMapping("^(.+)" + Regex.Escape(suffix) + "$", target);
+    }
+
     internal Regex CreateRegex() => new(Pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
 }
 
@@ -40,6 +48,16 @@ public sealed record ApplicationSettings(
 
     public static ApplicationSettings Load(string workspacePath)
         => TypedWorkspaceModelMapper.Load(workspacePath, new ApplicationSettingsBinding());
+
+    internal void Save(string workspacePath)
+        => TypedWorkspaceModelMapper.Save(this, workspacePath, new ApplicationSettingsBinding());
+
+    internal ApplicationSettings WithSystem(QualitySystem updated)
+    {
+        var result = this with { Systems = Systems.Select(s => s.Key == updated.Key ? updated : s).ToArray() };
+        result.Validate();
+        return result;
+    }
 
     public void Save(string templateWorkspacePath, string destinationWorkspacePath)
     {
@@ -77,8 +95,10 @@ public sealed record ApplicationSettings(
                 system.TargetMappings.Count != 0 || system.IgnoreTargetColumnsIfPresent.Count != 0 ||
                 system.SourceSystems.Any(source => !keys.Comparer.Equals(source, system.Key))))
                 throw new InvalidOperationException($"System '{system.Key}' must import transforms to configure sources, targets or checks.");
-            if (system.IgnoreTargetColumnsIfPresent.Any(string.IsNullOrWhiteSpace))
-                throw new InvalidOperationException($"Ignored target columns for '{system.Key}' must have names.");
+            var ignored = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var column in system.IgnoreTargetColumnsIfPresent)
+                if (string.IsNullOrWhiteSpace(column) || column.Contains(',') || column != column.Trim() || !ignored.Add(column))
+                    throw new InvalidOperationException($"Supply each ignored column for '{system.Key}' once, without commas or surrounding spaces.");
             foreach (var mapping in system.TargetMappings)
             {
                 if (string.IsNullOrWhiteSpace(mapping.Pattern) || mapping.Replacement is null)

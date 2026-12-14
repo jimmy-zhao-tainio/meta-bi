@@ -64,6 +64,77 @@
       <Description>MetaDataQuality workspace. Defaults to the current directory.</Description>
       <Name>workspace</Name>
     </Parameter>
+    <Parameter Id="param-mapping-edit-application" ValueShapeId="shape-path">
+      <Description>DataQuality application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-edit-database" ValueShapeId="shape-text">
+      <Description>Limit to one database.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-list-application" ValueShapeId="shape-path">
+      <Description>DataQuality application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-list-database" ValueShapeId="shape-text">
+      <Description>Limit to one database.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-preview-application" ValueShapeId="shape-path">
+      <Description>DataQuality application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-preview-database" ValueShapeId="shape-text">
+      <Description>Limit to one database.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-application" ValueShapeId="shape-path">
+      <Description>DataQuality application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-clear-ignored" ValueShapeId="shape-flag">
+      <Description>Clear the ignored destination columns.</Description>
+      <Name>clear-ignored</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-copy-from" ValueShapeId="shape-text">
+      <Description>Copy mappings and ignored columns from another database.</Description>
+      <Name>copy-from</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-database" ValueShapeId="shape-text">
+      <Description>Database to change. Required for multiple databases.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-ignore-column" ValueShapeId="shape-text">
+      <Description>Destination column to ignore if present. Repeat for more columns.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>ignore-column</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-none" ValueShapeId="shape-flag">
+      <Description>Remove mappings and ignored columns.</Description>
+      <Name>none</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-pattern" ValueShapeId="shape-literal">
+      <Description>Match schema.view in order. Repeat with --replacement. First match wins.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>pattern</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-preview" ValueShapeId="shape-flag">
+      <Description>Show live matches without saving changes.</Description>
+      <Name>preview</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-replace-with" ValueShapeId="shape-literal">
+      <Description>Replace the removed suffix with this text.</Description>
+      <Name>replace-with</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-replacement" ValueShapeId="shape-literal">
+      <Description>Replacement for the corresponding pattern. Use $1 for the first capture.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>replacement</Name>
+    </Parameter>
+    <Parameter Id="param-mapping-set-suffix" ValueShapeId="shape-literal">
+      <Description>Remove this literal view suffix.</Description>
+      <Name>suffix</Name>
+    </Parameter>
     <Parameter Id="param-phase-name" ValueShapeId="shape-text">
       <Description>Task to run.</Description>
       <IsRequired>true</IsRequired>
@@ -513,6 +584,11 @@
       <IsRepeatable>true</IsRepeatable>
       <Name>database</Name>
     </Parameter>
+    <Parameter Id="param-setup-ignore-column" ValueShapeId="shape-text">
+      <Description>Destination column to ignore if present. Repeat for more columns.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>ignore-column</Name>
+    </Parameter>
     <Parameter Id="param-setup-interactive" ValueShapeId="shape-flag">
       <Description>Choose local databases in a terminal. This is the default when no databases or configuration are supplied.</Description>
       <Name>interactive</Name>
@@ -529,6 +605,10 @@
     <Parameter Id="param-setup-schedule-application" ValueShapeId="shape-path">
       <Description>Application folder. Defaults to the current directory.</Description>
       <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-setup-target-table-suffix" ValueShapeId="shape-literal">
+      <Description>Replace --target-view-suffix with this literal table suffix.</Description>
+      <Name>target-table-suffix</Name>
     </Parameter>
     <Parameter Id="param-setup-target-view-suffix" ValueShapeId="shape-text">
       <Description>Map a view ending in this suffix to the corresponding target table.</Description>

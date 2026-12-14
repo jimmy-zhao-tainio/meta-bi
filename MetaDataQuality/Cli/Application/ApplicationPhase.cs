@@ -1,5 +1,6 @@
 using System.Data;
 using MetaCli.Core;
+using MetaTransform.Binding;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Cli.Application;
@@ -7,6 +8,15 @@ namespace MetaDataQuality.Cli.Application;
 internal sealed class ApplicationPhase(string root, ApplicationSettings settings, Action<string> info, bool verbose = false)
 {
     private string Reports => Path.Combine(root, "TestRuns");
+
+    private static DirectoryInfo NewReport(string root, string operation) =>
+        Directory.CreateDirectory(Path.Combine(root, "TestRuns", $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}_{operation}"));
+
+    internal static void RecordMappingsChanged(string root)
+    {
+        var report = NewReport(root, "mapping");
+        File.WriteAllText(Path.Combine(report.FullName, "import-summary.txt"), $"Final status: mapping PASSED{Environment.NewLine}");
+    }
 
     public async Task ExecuteAsync(string phase, CancellationToken token)
     {
@@ -20,7 +30,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             "inspect" or "verify-targets" or "deploy" or "run"))
             throw new InvalidOperationException($"Unknown DataQuality operation '{phase}'.");
 
-        var directory = Directory.CreateDirectory(Path.Combine(Reports, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}_{phase}"));
+        var directory = NewReport(root, phase);
         var tools = new ApplicationTools(root, directory.FullName, info, verbose);
         var summary = Path.Combine(directory.FullName, "import-summary.txt");
         var passed = false;
@@ -69,13 +79,18 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         ? Directory.EnumerateDirectories(Reports, pattern).OrderDescending(StringComparer.Ordinal).FirstOrDefault()
         : null;
 
+    private static bool Passed(string directory, string operation)
+    {
+        var summary = Path.Combine(directory, "import-summary.txt");
+        return File.Exists(summary) && File.ReadAllText(summary).TrimEnd() == $"Final status: {operation} PASSED";
+    }
+
     private void RequireCleanImport()
     {
         var latest = LatestReport("*_import-transforms")
             ?? throw new InvalidOperationException("Run import-transforms before generating checks.");
-        var summary = Path.Combine(latest, "import-summary.txt");
         var failures = Path.Combine(latest, "import-failures.tsv");
-        if (!File.Exists(summary) || File.ReadAllText(summary).TrimEnd() != "Final status: import-transforms PASSED" ||
+        if (!Passed(latest, "import-transforms") ||
             !File.Exists(failures) || File.ReadLines(failures).Take(2).Count() != 1)
             throw new InvalidOperationException($"The latest transform import did not complete cleanly. See {latest}.");
     }
@@ -93,6 +108,8 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
 
         var targets = settings.Systems.Where(system => system.GenerateDataQuality).ToArray();
         var missing = targets.Where(system => !File.Exists(Pack(system))).ToHashSet();
+        var sources = settings.Systems.Where(system => system.ImportTransforms).ToArray();
+        var configured = sources.Count(system => system.TargetMappings.Count != 0);
         info("Databases:");
         foreach (var system in settings.Systems)
         {
@@ -103,24 +120,96 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
                 _ when missing.Count < targets.Length && missing.Contains(system) => " (checks not generated)",
                 _ => ""
             };
+            if (configured > 0 && system.ImportTransforms && system.TargetMappings.Count == 0)
+                note += " (no destination mappings)";
             info($"  {system.ExpectedDatabase ?? system.SystemName}{note}");
         }
 
+        var imported = LatestReport("*_import-transforms");
+        var reimport = string.CompareOrdinal(LatestReport("*_mapping"), imported) > 0 ||
+            (imported != null && !Passed(imported, "import-transforms"));
+        if (sources.Length > 0)
+        {
+            info("");
+            ShowBinding(sources, configured, imported, reimport);
+        }
         info("");
         if (targets.Length == 0)
             info("No databases selected for checks.");
         else if (missing.Count == targets.Length)
             info("No checks have been generated.");
+        else if (reimport)
+            info("Checks need to be regenerated.");
         else if (missing.Count == 0)
             info("Checks have been generated.");
         else
             info($"Checks generated for {targets.Length - missing.Count} of {targets.Length} databases.");
 
         if (verbose) ShowConfiguration();
-        var next = ShowLatestOperation(missing.Count == 0);
-        if (targets.Length == 0) return;
+        var next = ShowLatestOperation(missing.Count == 0 && !reimport);
+        if (targets.Length == 0 && !reimport) return;
         info("");
         info($"Next: {next}");
+    }
+
+    private void ShowBinding(QualitySystem[] sources, int configured, string? imported, bool reimport)
+    {
+        static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
+
+        var binding = LatestReport("*_bind");
+        var current = !reimport && string.CompareOrdinal(binding, imported) > 0;
+        var reports = current && binding != null ? ReadBindingReports(binding, sources) : null;
+        if (reports != null)
+        {
+            var transforms = reports.Sum(r => r.Transforms);
+            info(transforms == 0 ? "Source binding: no transforms" :
+                $"Source binding: {reports.Sum(r => r.SourceBound)} of {Count(transforms, "transform")} bound");
+        }
+        else
+        {
+            var state = reimport ? "reimport required" : current ? "results unavailable" : "not run";
+            info($"Source binding: {state}");
+        }
+
+        if (configured == 0)
+        {
+            info("Destination mapping: none configured");
+            info("Destination validation: inactive");
+        }
+        else if (reports == null)
+        {
+            info(sources.Length == 1
+                ? $"Destination mapping: {Count(sources[0].TargetMappings.Count, "rule")} configured"
+                : $"Destination mapping: configured for {configured} of {sources.Length} databases");
+            info(current ? "Destination validation: results unavailable" : "Destination validation: pending import");
+        }
+        else
+        {
+            var views = reports.Sum(r => r.Views);
+            var mapped = reports.Sum(r => r.MappedViews);
+            info(views == 0 ? "Destination mapping: no views" :
+                $"Destination mapping: {mapped} of {Count(views, "view")} mapped");
+            info(mapped == 0 ? "Destination validation: inactive (no mapped views)" :
+                $"Destination validation: {reports.Sum(r => r.ValidatedViews)} of {Count(mapped, "mapped view")} passed");
+        }
+    }
+
+    private List<TransformBindingSummary>? ReadBindingReports(string directory, QualitySystem[] sources)
+    {
+        if (!Passed(directory, "bind"))
+            return null;
+
+        var reports = new List<TransformBindingSummary>();
+        foreach (var system in sources)
+        {
+            var report = Path.Combine(directory, $"binding-{system.Key}-partial.tsv");
+            if (TransformBindingPartialReportService.ReadSummary(report) is { } counts)
+                reports.Add(counts);
+            else if (File.Exists(report) || Directory.Exists(Path.Combine(root, "TransformWS", system.Key)) ||
+                !SqlModules.IsSchemaOnly(root, system))
+                return null;
+        }
+        return reports;
     }
 
     public void ShowConfiguration()
@@ -145,6 +234,8 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             info($"{role}: {name}");
             if (!system.LocalWindowsAuthentication && system.SourceSystems.Count > 1)
                 info($"  Sources: {string.Join(", ", system.SourceSystems)}");
+            if (system.ImportTransforms)
+                DestinationEditor.Describe(system, info);
             if (!verbose) continue;
             foreach (var family in new[] { "Rules", "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS" })
             {

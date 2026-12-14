@@ -207,6 +207,7 @@ public sealed class DataQualityMeshTests : IDisposable
         {
             "MetaDataQuality", site, "", "Local SQL Server (.) with Windows authentication", "",
             "Databases:", "  Sales", "",
+            "Source binding: not run", "Destination mapping: none configured", "Destination validation: inactive", "",
             "No checks have been generated.", "", "Next: meta-data-quality import"
         }, status.Output.TrimEnd().Split(Environment.NewLine));
         var configuration = Run("configuration --application DataQuality");
@@ -347,16 +348,143 @@ public sealed class DataQualityMeshTests : IDisposable
     }
 
     [Fact]
+    public async Task StatusKeepsDestinationCoverageSeparateAndRetiresItOnMappingChanges()
+    {
+        var source = new QualitySystem("Sales", "Sales", "Sales", null, "dbo", true, false, true,
+            ["Sales"], [TargetMapping.ForSuffix("_Load")], [], LocalWindowsAuthentication: true);
+        var output = new List<string>();
+        var runner = new ApplicationPhase(root, new ApplicationSettings(4, 1800, 120, [source]), output.Add);
+        var report = Directory.CreateDirectory(Path.Combine(root, "TestRuns", "20260101_bind")).FullName;
+        File.WriteAllText(Path.Combine(report, "import-summary.txt"), "Final status: bind PASSED");
+        File.WriteAllLines(Path.Combine(report, "binding-Sales-partial.summary.tsv"),
+            ["Transforms\tSourceBound\tViews\tMappedViews\tValidatedViews\tAccepted", "6\t6\t5\t4\t2\t4"]);
+        await runner.ExecuteAsync("status", default);
+        Assert.Contains("Source binding: 6 of 6 transforms bound", output);
+        Assert.Contains("Destination mapping: 4 of 5 views mapped", output);
+        Assert.Contains("Destination validation: 2 of 4 mapped views passed", output);
+
+        output.Clear();
+        ApplicationPhase.RecordMappingsChanged(root);
+        await runner.ExecuteAsync("status", default);
+        Assert.Contains("Destination validation: pending import", output);
+        Assert.DoesNotContain(output, line => line.Contains("mapped views passed"));
+        Assert.Contains("Next: meta-data-quality import", output);
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void MappingCommandsPreserveOrderedExceptionsAndIgnoredColumnsThroughImport()
+    {
+        var site = Path.Combine(root, "DataQuality");
+        var setup = Run("setup --database Extract --database Archive --database Staging --database Warehouse --reference Lookup " +
+            "--target-view-suffix _TargetView --ignore-column UpdateAudit_ID --ignore-column Audit_ID");
+        Assert.True(setup.ExitCode == 0, setup.Output);
+        foreach (var command in new[]
+        {
+            "Archive --none",
+            "Archive --copy-from Extract",
+            "Staging --suffix _TargetView --replace-with _Current",
+            @"Warehouse --pattern ^(dbo\.Dim.+)_TargetView$ --replacement $1 --pattern ^(.+)_TargetView$ --replacement ${1}_Current"
+        })
+        {
+            var edit = Run($"mapping set --database {command}", site);
+            Assert.True(edit.ExitCode == 0, edit.Output);
+            Assert.Contains("meta-data-quality import", edit.Output);
+        }
+
+        var invalid = Run("mapping set --database Warehouse --pattern ^(.+)$", site);
+        Assert.NotEqual(0, invalid.ExitCode);
+        Assert.NotEqual(0, Run("mapping set --database Lookup --suffix _View", site).ExitCode);
+        var settings = ApplicationSettings.Load(Path.Combine(site, ApplicationSetup.Configuration));
+        var systems = settings.Systems.ToDictionary(system => system.Key);
+        var remove = new TargetMapping("^(.+)_TargetView$", "$1");
+        var replace = new TargetMapping("^(.+)_TargetView$", "${1}_Current");
+        Assert.Equal(remove, Assert.Single(systems["Extract"].TargetMappings));
+        Assert.Equal(remove, Assert.Single(systems["Archive"].TargetMappings));
+        Assert.Equal(replace, Assert.Single(systems["Staging"].TargetMappings));
+        Assert.Empty(systems["Lookup"].TargetMappings);
+        var warehouse = systems["Warehouse"];
+        Assert.Equal(new[] { new TargetMapping(@"^(dbo\.Dim.+)_TargetView$", "$1"), replace }, warehouse.TargetMappings);
+        foreach (var system in systems.Values.Where(s => s.ImportTransforms))
+        {
+            Assert.Equal(new[] { "UpdateAudit_ID", "Audit_ID" }, system.IgnoreTargetColumnsIfPresent);
+            Assert.Contains("UpdateAudit_ID,Audit_ID", WorkspacePhases.BindingArguments(site, root, system));
+        }
+        var inputs = WorkspaceImport.Prepare(warehouse, [
+            new("View", "dbo.DimCustomer_TargetView", "a"), new("View", "dbo.FactSales_TargetView", "b"),
+            new("View", "other.DimCustomer_TargetView", "c"), new("InlineTvf", "dbo.Fn_TargetView", "d")]);
+        Assert.Equal(new[] { "dbo.DimCustomer", "dbo.FactSales_Current", "other.DimCustomer_Current", "" },
+            inputs.Select(i => i.TargetName(false)));
+        Assert.Equal("Warehouse.dbo.DimCustomer", inputs[0].TargetName(true));
+        var list = Run("mapping list --database Warehouse", site);
+        Assert.Contains(@"^(dbo\.Dim.+)_TargetView$", list.Output);
+        Assert.Contains("UpdateAudit_ID, Audit_ID", list.Output);
+        Assert.Contains("reimport required", Run("status", site).Output);
+        Assert.Equal(0, Run("mapping set --database Warehouse --none", site).ExitCode);
+        var cleared = ApplicationSettings.Load(Path.Combine(site, ApplicationSetup.Configuration)).Systems.Single(s => s.Key == "Warehouse");
+        Assert.Empty(cleared.TargetMappings);
+        Assert.Empty(cleared.IgnoreTargetColumnsIfPresent);
+    }
+
+    [Fact]
+    public void GuidedSetupPreviewsEachConventionAndPersistsOnlyConfirmedMappings()
+    {
+        const string audit = "UpdateAudit_ID, Audit_ID";
+        var answers = new Queue<string>([
+            "1,2,3,4",
+            "1", audit, "y",
+            "1", "", "y",
+            "s", "_TargetView", "_Current", audit, "y",
+            "a", @"^(dbo\.Dim.+)_TargetView$", "$1", "^(.+)_TargetView$", "${1}_Current", "", audit, "y",
+            "yes"]);
+        var output = new List<string>();
+        static DestinationCatalog Catalog(QualitySystem system) => system.Key switch
+        {
+            "Extract" => new(["dbo.Orders_TargetView", "dbo.Items_TargetView"], ["dbo.Orders", "dbo.Items"]),
+            "Warehouse" => new(["dbo.DimCustomer_TargetView", "dbo.Sales_TargetView", "dbo.Absent_TargetView", "dbo.Helper"],
+                ["dbo.DimCustomer", "dbo.Sales_Current"]),
+            _ => new(["dbo.Orders_TargetView"], ["dbo.Orders"])
+        };
+        var plan = ApplicationSetup.Guided(["Extract", "Archive", "Staging", "Warehouse"], root,
+            ApplicationSettings.Load(Template), Catalog, output.Add, answers.Dequeue);
+        Assert.True(plan.HasValue);
+        Assert.Empty(answers);
+        Assert.Contains(output, line => line.Contains("Remove _TargetView (2 tables found)"));
+        Assert.Contains(output, line => line.Contains("Same as Extract"));
+        Assert.Contains("Views discovered: 4", output);
+        Assert.Contains("Mapped views: 3", output);
+        Assert.Contains("Destination tables found: 2", output);
+        Assert.Contains("Destination tables missing: 1", output);
+        Assert.Contains("Unmapped views: 1", output);
+        Assert.Contains("  dbo.DimCustomer_TargetView -> dbo.DimCustomer", output);
+        Assert.Contains("  dbo.Sales_TargetView -> dbo.Sales_Current", output);
+        Assert.Contains("  dbo.Absent_TargetView -> dbo.Absent_Current (missing)", output);
+        Assert.True(output.IndexOf("Unmapped views: 1") < output.IndexOf("Create this application? [Y/n]"));
+
+        var workspace = Path.Combine(root, ApplicationSetup.Configuration);
+        plan.Value.Settings.Save(Template, workspace);
+        var saved = ApplicationSettings.Load(workspace);
+        Assert.All(saved.Systems, system => Assert.Equal(new[] { "UpdateAudit_ID", "Audit_ID" }, system.IgnoreTargetColumnsIfPresent));
+        Assert.Equal(new[]
+        {
+            new TargetMapping("^(.+)_TargetView$", "$1"), new TargetMapping("^(.+)_TargetView$", "$1"),
+            new TargetMapping("^(.+)_TargetView$", "${1}_Current"),
+            new TargetMapping(@"^(dbo\.Dim.+)_TargetView$", "$1"), new TargetMapping("^(.+)_TargetView$", "${1}_Current")
+        }, saved.Systems.SelectMany(system => system.TargetMappings));
+    }
+
+    [Fact]
     public void GuidedSetupSelectsFromLocalNamesAndConfirmsWithoutTechnicalQuestions()
     {
         var site = Path.Combine(root, "Team's DQ");
-        var answers = new Queue<string>(["", "0", "3,3", "1, 3", root, site, "yes"]);
+        var answers = new Queue<string>(["", "0", "3,3", "1, 3", "n", "", root, site, "yes"]);
         var output = new List<string>();
-        var plan = ApplicationSetup.Guided(["Sales Månad's", "Lookup, Inc.", "Warehouse"], null, output.Add, answers.Dequeue);
+        var plan = ApplicationSetup.Guided(["Sales Månad's", "Lookup, Inc.", "Warehouse"], null,
+            ApplicationSettings.Load(Template), _ => new([], []), output.Add, answers.Dequeue);
         Assert.True(plan.HasValue);
         Assert.Empty(answers);
         Assert.Equal(site, plan.Value.Folder);
-        Assert.Equal(new[] { "Sales Månad's", "Warehouse" }, plan.Value.Databases);
+        Assert.Equal(new[] { "Sales Månad's", "Warehouse" }, plan.Value.Settings.Systems.Select(s => s.SystemName));
+        Assert.All(plan.Value.Settings.Systems, system => Assert.Empty(system.TargetMappings));
         Assert.Contains(output, line => line.Contains("already selected"));
         Assert.Contains(output, line => line.Contains("already exists"));
         Assert.Contains(output, line => line.Contains("Sales Månad's, Warehouse"));
@@ -371,8 +499,9 @@ public sealed class DataQualityMeshTests : IDisposable
     public void GuidedSetupCanBeCancelledBeforeCreatingTheFolder(string? answer)
     {
         var site = Path.Combine(root, "Application");
-        var answers = new Queue<string?>(["1", answer]);
-        Assert.Null(ApplicationSetup.Guided(["Sales"], site, _ => { }, answers.Dequeue));
+        var answers = new Queue<string?>(["1", "", answer]);
+        Assert.Null(ApplicationSetup.Guided(["Sales"], site, ApplicationSettings.Load(Template), _ => new([], []),
+            _ => { }, answers.Dequeue));
         Assert.Empty(answers);
         Assert.False(Directory.Exists(site));
     }
@@ -380,11 +509,11 @@ public sealed class DataQualityMeshTests : IDisposable
     [Fact]
     public void GuidedSetupAsksOnceForTheEntireChain()
     {
-        var answers = new Queue<string>(["1, 3, 4", "yes"]);
+        var answers = new Queue<string>(["1, 3, 4", "", "", "", "yes"]);
         var plan = ApplicationSetup.Guided(["Source", "Other", "Warehouse", "Reporting"], Path.Combine(root, "Site"),
-            _ => { }, answers.Dequeue);
+            ApplicationSettings.Load(Template), _ => new([], []), _ => { }, answers.Dequeue);
         Assert.True(plan.HasValue);
-        Assert.Equal(new[] { "Source", "Warehouse", "Reporting" }, plan.Value.Databases);
+        Assert.Equal(new[] { "Source", "Warehouse", "Reporting" }, plan.Value.Settings.Systems.Select(s => s.SystemName));
         Assert.Empty(answers);
     }
 
@@ -408,7 +537,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.DoesNotContain("setup-mesh", help.Output);
         Assert.DoesNotContain("import-snapshot", help.Output);
         Assert.Contains("from-transform-workspace", help.Output);
-        foreach (var command in new[] { "setup", "setup-schedule", "import", "deploy", "run", "nightly", "status", "configuration" })
+        foreach (var command in new[] { "setup", "setup-schedule", "mapping", "import", "deploy", "run", "nightly", "status", "configuration" })
             Assert.Contains(command, help.Output);
         Assert.DoesNotContain("MetaMesh", help.Output);
         Assert.DoesNotContain("phase", help.Output);

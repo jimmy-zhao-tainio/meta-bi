@@ -7,6 +7,10 @@
     <ExecutableCommand Id="exec-help" CommandId="cmd-help" />
     <ExecutableCommand Id="exec-import" CommandId="cmd-import" />
     <ExecutableCommand Id="exec-inspect" CommandId="cmd-inspect" />
+    <ExecutableCommand Id="exec-mapping-edit" CommandId="cmd-mapping-edit" />
+    <ExecutableCommand Id="exec-mapping-list" CommandId="cmd-mapping-list" />
+    <ExecutableCommand Id="exec-mapping-preview" CommandId="cmd-mapping-preview" />
+    <ExecutableCommand Id="exec-mapping-set" CommandId="cmd-mapping-set" />
     <ExecutableCommand Id="exec-nightly" CommandId="cmd-nightly" />
     <ExecutableCommand Id="exec-phase" CommandId="cmd-phase" />
     <ExecutableCommand Id="exec-rule-add-duplicate-key" CommandId="cmd-rule-add-duplicate-key" />

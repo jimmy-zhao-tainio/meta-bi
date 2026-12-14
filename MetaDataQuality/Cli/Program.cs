@@ -52,6 +52,10 @@ internal static class Program
                 handlers.RunFromTransformWorkspaceAsync)
             .Bind("exec-import", handlers.RunApplicationAsync)
             .Bind("exec-inspect", handlers.RunInspect)
+            .Bind("exec-mapping-list", handlers.Mappings)
+            .Bind("exec-mapping-preview", handlers.Mappings)
+            .Bind("exec-mapping-edit", handlers.Mappings)
+            .Bind("exec-mapping-set", handlers.Mappings)
             .Bind("exec-nightly", handlers.RunApplicationAsync)
             .Bind("exec-phase", handlers.RunPhaseAsync)
             .Bind("exec-rule-add-row-count", handlers.EditRules)
@@ -72,7 +76,7 @@ internal static class Program
             .Bind("exec-status", handlers.RunApplicationAsync);
 
         // A bare command group opens its modeled list of subcommands.
-        runtime.Run(args is ["rule"] or ["rule", "add"] ? ["help", .. args] : args);
+        runtime.Run(args is ["rule"] or ["rule", "add"] or ["mapping"] ? ["help", .. args] : args);
         return Environment.ExitCode;
     }
 

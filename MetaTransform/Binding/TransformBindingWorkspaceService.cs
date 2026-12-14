@@ -93,7 +93,7 @@ public sealed class TransformBindingWorkspaceService
         var transformModel = new MetaTransformScriptWorkspaceBinding().Read(transformState);
         var transformFingerprint = BindingInputSnapshot.Fingerprint(transformState);
         var transformScripts = ResolveScripts(transformModel);
-        var sourceIdentifiers = CollectSourceIdentifierUsages(transformModel, transformScripts, progress);
+        var (sourceIdentifiers, viewCount) = ReadSources(transformModel, transformScripts, progress);
 
         var hasOnePartSourceIdentifier = sourceIdentifiers.Any(item => item.PartCount == 1);
         var hasOneOrTwoPartSourceIdentifier = sourceIdentifiers.Any(item => item.PartCount is 1 or 2);
@@ -126,6 +126,7 @@ public sealed class TransformBindingWorkspaceService
             normalizedExecuteSystemDefaultSchemaName);
 
         MetaTransformBindingModel validatedModel;
+        var sourceBoundCount = transformScripts.Length;
 
         if (!allowPartial)
         {
@@ -188,6 +189,7 @@ public sealed class TransformBindingWorkspaceService
                 normalizedExecuteSystemName,
                 normalizedExecuteSystemDefaultSchemaName, dataTypes,
                 recorders, progress);
+            sourceBoundCount = packages.Count;
 
             var completed = 0;
             var skipped = 0;
@@ -223,6 +225,14 @@ public sealed class TransformBindingWorkspaceService
             assessments[validation.TransformBinding.MetaTransformScriptTransformScriptId].Validation = validation;
 
         var objectIssues = TransformBindingPartialReportService.GetIssues(validatedModel);
+        // Failed views still contribute to mapping coverage, even when no binding could be saved.
+        var mappedViewIds = transformModel.ScriptObjectViewList
+            .Where(view => !string.IsNullOrWhiteSpace(view.TargetSqlIdentifier))
+            .Select(view => view.TransformScript.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        var validatedViews = validatedModel.ValidationTargetRowsetLinkList
+            .Select(link => link.Validation.TransformBinding.MetaTransformScriptTransformScriptId)
+            .Intersect(mappedViewIds, StringComparer.Ordinal).Count();
         return new BindToWorkspaceResult(
             validatedModel,
             string.Empty,
@@ -238,7 +248,11 @@ public sealed class TransformBindingWorkspaceService
             validatedModel.ValidationTargetRowsetLinkList.Count,
             validatedModel.ValidationSourceColumnLinkList.Count,
             validatedModel.ValidationTargetColumnLinkList.Count,
-            objectIssues);
+            objectIssues)
+        {
+            Summary = new(transformScripts.Length, sourceBoundCount, viewCount,
+                mappedViewIds.Count, validatedViews, validatedModel.TransformBindingList.Count)
+        };
     }
 
     // Test support for consumers that need syntax-derived rowsets without schema contracts.
@@ -655,7 +669,7 @@ public sealed class TransformBindingWorkspaceService
         return new SchemaWorkspaceInput(workspaceFullPath, model, systemName, BindingInputSnapshot.Fingerprint(state));
     }
 
-    private static IReadOnlyList<SourceIdentifierUsage> CollectSourceIdentifierUsages(
+    private static (IReadOnlyList<SourceIdentifierUsage> Identifiers, int ViewCount) ReadSources(
         MetaTransformScriptModel transformModel,
         IReadOnlyList<TransformScript> transformScripts,
         Action<TransformBindingProgress>? progress)
@@ -683,7 +697,13 @@ public sealed class TransformBindingWorkspaceService
             progress?.Invoke(new(TransformBindingStage.ReadingSources, completed, transformScripts.Count));
         }
 
-        return usages;
+        // A CREATE VIEW without a destination has a declared name but no ScriptObjectView row.
+        // The navigator distinguishes those names from functions and procedures.
+        var views = transformModel.TransformScriptObjectIdentifierLinkList
+            .Where(link => context.Navigator.GetTransformScriptObjectKind(link.TransformScript) == "View")
+            .Select(link => link.TransformScript.Id)
+            .Union(transformModel.ScriptObjectViewList.Select(view => view.TransformScript.Id), StringComparer.Ordinal);
+        return (usages, views.Count());
     }
 
     private static MetaSchemaModel BuildCombinedSourceSchemaModel(IReadOnlyList<SchemaWorkspaceInput> sourceSchemas)
@@ -886,8 +906,12 @@ public sealed record BindToWorkspaceResult(
     int TargetColumnValidationCount = 0,
     IReadOnlyList<BindWorkspaceObjectIssue>? ObjectIssues = null)
 {
+    public TransformBindingSummary Summary { get; init; }
     public int SkippedTransformScriptCount => ObjectIssues?.Select(issue => issue.TransformScriptId).Distinct(StringComparer.Ordinal).Count() ?? 0;
 }
+
+public readonly record struct TransformBindingSummary(
+    int Transforms, int SourceBound, int Views, int MappedViews, int ValidatedViews, int Accepted);
 
 public sealed record BindWorkspaceObjectIssue(
     string TransformScriptId,

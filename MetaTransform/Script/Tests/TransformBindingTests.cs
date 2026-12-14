@@ -4549,16 +4549,11 @@ FROM SourceTable AS s;
         }
     }
 
-    [Fact]
-    public void BindingWorkspaceService_TargetlessCreateView_BindsWithoutTargetValidation()
+    [Theory]
+    [InlineData("CREATE VIEW dbo.v_helper AS SELECT s.CustomerId FROM dbo.SourceTable AS s;", 1)]
+    [InlineData("CREATE FUNCTION dbo.f_helper() RETURNS TABLE AS RETURN (SELECT s.CustomerId FROM dbo.SourceTable AS s);", 0)]
+    public void BindingWorkspaceService_TargetlessCreateView_BindsWithoutTargetValidation(string sql, int viewCount)
     {
-        const string sql = """
-CREATE VIEW dbo.v_helper AS
-SELECT
-    s.CustomerId
-FROM dbo.SourceTable AS s;
-GO
-""";
         var transformModel = new MetaTransformScriptSqlService().ImportFromSqlCode(sql);
 
         var sourceSchemaModel = CreateSchema(
@@ -4590,6 +4585,7 @@ GO
             Assert.Equal(0, result.TargetCount);
             Assert.Equal(1, result.SourceRowsetValidationCount);
             Assert.Equal(0, result.TargetRowsetValidationCount);
+            Assert.Equal(new TransformBindingSummary(1, 1, viewCount, 0, 0, 1), result.Summary);
 
             var reloaded = Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Load<MetaTransformBindingModel>(bindingWorkspacePath, new global::MetaTransformBinding.MetaTransformBindingWorkspaceBinding(), searchUpward: false);
             Assert.Single(reloaded.TransformBindingList);
@@ -4643,6 +4639,15 @@ GO
                 group => AssertPass(group, TransformBindingStage.Validation, total - skipped, skipped));
             Assert.Equal(1, result.TransformBindingCount);
             Assert.Equal(skipped * 2, result.SkippedTransformScriptCount);
+            Assert.Equal(new TransformBindingSummary(total, total - skipped, total, total, 1, 1), result.Summary);
+            if (partial)
+            {
+                var report = Path.Combine(root, "binding-partial.tsv");
+                new TransformBindingPartialReportService().Write(report, result);
+                Assert.Equal(["Transforms\tSourceBound\tViews\tMappedViews\tValidatedViews\tAccepted", "3\t2\t3\t3\t1\t1"],
+                    File.ReadAllLines(Path.Combine(root, "binding-partial.summary.tsv")));
+                Assert.Equal(result.Summary, TransformBindingPartialReportService.ReadSummary(report));
+            }
         }
         finally
         {

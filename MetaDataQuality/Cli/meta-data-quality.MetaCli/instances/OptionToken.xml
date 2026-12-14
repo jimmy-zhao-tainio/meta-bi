@@ -46,6 +46,57 @@
     <OptionToken Id="token-inspect-workspace" OptionId="opt-inspect-workspace">
       <Token>--workspace</Token>
     </OptionToken>
+    <OptionToken Id="token-mapping-edit-application" OptionId="opt-mapping-edit-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-edit-database" OptionId="opt-mapping-edit-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-list-application" OptionId="opt-mapping-list-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-list-database" OptionId="opt-mapping-list-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-preview-application" OptionId="opt-mapping-preview-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-preview-database" OptionId="opt-mapping-preview-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-application" OptionId="opt-mapping-set-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-clear-ignored" OptionId="opt-mapping-set-clear-ignored">
+      <Token>--clear-ignored</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-copy-from" OptionId="opt-mapping-set-copy-from">
+      <Token>--copy-from</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-database" OptionId="opt-mapping-set-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-ignore-column" OptionId="opt-mapping-set-ignore-column">
+      <Token>--ignore-column</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-none" OptionId="opt-mapping-set-none">
+      <Token>--none</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-pattern" OptionId="opt-mapping-set-pattern">
+      <Token>--pattern</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-preview" OptionId="opt-mapping-set-preview">
+      <Token>--preview</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-replace-with" OptionId="opt-mapping-set-replace-with">
+      <Token>--replace-with</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-replacement" OptionId="opt-mapping-set-replacement">
+      <Token>--replacement</Token>
+    </OptionToken>
+    <OptionToken Id="token-mapping-set-suffix" OptionId="opt-mapping-set-suffix">
+      <Token>--suffix</Token>
+    </OptionToken>
     <OptionToken Id="token-phase-name" OptionId="opt-phase-name">
       <Token>--name</Token>
     </OptionToken>
@@ -358,6 +409,9 @@
     <OptionToken Id="token-setup-database" OptionId="opt-setup-database">
       <Token>--database</Token>
     </OptionToken>
+    <OptionToken Id="token-setup-ignore-column" OptionId="opt-setup-ignore-column">
+      <Token>--ignore-column</Token>
+    </OptionToken>
     <OptionToken Id="token-setup-interactive" OptionId="opt-setup-interactive">
       <Token>--interactive</Token>
     </OptionToken>
@@ -369,6 +423,9 @@
     </OptionToken>
     <OptionToken Id="token-setup-schedule-application" OptionId="opt-setup-schedule-application">
       <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-setup-target-table-suffix" OptionId="opt-setup-target-table-suffix">
+      <Token>--target-table-suffix</Token>
     </OptionToken>
     <OptionToken Id="token-setup-target-view-suffix" OptionId="opt-setup-target-view-suffix">
       <Token>--target-view-suffix</Token>

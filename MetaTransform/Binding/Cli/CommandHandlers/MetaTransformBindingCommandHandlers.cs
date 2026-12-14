@@ -59,14 +59,15 @@ internal sealed class MetaTransformBindingCommandHandlers
                 TransformBindingModels.MakeInputPathsRelative(result.Model, output);
             await workspaces.CreateAsync("output", result.Model, TransformBindingModels.LoadContract(), new MetaTransformBindingWorkspaceBinding()).ConfigureAwait(false);
 
-            var partialReportFullPath = partialReportService.Write(parse.PartialReportPath, result.ObjectIssues ?? []);
+            var partialReportFullPath = partialReportService.Write(parse.PartialReportPath, result);
 
-            activity?.Succeed(FormatBindingActivityResult(result));
+            activity?.Succeed(result.SkippedTransformScriptCount == 0 ? "Ok" : "Partial");
 
-            if (parse.AllowPartial && result.SkippedTransformScriptCount > 0)
+            if (parse.AllowPartial)
             {
-                if (forwardProgress)
-                    presenter.WriteInfo(FormatBindingActivityResult(result));
+                WriteCoverage(result.Summary);
+                if (result.SkippedTransformScriptCount == 0)
+                    return;
                 WritePartialBindingSummary(result);
                 if (!string.IsNullOrWhiteSpace(partialReportFullPath))
                 {
@@ -194,27 +195,30 @@ internal sealed class MetaTransformBindingCommandHandlers
         return columns.ToArray();
     }
 
-    private static string FormatBindingActivityResult(BindToWorkspaceResult result)
+    private void WriteCoverage(TransformBindingSummary summary)
     {
-        if (result.SkippedTransformScriptCount == 0)
-        {
-            return "Ok";
-        }
-
-        return $"Partial: {result.TransformBindingCount}/{result.TransformScriptCount} bound; {result.SkippedTransformScriptCount} skipped due to binding or validation failures";
+        presenter.WriteInfo($"Source binding: {summary.SourceBound} of {Count(summary.Transforms, "transform")} bound");
+        presenter.WriteInfo(summary.Views == 0
+            ? "Destination mapping: no views"
+            : $"Destination mapping: {summary.MappedViews} of {Count(summary.Views, "view")} mapped");
+        presenter.WriteInfo(summary.MappedViews == 0
+            ? "Destination validation: inactive (no mapped views)"
+            : $"Destination validation: {summary.ValidatedViews} of {Count(summary.MappedViews, "mapped view")} passed");
     }
+
+    private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
 
     private void WritePartialBindingSummary(BindToWorkspaceResult result)
     {
         var issues = result.ObjectIssues ?? [];
-        presenter.WriteInfo($"Skipped transform scripts due to binding or validation failures: {result.SkippedTransformScriptCount}");
+        presenter.WriteInfo($"Accepted: {result.TransformBindingCount} of {Count(result.TransformScriptCount, "transform")}");
         foreach (var group in issues
                      .GroupBy(static issue => issue.Stage, StringComparer.OrdinalIgnoreCase)
                      .OrderBy(static group => GetStageOrder(group.Key))
                      .ThenBy(static group => group.Key, StringComparer.OrdinalIgnoreCase))
         {
             var scripts = group.Select(issue => issue.TransformScriptId).Distinct(StringComparer.Ordinal).Count();
-            presenter.WriteInfo($"  {FormatStageFailureLabel(group.Key)}: {scripts} transform(s), {group.Count()} diagnostic(s)");
+            presenter.WriteInfo($"  {FormatStageFailureLabel(group.Key)}: {Count(scripts, "transform")}, {Count(group.Count(), "diagnostic")}");
         }
     }
 
