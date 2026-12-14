@@ -7,5 +7,23 @@
     <AllowedValue Id="allowed-boolean-true" ValueShapeId="shape-bool">
       <Value>true</Value>
     </AllowedValue>
+    <AllowedValue Id="allowed-count-direction-both" ValueShapeId="shape-count-direction">
+      <Value>both</Value>
+    </AllowedValue>
+    <AllowedValue Id="allowed-count-direction-growth" ValueShapeId="shape-count-direction">
+      <Value>growth</Value>
+    </AllowedValue>
+    <AllowedValue Id="allowed-count-direction-shrinkage" ValueShapeId="shape-count-direction">
+      <Value>shrinkage</Value>
+    </AllowedValue>
+    <AllowedValue Id="allowed-count-reference-baseline" ValueShapeId="shape-count-reference">
+      <Value>baseline</Value>
+    </AllowedValue>
+    <AllowedValue Id="allowed-count-reference-refresh" ValueShapeId="shape-count-reference">
+      <Value>refresh</Value>
+    </AllowedValue>
+    <AllowedValue Id="allowed-count-reference-run" ValueShapeId="shape-count-reference">
+      <Value>run</Value>
+    </AllowedValue>
   </AllowedValueList>
 </MetaCli>

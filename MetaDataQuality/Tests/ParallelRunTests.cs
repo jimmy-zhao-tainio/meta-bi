@@ -83,7 +83,8 @@ public sealed class ParallelRunTests
 
             var resumed = await Run("");
             Assert.True(resumed.ExitCode == 0, resumed.Output);
-            Assert.Contains("0 skipped", resumed.Output);
+            Assert.Contains("Run 4: 3 succeeded", resumed.Output);
+            Assert.DoesNotContain("skipped", resumed.Output);
             Assert.Equal(3, await Scalar("SELECT COUNT(*) FROM dbo.CheckReview WHERE RunId=4 AND Outcome=N'Suspect rows found'"));
 
             // A saved SQL error is a completed attempt. No worker may publish a stale count.

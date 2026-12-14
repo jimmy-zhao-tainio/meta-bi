@@ -1,126 +1,126 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaMesh>
   <OperationStepList>
-    <OperationStep Id="step:setup:setup" OperationId="operation:setup">
-      <Name>setup</Name>
-      <Executable>meta-data-quality</Executable>
-      <Arguments>setup --interactive</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:setup-schedule:setup-schedule" OperationId="operation:setup-schedule">
-      <Name>setup-schedule</Name>
-      <Executable>meta-data-quality</Executable>
-      <Arguments>setup-schedule</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:sync:sync" OperationId="operation:sync">
-      <Name>sync</Name>
-      <Executable>meta-data-quality</Executable>
-      <Arguments>phase --name sync</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:split:split" OperationId="operation:split">
-      <Name>split</Name>
-      <Executable>meta-data-quality</Executable>
-      <Arguments>phase --name split</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:import-transforms:import-transforms" OperationId="operation:import-transforms">
-      <Name>import-transforms</Name>
-      <Executable>meta-data-quality</Executable>
-      <Arguments>phase --name import-transforms</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:extract-schemas:extract-schemas" OperationId="operation:extract-schemas">
-      <Name>extract-schemas</Name>
-      <Executable>meta-data-quality</Executable>
-      <Arguments>phase --name extract-schemas</Arguments>
-    </OperationStep>
     <OperationStep Id="step:bind:bind" OperationId="operation:bind">
-      <Name>bind</Name>
-      <Executable>meta-data-quality</Executable>
       <Arguments>phase --name bind</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:generate:generate" OperationId="operation:generate">
-      <Name>generate</Name>
       <Executable>meta-data-quality</Executable>
-      <Arguments>phase --name generate</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:import:sync" OperationId="operation:import">
-      <Description>Read SQL definitions</Description>
-      <Name>sync</Name>
-      <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation sync</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:import:split" OperationId="operation:import" PreviousStepId="step:import:sync">
-      <Description>Split definitions into modules</Description>
-      <Name>split</Name>
-      <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation split</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:import:import-transforms" OperationId="operation:import" PreviousStepId="step:import:split">
-      <Description>Import transforms</Description>
-      <Name>import-transforms</Name>
-      <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation import-transforms</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:import:extract-schemas" OperationId="operation:import" PreviousStepId="step:import:import-transforms">
-      <Description>Extract database schemas</Description>
-      <Name>extract-schemas</Name>
-      <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation extract-schemas</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:import:bind" OperationId="operation:import" PreviousStepId="step:import:extract-schemas">
-      <Description>Bind and validate transforms</Description>
       <Name>bind</Name>
-      <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation bind</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:import:generate" OperationId="operation:import" PreviousStepId="step:import:bind">
-      <Description>Generate checks and write SQL</Description>
-      <Name>generate</Name>
-      <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation generate</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:inspect:inspect" OperationId="operation:inspect">
-      <Name>inspect</Name>
-      <Executable>meta-data-quality</Executable>
-      <Arguments>phase --name inspect</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:deploy:verify-targets" OperationId="operation:deploy">
-      <Description>Verify target databases</Description>
-      <Name>verify-targets</Name>
-      <Executable>meta-data-quality</Executable>
-      <Arguments>phase --name verify-targets</Arguments>
     </OperationStep>
     <OperationStep Id="step:deploy:deploy" OperationId="operation:deploy" PreviousStepId="step:deploy:verify-targets">
-      <Description>Deploy checks</Description>
-      <Name>deploy</Name>
-      <Executable>meta-data-quality</Executable>
       <Arguments>phase --name deploy</Arguments>
-    </OperationStep>
-    <OperationStep Id="step:run:run" OperationId="operation:run">
-      <Name>run</Name>
+      <Description>Deploy checks</Description>
       <Executable>meta-data-quality</Executable>
-      <Arguments>phase --name run</Arguments>
+      <Name>deploy</Name>
     </OperationStep>
-    <OperationStep Id="step:nightly:import" OperationId="operation:nightly">
-      <Description>Refresh definitions and generate checks</Description>
-      <Name>import</Name>
+    <OperationStep Id="step:deploy:verify-targets" OperationId="operation:deploy">
+      <Arguments>phase --name verify-targets</Arguments>
+      <Description>Verify target databases</Description>
+      <Executable>meta-data-quality</Executable>
+      <Name>verify-targets</Name>
+    </OperationStep>
+    <OperationStep Id="step:extract-schemas:extract-schemas" OperationId="operation:extract-schemas">
+      <Arguments>phase --name extract-schemas</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>extract-schemas</Name>
+    </OperationStep>
+    <OperationStep Id="step:generate:generate" OperationId="operation:generate">
+      <Arguments>phase --name generate</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>generate</Name>
+    </OperationStep>
+    <OperationStep Id="step:import-transforms:import-transforms" OperationId="operation:import-transforms">
+      <Arguments>phase --name import-transforms</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>import-transforms</Name>
+    </OperationStep>
+    <OperationStep Id="step:import:bind" OperationId="operation:import" PreviousStepId="step:import:extract-schemas">
+      <Arguments>run --workspace "{mesh.workspace}" --operation bind</Arguments>
+      <Description>Bind and validate transforms</Description>
       <Executable>meta-mesh</Executable>
-      <Arguments>run --workspace "{mesh.workspace}" --operation import</Arguments>
+      <Name>bind</Name>
+    </OperationStep>
+    <OperationStep Id="step:import:extract-schemas" OperationId="operation:import" PreviousStepId="step:import:import-transforms">
+      <Arguments>run --workspace "{mesh.workspace}" --operation extract-schemas</Arguments>
+      <Description>Extract database schemas</Description>
+      <Executable>meta-mesh</Executable>
+      <Name>extract-schemas</Name>
+    </OperationStep>
+    <OperationStep Id="step:import:generate" OperationId="operation:import" PreviousStepId="step:import:bind">
+      <Arguments>run --workspace "{mesh.workspace}" --operation generate</Arguments>
+      <Description>Generate checks and write SQL</Description>
+      <Executable>meta-mesh</Executable>
+      <Name>generate</Name>
+    </OperationStep>
+    <OperationStep Id="step:import:import-transforms" OperationId="operation:import" PreviousStepId="step:import:split">
+      <Arguments>run --workspace "{mesh.workspace}" --operation import-transforms</Arguments>
+      <Description>Import transforms</Description>
+      <Executable>meta-mesh</Executable>
+      <Name>import-transforms</Name>
+    </OperationStep>
+    <OperationStep Id="step:import:split" OperationId="operation:import" PreviousStepId="step:import:sync">
+      <Arguments>run --workspace "{mesh.workspace}" --operation split</Arguments>
+      <Description>Split definitions into modules</Description>
+      <Executable>meta-mesh</Executable>
+      <Name>split</Name>
+    </OperationStep>
+    <OperationStep Id="step:import:sync" OperationId="operation:import">
+      <Arguments>run --workspace "{mesh.workspace}" --operation sync</Arguments>
+      <Description>Read SQL definitions</Description>
+      <Executable>meta-mesh</Executable>
+      <Name>sync</Name>
+    </OperationStep>
+    <OperationStep Id="step:inspect:inspect" OperationId="operation:inspect">
+      <Arguments>phase --name inspect</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>inspect</Name>
     </OperationStep>
     <OperationStep Id="step:nightly:deploy" OperationId="operation:nightly" PreviousStepId="step:nightly:import">
-      <Description>Verify targets and deploy checks</Description>
-      <Name>deploy</Name>
-      <Executable>meta-mesh</Executable>
       <Arguments>run --workspace "{mesh.workspace}" --operation deploy</Arguments>
+      <Description>Verify targets and deploy checks</Description>
+      <Executable>meta-mesh</Executable>
+      <Name>deploy</Name>
+    </OperationStep>
+    <OperationStep Id="step:nightly:import" OperationId="operation:nightly">
+      <Arguments>run --workspace "{mesh.workspace}" --operation import</Arguments>
+      <Description>Refresh definitions and generate checks</Description>
+      <Executable>meta-mesh</Executable>
+      <Name>import</Name>
     </OperationStep>
     <OperationStep Id="step:nightly:run" OperationId="operation:nightly" PreviousStepId="step:nightly:deploy">
-      <Description>Run eligible checks</Description>
-      <Name>run</Name>
-      <Executable>meta-mesh</Executable>
       <Arguments>run --workspace "{mesh.workspace}" --operation run</Arguments>
+      <Description>Run eligible checks</Description>
+      <Executable>meta-mesh</Executable>
+      <Name>run</Name>
+    </OperationStep>
+    <OperationStep Id="step:run:run" OperationId="operation:run">
+      <Arguments>phase --name run</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>run</Name>
+    </OperationStep>
+    <OperationStep Id="step:setup-schedule:setup-schedule" OperationId="operation:setup-schedule">
+      <Arguments>help setup-schedule</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>setup-schedule</Name>
+    </OperationStep>
+    <OperationStep Id="step:setup:setup" OperationId="operation:setup">
+      <Arguments>setup --interactive</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>setup</Name>
+    </OperationStep>
+    <OperationStep Id="step:split:split" OperationId="operation:split">
+      <Arguments>phase --name split</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>split</Name>
     </OperationStep>
     <OperationStep Id="step:status:status" OperationId="operation:status">
-      <Name>status</Name>
-      <Executable>meta-data-quality</Executable>
       <Arguments>phase --name status</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>status</Name>
+    </OperationStep>
+    <OperationStep Id="step:sync:sync" OperationId="operation:sync">
+      <Arguments>phase --name sync</Arguments>
+      <Executable>meta-data-quality</Executable>
+      <Name>sync</Name>
     </OperationStep>
   </OperationStepList>
 </MetaMesh>

@@ -27,7 +27,7 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
         const string variable = "META_DQ_SQL_SOURCE";
         foreach (var (system, connection) in inputs)
         {
-            tools.Info(system.SystemName);
+            if (tools.Verbose || inputs.Length > 1) tools.Info(system.SystemName);
             var arguments = new List<string>
             {
                 "extract", "sqlserver", "--output-xml", Workspace("SchemaWS", system),
@@ -50,7 +50,7 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
         var failures = new List<string>();
         foreach (var system in systems)
         {
-            tools.Info(system.SystemName);
+            if (tools.Verbose || systems.Count > 1) tools.Info(system.SystemName);
             var result = await tools.DoAsync("meta-transform-binding", BindingArguments(root, tools.ReportDirectory, system),
                 token, activity: "Loading workspaces");
             if (result != 0)
@@ -76,26 +76,27 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
 
     private async Task GenerateAsync(CancellationToken token)
     {
-        if (!CheckSystems.Any())
+        var systems = CheckSystems.ToList();
+        if (systems.Count == 0)
         {
-            tools.Info("No systems have GenerateDataQuality enabled.");
+            tools.Info("No databases selected for checks.");
             return;
         }
 
-        var discovered = WithInputs(CheckSystems, "TransformWS", "BindingWS").ToHashSet();
+        var discovered = WithInputs(systems, "TransformWS", "BindingWS").ToHashSet();
         ApplicationTools.RemoveOutput(root, "DataQualityWS");
-        foreach (var system in CheckSystems)
+        foreach (var system in systems)
             File.Delete(PackPath(system));
 
         var failures = new List<string>();
-        foreach (var system in CheckSystems)
+        foreach (var system in systems)
         {
             var schema = Workspace("SchemaWS", system);
             if (!File.Exists(Path.Combine(schema, "workspace.meta")))
                 throw new InvalidOperationException($"Missing schema for {system.Key}. Run meta-data-quality import to create {schema}.");
             var rules = Workspace("Rules", system);
             var hasRules = Directory.Exists(rules);
-            tools.Info(system.SystemName);
+            if (tools.Verbose || systems.Count > 1) tools.Info(system.SystemName);
             var quality = Workspace("DataQualityWS", system);
             var convert = new List<string>
             {

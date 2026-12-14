@@ -40,8 +40,9 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
                 case "split":
                     var modules = SqlModules.Split(root, settings);
                     var eligible = modules.Count(m => m.IsTransform);
-                    info($"{eligible} {(eligible == 1 ? "transform" : "transforms")} to import" +
-                         (eligible == modules.Count ? "" : $"  |  {modules.Count - eligible} other functions skipped"));
+                    info($"{eligible} {(eligible == 1 ? "transform" : "transforms")} to import");
+                    if (eligible < modules.Count)
+                        info($"Other functions skipped: {modules.Count - eligible}");
                     break;
                 case "verify-targets":
                 case "deploy":
@@ -79,54 +80,113 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             throw new InvalidOperationException($"The latest transform import did not complete cleanly. See {latest}.");
     }
 
-    internal static string CheckLimits(int parallelism, int timeoutSeconds)
-    {
-        var timeout = timeoutSeconds % 60 == 0 ? $"{timeoutSeconds / 60} min" : $"{timeoutSeconds} s";
-        var concurrency = parallelism == 1 ? "One check at a time" : $"Up to {parallelism} checks in parallel";
-        return $"{concurrency}  |  {timeout} per check";
-    }
-
     private void ShowStatus()
     {
-        info($"Application: {root}");
-        info(CheckLimits(settings.DqParallelism, settings.DqCheckTimeoutSeconds));
+        info("MetaDataQuality");
+        info(root);
+        info("");
+        if (settings.Systems.All(system => system.LocalWindowsAuthentication))
+        {
+            info("Local SQL Server (.) with Windows authentication");
+            info("");
+        }
+
+        var targets = settings.Systems.Where(system => system.GenerateDataQuality).ToArray();
+        var missing = targets.Where(system => !File.Exists(Pack(system))).ToHashSet();
+        info("Databases:");
         foreach (var system in settings.Systems)
         {
-            var pack = Pack(system);
-            var role = system.GenerateDataQuality ? "monitor and check" : system.ImportTransforms ? "import" : "reference";
-            if (system.GenerateDataQuality && !File.Exists(pack))
-                role = "no check pack yet";
-            if (system.LocalWindowsAuthentication)
+            var note = system switch
             {
-                info($"{system.ExpectedDatabase}  {role}  (local SQL Server, Windows authentication)");
-            }
-            else
-                info($"{system.Key} ({system.SystemName})  {role}  sources: {string.Join(", ", system.SourceSystems)}");
+                { ImportTransforms: false } => " (reference only)",
+                { GenerateDataQuality: false } => " (import only)",
+                _ when missing.Count < targets.Length && missing.Contains(system) => " (checks not generated)",
+                _ => ""
+            };
+            info($"  {system.ExpectedDatabase ?? system.SystemName}{note}");
+        }
+
+        info("");
+        if (targets.Length == 0)
+            info("No databases selected for checks.");
+        else if (missing.Count == targets.Length)
+            info("No checks have been generated.");
+        else if (missing.Count == 0)
+            info("Checks have been generated.");
+        else
+            info($"Checks generated for {targets.Length - missing.Count} of {targets.Length} databases.");
+
+        if (verbose) ShowConfiguration();
+        var next = ShowLatestOperation(missing.Count == 0);
+        if (targets.Length == 0) return;
+        info("");
+        info($"Next: {next}");
+    }
+
+    public void ShowConfiguration()
+    {
+        static string Timeout(int seconds) => seconds switch
+        {
+            0 => "Disabled",
+            _ when seconds % 60 == 0 => $"{seconds / 60} min",
+            _ => $"{seconds} s"
+        };
+
+        info("Configuration:");
+        info($"  Concurrency: {settings.DqParallelism}");
+        info($"  Check timeout: {Timeout(settings.DqCheckTimeoutSeconds)}");
+        info($"  Deployment timeout: {Timeout(settings.DqDeployTimeoutSeconds)}");
+        info("");
+
+        foreach (var system in settings.Systems)
+        {
+            var role = system.GenerateDataQuality ? "Database" : system.ImportTransforms ? "Import only" : "Reference";
+            var name = system.LocalWindowsAuthentication ? system.ExpectedDatabase : $"{system.Key} ({system.SystemName})";
+            info($"{role}: {name}");
+            if (!system.LocalWindowsAuthentication && system.SourceSystems.Count > 1)
+                info($"  Sources: {string.Join(", ", system.SourceSystems)}");
             if (!verbose) continue;
             foreach (var family in new[] { "Rules", "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS" })
             {
                 var directory = Path.Combine(root, family, system.Key);
                 if (File.Exists(Path.Combine(directory, "workspace.meta")))
-                    info($"  {directory}");
+                    info($"    {directory}");
             }
-            if (File.Exists(pack))
-                info($"  {pack}");
+            if (File.Exists(Pack(system))) info($"    {Pack(system)}");
         }
-        if (LatestReport("*") is not { } latest)
-        {
-            info("No phase reports yet.");
-            info("Start with meta-data-quality import");
-            return;
-        }
-        if (verbose) info($"Latest report: {latest}");
+    }
+
+    private string ShowLatestOperation(bool generated)
+    {
+        const string import = "meta-data-quality import";
+        if (LatestReport("*_*") is not { } latest) return import;
+
+        var step = Path.GetFileName(latest).Split('_', 2)[1];
         var summary = Path.Combine(latest, "import-summary.txt");
-        if (File.Exists(summary))
+        var status = File.Exists(summary) ? File.ReadAllText(summary).TrimEnd() : null;
+        var passed = status == $"Final status: {step} PASSED";
+        var action = step switch
         {
-            var status = File.ReadAllText(summary).TrimEnd();
-            info(status);
-            if (!verbose && status.Contains("FAILED", StringComparison.Ordinal))
-                info($"Report: {latest}");
-        }
+            "deploy" or "verify-targets" => "Deployment",
+            "run" => "Check run",
+            "inspect" => "Inspection",
+            _ => "Import"
+        };
+        if (!passed)
+            info(status == $"Final status: {step} FAILED" ? $"{action} failed." : $"{action} incomplete.");
+        else if (step is "deploy" or "run")
+            info($"{action} completed.");
+        if (!passed || verbose) info($"Report: {latest}");
+
+        if (!generated) return import;
+        return step switch
+        {
+            "generate" or "inspect" when passed => "meta-data-quality deploy",
+            "deploy" when passed => "meta-data-quality run",
+            "verify-targets" or "deploy" => "meta-data-quality deploy",
+            "run" => "EXEC MetaDQ.dbo.Dashboard;",
+            _ => import
+        };
     }
 
     private string Pack(QualitySystem system) => Path.Combine(root, $"DataQualityViews-{system.Key}.sql");
@@ -136,7 +196,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         var targets = settings.Systems.Where(s => s.GenerateDataQuality).ToArray();
         if (targets.Length == 0)
         {
-            info("No systems have GenerateDataQuality enabled.");
+            info("No databases selected for checks.");
             return;
         }
 
@@ -150,7 +210,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         {
             var pack = Pack(system);
             if (!File.Exists(pack))
-                throw new InvalidOperationException($"Missing check pack for {system.SystemName}. Run meta-data-quality import.");
+                throw new InvalidOperationException($"Checks have not been generated for {system.SystemName}. Run meta-data-quality import.");
             var builder = new SqlConnectionStringBuilder(ApplicationTools.Connection(system));
             var source = system.ExpectedDatabase ?? builder.InitialCatalog;
             await using var connection = new SqlConnection(builder.ConnectionString);
@@ -215,7 +275,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             throw new InvalidOperationException($"Operation {phase} reported failures. See {tools.ReportDirectory}.");
         }
         if (phase == "run")
-            info("Open saved results in SQL Server with EXEC MetaDQ.dbo.Dashboard;");
+            info("Next: EXEC MetaDQ.dbo.Dashboard;");
     }
 
     internal static void ValidatePack(string path, string source)

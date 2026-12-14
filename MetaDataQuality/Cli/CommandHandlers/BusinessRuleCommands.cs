@@ -11,10 +11,6 @@ internal sealed partial class MetaDataQualityCommandHandlers
         {
             var root = ApplicationRoot(invocation.Optional("application"));
             var listing = invocation.Command.Name == "rule-list";
-            var guided = invocation.Command.Name == "rule-add";
-            if (guided && (Console.IsInputRedirected || Console.IsOutputRedirected))
-                throw new InvalidOperationException("For an interactive prompt, run meta-data-quality rule add in a terminal. " +
-                    "Or run meta-data-quality rule set --name Volume --table Events --row-count --warn-at 5%.");
             using var operationLock = listing ? null : LockApplication(root);
             var settings = ApplicationSettings.Load(Path.Combine(root, ApplicationSetup.Configuration));
             var selected = invocation.Optional("database");
@@ -23,16 +19,13 @@ internal sealed partial class MetaDataQualityCommandHandlers
                 .Where(s => selected is null || selected.Equals(s.Database, StringComparison.OrdinalIgnoreCase))
                 .ToList();
             if (systems.Count == 0)
-                throw new InvalidOperationException("Select a configured database with check generation enabled.");
-            if (guided && systems.Count > 1)
-            {
-                var index = ChooseDatabase(systems.Select(s => s.Database).ToArray());
-                if (index is null) return;
-                systems = [systems[index.Value]];
-            }
+                throw new InvalidOperationException(selected is null
+                    ? "No database is configured for checks."
+                    : $"'{selected}' is not configured for checks.");
             if (!listing && systems.Count != 1)
                 throw new InvalidOperationException("Select --database from " + string.Join(", ", systems.Select(s => s.Database)) + ".");
 
+            var anyRules = false;
             foreach (var (system, database) in systems)
             {
                 var path = Path.Combine(root, "Rules", system.Key);
@@ -41,143 +34,165 @@ internal sealed partial class MetaDataQualityCommandHandlers
                     throw new InvalidOperationException($"The rules in {path} belong to {set.DatabaseName}, not {database}.");
                 if (listing)
                 {
-                    presenter.WriteInfo($"{database}  |  {set.Rules.Count} {(set.Rules.Count == 1 ? "rule" : "rules")}");
-                    if (set.Rules.Count == 0) presenter.WriteInfo("  Start with meta-data-quality rule add");
+                    if (set.Rules.Count == 0)
+                        presenter.WriteInfo($"{database}: No rules yet.");
                     foreach (var rule in set.Rules.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
-                        presenter.WriteInfo($"  {rule.Name}  |  {Describe(rule)}");
+                    {
+                        if (anyRules) presenter.WriteInfo("");
+                        presenter.WriteKeyValueBlock($"{rule.Name} ({database})", Describe(rule));
+                        anyRules = true;
+                    }
                     continue;
                 }
 
-                var added = guided ? GuidedRule(set, system.DefaultSchema, root, path,
-                    message => presenter.WriteInfo(message), PromptRule) : null;
-                if (guided && added is null)
-                {
-                    presenter.WriteInfo("Cancelled. No rule saved.");
-                    return;
-                }
-                var name = added?.Name ?? invocation.Required("name");
+                var name = invocation.Required("name");
                 var existing = set.Rules.SingleOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-                var rules = set.Rules.Where(r => r != existing).ToList();
-                var remove = invocation.Command.Name == "rule-remove";
-                if (remove && existing is null)
+                if (existing is null && invocation.Command.Name is "rule-remove" or "rule-update" or "rule-reset-baseline")
                     throw new InvalidOperationException($"No rule named '{name}' in {database}.");
-                if (added is not null)
-                    rules.Add(added);
-                else if (!remove)
-                {
-                    var edited = ReadRule(invocation, existing, name, system.DefaultSchema, root, path);
-                    if (invocation.Flag("reset-baseline"))
-                    {
-                        if (existing is not TableRule before || edited is not TableRule after ||
-                            before.Population != after.Population || before.Expectation != after.Expectation ||
-                            after.Expectation is not (FixedTable or RowCountChange { Reference: CountReference.InitialCount }))
-                            throw new InvalidOperationException("Use --reset-baseline with an existing fixed table or baseline row count.");
-                        edited = edited with { Id = Guid.NewGuid().ToString("N") };
-                    }
-                    rules.Add(edited);
-                }
 
-                // Keep an empty workspace after removing the last rule so a rules-only
-                // source can publish an empty catalog on its next refresh.
+                var edited = invocation.Command.Name switch
+                {
+                    "rule-remove" => null,
+                    "rule-reset-baseline" => ResetBaseline(existing!),
+                    "rule-update" => UpdateRule(invocation, existing!),
+                    _ => AddRule(invocation, existing, name, system.DefaultSchema, root, path)
+                };
+                var rules = set.Rules.Where(r => r != existing).ToList();
+                if (edited is not null) rules.Add(edited);
+                // Keep an empty workspace so the next refresh can retire the last rule.
                 var updated = set with { Rules = rules };
                 updated.Save(path, Path.Combine(AppContext.BaseDirectory, "DataQuality", "MetaDataQualityRule"));
-                presenter.WriteInfo($"{(remove ? "Removed" : "Saved")} '{name}' for {database}. Applies on the next nightly refresh.");
-                if (!remove && !guided) presenter.WriteInfo(Describe(rules[^1]));
+                if (edited is null)
+                    presenter.WriteOk();
+                else if (invocation.Command.Name == "rule-reset-baseline")
+                    presenter.WriteInfo($"The next successful check sets the baseline for '{name}'.");
+                else
+                    presenter.WriteKeyValueBlock($"Saved '{name}' for {database}", Describe(edited));
             }
+            if (listing && !anyRules) presenter.WriteNext("meta-data-quality rule add");
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
         {
-            Fail(ex.Message, $"run meta-data-quality help rule {invocation.Command.Token} for options.", 4);
+            Fail(ex.Message, $"meta-data-quality help {invocation.CommandRoute}", 4);
         }
     }
 
-    private static BusinessRule ReadRule(MetaCliInvocation invocation, BusinessRule? existing, string name, string defaultSchema,
-        string root, string workspace)
+    private static BusinessRule ResetBaseline(BusinessRule rule)
     {
-        var id = existing?.Id ?? Guid.NewGuid().ToString("N");
-        var prior = existing as TableRule;
-        var warning = invocation.IsPresent("warn-at") ? Limit(invocation.Required("warn-at")) : existing?.Warning;
-        var critical = invocation.IsPresent("critical-at") ? Limit(invocation.Required("critical-at")) : existing?.Critical;
-        if (warning is null && critical is null && (invocation.IsPresent("warn-at") || invocation.IsPresent("critical-at")))
-            throw new InvalidOperationException("Keep at least one alarm. Use --critical-at 1 to flag the first violation.");
-        string[] tableOptions = ["table", "schema", "when", "equals", "clear-filter", "required", "unique", "start", "end",
-            "column", "min", "max", "allow", "fixed", "row-count", "compare-to", "direction"];
-        var hasTableOptions = tableOptions.Any(invocation.IsPresent);
-        if (!hasTableOptions && !invocation.IsPresent("query") && existing is ViolationQuery saved)
-            return saved with { Warning = warning, Critical = critical };
-        if (invocation.Optional("query") is { } file)
+        if (rule is not TableRule { Expectation: FixedTable or RowCountChange { Reference: CountReference.InitialCount } })
+            throw new InvalidOperationException("Only a fixed table or a row count compared to a baseline can be reset.");
+        return rule with { Id = Guid.NewGuid().ToString("N") };
+    }
+
+    private static BusinessRule AddRule(MetaCliInvocation command, BusinessRule? prior, string name,
+        string defaultSchema, string root, string workspace)
+    {
+        var type = command.Command.Token;
+        if (prior is not null && RuleType(prior) != type)
+            throw new InvalidOperationException($"'{name}' is a {RuleType(prior)} rule. Choose another name or remove the existing rule first.");
+
+        var id = prior?.Id ?? Guid.NewGuid().ToString("N");
+        if (type == "query")
         {
-            if (hasTableOptions)
-                throw new InvalidOperationException("Use --query alone. Define the population and condition in the SELECT.");
-            var query = new ViolationQuery(id, name, QueryPath(file, root), warning, critical);
+            var file = Path.GetFullPath(command.Required("file"), root);
+            var relative = Path.GetRelativePath(Path.Combine(root, "Rules"), file).Replace('\\', '/');
+            var query = new ViolationQuery(id, name, relative);
             query.ReadSelect(workspace);
-            return query;
+            return WithLimits(command, query, prior);
         }
-        var table = invocation.Optional("table") ?? prior?.Population.ObjectName
-            ?? throw new InvalidOperationException("Supply --table or --query. For guided setup use meta-data-quality rule add.");
-        if (invocation.Flag("clear-filter") && (invocation.IsPresent("when") || invocation.IsPresent("equals")))
-            throw new InvalidOperationException("Choose --clear-filter or supply a replacement filter.");
-        var filter = (invocation.Optional("when"), invocation.Optional("equals")) switch
+
+        var table = prior as TableRule;
+        var schema = command.Optional("schema") ?? table?.Population.Schema ?? defaultSchema;
+        var filter = type is "fixed-table" or "row-count" ? null : ReadFilter(command, table?.Population.Filter);
+        var population = new Population(schema, command.Required("table"), filter);
+        Expectation expectation = type switch
         {
-            (null, null) => invocation.Flag("clear-filter") ? null : prior?.Population.Filter,
+            "fixed-table" => new FixedTable(),
+            "row-count" => ReadCount(command, table?.Expectation as RowCountChange ?? new RowCountChange()),
+            "missing-value" => new RequiredValue(command.Required("column")),
+            "duplicate-key" => new UniqueKey(command.Values("column")),
+            "ordered-pair" => new OrderedPair(command.Required("start"), command.Required("end")),
+            "range" => ReadRange(command, table?.Expectation as ValueRange),
+            "permitted-values" => new PermittedValues(command.Required("column"), command.Values("allow").Order(StringComparer.Ordinal).ToArray()),
+            _ => throw new InvalidOperationException($"Unknown rule '{type}'.")
+        };
+        var rule = new TableRule(id, name, population, expectation);
+        return expectation is FixedTable ? rule : WithLimits(command, rule, prior);
+    }
+
+    private static BusinessRule UpdateRule(MetaCliInvocation command, BusinessRule rule)
+    {
+        var filter = command.IsPresent("when") || command.IsPresent("equals");
+        var clear = command.Flag("clear-filter");
+        var count = command.IsPresent("direction") || command.IsPresent("compare-to");
+        if (!filter && !clear && !count && !command.IsPresent("warn-at") && !command.IsPresent("critical-at"))
+            throw new InvalidOperationException("Specify an alarm, filter or row-count setting to change.");
+        if (filter && clear)
+            throw new InvalidOperationException("Choose --clear-filter or supply a replacement filter.");
+        if (filter || clear)
+        {
+            if (rule is not TableRule { Expectation: not (FixedTable or RowCountChange) } table)
+                throw new InvalidOperationException("This rule does not support filters.");
+            rule = table with { Population = table.Population with { Filter = clear ? null : ReadFilter(command, null) } };
+        }
+        if (count)
+        {
+            if (rule is not TableRule { Expectation: RowCountChange previous } table)
+                throw new InvalidOperationException("Only row-count rules support --direction and --compare-to.");
+            rule = table with { Expectation = ReadCount(command, previous) };
+        }
+        if (rule is TableRule { Expectation: FixedTable })
+            throw new InvalidOperationException("A fixed table always raises a critical alarm on change.");
+        return WithLimits(command, rule, rule);
+    }
+
+    private static BusinessRule WithLimits(MetaCliInvocation command, BusinessRule rule, BusinessRule? prior)
+    {
+        var warning = command.IsPresent("warn-at") ? Limit(command.Required("warn-at")) : prior?.Warning;
+        var critical = command.IsPresent("critical-at") ? Limit(command.Required("critical-at")) : prior?.Critical;
+        if (warning is null && critical is null && (command.IsPresent("warn-at") || command.IsPresent("critical-at")))
+            throw new InvalidOperationException("Keep at least one alarm. Use --critical-at 1 to flag the first violation.");
+        return rule with { Warning = warning, Critical = critical };
+    }
+
+    private static EqualityFilter? ReadFilter(MetaCliInvocation command, EqualityFilter? prior) =>
+        (command.Optional("when"), command.Optional("equals")) switch
+        {
+            (null, null) => prior,
             ({ } column, { } value) => new EqualityFilter(column, value),
             _ => throw new InvalidOperationException("Use --when and --equals together.")
         };
-        var population = new Population(invocation.Optional("schema") ?? prior?.Population.Schema ?? defaultSchema, table, filter);
-        return new TableRule(id, name, population, ReadExpectation(invocation, prior?.Expectation), warning, critical);
+
+    private static ValueRange ReadRange(MetaCliInvocation command, ValueRange? prior)
+    {
+        var column = command.Required("column");
+        if (prior?.Column != column) prior = null;
+        return new ValueRange(column, command.Optional("min") ?? prior?.Minimum, command.Optional("max") ?? prior?.Maximum);
     }
 
-    private static string QueryPath(string file, string root) =>
-        Path.GetRelativePath(Path.Combine(root, "Rules"), Path.GetFullPath(file, root)).Replace('\\', '/');
-
-    private static Expectation ReadExpectation(MetaCliInvocation invocation, Expectation? prior)
+    private static RowCountChange ReadCount(MetaCliInvocation command, RowCountChange previous)
     {
-        var choices = new List<Expectation>();
-        if (invocation.Flag("fixed")) choices.Add(new FixedTable());
-        if (invocation.Flag("row-count") || invocation.IsPresent("compare-to") || invocation.IsPresent("direction"))
+        var reference = command.Optional("compare-to") switch
         {
-            if (!invocation.Flag("row-count") && prior is not RowCountChange)
-                throw new InvalidOperationException("--compare-to and --direction require --row-count.");
-            var previous = prior as RowCountChange ?? new RowCountChange();
-            var reference = invocation.Optional("compare-to")?.ToLowerInvariant() switch
-            {
-                null => previous.Reference,
-                "refresh" => CountReference.PreviousRefresh,
-                "run" => CountReference.PreviousRun,
-                "baseline" => CountReference.InitialCount,
-                _ => throw new InvalidOperationException("Use --compare-to refresh, run or baseline.")
-            };
-            choices.Add(invocation.Optional("direction")?.ToLowerInvariant() switch
-            {
-                null => previous with { Reference = reference },
-                "growth" => new RowCountChange(reference, CheckShrinkage: false),
-                "shrinkage" => new RowCountChange(reference, CheckGrowth: false),
-                "both" => new RowCountChange(reference),
-                _ => throw new InvalidOperationException("Use --direction growth, shrinkage or both.")
-            });
-        }
-        if (invocation.Optional("required") is { } required) choices.Add(new RequiredValue(required));
-        if (invocation.Values("unique") is { Count: > 0 } key) choices.Add(new UniqueKey(key));
-        if (invocation.IsPresent("start") || invocation.IsPresent("end"))
-            choices.Add(new OrderedPair(invocation.Required("start"), invocation.Required("end")));
-        if (invocation.IsPresent("min") || invocation.IsPresent("max"))
+            null => previous.Reference,
+            "refresh" => CountReference.PreviousRefresh,
+            "run" => CountReference.PreviousRun,
+            "baseline" => CountReference.InitialCount,
+            _ => throw new InvalidOperationException("Use --compare-to refresh, run or baseline.")
+        };
+        return command.Optional("direction") switch
         {
-            var range = prior as ValueRange;
-            var column = invocation.Optional("column") ?? range?.Column ?? invocation.Required("column");
-            if (column != range?.Column) range = null;
-            choices.Add(new ValueRange(column, invocation.Optional("min") ?? range?.Minimum, invocation.Optional("max") ?? range?.Maximum));
-        }
-        if (invocation.Values("allow") is { Count: > 0 } permitted)
-            choices.Add(new PermittedValues(invocation.Required("column"), permitted));
-        if (choices.Count == 0 && prior is not null && !invocation.IsPresent("column")) return prior;
-        if (choices.Count != 1 || invocation.IsPresent("column") && choices[0] is not (ValueRange or PermittedValues))
-            throw new InvalidOperationException("Choose one of --row-count, --fixed, --required, --unique, --start with --end, or --column with --min/--max or --allow.");
-        return choices[0];
+            null => previous with { Reference = reference },
+            "growth" => new RowCountChange(reference, CheckShrinkage: false),
+            "shrinkage" => new RowCountChange(reference, CheckGrowth: false),
+            "both" => new RowCountChange(reference),
+            _ => throw new InvalidOperationException("Use --direction growth, shrinkage or both.")
+        };
     }
 
-    private static Threshold? Limit(string? value)
+    private static Threshold? Limit(string value)
     {
-        if (value is null || value.Equals("off", StringComparison.OrdinalIgnoreCase)) return null;
+        if (value.Equals("off", StringComparison.OrdinalIgnoreCase)) return null;
         if (value.EndsWith('%') && decimal.TryParse(value[..^1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var rate))
             return new Percentage(rate);
         if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var count))
@@ -185,45 +200,81 @@ internal sealed partial class MetaDataQualityCommandHandlers
         throw new InvalidOperationException("Use a row count or a percentage, for example 10 or 0.5%.");
     }
 
-    private static string Describe(BusinessRule definition)
+    private static string RuleType(BusinessRule rule) => rule switch
     {
-        static string LimitText(string level, Threshold? limit) => limit switch
+        ViolationQuery => "query",
+        TableRule table => table.Expectation switch
         {
-            RowCount rows => $"  |  {level} at {rows.Count} {(rows.Count == 1 ? "row" : "rows")}",
-            Percentage rate => $"  |  {level} at {rate.Percent.ToString(CultureInfo.InvariantCulture)}%",
-            _ => ""
-        };
-        var limits = LimitText("warning", definition.Warning) + LimitText("critical", definition.EffectiveCritical);
-        if (definition is ViolationQuery query)
-            return $"Rules/{query.RelativePath}  |  expected zero rows" + limits;
-        var rule = (TableRule)definition;
-        var population = rule.Population;
-        if (rule.Expectation is FixedTable)
-            return $"{population.Schema}.{population.ObjectName}  |  fixed table (full scan)  |  critical on change";
-        if (rule.Expectation is RowCountChange count)
-        {
-            var reference = count.Reference switch
-            {
-                CountReference.PreviousRefresh => "previous whole-source refresh",
-                CountReference.PreviousRun => "previous run including manual checks",
-                CountReference.InitialCount => "fixed baseline",
-                _ => throw new InvalidOperationException("Unknown reference.")
-            };
-            var direction = count.CheckGrowth && count.CheckShrinkage ? "growth and shrinkage" : count.CheckGrowth ? "growth" : "shrinkage";
-            return $"{population.Schema}.{population.ObjectName}  |  estimated rows, {direction} vs {reference}" + limits;
-        }
-        var condition = population.Filter is { } filter ? $" where {filter.Column} = '{filter.Value.Replace("'", "''")}'" : "";
-        var expectation = rule.Expectation switch
-        {
-            RequiredValue required => $"{required.Column} must be present",
-            ValueRange { Minimum: not null, Maximum: not null } range => $"{range.Minimum} <= {range.Column} <= {range.Maximum}",
-            ValueRange { Minimum: not null } range => $"{range.Column} >= {range.Minimum}",
-            ValueRange range => $"{range.Column} <= {range.Maximum}",
-            PermittedValues set => $"{set.Column} in ({string.Join(", ", set.Values.Select(v => "'" + v.Replace("'", "''") + "'"))})",
-            OrderedPair pair => $"{pair.StartColumn} <= {pair.EndColumn} when both present",
-            UniqueKey key => $"unique ({string.Join(", ", key.Columns)})",
+            FixedTable => "fixed-table",
+            RowCountChange => "row-count",
+            RequiredValue => "missing-value",
+            UniqueKey => "duplicate-key",
+            OrderedPair => "ordered-pair",
+            ValueRange => "range",
+            PermittedValues => "permitted-values",
             _ => throw new InvalidOperationException("Unsupported expectation.")
-        };
-        return $"{population.Schema}.{population.ObjectName}{condition}  |  {expectation}" + limits;
+        },
+        _ => throw new InvalidOperationException("Unsupported rule.")
+    };
+
+    private static IEnumerable<(string, string)> Describe(BusinessRule definition)
+    {
+        yield return ("Rule", RuleType(definition));
+        var sign = "";
+        if (definition is ViolationQuery query)
+        {
+            yield return ("File", $"Rules/{query.RelativePath}");
+            yield return ("Description", "Each row returned is a violation.");
+        }
+        else if (definition is TableRule rule)
+        {
+            var population = rule.Population;
+            yield return ("Table", $"{population.Schema}.{population.ObjectName}");
+            if (population.Filter is { } filter)
+                yield return ("Filter", $"{filter.Column} = '{filter.Value.Replace("'", "''")}'");
+            if (rule.Expectation is FixedTable)
+            {
+                yield return ("Description", "Compares every row and column with the baseline.");
+                yield return ("Critical", "Any change");
+                yield break;
+            }
+            if (rule.Expectation is RowCountChange count)
+            {
+                var reference = count.Reference switch
+                {
+                    CountReference.PreviousRefresh => "the previous refresh",
+                    CountReference.PreviousRun => "the previous check, including manual runs",
+                    CountReference.InitialCount => "the fixed baseline",
+                    _ => throw new InvalidOperationException("Unknown reference.")
+                };
+                yield return ("Description", $"Compares the estimated row count with {reference}.");
+                sign = count.CheckGrowth && count.CheckShrinkage ? "+/- " : count.CheckGrowth ? "+" : "-";
+            }
+            else
+                yield return ("Expected", Condition(rule.Expectation));
+        }
+        if (definition.Warning is { } warning)
+            yield return ("Warning", sign + FormatLimit(warning));
+        if (definition.EffectiveCritical is { } critical)
+            yield return ("Critical", sign + FormatLimit(critical));
     }
+
+    private static string FormatLimit(Threshold limit) => limit switch
+    {
+        RowCount rows => $"{rows.Count} {(rows.Count == 1 ? "row" : "rows")}",
+        Percentage rate => $"{rate.Percent.ToString("0.######", CultureInfo.InvariantCulture)}%",
+        _ => throw new InvalidOperationException("Unsupported alarm threshold.")
+    };
+
+    private static string Condition(Expectation expectation) => expectation switch
+    {
+        RequiredValue required => $"{required.Column} IS NOT NULL",
+        ValueRange { Minimum: not null, Maximum: not null } range => $"{range.Minimum} <= {range.Column} <= {range.Maximum}",
+        ValueRange { Minimum: not null } range => $"{range.Column} >= {range.Minimum}",
+        ValueRange range => $"{range.Column} <= {range.Maximum}",
+        PermittedValues set => $"{set.Column} in ({string.Join(", ", set.Values.Select(v => "'" + v.Replace("'", "''") + "'"))})",
+        OrderedPair pair => $"{pair.StartColumn} <= {pair.EndColumn} when both present",
+        UniqueKey key => $"unique ({string.Join(", ", key.Columns)})",
+        _ => throw new InvalidOperationException("Unsupported expectation.")
+    };
 }

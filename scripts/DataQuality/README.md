@@ -31,25 +31,25 @@ Keep `.gitignore`, `DataQuality.MetaMesh/`, `DataQuality.MetaDataQualityApplicat
 
 ## Add business rules
 
-In an interactive terminal, run `meta-data-quality rule add` from the application folder. Choose a database and check, review the settings and confirm. Enter accepts the suggestion in brackets. Type `:q` to cancel.
+Run `meta-data-quality rule add` to see the available checks. Use `meta-data-quality help rule add row-count` for one command's options. The same commands work in PowerShell, ISE and scripts. Repeat a command with the same rule name to update it in place.
 
-For scripts and PowerShell ISE, use `rule set`. The commands `status`, `import`, `deploy`, `run`, `nightly` and `rule` subcommands accept `--application` from another directory.
+Run from the application folder or pass `--application`. With multiple checked databases, include `--database` on each change.
 
-**One violation raises a critical alarm by default.** Use your own table or view and column names. Add `--schema` to override the default schema. With one check database you can omit `--database`.
+**One violation raises a critical alarm by default.** Use your own table or view and column names. Add `--schema` to override the default schema.
 
 ```powershell
 Set-Location 'C:\Apps\data-quality'
-meta-data-quality rule set --database SalesDb --name "Closed orders need dates" --table Orders --when State --equals Closed --required ClosedAt
-meta-data-quality rule set --database SalesDb --name "Order key" --table Orders --unique Region --unique OrderNo
-meta-data-quality rule set --database SalesDb --name "Date order" --table Orders --start OpenedAt --end ClosedAt
-meta-data-quality rule set --database SalesDb --name "Discount range" --table Orders --column Discount --min 0 --max 100
-meta-data-quality rule set --database SalesDb --name "Known states" --table Orders --column State --allow Open --allow Closed
+meta-data-quality rule add missing-value --database SalesDb --name "Closed orders need dates" --table Orders --column ClosedAt --when State --equals Closed
+meta-data-quality rule add duplicate-key --database SalesDb --name "Order key" --table Orders --column Region --column OrderNo
+meta-data-quality rule add ordered-pair --database SalesDb --name "Date order" --table Orders --start OpenedAt --end ClosedAt
+meta-data-quality rule add range --database SalesDb --name "Discount range" --table Orders --column Discount --min 0 --max 100
+meta-data-quality rule add permitted-values --database SalesDb --name "Known states" --table Orders --column State --allow Open --allow Closed
 meta-data-quality rule list
 ```
 
-- `--required` counts NULLs. `--start` and `--end` check start ≤ end among rows with both values present.
-- `--unique` counts all rows in repeated key groups, including matching NULLs. Three rows with the same key give three affected rows, one repeated key and two excess rows.
-- `--min` and `--max` are inclusive. Either bound can stand alone. Repeat `--allow` for each permitted value. SQL Server compares according to the column type and collation. Both checks exclude NULLs. Use a separate `--required` rule when the value is mandatory.
+- `missing-value` counts NULLs. `--start` and `--end` check start ≤ end among rows with both values present.
+- `duplicate-key` counts all rows in repeated key groups, including matching NULLs. Three rows with the same key give three affected rows, one repeated key and two excess rows.
+- `--min` and `--max` are inclusive. Either bound can stand alone. Repeat `--allow` for each permitted value. SQL Server compares according to the column type and collation. Both checks exclude NULLs. Use a separate `missing-value` rule when the value is mandatory.
 - `--when` and `--equals` restrict the population to one column matching a literal. An empty population has no percentage or alarm.
 - For a new rule, `--warn-at 1 --critical-at 5` warns on the first violation and escalates at five. Table rules also accept percentages of checked rows. The highest threshold reached wins. Every violation is a finding regardless of alarm level.
 
@@ -62,8 +62,8 @@ An unavailable estimate leaves a gap. The run continues, prints a query identify
 Monitoring alone adds no DQ checks. To raise alarms, choose a rule per table. Both use the existing nightly run and require no SQL Server Change Tracking configuration.
 
 ```powershell
-meta-data-quality rule set --database SalesDb --name "Legal provisions" --table Laws --fixed
-meta-data-quality rule set --database SalesDb --name "Event volume" --table Events --row-count --warn-at 5% --critical-at 10%
+meta-data-quality rule add fixed-table --database SalesDb --name "Legal provisions" --table Laws
+meta-data-quality rule add row-count --database SalesDb --name "Event volume" --table Events --warn-at 5% --critical-at 10%
 meta-data-quality nightly
 ```
 
@@ -80,7 +80,7 @@ meta-data-quality nightly
 Review the initial baseline. To accept an intended change, verify the table and run the following together. The next successful scan sets a new baseline. Previous measurements remain in `MetaDQ.dbo.TableChanges`.
 
 ```powershell
-meta-data-quality rule set --database SalesDb --name "Legal provisions" --reset-baseline
+meta-data-quality rule reset-baseline --database SalesDb --name "Legal provisions"
 meta-data-quality nightly
 ```
 
@@ -104,7 +104,7 @@ ORDER BY b.AccountId;
 ```
 
 ```powershell
-meta-data-quality rule set --database SalesDb --name "Unbalanced account" --query .\Rules\Balance.sql
+meta-data-quality rule add query --database SalesDb --name "Unbalanced account" --file .\Rules\Balance.sql
 meta-data-quality nightly
 ```
 
@@ -117,7 +117,7 @@ Commit the SQL file alongside the rule. Generation rereads it using MetaTransfor
 Edit a rule by name. Omitted alarm limits and filters stay in place. Use `off` to remove one limit and `--clear-filter` to remove a filter. Use matching units and keep the critical limit above the warning limit.
 
 ```powershell
-meta-data-quality rule set --database SalesDb --name "Event volume" --warn-at 7%
+meta-data-quality rule update --database SalesDb --name "Event volume" --warn-at 7%
 meta-data-quality rule list --database SalesDb
 meta-data-quality rule remove --database SalesDb --name "Date order"
 ```
@@ -152,9 +152,7 @@ Sources run in sequence. By default, up to four checks run concurrently per sour
 
 ## Schedule a nightly refresh
 
-For local SQL Server with Windows authentication, run `meta-data-quality setup-schedule` in the application folder. Choose a time and confirm the task. The same setup is available as the `setup-schedule` Mesh operation.
-
-In PowerShell ISE or an unattended shell, preview the task and then create it with an explicit local time.
+For local SQL Server with Windows authentication, preview the schedule and then create it. Use 24-hour local time. The Mesh operation shows the command syntax. Only the CLI command with an explicit time can create a task.
 
 ```powershell
 meta-data-quality setup-schedule --application 'C:\Apps\data-quality' --at 02:00 --preview
@@ -217,7 +215,9 @@ meta-data-quality inspect --workspace .\DataQualityWS\SalesDb --show-cases
 
 The terminal shows a live progress bar. PowerShell ISE and redirected output use plain text with counts and elapsed time. Each import and binding pass has its own total. During a run, the count shows finished attempts out of the checks scheduled this time. The summary lists successes, errors, timeouts and checks skipped after earlier timeouts. For diagnostics, append `--verbose` to a `meta-mesh run` command.
 
-`status` shows configured systems, available outputs and the latest report. Check `TestRuns/` for import failures and partial binding reports. Keep `TransformWS/`, `SchemaWS/`, `BindingWS/` and `DataQualityWS/` together when moving generated outputs. The application generates all supported checks. To select a subset manually, pass `--candidate-kind` once per family to `meta-data-quality from-transform-workspace`.
+`meta-data-quality status` shows the application folder, databases, check status and next command. Use `meta-data-quality configuration` for concurrency, check and deployment timeouts, and database roles. Both accept `--application` from another directory.
+
+Check `TestRuns/` for import failures and partial binding reports. Keep `TransformWS/`, `SchemaWS/`, `BindingWS/` and `DataQualityWS/` together when moving generated outputs. The application generates all supported checks. To select a subset manually, pass `--candidate-kind` once per family to `meta-data-quality from-transform-workspace`.
 
 ## Review in SSMS and Grafana
 

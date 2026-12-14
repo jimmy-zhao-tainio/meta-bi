@@ -9,6 +9,7 @@ internal sealed class CommandProgress(Action<string> write) : IDisposable
 {
     private readonly object sync = new();
     private readonly Stopwatch elapsed = new();
+    private MetaCliActivityIndicator? activity;
     private MetaCliProgressMeter? meter;
     private Timer? sample;
     private CliProgress current;
@@ -26,13 +27,19 @@ internal sealed class CommandProgress(Action<string> write) : IDisposable
 
         lock (sync)
         {
-            if (current.Label != label)
+            // A step can learn its total after work has already started.
+            if (current.Label != label || (current.Total > 0) != (total > 0))
             {
                 Clear();
                 elapsed.Restart();
-                meter = MetaCliProgressMeter.TryStart(label);
+                if (total > 0)
+                    meter = MetaCliProgressMeter.TryStart(label);
+                else
+                    activity = MetaCliActivityIndicator.TryStart(label);
             }
             current = update;
+            if (activity is not null)
+                return;
             if (meter is not null)
             {
                 meter.Report(completed, total, Detail(update));
@@ -91,6 +98,8 @@ internal sealed class CommandProgress(Action<string> write) : IDisposable
         {
             sample?.Dispose();
             sample = null;
+            activity?.Dispose();
+            activity = null;
             if (meter != null)
             {
                 meter.Dispose();

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaCli>
   <ExecutableCommandParameterList>
+    <ExecutableCommandParameter Id="exec-configuration:parameter:param-configuration-application" ExecutableCommandId="exec-configuration" ParameterId="param-configuration-application" />
+    <ExecutableCommandParameter Id="exec-deploy:parameter:param-deploy-application" ExecutableCommandId="exec-deploy" ParameterId="param-deploy-application" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-binding-workspace" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-binding-workspace" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-candidate-kind" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-candidate-kind" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-output-connection-env" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-output-connection-env" />
@@ -8,19 +10,113 @@
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-output-sql" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-output-sql" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-output-xml" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-output-xml" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-transform-workspace" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-transform-workspace" />
+    <ExecutableCommandParameter Id="exec-import:parameter:param-import-application" ExecutableCommandId="exec-import" ParameterId="param-import-application" />
     <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-show-candidate-ids" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-show-candidate-ids" />
     <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-show-cases" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-show-cases" />
     <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-top-cases" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-top-cases" />
     <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-workspace" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-workspace" />
+    <ExecutableCommandParameter Id="exec-nightly:parameter:param-existing-application" ExecutableCommandId="exec-nightly" ParameterId="param-existing-application" />
+    <ExecutableCommandParameter Id="exec-phase:parameter:param-phase-name" ExecutableCommandId="exec-phase" ParameterId="param-phase-name" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-application" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-application" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-column" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-column" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-critical-at" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-critical-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-database" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-database" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-equals" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-equals" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-name" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-name" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-schema" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-schema" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-table" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-table" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-warn-at" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-warn-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-when" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-when" />
+    <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-application" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-application" />
+    <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-database" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-database" />
+    <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-name" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-name" />
+    <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-schema" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-schema" />
+    <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-table" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-table" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-application" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-application" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-column" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-column" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-critical-at" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-critical-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-database" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-database" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-equals" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-equals" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-name" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-name" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-schema" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-schema" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-table" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-table" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-warn-at" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-warn-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-missing-value:parameter:param-rule-add-missing-value-when" ExecutableCommandId="exec-rule-add-missing-value" ParameterId="param-rule-add-missing-value-when" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-application" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-application" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-critical-at" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-critical-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-database" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-database" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-end" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-end" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-equals" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-equals" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-name" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-name" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-schema" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-schema" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-start" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-start" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-table" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-table" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-warn-at" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-warn-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-ordered-pair:parameter:param-rule-add-ordered-pair-when" ExecutableCommandId="exec-rule-add-ordered-pair" ParameterId="param-rule-add-ordered-pair-when" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-allow" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-allow" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-application" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-application" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-column" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-column" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-critical-at" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-critical-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-database" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-database" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-equals" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-equals" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-name" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-name" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-schema" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-schema" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-table" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-table" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-warn-at" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-warn-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-permitted-values:parameter:param-rule-add-permitted-values-when" ExecutableCommandId="exec-rule-add-permitted-values" ParameterId="param-rule-add-permitted-values-when" />
+    <ExecutableCommandParameter Id="exec-rule-add-query:parameter:param-rule-add-query-application" ExecutableCommandId="exec-rule-add-query" ParameterId="param-rule-add-query-application" />
+    <ExecutableCommandParameter Id="exec-rule-add-query:parameter:param-rule-add-query-critical-at" ExecutableCommandId="exec-rule-add-query" ParameterId="param-rule-add-query-critical-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-query:parameter:param-rule-add-query-database" ExecutableCommandId="exec-rule-add-query" ParameterId="param-rule-add-query-database" />
+    <ExecutableCommandParameter Id="exec-rule-add-query:parameter:param-rule-add-query-file" ExecutableCommandId="exec-rule-add-query" ParameterId="param-rule-add-query-file" />
+    <ExecutableCommandParameter Id="exec-rule-add-query:parameter:param-rule-add-query-name" ExecutableCommandId="exec-rule-add-query" ParameterId="param-rule-add-query-name" />
+    <ExecutableCommandParameter Id="exec-rule-add-query:parameter:param-rule-add-query-warn-at" ExecutableCommandId="exec-rule-add-query" ParameterId="param-rule-add-query-warn-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-application" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-application" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-column" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-column" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-critical-at" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-critical-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-database" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-database" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-equals" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-equals" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-max" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-max" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-min" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-min" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-name" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-name" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-schema" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-schema" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-table" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-table" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-warn-at" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-warn-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-range:parameter:param-rule-add-range-when" ExecutableCommandId="exec-rule-add-range" ParameterId="param-rule-add-range-when" />
+    <ExecutableCommandParameter Id="exec-rule-add-row-count:parameter:param-rule-add-row-count-application" ExecutableCommandId="exec-rule-add-row-count" ParameterId="param-rule-add-row-count-application" />
+    <ExecutableCommandParameter Id="exec-rule-add-row-count:parameter:param-rule-add-row-count-compare-to" ExecutableCommandId="exec-rule-add-row-count" ParameterId="param-rule-add-row-count-compare-to" />
+    <ExecutableCommandParameter Id="exec-rule-add-row-count:parameter:param-rule-add-row-count-critical-at" ExecutableCommandId="exec-rule-add-row-count" ParameterId="param-rule-add-row-count-critical-at" />
+    <ExecutableCommandParameter Id="exec-rule-add-row-count:parameter:param-rule-add-row-count-database" ExecutableCommandId="exec-rule-add-row-count" ParameterId="param-rule-add-row-count-database" />
+    <ExecutableCommandParameter Id="exec-rule-add-row-count:parameter:param-rule-add-row-count-direction" ExecutableCommandId="exec-rule-add-row-count" ParameterId="param-rule-add-row-count-direction" />
+    <ExecutableCommandParameter Id="exec-rule-add-row-count:parameter:param-rule-add-row-count-name" ExecutableCommandId="exec-rule-add-row-count" ParameterId="param-rule-add-row-count-name" />
+    <ExecutableCommandParameter Id="exec-rule-add-row-count:parameter:param-rule-add-row-count-schema" ExecutableCommandId="exec-rule-add-row-count" ParameterId="param-rule-add-row-count-schema" />
+    <ExecutableCommandParameter Id="exec-rule-add-row-count:parameter:param-rule-add-row-count-table" ExecutableCommandId="exec-rule-add-row-count" ParameterId="param-rule-add-row-count-table" />
+    <ExecutableCommandParameter Id="exec-rule-add-row-count:parameter:param-rule-add-row-count-warn-at" ExecutableCommandId="exec-rule-add-row-count" ParameterId="param-rule-add-row-count-warn-at" />
+    <ExecutableCommandParameter Id="exec-rule-list:parameter:param-rule-database" ExecutableCommandId="exec-rule-list" ParameterId="param-rule-database" />
+    <ExecutableCommandParameter Id="exec-rule-list:parameter:param-rule-list-application" ExecutableCommandId="exec-rule-list" ParameterId="param-rule-list-application" />
+    <ExecutableCommandParameter Id="exec-rule-remove:parameter:param-rule-name" ExecutableCommandId="exec-rule-remove" ParameterId="param-rule-name" />
+    <ExecutableCommandParameter Id="exec-rule-remove:parameter:param-rule-remove-application" ExecutableCommandId="exec-rule-remove" ParameterId="param-rule-remove-application" />
+    <ExecutableCommandParameter Id="exec-rule-remove:parameter:param-rule-remove-database" ExecutableCommandId="exec-rule-remove" ParameterId="param-rule-remove-database" />
+    <ExecutableCommandParameter Id="exec-rule-reset-baseline:parameter:param-rule-reset-baseline-application" ExecutableCommandId="exec-rule-reset-baseline" ParameterId="param-rule-reset-baseline-application" />
+    <ExecutableCommandParameter Id="exec-rule-reset-baseline:parameter:param-rule-reset-baseline-database" ExecutableCommandId="exec-rule-reset-baseline" ParameterId="param-rule-reset-baseline-database" />
+    <ExecutableCommandParameter Id="exec-rule-reset-baseline:parameter:param-rule-reset-baseline-name" ExecutableCommandId="exec-rule-reset-baseline" ParameterId="param-rule-reset-baseline-name" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-application" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-application" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-clear-filter" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-clear-filter" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-compare-to" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-compare-to" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-critical-at" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-critical-at" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-database" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-database" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-direction" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-direction" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-equals" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-equals" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-name" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-name" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-warn-at" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-warn-at" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-when" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-when" />
+    <ExecutableCommandParameter Id="exec-run:parameter:param-run-application" ExecutableCommandId="exec-run" ParameterId="param-run-application" />
     <ExecutableCommandParameter Id="exec-run:parameter:param-run-connection-env" ExecutableCommandId="exec-run" ParameterId="param-run-connection-env" />
     <ExecutableCommandParameter Id="exec-run:parameter:param-run-parallelism" ExecutableCommandId="exec-run" ParameterId="param-run-parallelism" />
     <ExecutableCommandParameter Id="exec-run:parameter:param-run-source-database" ExecutableCommandId="exec-run" ParameterId="param-run-source-database" />
     <ExecutableCommandParameter Id="exec-run:parameter:param-run-timeout-seconds" ExecutableCommandId="exec-run" ParameterId="param-run-timeout-seconds" />
-    <ExecutableCommandParameter Id="exec-nightly:parameter:param-existing-application" ExecutableCommandId="exec-nightly" ParameterId="param-existing-application" />
-    <ExecutableCommandParameter Id="exec-setup-schedule:parameter:param-existing-application" ExecutableCommandId="exec-setup-schedule" ParameterId="param-existing-application" />
     <ExecutableCommandParameter Id="exec-setup-schedule:parameter:param-schedule-at" ExecutableCommandId="exec-setup-schedule" ParameterId="param-schedule-at" />
     <ExecutableCommandParameter Id="exec-setup-schedule:parameter:param-schedule-preview" ExecutableCommandId="exec-setup-schedule" ParameterId="param-schedule-preview" />
-    <ExecutableCommandParameter Id="exec-phase:parameter:param-phase-name" ExecutableCommandId="exec-phase" ParameterId="param-phase-name" />
+    <ExecutableCommandParameter Id="exec-setup-schedule:parameter:param-setup-schedule-application" ExecutableCommandId="exec-setup-schedule" ParameterId="param-setup-schedule-application" />
     <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-application" ExecutableCommandId="exec-setup" ParameterId="param-setup-application" />
     <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-configuration" ExecutableCommandId="exec-setup" ParameterId="param-setup-configuration" />
     <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-connection-env" ExecutableCommandId="exec-setup" ParameterId="param-setup-connection-env" />
@@ -29,40 +125,6 @@
     <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-key" ExecutableCommandId="exec-setup" ParameterId="param-setup-key" />
     <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-reference" ExecutableCommandId="exec-setup" ParameterId="param-setup-reference" />
     <ExecutableCommandParameter Id="exec-setup:parameter:param-setup-target-view-suffix" ExecutableCommandId="exec-setup" ParameterId="param-setup-target-view-suffix" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-existing-application" ExecutableCommandId="exec-rule-set" ParameterId="param-existing-application" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-database" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-database" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-name" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-name" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-schema" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-schema" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-query" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-query" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-column" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-column" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-min" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-min" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-max" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-max" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-allow" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-allow" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-fixed" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-fixed" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-row-count" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-row-count" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-reset-baseline" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-reset-baseline" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-table" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-table" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-required" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-required" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-unique" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-unique" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-start" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-start" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-end" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-end" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-when" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-when" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-equals" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-equals" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-warn-at" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-warn-at" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-critical-at" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-critical-at" />
-    <ExecutableCommandParameter Id="exec-rule-list:parameter:param-existing-application" ExecutableCommandId="exec-rule-list" ParameterId="param-existing-application" />
-    <ExecutableCommandParameter Id="exec-rule-list:parameter:param-rule-database" ExecutableCommandId="exec-rule-list" ParameterId="param-rule-database" />
-    <ExecutableCommandParameter Id="exec-rule-remove:parameter:param-existing-application" ExecutableCommandId="exec-rule-remove" ParameterId="param-existing-application" />
-    <ExecutableCommandParameter Id="exec-rule-remove:parameter:param-rule-database" ExecutableCommandId="exec-rule-remove" ParameterId="param-rule-database" />
-    <ExecutableCommandParameter Id="exec-rule-remove:parameter:param-rule-name" ExecutableCommandId="exec-rule-remove" ParameterId="param-rule-name" />
-    <ExecutableCommandParameter Id="exec-status:parameter:param-existing-application" ExecutableCommandId="exec-status" ParameterId="param-existing-application" />
-    <ExecutableCommandParameter Id="exec-import:parameter:param-existing-application" ExecutableCommandId="exec-import" ParameterId="param-existing-application" />
-    <ExecutableCommandParameter Id="exec-deploy:parameter:param-existing-application" ExecutableCommandId="exec-deploy" ParameterId="param-existing-application" />
-    <ExecutableCommandParameter Id="exec-run:parameter:param-existing-application" ExecutableCommandId="exec-run" ParameterId="param-existing-application" />
-    <ExecutableCommandParameter Id="exec-rule-add:parameter:param-existing-application" ExecutableCommandId="exec-rule-add" ParameterId="param-existing-application" />
-    <ExecutableCommandParameter Id="exec-rule-add:parameter:param-rule-database" ExecutableCommandId="exec-rule-add" ParameterId="param-rule-database" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-compare-to" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-compare-to" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-direction" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-direction" />
-    <ExecutableCommandParameter Id="exec-rule-set:parameter:param-rule-clear-filter" ExecutableCommandId="exec-rule-set" ParameterId="param-rule-clear-filter" />
+    <ExecutableCommandParameter Id="exec-status:parameter:param-status-application" ExecutableCommandId="exec-status" ParameterId="param-status-application" />
   </ExecutableCommandParameterList>
 </MetaCli>

@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaCli>
   <CommandList>
+    <Command Id="cmd-configuration" ApplicationId="app-meta-data-quality">
+      <Description>Show databases, concurrency and timeouts.</Description>
+      <Name>configuration</Name>
+      <Token>configuration</Token>
+    </Command>
     <Command Id="cmd-deploy" ApplicationId="app-meta-data-quality">
-      <Description>Deploy the checks generated in the current application folder.</Description>
+      <Description>Deploy the generated checks.</Description>
       <Name>deploy</Name>
       <Token>deploy</Token>
     </Command>
@@ -17,7 +22,7 @@
       <Token>help</Token>
     </Command>
     <Command Id="cmd-import" ApplicationId="app-meta-data-quality">
-      <Description>Import and bind transforms, then generate checks for the current application.</Description>
+      <Description>Import views and functions, bind them and generate checks.</Description>
       <Name>import</Name>
       <Token>import</Token>
     </Command>
@@ -27,59 +32,104 @@
       <Token>inspect</Token>
     </Command>
     <Command Id="cmd-nightly" ApplicationId="app-meta-data-quality">
-      <Description>Import current definitions, deploy the generated checks and run them unattended. Timed-out checks still require a manual retry.</Description>
+      <Description>Import, deploy and run checks. Skip timed-out checks.</Description>
       <Name>nightly</Name>
       <Token>nightly</Token>
     </Command>
     <Command Id="cmd-phase" ApplicationId="app-meta-data-quality">
-      <Description>Execute one application step from a DataQuality.MetaMesh operation.</Description>
+      <Description>Run an individual application task.</Description>
       <Name>phase</Name>
       <Token>phase</Token>
     </Command>
-    <Command Id="cmd-run" ApplicationId="app-meta-data-quality">
-      <Description>Run checks for the current application or use --connection-env to run directly against a check store. Timed-out checks require a manual retry.</Description>
-      <Name>run</Name>
-      <Token>run</Token>
-    </Command>
-    <Command Id="cmd-setup" ApplicationId="app-meta-data-quality">
-      <Description>Choose local SQL Server databases using Windows authentication. In PowerShell ISE or unattended jobs, repeat --database for each database or reuse --configuration.</Description>
-      <Name>setup</Name>
-      <Token>setup</Token>
-    </Command>
-    <Command Id="cmd-setup-schedule" ApplicationId="app-meta-data-quality">
-      <Description>Schedule nightly import, deployment and execution on this computer under your Windows account. Run without --at for guided setup.</Description>
-      <Name>setup-schedule</Name>
-      <Token>setup-schedule</Token>
-    </Command>
-    <Command Id="cmd-status" ApplicationId="app-meta-data-quality">
-      <Description>Show configured systems, available workspaces and the latest phase report for the current application.</Description>
-      <Name>status</Name>
-      <Token>status</Token>
-    </Command>
     <Command Id="cmd-rule" ApplicationId="app-meta-data-quality">
-      <Description>Start with rule add for guided setup. Use rule list to see your settings.</Description>
+      <Description>Manage business rules and alarm thresholds.</Description>
       <Name>rule</Name>
       <Token>rule</Token>
     </Command>
-    <Command Id="cmd-rule-set" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
-      <Description>Create or edit a named rule. Try rule set --name Volume --table Events --row-count --warn-at 5%. Edit only its limit with rule set --name Volume --warn-at 10%. For guided setup use rule add.</Description>
-      <Name>rule-set</Name>
-      <Token>set</Token>
+    <Command Id="cmd-rule-add" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
+      <Description>Choose a rule. By default, the first violation triggers a critical alarm.</Description>
+      <Name>rule-add</Name>
+      <Token>add</Token>
+    </Command>
+    <Command Id="cmd-rule-add-duplicate-key" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule-add">
+      <Description>Find all rows with a repeated key. NULLs count as equal.</Description>
+      <Name>rule-add-duplicate-key</Name>
+      <Token>duplicate-key</Token>
+    </Command>
+    <Command Id="cmd-rule-add-fixed-table" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule-add">
+      <Description>Flag any change since the first scan. Reads every row and column.</Description>
+      <Name>rule-add-fixed-table</Name>
+      <Token>fixed-table</Token>
+    </Command>
+    <Command Id="cmd-rule-add-missing-value" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule-add">
+      <Description>Find rows where a required value is NULL.</Description>
+      <Name>rule-add-missing-value</Name>
+      <Token>missing-value</Token>
+    </Command>
+    <Command Id="cmd-rule-add-ordered-pair" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule-add">
+      <Description>Find rows where the end precedes the start. Ignore NULLs.</Description>
+      <Name>rule-add-ordered-pair</Name>
+      <Token>ordered-pair</Token>
+    </Command>
+    <Command Id="cmd-rule-add-permitted-values" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule-add">
+      <Description>Find values outside a permitted set. Ignore NULLs.</Description>
+      <Name>rule-add-permitted-values</Name>
+      <Token>permitted-values</Token>
+    </Command>
+    <Command Id="cmd-rule-add-query" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule-add">
+      <Description>Count each row returned by a SQL query as a violation.</Description>
+      <Name>rule-add-query</Name>
+      <Token>query</Token>
+    </Command>
+    <Command Id="cmd-rule-add-range" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule-add">
+      <Description>Find values outside an inclusive range. Supply --min, --max or both.</Description>
+      <Name>rule-add-range</Name>
+      <Token>range</Token>
+    </Command>
+    <Command Id="cmd-rule-add-row-count" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule-add">
+      <Description>Track changes in estimated row counts using SQL Server metadata.</Description>
+      <Name>rule-add-row-count</Name>
+      <Token>row-count</Token>
     </Command>
     <Command Id="cmd-rule-list" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
-      <Description>List the saved business rules and alarm thresholds.</Description>
+      <Description>Show saved rules and thresholds.</Description>
       <Name>rule-list</Name>
       <Token>list</Token>
     </Command>
     <Command Id="cmd-rule-remove" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
-      <Description>Remove a named rule from the next deployment. Saved results are retained.</Description>
+      <Description>Remove a rule from the next deployment. Keep its saved results.</Description>
       <Name>rule-remove</Name>
       <Token>remove</Token>
     </Command>
-    <Command Id="cmd-rule-add" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
-      <Description>Choose what to check, preview the settings and save a new rule.</Description>
-      <Name>rule-add</Name>
-      <Token>add</Token>
+    <Command Id="cmd-rule-reset-baseline" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
+      <Description>Use the next successful scan or count as the new baseline. Keep history.</Description>
+      <Name>rule-reset-baseline</Name>
+      <Token>reset-baseline</Token>
+    </Command>
+    <Command Id="cmd-rule-update" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
+      <Description>Change a rule's thresholds, filter or row count settings. Keep omitted settings.</Description>
+      <Name>rule-update</Name>
+      <Token>update</Token>
+    </Command>
+    <Command Id="cmd-run" ApplicationId="app-meta-data-quality">
+      <Description>Run deployed checks. Retry timed-out checks manually.</Description>
+      <Name>run</Name>
+      <Token>run</Token>
+    </Command>
+    <Command Id="cmd-setup" ApplicationId="app-meta-data-quality">
+      <Description>Create an application for one or more SQL Server databases.</Description>
+      <Name>setup</Name>
+      <Token>setup</Token>
+    </Command>
+    <Command Id="cmd-setup-schedule" ApplicationId="app-meta-data-quality">
+      <Description>Schedule the nightly refresh in Windows Task Scheduler.</Description>
+      <Name>setup-schedule</Name>
+      <Token>setup-schedule</Token>
+    </Command>
+    <Command Id="cmd-status" ApplicationId="app-meta-data-quality">
+      <Description>Show databases, check status and the next step.</Description>
+      <Name>status</Name>
+      <Token>status</Token>
     </Command>
   </CommandList>
 </MetaCli>

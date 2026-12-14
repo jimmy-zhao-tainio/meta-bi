@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaCli>
   <ParameterList>
+    <Parameter Id="param-configuration-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-deploy-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-existing-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
     <Parameter Id="param-from-transform-workspace-binding-workspace" ValueShapeId="shape-path">
       <Description>Binding workspace supplying target assessments and validated scripts for runtime check discovery.</Description>
       <Name>binding-workspace</Name>
@@ -31,6 +43,10 @@
       <IsRequired>true</IsRequired>
       <Name>transform-workspace</Name>
     </Parameter>
+    <Parameter Id="param-import-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
     <Parameter Id="param-inspect-show-candidate-ids" ValueShapeId="shape-flag">
       <Description>Include check ids in the output. Implies --show-cases.</Description>
       <Name>show-candidate-ids</Name>
@@ -48,8 +64,413 @@
       <Description>MetaDataQuality workspace. Defaults to the current directory.</Description>
       <Name>workspace</Name>
     </Parameter>
+    <Parameter Id="param-phase-name" ValueShapeId="shape-text">
+      <Description>Task to run.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-column" ValueShapeId="shape-text">
+      <Description>Key column. Repeat for a composite key.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <IsRequired>true</IsRequired>
+      <Name>column</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-critical-at" ValueShapeId="shape-text">
+      <Description>Critical threshold in rows or percent, e.g. 10%.</Description>
+      <Name>critical-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-equals" ValueShapeId="shape-literal">
+      <Description>Include only rows matching this value.</Description>
+      <Name>equals</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-name" ValueShapeId="shape-text">
+      <Description>Rule name, unique within this database.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-schema" ValueShapeId="shape-text">
+      <Description>Schema name. Defaults to the configured schema.</Description>
+      <Name>schema</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-table" ValueShapeId="shape-text">
+      <Description>Table or view name without the schema.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>table</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-warn-at" ValueShapeId="shape-text">
+      <Description>Warning threshold in rows or percent, e.g. 10%.</Description>
+      <Name>warn-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-duplicate-key-when" ValueShapeId="shape-text">
+      <Description>Filter on this column. Use with --equals.</Description>
+      <Name>when</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-fixed-table-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-fixed-table-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-fixed-table-name" ValueShapeId="shape-text">
+      <Description>Rule name, unique within this database.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-fixed-table-schema" ValueShapeId="shape-text">
+      <Description>Schema name. Defaults to the configured schema.</Description>
+      <Name>schema</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-fixed-table-table" ValueShapeId="shape-text">
+      <Description>Table name without the schema.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>table</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-column" ValueShapeId="shape-text">
+      <Description>Column that must have a value.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>column</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-critical-at" ValueShapeId="shape-text">
+      <Description>Critical threshold in rows or percent, e.g. 10%.</Description>
+      <Name>critical-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-equals" ValueShapeId="shape-literal">
+      <Description>Include only rows matching this value.</Description>
+      <Name>equals</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-name" ValueShapeId="shape-text">
+      <Description>Rule name, unique within this database.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-schema" ValueShapeId="shape-text">
+      <Description>Schema name. Defaults to the configured schema.</Description>
+      <Name>schema</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-table" ValueShapeId="shape-text">
+      <Description>Table or view name without the schema.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>table</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-warn-at" ValueShapeId="shape-text">
+      <Description>Warning threshold in rows or percent, e.g. 10%.</Description>
+      <Name>warn-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-missing-value-when" ValueShapeId="shape-text">
+      <Description>Filter on this column. Use with --equals.</Description>
+      <Name>when</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-critical-at" ValueShapeId="shape-text">
+      <Description>Critical threshold in rows or percent, e.g. 10%.</Description>
+      <Name>critical-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-end" ValueShapeId="shape-text">
+      <Description>Column containing the end value.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>end</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-equals" ValueShapeId="shape-literal">
+      <Description>Include only rows matching this value.</Description>
+      <Name>equals</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-name" ValueShapeId="shape-text">
+      <Description>Rule name, unique within this database.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-schema" ValueShapeId="shape-text">
+      <Description>Schema name. Defaults to the configured schema.</Description>
+      <Name>schema</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-start" ValueShapeId="shape-text">
+      <Description>Column containing the start value.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>start</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-table" ValueShapeId="shape-text">
+      <Description>Table or view name without the schema.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>table</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-warn-at" ValueShapeId="shape-text">
+      <Description>Warning threshold in rows or percent, e.g. 10%.</Description>
+      <Name>warn-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-ordered-pair-when" ValueShapeId="shape-text">
+      <Description>Filter on this column. Use with --equals.</Description>
+      <Name>when</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-allow" ValueShapeId="shape-literal">
+      <Description>Permitted value. Repeat for each value.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <IsRequired>true</IsRequired>
+      <Name>allow</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-column" ValueShapeId="shape-text">
+      <Description>Column to check.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>column</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-critical-at" ValueShapeId="shape-text">
+      <Description>Critical threshold in rows or percent, e.g. 10%.</Description>
+      <Name>critical-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-equals" ValueShapeId="shape-literal">
+      <Description>Include only rows matching this value.</Description>
+      <Name>equals</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-name" ValueShapeId="shape-text">
+      <Description>Rule name, unique within this database.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-schema" ValueShapeId="shape-text">
+      <Description>Schema name. Defaults to the configured schema.</Description>
+      <Name>schema</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-table" ValueShapeId="shape-text">
+      <Description>Table or view name without the schema.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>table</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-warn-at" ValueShapeId="shape-text">
+      <Description>Warning threshold in rows or percent, e.g. 10%.</Description>
+      <Name>warn-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-permitted-values-when" ValueShapeId="shape-text">
+      <Description>Filter on this column. Use with --equals.</Description>
+      <Name>when</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-query-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-query-critical-at" ValueShapeId="shape-text">
+      <Description>Critical threshold in rows.</Description>
+      <Name>critical-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-query-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-query-file" ValueShapeId="shape-path">
+      <Description>SQL file under Rules, relative to the application folder. Use one SELECT.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>file</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-query-name" ValueShapeId="shape-text">
+      <Description>Rule name, unique within this database.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-query-warn-at" ValueShapeId="shape-text">
+      <Description>Warning threshold in rows.</Description>
+      <Name>warn-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-column" ValueShapeId="shape-text">
+      <Description>Column to check. Ignore NULLs.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>column</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-critical-at" ValueShapeId="shape-text">
+      <Description>Critical threshold in rows or percent, e.g. 10%.</Description>
+      <Name>critical-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-equals" ValueShapeId="shape-literal">
+      <Description>Include only rows matching this value.</Description>
+      <Name>equals</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-max" ValueShapeId="shape-literal">
+      <Description>Highest permitted value.</Description>
+      <Name>max</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-min" ValueShapeId="shape-literal">
+      <Description>Lowest permitted value.</Description>
+      <Name>min</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-name" ValueShapeId="shape-text">
+      <Description>Rule name, unique within this database.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-schema" ValueShapeId="shape-text">
+      <Description>Schema name. Defaults to the configured schema.</Description>
+      <Name>schema</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-table" ValueShapeId="shape-text">
+      <Description>Table or view name without the schema.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>table</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-warn-at" ValueShapeId="shape-text">
+      <Description>Warning threshold in rows or percent, e.g. 10%.</Description>
+      <Name>warn-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-range-when" ValueShapeId="shape-text">
+      <Description>Filter on this column. Use with --equals.</Description>
+      <Name>when</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-row-count-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-row-count-compare-to" ValueShapeId="shape-count-reference">
+      <Description>Last full refresh (default), last run or first count.</Description>
+      <Name>compare-to</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-row-count-critical-at" ValueShapeId="shape-text">
+      <Description>Critical threshold in rows or percent. Defaults to one row if neither threshold is set.</Description>
+      <Name>critical-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-row-count-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-row-count-direction" ValueShapeId="shape-count-direction">
+      <Description>Track growth and shrinkage by default.</Description>
+      <Name>direction</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-row-count-name" ValueShapeId="shape-text">
+      <Description>Rule name, unique within this database.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-row-count-schema" ValueShapeId="shape-text">
+      <Description>Schema name. Defaults to the configured schema.</Description>
+      <Name>schema</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-row-count-table" ValueShapeId="shape-text">
+      <Description>Table name without the schema.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>table</Name>
+    </Parameter>
+    <Parameter Id="param-rule-add-row-count-warn-at" ValueShapeId="shape-text">
+      <Description>Warning threshold in rows or percent, e.g. 10%.</Description>
+      <Name>warn-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-database" ValueShapeId="shape-text">
+      <Description>Limit the list to one configured database.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-list-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-name" ValueShapeId="shape-text">
+      <Description>Name of the rule to remove.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-remove-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-remove-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-reset-baseline-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-reset-baseline-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-reset-baseline-name" ValueShapeId="shape-text">
+      <Description>Name of a fixed table or baseline row count rule.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-clear-filter" ValueShapeId="shape-flag">
+      <Description>Remove the existing filter.</Description>
+      <Name>clear-filter</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-compare-to" ValueShapeId="shape-count-reference">
+      <Description>Compare with the last full refresh, last run or first count.</Description>
+      <Name>compare-to</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-critical-at" ValueShapeId="shape-text">
+      <Description>Critical threshold. Use off to disable.</Description>
+      <Name>critical-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-database" ValueShapeId="shape-text">
+      <Description>Select a database when more than one generates checks.</Description>
+      <Name>database</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-direction" ValueShapeId="shape-count-direction">
+      <Description>Choose which changes trigger an alarm.</Description>
+      <Name>direction</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-equals" ValueShapeId="shape-literal">
+      <Description>Include only rows matching this value.</Description>
+      <Name>equals</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-name" ValueShapeId="shape-text">
+      <Description>Name of the rule to change.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>name</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-warn-at" ValueShapeId="shape-text">
+      <Description>Warning threshold. Use off to disable.</Description>
+      <Name>warn-at</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-when" ValueShapeId="shape-text">
+      <Description>Filter on this column. Use with --equals.</Description>
+      <Name>when</Name>
+    </Parameter>
+    <Parameter Id="param-run-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
     <Parameter Id="param-run-connection-env" ValueShapeId="shape-text">
-      <Description>Environment variable holding the SQL Server connection string for direct execution. The database defaults to MetaDQ. Required with other options.</Description>
+      <Description>Environment variable holding the SQL Server connection string for direct execution.</Description>
       <Name>connection-env</Name>
     </Parameter>
     <Parameter Id="param-run-parallelism" ValueShapeId="shape-count">
@@ -66,22 +487,14 @@
       <Description>Time limit in seconds for each check after it starts.</Description>
       <Name>timeout-seconds</Name>
     </Parameter>
-    <Parameter Id="param-existing-application" ValueShapeId="shape-path">
-      <Description>Existing DataQuality application folder. Defaults to the current directory.</Description>
-      <Name>application</Name>
-    </Parameter>
     <Parameter Id="param-schedule-at" ValueShapeId="shape-time">
-      <Description>Create the daily task without prompting at this local time, for example 02:00.</Description>
+      <Description>Local start time, for example 02:00.</Description>
+      <IsRequired>true</IsRequired>
       <Name>at</Name>
     </Parameter>
     <Parameter Id="param-schedule-preview" ValueShapeId="shape-flag">
-      <Description>Show the proposed task without creating it.</Description>
+      <Description>Show the schedule without creating a task.</Description>
       <Name>preview</Name>
-    </Parameter>
-    <Parameter Id="param-phase-name" ValueShapeId="shape-text">
-      <Description>Application operation selected by the MetaMesh workspace.</Description>
-      <IsRequired>true</IsRequired>
-      <Name>name</Name>
     </Parameter>
     <Parameter Id="param-setup-application" ValueShapeId="shape-path">
       <Description>Path of a new application folder. Defaults to DataQuality under the current directory.</Description>
@@ -113,104 +526,17 @@
       <IsRepeatable>true</IsRepeatable>
       <Name>reference</Name>
     </Parameter>
+    <Parameter Id="param-setup-schedule-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
     <Parameter Id="param-setup-target-view-suffix" ValueShapeId="shape-text">
       <Description>Map a view ending in this suffix to the corresponding target table.</Description>
       <Name>target-view-suffix</Name>
     </Parameter>
-    <Parameter Id="param-rule-database" ValueShapeId="shape-text">
-      <Description>Configured database name. Required for changes when more than one database generates checks.</Description>
-      <Name>database</Name>
-    </Parameter>
-    <Parameter Id="param-rule-name" ValueShapeId="shape-text">
-      <Description>Rule name, unique within this database.</Description>
-      <IsRequired>true</IsRequired>
-      <Name>name</Name>
-    </Parameter>
-    <Parameter Id="param-rule-schema" ValueShapeId="shape-text">
-      <Description>Object schema. Defaults to the configured default schema.</Description>
-      <Name>schema</Name>
-    </Parameter>
-    <Parameter Id="param-rule-query" ValueShapeId="shape-path">
-      <Description>A .sql file under Rules, relative to the application folder. One SELECT returning one row per violation. Count alarms only.</Description>
-      <Name>query</Name>
-    </Parameter>
-    <Parameter Id="param-rule-column" ValueShapeId="shape-text">
-      <Description>Column to compare against a range or a set of permitted values. NULLs are excluded.</Description>
-      <Name>column</Name>
-    </Parameter>
-    <Parameter Id="param-rule-min" ValueShapeId="shape-text">
-      <Description>Inclusive minimum value. Use with --column.</Description>
-      <Name>min</Name>
-    </Parameter>
-    <Parameter Id="param-rule-max" ValueShapeId="shape-text">
-      <Description>Inclusive maximum value. Use with --column.</Description>
-      <Name>max</Name>
-    </Parameter>
-    <Parameter Id="param-rule-allow" ValueShapeId="shape-text">
-      <Description>Permitted value. Repeat this option for each value. Use with --column.</Description>
-      <IsRepeatable>true</IsRepeatable>
-      <Name>allow</Name>
-    </Parameter>
-    <Parameter Id="param-rule-fixed" ValueShapeId="shape-flag">
-      <Description>For small tables. Read all rows and columns. Raise a critical alarm if content differs from the first successful run.</Description>
-      <Name>fixed</Name>
-    </Parameter>
-    <Parameter Id="param-rule-row-count" ValueShapeId="shape-flag">
-      <Description>Compare estimated row counts using SQL Server metadata. Defaults to both directions and the last whole-source refresh.</Description>
-      <Name>row-count</Name>
-    </Parameter>
-    <Parameter Id="param-rule-reset-baseline" ValueShapeId="shape-flag">
-      <Description>Replace a fixed baseline on the next successful scan or count. Keeps history.</Description>
-      <Name>reset-baseline</Name>
-    </Parameter>
-    <Parameter Id="param-rule-table" ValueShapeId="shape-text">
-      <Description>Unqualified table or view name.</Description>
-      <Name>table</Name>
-    </Parameter>
-    <Parameter Id="param-rule-required" ValueShapeId="shape-text">
-      <Description>Count rows where this column is NULL.</Description>
-      <Name>required</Name>
-    </Parameter>
-    <Parameter Id="param-rule-unique" ValueShapeId="shape-text">
-      <Description>Count every row in a repeated key. Repeat this option for a composite key. NULLs group together.</Description>
-      <IsRepeatable>true</IsRepeatable>
-      <Name>unique</Name>
-    </Parameter>
-    <Parameter Id="param-rule-start" ValueShapeId="shape-text">
-      <Description>First column of an ordered pair. Only rows with both values present are checked.</Description>
-      <Name>start</Name>
-    </Parameter>
-    <Parameter Id="param-rule-end" ValueShapeId="shape-text">
-      <Description>Last column of an ordered pair. It must be greater than or equal to the first.</Description>
-      <Name>end</Name>
-    </Parameter>
-    <Parameter Id="param-rule-when" ValueShapeId="shape-text">
-      <Description>Select rows where this column matches --equals.</Description>
-      <Name>when</Name>
-    </Parameter>
-    <Parameter Id="param-rule-equals" ValueShapeId="shape-text">
-      <Description>Literal value for the population filter. SQL Server compares it using the column type.</Description>
-      <Name>equals</Name>
-    </Parameter>
-    <Parameter Id="param-rule-warn-at" ValueShapeId="shape-text">
-      <Description>Warn at this count or percentage, e.g. 10 or 1%. Use off to disable. Omit to keep the current setting.</Description>
-      <Name>warn-at</Name>
-    </Parameter>
-    <Parameter Id="param-rule-critical-at" ValueShapeId="shape-text">
-      <Description>Critical at this count or percentage. Use off to disable. Omit to keep the current setting.</Description>
-      <Name>critical-at</Name>
-    </Parameter>
-    <Parameter Id="param-rule-compare-to" ValueShapeId="shape-text">
-      <Description>Reference for --row-count. Use refresh (previous whole-source run), run (include manual checks) or baseline (first count).</Description>
-      <Name>compare-to</Name>
-    </Parameter>
-    <Parameter Id="param-rule-direction" ValueShapeId="shape-text">
-      <Description>Changes that trigger a row-count alarm. Choose both, growth or shrinkage.</Description>
-      <Name>direction</Name>
-    </Parameter>
-    <Parameter Id="param-rule-clear-filter" ValueShapeId="shape-flag">
-      <Description>Remove the existing --when condition.</Description>
-      <Name>clear-filter</Name>
+    <Parameter Id="param-status-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
     </Parameter>
   </ParameterList>
 </MetaCli>

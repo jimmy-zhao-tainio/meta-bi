@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaCli>
   <ExecutableCommandList>
+    <ExecutableCommand Id="exec-configuration" CommandId="cmd-configuration" />
     <ExecutableCommand Id="exec-deploy" CommandId="cmd-deploy" />
     <ExecutableCommand Id="exec-from-transform-workspace" CommandId="cmd-from-transform-workspace" />
     <ExecutableCommand Id="exec-help" CommandId="cmd-help" />
@@ -8,13 +9,21 @@
     <ExecutableCommand Id="exec-inspect" CommandId="cmd-inspect" />
     <ExecutableCommand Id="exec-nightly" CommandId="cmd-nightly" />
     <ExecutableCommand Id="exec-phase" CommandId="cmd-phase" />
+    <ExecutableCommand Id="exec-rule-add-duplicate-key" CommandId="cmd-rule-add-duplicate-key" />
+    <ExecutableCommand Id="exec-rule-add-fixed-table" CommandId="cmd-rule-add-fixed-table" />
+    <ExecutableCommand Id="exec-rule-add-missing-value" CommandId="cmd-rule-add-missing-value" />
+    <ExecutableCommand Id="exec-rule-add-ordered-pair" CommandId="cmd-rule-add-ordered-pair" />
+    <ExecutableCommand Id="exec-rule-add-permitted-values" CommandId="cmd-rule-add-permitted-values" />
+    <ExecutableCommand Id="exec-rule-add-query" CommandId="cmd-rule-add-query" />
+    <ExecutableCommand Id="exec-rule-add-range" CommandId="cmd-rule-add-range" />
+    <ExecutableCommand Id="exec-rule-add-row-count" CommandId="cmd-rule-add-row-count" />
+    <ExecutableCommand Id="exec-rule-list" CommandId="cmd-rule-list" />
+    <ExecutableCommand Id="exec-rule-remove" CommandId="cmd-rule-remove" />
+    <ExecutableCommand Id="exec-rule-reset-baseline" CommandId="cmd-rule-reset-baseline" />
+    <ExecutableCommand Id="exec-rule-update" CommandId="cmd-rule-update" />
     <ExecutableCommand Id="exec-run" CommandId="cmd-run" />
     <ExecutableCommand Id="exec-setup" CommandId="cmd-setup" />
     <ExecutableCommand Id="exec-setup-schedule" CommandId="cmd-setup-schedule" />
     <ExecutableCommand Id="exec-status" CommandId="cmd-status" />
-    <ExecutableCommand Id="exec-rule-set" CommandId="cmd-rule-set" />
-    <ExecutableCommand Id="exec-rule-list" CommandId="cmd-rule-list" />
-    <ExecutableCommand Id="exec-rule-remove" CommandId="cmd-rule-remove" />
-    <ExecutableCommand Id="exec-rule-add" CommandId="cmd-rule-add" />
   </ExecutableCommandList>
 </MetaCli>

@@ -95,7 +95,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Environment.SetEnvironmentVariable(variable, "Server=unused;Database=Sales_QA;Integrated Security=true");
         try
         {
-            var saved = Run("rule set --name Volume --table Events --row-count", site);
+            var saved = Run("rule add row-count --name Volume --table Events", site);
             Assert.True(saved.ExitCode == 0, saved.Output);
             Assert.Equal("Sales_QA", RuleSet.Load(Path.Combine(site, "Rules", "Orders")).DatabaseName);
             var listed = Run("rule list --database Sales_QA", site);
@@ -115,7 +115,7 @@ public sealed class DataQualityMeshTests : IDisposable
         var site = Path.Combine(root, "Team's DQ");
         var setup = Run($"setup --application \"{site}\" --database Sales");
         Assert.True(setup.ExitCode == 0, setup.Output);
-        const string rule = "rule set --name \"Order key\" --table Orders --unique Region --unique Number --when State --equals \"O'Brien\"";
+        const string rule = "rule add duplicate-key --name \"Order key\" --table Orders --column Region --column Number --when State --equals \"O'Brien\"";
         var saved = Run(rule + " --warn-at 0.125% --critical-at 2%", site);
         Assert.True(saved.ExitCode == 0, saved.Output);
         var path = Assert.Single(Directory.GetDirectories(Path.Combine(site, "Rules")));
@@ -136,21 +136,91 @@ public sealed class DataQualityMeshTests : IDisposable
     }
 
     [Fact, Trait("Category", "Integration")]
-    public void GuidedCountShowsAndSavesTheChosenPolicyAndCancellationWritesNothing()
+    public void RuleCommandsDescribeTheirOptionsAndWorkWithoutAPrompt()
     {
-        var prompts = new List<string>();
-        var answers = new Queue<string>(["2", "ref.Events", "3", "3", "5%", "25", "4%", "25%", "", "y"]);
-        var rules = new RuleSet("Sales", []);
-        var rule = MetaDataQualityCommandHandlers.GuidedRule(rules, "dbo", root, root, prompts.Add, answers.Dequeue);
-        var count = Assert.IsType<TableRule>(rule);
+        var help = Run("rule add");
+        Assert.True(help.ExitCode == 0, help.Output);
+        foreach (var command in new[] { "row-count", "fixed-table", "missing-value", "duplicate-key",
+                                       "ordered-pair", "range", "permitted-values", "query" })
+            Assert.Contains(command, help.Output);
+        var usage = Run("help rule add missing-value");
+        Assert.Contains("--column", usage.Output);
+        Assert.DoesNotContain("--direction", usage.Output);
+        Assert.DoesNotContain("--allow", usage.Output);
+
+        var site = Path.Combine(root, "Team");
+        Assert.Equal(0, Run("setup --application Team --database Sales").ExitCode);
+        var saved = Run("rule add row-count --name Volume --schema ref --table Events --compare-to baseline " +
+            "--direction shrinkage --warn-at 5% --critical-at 25%", site);
+        Assert.True(saved.ExitCode == 0, saved.Output);
+        Assert.Contains("Rule: row-count", saved.Output);
+        Assert.Contains("Warning: -5%", saved.Output);
+        Assert.Contains("Critical: -25%", saved.Output);
+        Assert.DoesNotContain(" | ", saved.Output);
+        Assert.DoesNotContain("nightly", saved.Output);
+        var count = Assert.IsType<TableRule>(Assert.Single(RuleSet.Load(Path.Combine(site, "Rules", "Sales")).Rules));
         Assert.Equal(new Population("ref", "Events"), count.Population);
         Assert.Equal(new RowCountChange(CountReference.InitialCount, false, true), count.Expectation);
         Assert.Equal(new Percentage(5), count.Warning);
         Assert.Equal(new Percentage(25), count.Critical);
-        Assert.Equal(1, prompts.Count(s => s.StartsWith("Warn at", StringComparison.Ordinal)));
-        Assert.Equal(3, prompts.Count(s => s.StartsWith("Critical at", StringComparison.Ordinal)));
-        Assert.Contains(prompts, s => s.Contains("shrinkage vs fixed baseline") && s.Contains("critical at 25%"));
-        Assert.Null(MetaDataQualityCommandHandlers.GuidedRule(rules, "dbo", root, root, prompts.Add, () => null));
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void ScriptedColumnRulesKeepTheirColumnsValuesAndFilters()
+    {
+        var site = Path.Combine(root, "DataQuality");
+        Assert.Equal(0, Run("setup --database Sales").ExitCode);
+        foreach (var command in new[]
+        {
+            "missing-value --name Amount --column Amount --when State --equals Posted",
+            "ordered-pair --name Dates --start StartDate --end EndDate",
+            "range --name Net --column Net --min -25 --max 40",
+            "permitted-values --name State --column State --allow Posted --allow Pending"
+        })
+        {
+            var result = Run($"rule add {command} --table Payments", site);
+            Assert.True(result.ExitCode == 0, result.Output);
+        }
+        var path = Path.Combine(site, "Rules", "Sales");
+        var rules = RuleSet.Load(path).Rules.Cast<TableRule>().ToDictionary(r => r.Name);
+        Assert.Equal(new RequiredValue("Amount"), rules["Amount"].Expectation);
+        Assert.Equal(new EqualityFilter("State", "Posted"), rules["Amount"].Population.Filter);
+        Assert.Equal(new OrderedPair("StartDate", "EndDate"), rules["Dates"].Expectation);
+        Assert.Equal(new ValueRange("Net", "-25", "40"), rules["Net"].Expectation);
+        var allowed = Assert.IsType<PermittedValues>(rules["State"].Expectation);
+        Assert.Equal("State", allowed.Column);
+        Assert.Equal(new[] { "Pending", "Posted" }, allowed.Values);
+        Assert.Equal(0, Run("rule update --name Amount --clear-filter", site).ExitCode);
+        var amount = RuleSet.Load(path).Rules.Cast<TableRule>().Single(r => r.Name == "Amount");
+        Assert.Null(amount.Population.Filter);
+        Assert.Equal(rules["Amount"].Id, amount.Id);
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public void StatusShowsTheDatabaseAndNextCommandWhileConfigurationShowsExecutionSettings()
+    {
+        Assert.Equal(0, Run("setup --database Sales").ExitCode);
+        var site = Path.Combine(root, "DataQuality");
+        var status = Run("status", site);
+        Assert.True(status.ExitCode == 0, status.Output);
+        Assert.Equal(new[]
+        {
+            "MetaDataQuality", site, "", "Local SQL Server (.) with Windows authentication", "",
+            "Databases:", "  Sales", "",
+            "No checks have been generated.", "", "Next: meta-data-quality import"
+        }, status.Output.TrimEnd().Split(Environment.NewLine));
+        var configuration = Run("configuration --application DataQuality");
+        Assert.True(configuration.ExitCode == 0, configuration.Output);
+        Assert.Contains("Concurrency: 4", configuration.Output);
+        Assert.Contains("Check timeout: 30 min", configuration.Output);
+        Assert.Contains("Deployment timeout: 2 min", configuration.Output);
+        Assert.False(Directory.Exists(Path.Combine(site, "TestRuns")));
+        var latest = Directory.CreateDirectory(Path.Combine(site, "TestRuns", "20261201-120000-0000000_deploy"));
+        File.WriteAllText(Path.Combine(latest.FullName, "import-summary.txt"), "Final status: deploy FAILED");
+        var failed = Run("status", site);
+        Assert.Contains("Deployment failed", failed.Output);
+        Assert.Contains(latest.FullName, failed.Output);
+        Assert.DoesNotContain("Next: meta-data-quality run", failed.Output);
     }
 
     [Fact, Trait("Category", "Integration")]
@@ -158,21 +228,24 @@ public sealed class DataQualityMeshTests : IDisposable
     {
         var site = Path.Combine(root, "Team rules");
         Assert.Equal(0, Run($"setup --application \"{site}\" --database Sales").ExitCode);
-        const string rule = "rule set --name Volume --table Events --row-count";
-        Assert.Equal(0, Run(rule + " --warn-at 10% --critical-at 50%", site).ExitCode);
+        const string rule = "rule add row-count --name Volume --table Events";
+        var saved = Run(rule + " --warn-at 10% --critical-at 50%", site);
+        Assert.True(saved.ExitCode == 0, saved.Output);
+        Assert.Contains("Warning: +/- 10%", saved.Output);
+        Assert.Contains("Critical: +/- 50%", saved.Output);
         BusinessRule Reload() => Assert.Single(RuleSet.Load(Path.Combine(site, "Rules", "Sales")).Rules);
         var id = Reload().Id;
         Assert.Equal(0, Run(rule + " --warn-at 15%", site).ExitCode);
         Assert.Equal(new Percentage(50), Reload().Critical);
-        Assert.Equal(0, Run("rule set --name Volume --critical-at off", site).ExitCode);
+        Assert.Equal(0, Run("rule update --name Volume --critical-at off", site).ExitCode);
         Assert.Equal(new Percentage(15), Reload().Warning);
         Assert.Null(Reload().Critical);
         Assert.Equal(id, Reload().Id);
-        Assert.NotEqual(0, Run("rule set --name Volume --warn-at off", site).ExitCode);
+        Assert.NotEqual(0, Run("rule update --name Volume --warn-at off", site).ExitCode);
         Assert.Equal(new Percentage(15), Reload().Warning);
-        Assert.Equal(0, Run("rule set --name Volume --direction growth --compare-to baseline", site).ExitCode);
+        Assert.Equal(0, Run("rule update --name Volume --direction growth --compare-to baseline", site).ExitCode);
         Assert.Equal(new RowCountChange(CountReference.InitialCount, true, false), Assert.IsType<TableRule>(Reload()).Expectation);
-        Assert.Equal(0, Run("rule set --name Volume --reset-baseline", site).ExitCode);
+        Assert.Equal(0, Run("rule reset-baseline --name Volume", site).ExitCode);
         Assert.NotEqual(id, Reload().Id);
     }
 
@@ -181,16 +254,16 @@ public sealed class DataQualityMeshTests : IDisposable
     {
         var site = Path.Combine(root, "Change monitoring");
         Assert.Equal(0, Run($"setup --application \"{site}\" --database Sales").ExitCode);
-        const string rule = "rule set --name Laws --table Laws --fixed";
+        const string rule = "rule add fixed-table --name Laws --table Laws";
         Assert.Equal(0, Run(rule, site).ExitCode);
         BusinessRule Reload() => Assert.Single(RuleSet.Load(Path.Combine(site, "Rules", "Sales")).Rules);
         var first = Reload();
         Assert.IsType<FixedTable>(Assert.IsType<TableRule>(first).Expectation);
         Assert.NotEqual(0, Run(rule + " --warn-at 5", site).ExitCode);
-        Assert.NotEqual(0, Run(rule + " --row-count", site).ExitCode);
+        Assert.NotEqual(0, Run("rule add row-count --name Laws --table Laws", site).ExitCode);
         Assert.Equal(0, Run(rule, site).ExitCode);
         Assert.Equal(first.Id, Reload().Id);
-        Assert.Equal(0, Run(rule + " --reset-baseline", site).ExitCode);
+        Assert.Equal(0, Run("rule reset-baseline --name Laws", site).ExitCode);
         Assert.NotEqual(first.Id, Reload().Id);
     }
 
@@ -200,7 +273,7 @@ public sealed class DataQualityMeshTests : IDisposable
         var site = Path.Combine(root, "Team");
         Assert.Equal(0, Run($"setup --application \"{site}\" --database Sales").ExitCode);
         var sql = Path.Combine(site, "Rules", "invalid totals.sql");
-        const string rule = "rule set --name Balance --query \"Rules/invalid totals.sql\"";
+        const string rule = "rule add query --name Balance --file \"Rules/invalid totals.sql\"";
         File.WriteAllText(sql, ";WITH totals AS (SELECT 1 AS Missing) SELECT * FROM totals;");
         Assert.NotEqual(0, Run(rule + " --warn-at 1%", site).ExitCode);
         Assert.NotEqual(0, Run(rule + " --table Sales", site).ExitCode);
@@ -335,8 +408,10 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.DoesNotContain("setup-mesh", help.Output);
         Assert.DoesNotContain("import-snapshot", help.Output);
         Assert.Contains("from-transform-workspace", help.Output);
-        foreach (var command in new[] { "setup", "setup-schedule", "import", "deploy", "run", "nightly", "status", "phase" })
+        foreach (var command in new[] { "setup", "setup-schedule", "import", "deploy", "run", "nightly", "status", "configuration" })
             Assert.Contains(command, help.Output);
+        Assert.DoesNotContain("MetaMesh", help.Output);
+        Assert.DoesNotContain("phase", help.Output);
     }
 
     [Fact]
@@ -366,7 +441,7 @@ public sealed class DataQualityMeshTests : IDisposable
                 Assert.Equal(step.Values["Name"] switch
                 {
                     "setup" => "setup --interactive",
-                    "setup-schedule" => "setup-schedule",
+                    "setup-schedule" => "help setup-schedule",
                     var name => $"phase --name {name}"
                 }, step.Values["Arguments"]);
         }
@@ -400,10 +475,13 @@ public sealed class DataQualityMeshTests : IDisposable
         var site = Path.Combine(root, "Team's DQ & checks");
         var setup = Run($"setup --application \"{site}\" --database Sales");
         Assert.True(setup.ExitCode == 0, setup.Output);
-        var redirected = CliTestRunner.RunMeshOperation(Path.Combine(site, ApplicationSetup.Mesh), "setup-schedule",
+        var guidance = CliTestRunner.RunMeshOperation(Path.Combine(site, ApplicationSetup.Mesh), "setup-schedule",
             pathPrefix: AppContext.BaseDirectory);
+        Assert.True(guidance.ExitCode == 0, guidance.Output);
+        Assert.Contains("meta-data-quality setup-schedule --at <HH:mm>", guidance.Output);
+        var redirected = Run("setup-schedule", site);
         Assert.NotEqual(0, redirected.ExitCode);
-        Assert.Contains("--at 02:00 --preview", redirected.Output);
+        Assert.Contains("Next: meta-data-quality setup-schedule --at 02:00 --preview", redirected.Output);
         var preview = Run($"setup-schedule --application \"{site}\" --at 23:07 --preview");
         Assert.True(preview.ExitCode == 0, preview.Output);
         Assert.Equal(new[]
@@ -414,18 +492,14 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(site, "TestRuns")));
         var invalid = Run("setup-schedule --at 24:00 --preview", site);
         Assert.Equal(4, invalid.ExitCode);
-        Assert.Equal("Scheduling failed. Use 24-hour local time in HH:mm format, for example 02:00.", invalid.Output.TrimEnd());
+        Assert.Contains("Use 24-hour local time in HH:mm format, for example 02:00.", invalid.Output);
+        Assert.Contains("Next: meta-data-quality help setup-schedule", invalid.Output);
     }
 
     [Fact]
     public void DailyTaskUsesTheNextLocalTimeAndRunsTheInstalledCliDirectly()
     {
-        var answers = new Queue<string>(["26:00", "01:30", "q"]);
-        var time = ApplicationSchedule.ChooseTime(null, _ => { }, answers.Dequeue);
-        Assert.NotNull(time);
-        Assert.Equal(new TimeOnly(1, 30), time);
-        Assert.Null(ApplicationSchedule.ChooseTime(null, _ => { }, answers.Dequeue));
-        var task = new ApplicationSchedule(@"C:\Team's DQ & checks", @"C:\Program Files\Meta\meta-data-quality.exe", time.Value);
+        var task = new ApplicationSchedule(@"C:\Team's DQ & checks", @"C:\Program Files\Meta\meta-data-quality.exe", new TimeOnly(1, 30));
         var file = Path.Combine(root, "schedule.xml");
         task.WriteDefinition(file, "S-1-5-21-1-2-3-1000", new DateTime(2026, 12, 31, 23, 0, 0));
         var definition = System.Xml.Linq.XDocument.Load(file);
@@ -494,7 +568,11 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.False(saved.Systems[2].GenerateDataQuality);
         var status = Run("status", site);
         Assert.True(status.ExitCode == 0, status.Output);
-        Assert.Contains("Windows authentication", status.Output);
+        var lines = status.Output.Split(Environment.NewLine);
+        Assert.Single(lines, line => line.Contains("Windows authentication"));
+        Assert.Contains("  Sales Månad's", lines);
+        Assert.Contains("  System1", lines);
+        Assert.Contains("  Tests (reference only)", lines);
     }
 
     [Theory]
@@ -512,7 +590,7 @@ public sealed class DataQualityMeshTests : IDisposable
         foreach (var name in new[] { "verify-targets", "deploy", "run" })
         {
             var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => phase.ExecuteAsync(name, default));
-            Assert.Contains("Missing check pack for Source", failure.Message);
+            Assert.Contains("Checks have not been generated for Source", failure.Message);
         }
     }
 
@@ -529,13 +607,17 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.True(setup.ExitCode == 0, setup.Output);
         var status = Run("status", site);
         Assert.True(status.ExitCode == 0, status.Output);
-        Assert.Contains("Sales (SalesDb)", status.Output);
-        Assert.Contains("sources: Sales, Reference", status.Output);
-        Assert.Contains("No phase reports yet.", status.Output);
+        Assert.Contains("SalesDb (import only)", status.Output);
+        Assert.DoesNotContain("Windows authentication", status.Output);
+        var configuration = Run("configuration", site);
+        Assert.True(configuration.ExitCode == 0, configuration.Output);
+        Assert.Contains("Sales (SalesDb)", configuration.Output);
+        Assert.Contains("Sources: Sales, Reference", configuration.Output);
+        Assert.Contains("No databases selected for checks.", status.Output);
         Assert.DoesNotContain("exit-code", status.Output);
         var run = Run("run", site);
         Assert.True(run.ExitCode == 0, run.Output);
-        Assert.Contains("No systems have GenerateDataQuality enabled.", run.Output);
+        Assert.Contains("No databases selected for checks.", run.Output);
     }
 
     [Theory, Trait("Category", "Integration")]

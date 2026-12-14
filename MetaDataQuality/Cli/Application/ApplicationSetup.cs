@@ -47,8 +47,7 @@ internal static class ApplicationSetup
                     Environment.NewLine + $"  meta-data-quality setup --database 'Sales' --database 'Reporting'{folder}");
             }
 
-            info("MetaDataQuality setup");
-            info("Local SQL Server (.)  |  Windows authentication");
+            info("Local SQL Server (.) with Windows authentication");
             var selection = Guided(LocalDatabases(), destination, info, () =>
             {
                 Console.Write("> ");

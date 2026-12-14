@@ -1,25 +1,117 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaCli>
   <OptionList>
+    <Option Id="opt-configuration-application" ParameterId="param-configuration-application" />
+    <Option Id="opt-deploy-application" ParameterId="param-deploy-application" />
+    <Option Id="opt-existing-application" ParameterId="param-existing-application" />
     <Option Id="opt-from-transform-workspace-binding-workspace" ParameterId="param-from-transform-workspace-binding-workspace" />
     <Option Id="opt-from-transform-workspace-candidate-kind" ParameterId="param-from-transform-workspace-candidate-kind" />
     <Option Id="opt-from-transform-workspace-transform-workspace" ParameterId="param-from-transform-workspace-transform-workspace" />
+    <Option Id="opt-import-application" ParameterId="param-import-application" />
     <Option Id="opt-inspect-show-candidate-ids" ParameterId="param-inspect-show-candidate-ids" />
     <Option Id="opt-inspect-show-cases" ParameterId="param-inspect-show-cases" />
     <Option Id="opt-inspect-top-cases" ParameterId="param-inspect-top-cases" />
     <Option Id="opt-inspect-workspace" ParameterId="param-inspect-workspace" />
+    <Option Id="opt-phase-name" ParameterId="param-phase-name" />
+    <Option Id="opt-rule-add-duplicate-key-application" ParameterId="param-rule-add-duplicate-key-application" />
+    <Option Id="opt-rule-add-duplicate-key-column" ParameterId="param-rule-add-duplicate-key-column" />
+    <Option Id="opt-rule-add-duplicate-key-critical-at" ParameterId="param-rule-add-duplicate-key-critical-at" />
+    <Option Id="opt-rule-add-duplicate-key-database" ParameterId="param-rule-add-duplicate-key-database" />
+    <Option Id="opt-rule-add-duplicate-key-equals" ParameterId="param-rule-add-duplicate-key-equals" />
+    <Option Id="opt-rule-add-duplicate-key-name" ParameterId="param-rule-add-duplicate-key-name" />
+    <Option Id="opt-rule-add-duplicate-key-schema" ParameterId="param-rule-add-duplicate-key-schema" />
+    <Option Id="opt-rule-add-duplicate-key-table" ParameterId="param-rule-add-duplicate-key-table" />
+    <Option Id="opt-rule-add-duplicate-key-warn-at" ParameterId="param-rule-add-duplicate-key-warn-at" />
+    <Option Id="opt-rule-add-duplicate-key-when" ParameterId="param-rule-add-duplicate-key-when" />
+    <Option Id="opt-rule-add-fixed-table-application" ParameterId="param-rule-add-fixed-table-application" />
+    <Option Id="opt-rule-add-fixed-table-database" ParameterId="param-rule-add-fixed-table-database" />
+    <Option Id="opt-rule-add-fixed-table-name" ParameterId="param-rule-add-fixed-table-name" />
+    <Option Id="opt-rule-add-fixed-table-schema" ParameterId="param-rule-add-fixed-table-schema" />
+    <Option Id="opt-rule-add-fixed-table-table" ParameterId="param-rule-add-fixed-table-table" />
+    <Option Id="opt-rule-add-missing-value-application" ParameterId="param-rule-add-missing-value-application" />
+    <Option Id="opt-rule-add-missing-value-column" ParameterId="param-rule-add-missing-value-column" />
+    <Option Id="opt-rule-add-missing-value-critical-at" ParameterId="param-rule-add-missing-value-critical-at" />
+    <Option Id="opt-rule-add-missing-value-database" ParameterId="param-rule-add-missing-value-database" />
+    <Option Id="opt-rule-add-missing-value-equals" ParameterId="param-rule-add-missing-value-equals" />
+    <Option Id="opt-rule-add-missing-value-name" ParameterId="param-rule-add-missing-value-name" />
+    <Option Id="opt-rule-add-missing-value-schema" ParameterId="param-rule-add-missing-value-schema" />
+    <Option Id="opt-rule-add-missing-value-table" ParameterId="param-rule-add-missing-value-table" />
+    <Option Id="opt-rule-add-missing-value-warn-at" ParameterId="param-rule-add-missing-value-warn-at" />
+    <Option Id="opt-rule-add-missing-value-when" ParameterId="param-rule-add-missing-value-when" />
+    <Option Id="opt-rule-add-ordered-pair-application" ParameterId="param-rule-add-ordered-pair-application" />
+    <Option Id="opt-rule-add-ordered-pair-critical-at" ParameterId="param-rule-add-ordered-pair-critical-at" />
+    <Option Id="opt-rule-add-ordered-pair-database" ParameterId="param-rule-add-ordered-pair-database" />
+    <Option Id="opt-rule-add-ordered-pair-end" ParameterId="param-rule-add-ordered-pair-end" />
+    <Option Id="opt-rule-add-ordered-pair-equals" ParameterId="param-rule-add-ordered-pair-equals" />
+    <Option Id="opt-rule-add-ordered-pair-name" ParameterId="param-rule-add-ordered-pair-name" />
+    <Option Id="opt-rule-add-ordered-pair-schema" ParameterId="param-rule-add-ordered-pair-schema" />
+    <Option Id="opt-rule-add-ordered-pair-start" ParameterId="param-rule-add-ordered-pair-start" />
+    <Option Id="opt-rule-add-ordered-pair-table" ParameterId="param-rule-add-ordered-pair-table" />
+    <Option Id="opt-rule-add-ordered-pair-warn-at" ParameterId="param-rule-add-ordered-pair-warn-at" />
+    <Option Id="opt-rule-add-ordered-pair-when" ParameterId="param-rule-add-ordered-pair-when" />
+    <Option Id="opt-rule-add-permitted-values-allow" ParameterId="param-rule-add-permitted-values-allow" />
+    <Option Id="opt-rule-add-permitted-values-application" ParameterId="param-rule-add-permitted-values-application" />
+    <Option Id="opt-rule-add-permitted-values-column" ParameterId="param-rule-add-permitted-values-column" />
+    <Option Id="opt-rule-add-permitted-values-critical-at" ParameterId="param-rule-add-permitted-values-critical-at" />
+    <Option Id="opt-rule-add-permitted-values-database" ParameterId="param-rule-add-permitted-values-database" />
+    <Option Id="opt-rule-add-permitted-values-equals" ParameterId="param-rule-add-permitted-values-equals" />
+    <Option Id="opt-rule-add-permitted-values-name" ParameterId="param-rule-add-permitted-values-name" />
+    <Option Id="opt-rule-add-permitted-values-schema" ParameterId="param-rule-add-permitted-values-schema" />
+    <Option Id="opt-rule-add-permitted-values-table" ParameterId="param-rule-add-permitted-values-table" />
+    <Option Id="opt-rule-add-permitted-values-warn-at" ParameterId="param-rule-add-permitted-values-warn-at" />
+    <Option Id="opt-rule-add-permitted-values-when" ParameterId="param-rule-add-permitted-values-when" />
+    <Option Id="opt-rule-add-query-application" ParameterId="param-rule-add-query-application" />
+    <Option Id="opt-rule-add-query-critical-at" ParameterId="param-rule-add-query-critical-at" />
+    <Option Id="opt-rule-add-query-database" ParameterId="param-rule-add-query-database" />
+    <Option Id="opt-rule-add-query-file" ParameterId="param-rule-add-query-file" />
+    <Option Id="opt-rule-add-query-name" ParameterId="param-rule-add-query-name" />
+    <Option Id="opt-rule-add-query-warn-at" ParameterId="param-rule-add-query-warn-at" />
+    <Option Id="opt-rule-add-range-application" ParameterId="param-rule-add-range-application" />
+    <Option Id="opt-rule-add-range-column" ParameterId="param-rule-add-range-column" />
+    <Option Id="opt-rule-add-range-critical-at" ParameterId="param-rule-add-range-critical-at" />
+    <Option Id="opt-rule-add-range-database" ParameterId="param-rule-add-range-database" />
+    <Option Id="opt-rule-add-range-equals" ParameterId="param-rule-add-range-equals" />
+    <Option Id="opt-rule-add-range-max" ParameterId="param-rule-add-range-max" />
+    <Option Id="opt-rule-add-range-min" ParameterId="param-rule-add-range-min" />
+    <Option Id="opt-rule-add-range-name" ParameterId="param-rule-add-range-name" />
+    <Option Id="opt-rule-add-range-schema" ParameterId="param-rule-add-range-schema" />
+    <Option Id="opt-rule-add-range-table" ParameterId="param-rule-add-range-table" />
+    <Option Id="opt-rule-add-range-warn-at" ParameterId="param-rule-add-range-warn-at" />
+    <Option Id="opt-rule-add-range-when" ParameterId="param-rule-add-range-when" />
+    <Option Id="opt-rule-add-row-count-application" ParameterId="param-rule-add-row-count-application" />
+    <Option Id="opt-rule-add-row-count-compare-to" ParameterId="param-rule-add-row-count-compare-to" />
+    <Option Id="opt-rule-add-row-count-critical-at" ParameterId="param-rule-add-row-count-critical-at" />
+    <Option Id="opt-rule-add-row-count-database" ParameterId="param-rule-add-row-count-database" />
+    <Option Id="opt-rule-add-row-count-direction" ParameterId="param-rule-add-row-count-direction" />
+    <Option Id="opt-rule-add-row-count-name" ParameterId="param-rule-add-row-count-name" />
+    <Option Id="opt-rule-add-row-count-schema" ParameterId="param-rule-add-row-count-schema" />
+    <Option Id="opt-rule-add-row-count-table" ParameterId="param-rule-add-row-count-table" />
+    <Option Id="opt-rule-add-row-count-warn-at" ParameterId="param-rule-add-row-count-warn-at" />
+    <Option Id="opt-rule-database" ParameterId="param-rule-database" />
+    <Option Id="opt-rule-list-application" ParameterId="param-rule-list-application" />
+    <Option Id="opt-rule-name" ParameterId="param-rule-name" />
+    <Option Id="opt-rule-remove-application" ParameterId="param-rule-remove-application" />
+    <Option Id="opt-rule-remove-database" ParameterId="param-rule-remove-database" />
+    <Option Id="opt-rule-reset-baseline-application" ParameterId="param-rule-reset-baseline-application" />
+    <Option Id="opt-rule-reset-baseline-database" ParameterId="param-rule-reset-baseline-database" />
+    <Option Id="opt-rule-reset-baseline-name" ParameterId="param-rule-reset-baseline-name" />
+    <Option Id="opt-rule-update-application" ParameterId="param-rule-update-application" />
+    <Option Id="opt-rule-update-clear-filter" ParameterId="param-rule-update-clear-filter" />
+    <Option Id="opt-rule-update-compare-to" ParameterId="param-rule-update-compare-to" />
+    <Option Id="opt-rule-update-critical-at" ParameterId="param-rule-update-critical-at" />
+    <Option Id="opt-rule-update-database" ParameterId="param-rule-update-database" />
+    <Option Id="opt-rule-update-direction" ParameterId="param-rule-update-direction" />
+    <Option Id="opt-rule-update-equals" ParameterId="param-rule-update-equals" />
+    <Option Id="opt-rule-update-name" ParameterId="param-rule-update-name" />
+    <Option Id="opt-rule-update-warn-at" ParameterId="param-rule-update-warn-at" />
+    <Option Id="opt-rule-update-when" ParameterId="param-rule-update-when" />
+    <Option Id="opt-run-application" ParameterId="param-run-application" />
     <Option Id="opt-run-connection-env" ParameterId="param-run-connection-env" />
     <Option Id="opt-run-parallelism" ParameterId="param-run-parallelism" />
     <Option Id="opt-run-source-database" ParameterId="param-run-source-database" />
     <Option Id="opt-run-timeout-seconds" ParameterId="param-run-timeout-seconds" />
-    <Option Id="option-from-transform-workspace-output-connection-env" ParameterId="param-from-transform-workspace-output-connection-env" />
-    <Option Id="option-from-transform-workspace-output-csharp" ParameterId="param-from-transform-workspace-output-csharp" />
-    <Option Id="option-from-transform-workspace-output-sql" ParameterId="param-from-transform-workspace-output-sql" />
-    <Option Id="option-from-transform-workspace-output-xml" ParameterId="param-from-transform-workspace-output-xml" />
-    <Option Id="opt-existing-application" ParameterId="param-existing-application" />
     <Option Id="opt-schedule-at" ParameterId="param-schedule-at" />
     <Option Id="opt-schedule-preview" ParameterId="param-schedule-preview" />
-    <Option Id="opt-phase-name" ParameterId="param-phase-name" />
     <Option Id="opt-setup-application" ParameterId="param-setup-application" />
     <Option Id="opt-setup-configuration" ParameterId="param-setup-configuration" />
     <Option Id="opt-setup-connection-env" ParameterId="param-setup-connection-env" />
@@ -27,29 +119,12 @@
     <Option Id="opt-setup-interactive" ParameterId="param-setup-interactive" />
     <Option Id="opt-setup-key" ParameterId="param-setup-key" />
     <Option Id="opt-setup-reference" ParameterId="param-setup-reference" />
+    <Option Id="opt-setup-schedule-application" ParameterId="param-setup-schedule-application" />
     <Option Id="opt-setup-target-view-suffix" ParameterId="param-setup-target-view-suffix" />
-    <Option Id="opt-rule-database" ParameterId="param-rule-database" />
-    <Option Id="opt-rule-name" ParameterId="param-rule-name" />
-    <Option Id="opt-rule-schema" ParameterId="param-rule-schema" />
-    <Option Id="opt-rule-query" ParameterId="param-rule-query" />
-    <Option Id="opt-rule-column" ParameterId="param-rule-column" />
-    <Option Id="opt-rule-min" ParameterId="param-rule-min" />
-    <Option Id="opt-rule-max" ParameterId="param-rule-max" />
-    <Option Id="opt-rule-allow" ParameterId="param-rule-allow" />
-    <Option Id="opt-rule-fixed" ParameterId="param-rule-fixed" />
-    <Option Id="opt-rule-row-count" ParameterId="param-rule-row-count" />
-    <Option Id="opt-rule-reset-baseline" ParameterId="param-rule-reset-baseline" />
-    <Option Id="opt-rule-table" ParameterId="param-rule-table" />
-    <Option Id="opt-rule-required" ParameterId="param-rule-required" />
-    <Option Id="opt-rule-unique" ParameterId="param-rule-unique" />
-    <Option Id="opt-rule-start" ParameterId="param-rule-start" />
-    <Option Id="opt-rule-end" ParameterId="param-rule-end" />
-    <Option Id="opt-rule-when" ParameterId="param-rule-when" />
-    <Option Id="opt-rule-equals" ParameterId="param-rule-equals" />
-    <Option Id="opt-rule-warn-at" ParameterId="param-rule-warn-at" />
-    <Option Id="opt-rule-critical-at" ParameterId="param-rule-critical-at" />
-    <Option Id="opt-rule-compare-to" ParameterId="param-rule-compare-to" />
-    <Option Id="opt-rule-direction" ParameterId="param-rule-direction" />
-    <Option Id="opt-rule-clear-filter" ParameterId="param-rule-clear-filter" />
+    <Option Id="opt-status-application" ParameterId="param-status-application" />
+    <Option Id="option-from-transform-workspace-output-connection-env" ParameterId="param-from-transform-workspace-output-connection-env" />
+    <Option Id="option-from-transform-workspace-output-csharp" ParameterId="param-from-transform-workspace-output-csharp" />
+    <Option Id="option-from-transform-workspace-output-sql" ParameterId="param-from-transform-workspace-output-sql" />
+    <Option Id="option-from-transform-workspace-output-xml" ParameterId="param-from-transform-workspace-output-xml" />
   </OptionList>
 </MetaCli>

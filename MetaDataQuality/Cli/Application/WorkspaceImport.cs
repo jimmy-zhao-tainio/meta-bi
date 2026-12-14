@@ -40,17 +40,18 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
             return;
 
         var rejected = 0;
-        foreach (var group in imports.GroupBy(i => i.System.Key))
+        var groups = imports.GroupBy(i => i.System.Key).ToList();
+        foreach (var group in groups)
         {
             var files = group.OrderByDescending(i => i.Module.Kind, StringComparer.Ordinal)
                 .ThenBy(i => i.Module.FilePath, StringComparer.OrdinalIgnoreCase);
-            rejected += await ImportBatchAsync(group.Key, files.ToList(), successes, failures, token);
+            rejected += await ImportBatchAsync(group.Key, files.ToList(), groups.Count > 1, successes, failures, token);
         }
 
         var corpus = imports.OrderBy(i => i.System.Key, StringComparer.OrdinalIgnoreCase)
             .ThenBy(i => i.Module.Kind, StringComparer.Ordinal)
             .ThenBy(i => i.Module.FilePath, StringComparer.OrdinalIgnoreCase);
-        rejected += await ImportBatchAsync("Corpus", corpus.ToList(), successes, failures, token);
+        rejected += await ImportBatchAsync("Corpus", corpus.ToList(), groups.Count > 1, successes, failures, token);
         if (rejected > 0)
             throw new InvalidOperationException($"Import had {rejected} failed entries. See {Path.Combine(tools.ReportDirectory, "import-failures.tsv")}.");
     }
@@ -79,7 +80,7 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
         return inputs;
     }
 
-    private async Task<int> ImportBatchAsync(string key, IReadOnlyList<Input> inputs,
+    private async Task<int> ImportBatchAsync(string key, IReadOnlyList<Input> inputs, bool multipleSources,
         TextWriter successes, TextWriter failures, CancellationToken token)
     {
         var workspace = Path.Combine(root, "TransformWS", key);
@@ -105,7 +106,10 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
             var arguments = new List<string> { "from", "sql-files", "--manifest", manifest, "--report", report, "--output-xml", workspace };
             if (tools.Verbose)
                 arguments.Add("--verbose");
-            tools.Info(name == key ? source : $"Saving {files.Count} successful imports for diagnosis");
+            if (name != key)
+                tools.Info($"Saving {files.Count} successful imports for diagnosis");
+            else if (multipleSources || tools.Verbose)
+                tools.Info(source);
             var code = await tools.DoAsync("meta-transform-script", arguments, token, diagnosticsOnly: true,
                 activity: "Loading SQL files");
             return (code, report);

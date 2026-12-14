@@ -12,13 +12,12 @@ internal sealed record ApplicationSchedule(string Folder, string Executable, Tim
     internal string Name => $"MetaDataQuality - {Path.GetFileName(Folder)}";
     internal string Arguments => $"nightly --application \"{Folder}\"";
 
-    public static async Task SetupAsync(string root, string? at, bool preview, Action<string> info)
+    public static async Task SetupAsync(string root, string at, bool preview, Action<string> info)
     {
         if (!OperatingSystem.IsWindows())
             throw new InvalidOperationException("Schedule setup requires Windows Task Scheduler.");
-        if (at is null && (Console.IsInputRedirected || Console.IsOutputRedirected))
-            throw new InvalidOperationException("Supply a daily time in this host. Try the following command" +
-                Environment.NewLine + $"  meta-data-quality setup-schedule --at 02:00 --preview --application '{root.Replace("'", "''")}'");
+        if (!TimeOnly.TryParseExact(at, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            throw new InvalidOperationException("Use 24-hour local time in HH:mm format, for example 02:00.");
 
         var executable = Path.Combine(AppContext.BaseDirectory, "meta-data-quality.exe");
         if (!File.Exists(executable))
@@ -32,24 +31,8 @@ internal sealed record ApplicationSchedule(string Folder, string Executable, Tim
         if (nightly is null || !mesh.Instance.RecordsByEntity["OperationStep"].Any(step => step.RelationshipIds["OperationId"] == nightly.Id))
             throw new InvalidOperationException("This application has no nightly operation. Use setup --configuration to reuse the settings with the current template.");
 
-        var time = ChooseTime(at, info, ReadAnswer);
-        if (time is null)
-        {
-            info("Cancelled. No task created.");
-            return;
-        }
-
-        var schedule = new ApplicationSchedule(root, executable, time.Value);
-        var when = $"daily at {time.Value.ToString("HH:mm", CultureInfo.InvariantCulture)} local time";
-        if (!preview && at is null)
-        {
-            info($"Schedule the refresh {when}? [y/N]");
-            if (ReadAnswer()?.ToLowerInvariant() is not ("y" or "yes"))
-            {
-                info("Cancelled. No task created.");
-                return;
-            }
-        }
+        var schedule = new ApplicationSchedule(root, executable, time);
+        var when = $"daily at {time.ToString("HH:mm", CultureInfo.InvariantCulture)} local time";
         if (!preview)
         {
             using var account = WindowsIdentity.GetCurrent();
@@ -61,30 +44,6 @@ internal sealed record ApplicationSchedule(string Folder, string Executable, Tim
 
     private static bool IsNetworkPath(string path) =>
         path.StartsWith(@"\\", StringComparison.Ordinal) || new DriveInfo(path).DriveType == DriveType.Network;
-
-    private static string? ReadAnswer()
-    {
-        Console.Write("> ");
-        return Console.ReadLine()?.Trim();
-    }
-
-    internal static TimeOnly? ChooseTime(string? at, Action<string> info, Func<string?> read)
-    {
-        const string hint = "Use 24-hour local time in HH:mm format, for example 02:00.";
-        while (true)
-        {
-            if (at is null)
-                info("What time should the nightly refresh start? Enter HH:mm or q to cancel.");
-            var value = at ?? read();
-            if (at is null && (value is null || value.Equals("q", StringComparison.OrdinalIgnoreCase)))
-                return null;
-            if (TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
-                return time;
-            if (at is not null)
-                throw new InvalidOperationException(hint);
-            info(hint);
-        }
-    }
 
     internal void WriteDefinition(string file, string userSid, DateTime now)
     {

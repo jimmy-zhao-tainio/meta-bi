@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaCli>
   <OptionTokenList>
+    <OptionToken Id="token-configuration-application" OptionId="opt-configuration-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-deploy-application" OptionId="opt-deploy-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-existing-application" OptionId="opt-existing-application">
+      <Token>--application</Token>
+    </OptionToken>
     <OptionToken Id="token-from-transform-workspace-binding-workspace" OptionId="opt-from-transform-workspace-binding-workspace">
       <Token>--binding-workspace</Token>
     </OptionToken>
@@ -22,6 +31,9 @@
     <OptionToken Id="token-from-transform-workspace-transform-workspace" OptionId="opt-from-transform-workspace-transform-workspace">
       <Token>--transform-workspace</Token>
     </OptionToken>
+    <OptionToken Id="token-import-application" OptionId="opt-import-application">
+      <Token>--application</Token>
+    </OptionToken>
     <OptionToken Id="token-inspect-show-candidate-ids" OptionId="opt-inspect-show-candidate-ids">
       <Token>--show-candidate-ids</Token>
     </OptionToken>
@@ -33,6 +45,288 @@
     </OptionToken>
     <OptionToken Id="token-inspect-workspace" OptionId="opt-inspect-workspace">
       <Token>--workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-phase-name" OptionId="opt-phase-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-application" OptionId="opt-rule-add-duplicate-key-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-column" OptionId="opt-rule-add-duplicate-key-column">
+      <Token>--column</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-critical-at" OptionId="opt-rule-add-duplicate-key-critical-at">
+      <Token>--critical-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-database" OptionId="opt-rule-add-duplicate-key-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-equals" OptionId="opt-rule-add-duplicate-key-equals">
+      <Token>--equals</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-name" OptionId="opt-rule-add-duplicate-key-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-schema" OptionId="opt-rule-add-duplicate-key-schema">
+      <Token>--schema</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-table" OptionId="opt-rule-add-duplicate-key-table">
+      <Token>--table</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-warn-at" OptionId="opt-rule-add-duplicate-key-warn-at">
+      <Token>--warn-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-duplicate-key-when" OptionId="opt-rule-add-duplicate-key-when">
+      <Token>--when</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-fixed-table-application" OptionId="opt-rule-add-fixed-table-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-fixed-table-database" OptionId="opt-rule-add-fixed-table-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-fixed-table-name" OptionId="opt-rule-add-fixed-table-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-fixed-table-schema" OptionId="opt-rule-add-fixed-table-schema">
+      <Token>--schema</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-fixed-table-table" OptionId="opt-rule-add-fixed-table-table">
+      <Token>--table</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-application" OptionId="opt-rule-add-missing-value-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-column" OptionId="opt-rule-add-missing-value-column">
+      <Token>--column</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-critical-at" OptionId="opt-rule-add-missing-value-critical-at">
+      <Token>--critical-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-database" OptionId="opt-rule-add-missing-value-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-equals" OptionId="opt-rule-add-missing-value-equals">
+      <Token>--equals</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-name" OptionId="opt-rule-add-missing-value-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-schema" OptionId="opt-rule-add-missing-value-schema">
+      <Token>--schema</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-table" OptionId="opt-rule-add-missing-value-table">
+      <Token>--table</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-warn-at" OptionId="opt-rule-add-missing-value-warn-at">
+      <Token>--warn-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-missing-value-when" OptionId="opt-rule-add-missing-value-when">
+      <Token>--when</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-application" OptionId="opt-rule-add-ordered-pair-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-critical-at" OptionId="opt-rule-add-ordered-pair-critical-at">
+      <Token>--critical-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-database" OptionId="opt-rule-add-ordered-pair-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-end" OptionId="opt-rule-add-ordered-pair-end">
+      <Token>--end</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-equals" OptionId="opt-rule-add-ordered-pair-equals">
+      <Token>--equals</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-name" OptionId="opt-rule-add-ordered-pair-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-schema" OptionId="opt-rule-add-ordered-pair-schema">
+      <Token>--schema</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-start" OptionId="opt-rule-add-ordered-pair-start">
+      <Token>--start</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-table" OptionId="opt-rule-add-ordered-pair-table">
+      <Token>--table</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-warn-at" OptionId="opt-rule-add-ordered-pair-warn-at">
+      <Token>--warn-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-ordered-pair-when" OptionId="opt-rule-add-ordered-pair-when">
+      <Token>--when</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-allow" OptionId="opt-rule-add-permitted-values-allow">
+      <Token>--allow</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-application" OptionId="opt-rule-add-permitted-values-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-column" OptionId="opt-rule-add-permitted-values-column">
+      <Token>--column</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-critical-at" OptionId="opt-rule-add-permitted-values-critical-at">
+      <Token>--critical-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-database" OptionId="opt-rule-add-permitted-values-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-equals" OptionId="opt-rule-add-permitted-values-equals">
+      <Token>--equals</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-name" OptionId="opt-rule-add-permitted-values-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-schema" OptionId="opt-rule-add-permitted-values-schema">
+      <Token>--schema</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-table" OptionId="opt-rule-add-permitted-values-table">
+      <Token>--table</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-warn-at" OptionId="opt-rule-add-permitted-values-warn-at">
+      <Token>--warn-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-permitted-values-when" OptionId="opt-rule-add-permitted-values-when">
+      <Token>--when</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-query-application" OptionId="opt-rule-add-query-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-query-critical-at" OptionId="opt-rule-add-query-critical-at">
+      <Token>--critical-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-query-database" OptionId="opt-rule-add-query-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-query-file" OptionId="opt-rule-add-query-file">
+      <Token>--file</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-query-name" OptionId="opt-rule-add-query-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-query-warn-at" OptionId="opt-rule-add-query-warn-at">
+      <Token>--warn-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-application" OptionId="opt-rule-add-range-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-column" OptionId="opt-rule-add-range-column">
+      <Token>--column</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-critical-at" OptionId="opt-rule-add-range-critical-at">
+      <Token>--critical-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-database" OptionId="opt-rule-add-range-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-equals" OptionId="opt-rule-add-range-equals">
+      <Token>--equals</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-max" OptionId="opt-rule-add-range-max">
+      <Token>--max</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-min" OptionId="opt-rule-add-range-min">
+      <Token>--min</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-name" OptionId="opt-rule-add-range-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-schema" OptionId="opt-rule-add-range-schema">
+      <Token>--schema</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-table" OptionId="opt-rule-add-range-table">
+      <Token>--table</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-warn-at" OptionId="opt-rule-add-range-warn-at">
+      <Token>--warn-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-range-when" OptionId="opt-rule-add-range-when">
+      <Token>--when</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-row-count-application" OptionId="opt-rule-add-row-count-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-row-count-compare-to" OptionId="opt-rule-add-row-count-compare-to">
+      <Token>--compare-to</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-row-count-critical-at" OptionId="opt-rule-add-row-count-critical-at">
+      <Token>--critical-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-row-count-database" OptionId="opt-rule-add-row-count-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-row-count-direction" OptionId="opt-rule-add-row-count-direction">
+      <Token>--direction</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-row-count-name" OptionId="opt-rule-add-row-count-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-row-count-schema" OptionId="opt-rule-add-row-count-schema">
+      <Token>--schema</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-row-count-table" OptionId="opt-rule-add-row-count-table">
+      <Token>--table</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-add-row-count-warn-at" OptionId="opt-rule-add-row-count-warn-at">
+      <Token>--warn-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-database" OptionId="opt-rule-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-list-application" OptionId="opt-rule-list-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-name" OptionId="opt-rule-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-remove-application" OptionId="opt-rule-remove-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-remove-database" OptionId="opt-rule-remove-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-reset-baseline-application" OptionId="opt-rule-reset-baseline-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-reset-baseline-database" OptionId="opt-rule-reset-baseline-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-reset-baseline-name" OptionId="opt-rule-reset-baseline-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-application" OptionId="opt-rule-update-application">
+      <Token>--application</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-clear-filter" OptionId="opt-rule-update-clear-filter">
+      <Token>--clear-filter</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-compare-to" OptionId="opt-rule-update-compare-to">
+      <Token>--compare-to</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-critical-at" OptionId="opt-rule-update-critical-at">
+      <Token>--critical-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-database" OptionId="opt-rule-update-database">
+      <Token>--database</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-direction" OptionId="opt-rule-update-direction">
+      <Token>--direction</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-equals" OptionId="opt-rule-update-equals">
+      <Token>--equals</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-name" OptionId="opt-rule-update-name">
+      <Token>--name</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-warn-at" OptionId="opt-rule-update-warn-at">
+      <Token>--warn-at</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-when" OptionId="opt-rule-update-when">
+      <Token>--when</Token>
+    </OptionToken>
+    <OptionToken Id="token-run-application" OptionId="opt-run-application">
+      <Token>--application</Token>
     </OptionToken>
     <OptionToken Id="token-run-connection-env" OptionId="opt-run-connection-env">
       <Token>--connection-env</Token>
@@ -46,17 +340,11 @@
     <OptionToken Id="token-run-timeout-seconds" OptionId="opt-run-timeout-seconds">
       <Token>--timeout-seconds</Token>
     </OptionToken>
-    <OptionToken Id="token-existing-application" OptionId="opt-existing-application">
-      <Token>--application</Token>
-    </OptionToken>
     <OptionToken Id="token-schedule-at" OptionId="opt-schedule-at">
       <Token>--at</Token>
     </OptionToken>
     <OptionToken Id="token-schedule-preview" OptionId="opt-schedule-preview">
       <Token>--preview</Token>
-    </OptionToken>
-    <OptionToken Id="token-phase-name" OptionId="opt-phase-name">
-      <Token>--name</Token>
     </OptionToken>
     <OptionToken Id="token-setup-application" OptionId="opt-setup-application">
       <Token>--application</Token>
@@ -79,77 +367,14 @@
     <OptionToken Id="token-setup-reference" OptionId="opt-setup-reference">
       <Token>--reference</Token>
     </OptionToken>
+    <OptionToken Id="token-setup-schedule-application" OptionId="opt-setup-schedule-application">
+      <Token>--application</Token>
+    </OptionToken>
     <OptionToken Id="token-setup-target-view-suffix" OptionId="opt-setup-target-view-suffix">
       <Token>--target-view-suffix</Token>
     </OptionToken>
-    <OptionToken Id="token-rule-database" OptionId="opt-rule-database">
-      <Token>--database</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-name" OptionId="opt-rule-name">
-      <Token>--name</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-schema" OptionId="opt-rule-schema">
-      <Token>--schema</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-query" OptionId="opt-rule-query">
-      <Token>--query</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-column" OptionId="opt-rule-column">
-      <Token>--column</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-min" OptionId="opt-rule-min">
-      <Token>--min</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-max" OptionId="opt-rule-max">
-      <Token>--max</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-allow" OptionId="opt-rule-allow">
-      <Token>--allow</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-fixed" OptionId="opt-rule-fixed">
-      <Token>--fixed</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-row-count" OptionId="opt-rule-row-count">
-      <Token>--row-count</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-reset-baseline" OptionId="opt-rule-reset-baseline">
-      <Token>--reset-baseline</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-table" OptionId="opt-rule-table">
-      <Token>--table</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-required" OptionId="opt-rule-required">
-      <Token>--required</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-unique" OptionId="opt-rule-unique">
-      <Token>--unique</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-start" OptionId="opt-rule-start">
-      <Token>--start</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-end" OptionId="opt-rule-end">
-      <Token>--end</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-when" OptionId="opt-rule-when">
-      <Token>--when</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-equals" OptionId="opt-rule-equals">
-      <Token>--equals</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-warn-at" OptionId="opt-rule-warn-at">
-      <Token>--warn-at</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-critical-at" OptionId="opt-rule-critical-at">
-      <Token>--critical-at</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-compare-to" OptionId="opt-rule-compare-to">
-      <Token>--compare-to</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-direction" OptionId="opt-rule-direction">
-      <Token>--direction</Token>
-    </OptionToken>
-    <OptionToken Id="token-rule-clear-filter" OptionId="opt-rule-clear-filter">
-      <Token>--clear-filter</Token>
+    <OptionToken Id="token-status-application" OptionId="opt-status-application">
+      <Token>--application</Token>
     </OptionToken>
   </OptionTokenList>
 </MetaCli>
