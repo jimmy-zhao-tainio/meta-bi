@@ -111,7 +111,7 @@ meta-data-quality rule reset-baseline --database SalesDb --name "Legal provision
 meta-data-quality nightly
 ```
 
-Expand a rule in Grafana or run `EXEC MetaDQ.dbo.Dashboard;` for the comparison. [Set up notifications](../../MetaDataQuality/Grafana/README.md#notify-the-bi-team) to alert the BI team.
+Expand a flagged rule in Grafana or run `EXEC MetaDQ.dbo.Dashboard;` for all comparisons. [Set up notifications](../../MetaDataQuality/Grafana/README.md#notify-the-bi-team) to alert the BI team.
 
 ### Write a query that returns violations
 
@@ -256,7 +256,9 @@ EXEC MetaDQ.dbo.Diagnostics;
 
 **Checks** counts each registered check once per source. **Checks with results** includes successful clean results. **Open findings** counts target contract violations plus checks with at least one flagged placement awaiting review. Analysis limitations, execution errors and timeouts are separate. Diagnostics includes the binding, validation, generation and execution details.
 
-The first grid summarizes the selected scope. The second lists every check placement, including **Not run** and **No suspect rows**. Failed attempts come first. The **Object** column identifies a transform, table or query. Use `@Details=1` for category totals or transform diagnostics. Copy **Check SQL** from SSMS or [Grafana](../../MetaDataQuality/Grafana/README.md). `dbo.[Check]` runs a pending check or opens saved evidence.
+The [Grafana overview](../../MetaDataQuality/Grafana/README.md) shows target contract violations, flagged checks, rule alarms and review decisions. Expand a finding for evidence and copy **Check SQL** into SSMS when available.
+
+In SSMS, the first `dbo.Dashboard` grid summarizes the selected scope. The second lists every check placement, including **Not run** and **No suspect rows**. Failed attempts come first. The **Object** column identifies a transform, table or query. Use `@Details=1` for category totals or transform diagnostics. `dbo.[Check]` runs a pending check or opens saved evidence.
 
 - **Dismiss finding** records a `dbo.MarkNoIssue` decision for that placement, including after a whole-source run. Dismissing the final flagged placement closes the finding and preserves the outcome.
 - **Run again** (`@Run=1`) explicitly retries one check. Direct SQL execution is synchronous and uses the SQL client's timeout. Use the CLI for parallelism and per-check timeout recording.

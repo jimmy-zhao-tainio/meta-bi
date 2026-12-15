@@ -68,11 +68,19 @@ public sealed class GrafanaReportingTests
             var summaryTemplate = panel.GetProperty("options").GetProperty("content").GetString()!;
             Assert.Contains("{{TotalOpenFindings}}", summaryTemplate);
             Assert.Contains("{{OpenFindingCount}}", summaryTemplate);
-            Assert.Contains("{{TimedOutChecks}}", summaryTemplate);
-            Assert.Contains("{{TimeoutCount}}", summaryTemplate);
+            Assert.Contains("{{OpenChecks}}", summaryTemplate);
+            Assert.Contains("{{CriticalAlarms}}", summaryTemplate);
+            Assert.Contains("{{WarningAlarms}}", summaryTemplate);
+            Assert.Contains("Flagged checks", summaryTemplate);
+            Assert.Contains("Target contract violations", summaryTemplate);
             var worklistTemplate = panels[1].GetProperty("options").GetProperty("content").GetString()!;
-            Assert.Contains("{{#if (eq IsTimedOut 1)}}", worklistTemplate);
-            Assert.Contains("{{#if (eq Outcome \"Not run\")}}", worklistTemplate);
+            foreach (var hidden in new[] { "Coverage", "Binding", "Limitation", "Join comparison unavailable",
+                "TotalAssessedTransforms", "Measured", "registered checks", "Execution error", "TimedOut", "Timed out",
+                "LatestAttempt", "AttemptNote", "Not run", "Awaiting results", "Unavailable", "Baseline recorded" })
+                Assert.DoesNotContain(hidden, summaryTemplate + worklistTemplate, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("{{ReviewStatus}}", worklistTemplate);
+            Assert.Contains("{{ReviewReason}}", worklistTemplate);
+            Assert.Contains("{{AlarmLevel}}", worklistTemplate);
             Assert.Contains("{{CheckSql}}", worklistTemplate);
             var monitorSql = Assert.Single(panel.GetProperty("targets").EnumerateArray()).GetProperty("rawSql").GetString()!;
             Assert.DoesNotContain("viewPanel=", board.GetRawText());
@@ -81,9 +89,10 @@ public sealed class GrafanaReportingTests
             Assert.True(empty.IsNull("Executed"));
             var emptyDisplay = Assert.Single((await Query(monitorSql)).AsEnumerable());
             Assert.True(emptyDisplay.IsNull("TotalOpenFindings"));
-            Assert.True(emptyDisplay.IsNull("TotalAssessedTransforms"));
-            Assert.Equal(0L, emptyDisplay["SourcesWithoutTransformCount"]);
-            Assert.False(emptyDisplay.Table.Columns.Contains("UnsupportedPercent"));
+            Assert.Equal(0L, emptyDisplay["SourceCount"]);
+            foreach (var hidden in new[] { "TotalAssessedTransforms", "MeasuredChecks", "TotalChecks", "CoverageCount",
+                "BindingFindings", "OtherLimits", "TimedOutChecks", "ExecutionErrors", "UnavailableChecks" })
+                Assert.False(emptyDisplay.Table.Columns.Contains(hidden));
             Assert.True(emptyDisplay.IsNull("Label"));
 
             var emptyDashboard = ReadDashboard();
@@ -195,31 +204,36 @@ public sealed class GrafanaReportingTests
             Assert.Equal(0L, overview["Dismissed"]);
             Assert.Equal(1L, overview["AwaitingReview"]);
             var locations = await Query(locationsSql);
-            Assert.Equal(6, locations.Rows.Count);
-            Assert.Equal("Execution error", locations.Rows[0]["ReviewStatus"]);
-            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "AttemptNote", "PlacementNote", "ReviewStatus", "ReviewReason", "CheckSql", "Outcome", "ReviewDecision", "IsTimedOut", "RuleObject", "AlarmLevel", "LatestAttemptOutcome" },
+            Assert.Equal(5, locations.Rows.Count);
+            Assert.Equal(2, locations.AsEnumerable().Count(r => Equals(r["Outcome"], "Target contract violation")));
+            Assert.Equal(2, locations.AsEnumerable().Count(r => Equals(r["ReviewStatus"], "Awaiting review")));
+            Assert.Equal("Marked no issue", locations.Rows[^1]["ReviewStatus"]);
+            Assert.Equal("Expected in transform one", locations.Rows[^1]["ReviewReason"]);
+            Assert.Equal(shared[0]["Check SQL"], locations.Rows[^1]["CheckSql"]);
+            Assert.Equal(new[] { "Source", "Transform", "Finding", "Meaning", "Evidence", "ReviewStatus", "ReviewReason", "CheckSql", "Outcome", "ReviewDecision", "RuleObject", "AlarmLevel" },
                 locations.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
             var display = (await Query(monitorSql)).AsEnumerable().ToArray();
             var metrics = display[0];
-            Assert.Equal(4L, metrics["TotalAssessedTransforms"]);
-            Assert.Equal(0L, metrics["SourcesWithoutTransformCount"]);
+            Assert.Equal(1L, metrics["SourceCount"]);
+            Assert.All(display, row => Assert.Equal("Example", row["SourceDatabaseName"]));
+            var sourceRow = Assert.Single(display, row => Equals(row["Population"], "Sources"));
+            Assert.Equal("Example", sourceRow["Label"]);
             Assert.Equal(4L, metrics["TotalOpenFindings"]);
             Assert.Equal(2L, metrics["ContractFindings"]);
-            Assert.Equal(2L, metrics["BindingFindings"]);
-            Assert.Equal(2L, metrics["OtherLimits"]);
+            var diagnostics = (await Query("SELECT * FROM dbo.DashboardSummary(NULL)")).Rows[0];
+            Assert.Equal(4L, diagnostics["TotalAssessedTransforms"]);
+            Assert.Equal(0L, diagnostics["SourcesWithoutTransformCount"]);
+            Assert.Equal(2L, diagnostics["BindingFindings"]);
+            Assert.Equal(2L, diagnostics["OtherLimits"]);
+            Assert.Equal(4L, diagnostics["Limitations"]);
             Assert.Equal(2L, metrics["OpenChecks"]);
-            Assert.Equal(0L, metrics["DismissedChecks"]);
-            Assert.Equal(4L, metrics["Limitations"]);
+            Assert.Equal(0L, sourceRow["DismissedCount"]);
             Assert.Equal(new (string, string, long, decimal)[] {
                 ("Check findings", "Missing references", 1, 100m),
                 ("Check findings", "Pattern", 1, 100m),
-                ("Limitations", "Ambiguous column qualifier", 1, 100m),
-                ("Limitations", "Column reference shape", 1, 100m),
-                ("Limitations", "Join comparison unavailable", 1, 100m),
-                ("Limitations", "Unresolved output type", 1, 100m),
                 ("Structural", "Data type", 2, 100m)
             }, display.Where(r => (string)r["Population"] != "Sources").Select(r => ((string)r["Population"], (string)r["Label"],
-                (long)(r.IsNull("FindingCount") ? r["CoverageCount"] : r["FindingCount"]), (decimal)r["CategoryPercent"])));
+                (long)r["FindingCount"], (decimal)r["CategoryPercent"])));
 
             await Exec("""
                 REVERT;
@@ -232,12 +246,12 @@ public sealed class GrafanaReportingTests
                         TransformViews,GeneratedView,RecommendedAction,FindingTitle FROM dbo.FindingLog WHERE RunId=2 AND CandidateId='check';
                 EXEC dbo.MarkNoIssue @RunId=5,@CheckNo=1,@Reason=N'Expected in transform two';
                 """);
-            var reviewed = (await Query(monitorSql)).Rows[0];
+            var reviewed = Assert.Single((await Query(monitorSql)).AsEnumerable(), row => Equals(row["Population"], "Sources"));
             Assert.Equal(3L, reviewed["TotalOpenFindings"]); // Two contract violations and one pattern awaiting review.
-            Assert.Equal(4L, reviewed["TotalFindings"]);
+            Assert.Equal(4L, (await Query("SELECT TOP (1) TotalFindings FROM dbo.DashboardSummary(NULL)")).Rows[0][0]);
             Assert.Equal(3L, ReadDashboard("Example").Tables[0].Rows[0]["Open findings"]);
             Assert.Equal(1L, reviewed["OpenChecks"]);
-            Assert.Equal(1L, reviewed["DismissedChecks"]);
+            Assert.Equal(1L, reviewed["DismissedCount"]);
             await Exec("UPDATE dbo.CheckSource SET AssessmentId=2 WHERE SourceDatabaseName='Example';");
             var awaiting = Assert.Single((await Query("SELECT * FROM dbo.MonitoringOverview")).AsEnumerable());
             Assert.Equal(1L, awaiting["AssessedSources"]);
@@ -245,25 +259,32 @@ public sealed class GrafanaReportingTests
             Assert.True(awaiting.IsNull("Executed"));
             Assert.True(awaiting.IsNull("LatestMeasurementUtc"));
             Assert.Equal(0L, awaiting["Affected"]);
-            var unmeasured = (await Query(monitorSql)).Rows[0];
-            Assert.Equal(0L, unmeasured["TotalOpenFindings"]);
-            Assert.Equal(1L, unmeasured["TotalAssessedTransforms"]);
-            Assert.Equal(1L, unmeasured["SourcesWithoutTransformCount"]);
+            async Task AssertNoVisibleSources()
+            {
+                var row = Assert.Single((await Query(monitorSql)).AsEnumerable());
+                Assert.Equal(0L, row["TotalOpenFindings"]);
+                Assert.Equal(0L, row["SourceCount"]);
+                Assert.True(row.IsNull("SourceDatabaseName"));
+                Assert.True(row.IsNull("Label"));
+                Assert.Empty((await Query(locationsSql)).Rows);
+            }
+            await AssertNoVisibleSources();
             var scopedWithoutCount = Assert.Single(ReadDashboard("Example").Tables[0].AsEnumerable());
             Assert.True(scopedWithoutCount.IsNull("Transformations assessed"));
             Assert.Equal(1L, scopedWithoutCount["Sources with unknown transform total"]);
-            Assert.Equal("Sources", unmeasured["Population"]);
+            var unmeasured = (await Query("SELECT * FROM dbo.DashboardSummary(NULL)")).Rows[0];
+            Assert.Equal(1L, unmeasured["TotalAssessedTransforms"]);
+            Assert.Equal(1L, unmeasured["SourcesWithoutTransformCount"]);
             Assert.Equal(2L, unmeasured["SourcesWithoutMeasurement"]);
             await Exec("INSERT dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,GenerationOutcome) VALUES (3,1,'c','C','Generated measurement')");
-            var noFindings = (await Query(monitorSql)).Rows[0];
-            Assert.Equal(0L, noFindings["TotalOpenFindings"]);
-            Assert.Equal("Sources", noFindings["Population"]);
+            await AssertNoVisibleSources();
             await Exec("""
                 INSERT dbo.AssessmentFinding(AssessmentId,FindingNo,TransformNo,ObservationId,FindingClass,Category,SiteId,Explanation)
                     VALUES (3,1,1,'binding','Binding limitation','ColumnQualifierAmbiguous','site','Unresolved qualifier');
                 """);
-            Assert.All(display.Where(r => (string)r["Population"] == "Limitations"), r => Assert.True(r.IsNull("FindingCount")));
-            var bindingOnly = Assert.Single((await Query(monitorSql)).AsEnumerable(), r => (string)r["Population"] == "Limitations");
+            await AssertNoVisibleSources();
+            var bindingOnly = Assert.Single((await Query("SELECT * FROM dbo.DashboardSummary(NULL) WHERE Population='Limitations'")).AsEnumerable());
+            Assert.True(bindingOnly.IsNull("FindingCount"));
             Assert.Equal(0L, bindingOnly["TotalOpenFindings"]);
             Assert.Equal(1L, bindingOnly["CoverageCount"]);
             Assert.Equal(1L, bindingOnly["BindingFindings"]);
@@ -301,10 +322,10 @@ public sealed class GrafanaReportingTests
             Assert.Equal(2, categoryCounts.Count);
             Assert.Equal(1L, categoryCounts[("Other", "Ambiguous column qualifier")]);
             Assert.Equal(1L, categoryCounts[("Earlier pack", "Missing references")]);
-            Assert.DoesNotContain(chart, row => Equals(row["SourceDatabaseName"], "Saved only"));
+            Assert.All(chart, row => Assert.Equal("Earlier pack", row["SourceDatabaseName"]));
             foreach (var row in chart.Where(r => (string)r["Population"] != "Sources"))
                 Assert.Equal(categoryCounts[((string)row["SourceDatabaseName"], (string)row["Label"])],
-                    row.IsNull("FindingCount") ? row["CoverageCount"] : row["FindingCount"]);
+                    row["FindingCount"]);
             var statuses = totals.Tables[0].AsEnumerable().Skip(1).ToDictionary(r => (string)r["Source"]);
             Assert.Equal(3, statuses.Count);
             Assert.True(statuses["Example"].IsNull("Open findings"));
