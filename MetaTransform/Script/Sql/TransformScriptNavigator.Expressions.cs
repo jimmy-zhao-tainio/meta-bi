@@ -251,34 +251,33 @@ public sealed partial class TransformScriptNavigator
             : null;
     }
 
-    public bool HasFunctionCallCallTarget(FunctionCall functionCall)
+    private static IReadOnlyDictionary<string, MultiPartIdentifier?> IndexFunctionCallTargets(MetaTransformScriptModel model)
     {
-        return model.FunctionCallCallTargetLinkList
-            .Any(item => string.Equals(item.FunctionCall.Id, functionCall.Id, StringComparison.Ordinal));
+        var names = new Dictionary<string, MultiPartIdentifier>(StringComparer.Ordinal);
+        foreach (var link in model.MultiPartIdentifierCallTargetMultiPartIdentifierLinkList)
+            names.TryAdd(link.MultiPartIdentifierCallTarget.Id, link.MultiPartIdentifier);
+
+        var targets = new Dictionary<string, MultiPartIdentifier?>(StringComparer.Ordinal);
+        foreach (var target in model.MultiPartIdentifierCallTargetList)
+            targets.TryAdd(target.CallTarget.Id, names.GetValueOrDefault(target.Id));
+
+        // A call can have a target even when it has no multipart name.
+        var calls = new Dictionary<string, MultiPartIdentifier?>(StringComparer.Ordinal);
+        foreach (var link in model.FunctionCallCallTargetLinkList)
+            calls.TryAdd(link.FunctionCall.Id, targets.GetValueOrDefault(link.CallTarget.Id));
+        return calls;
     }
 
-    public IReadOnlyList<string> GetFunctionCallCallTargetParts(FunctionCall functionCall)
-    {
-        var callTargetLink = model.FunctionCallCallTargetLinkList
-            .FirstOrDefault(item => string.Equals(item.FunctionCall.Id, functionCall.Id, StringComparison.Ordinal));
-        if (callTargetLink is null)
-        {
-            return [];
-        }
+    public bool HasFunctionCallCallTarget(FunctionCall functionCall) =>
+        callTargetNameByFunctionCallId.ContainsKey(functionCall.Id);
 
-        var multiPartIdentifierCallTarget = model.MultiPartIdentifierCallTargetList
-            .FirstOrDefault(item => string.Equals(item.CallTarget.Id, callTargetLink.CallTarget.Id, StringComparison.Ordinal));
-        if (multiPartIdentifierCallTarget is null)
-        {
-            return [];
-        }
+    public IReadOnlyList<string> GetFunctionCallCallTargetParts(FunctionCall functionCall) =>
+        callTargetNameByFunctionCallId.GetValueOrDefault(functionCall.Id) is { } name
+            ? GetMultiPartIdentifierParts(name.Id)
+            : [];
 
-        var multiPartIdentifierLink = model.MultiPartIdentifierCallTargetMultiPartIdentifierLinkList
-            .FirstOrDefault(item => string.Equals(item.MultiPartIdentifierCallTarget.Id, multiPartIdentifierCallTarget.Id, StringComparison.Ordinal));
-        return multiPartIdentifierLink is null
-            ? []
-            : GetMultiPartIdentifierParts(multiPartIdentifierLink.MultiPartIdentifier.Id);
-    }
+    public bool TryGetFunctionCallTargetParts(FunctionCall functionCall, out string[] parts) =>
+        TryGetMultiPartIdentifierParts(callTargetNameByFunctionCallId.GetValueOrDefault(functionCall.Id)?.Id, out parts);
 
     public bool HasFunctionCallOverClause(FunctionCall functionCall) =>
         functionCallOverClauseLinkByOwnerId.ContainsKey(functionCall.Id);
@@ -343,8 +342,7 @@ public sealed partial class TransformScriptNavigator
             return false;
         }
 
-        return model.ValueExpressionList
-            .Any(item => string.Equals(item.PrimaryExpression.Id, primaryExpression.Id, StringComparison.Ordinal));
+        return valueExpressionByPrimaryExpressionId.ContainsKey(primaryExpression.Id);
     }
 
     public CoalesceExpression? TryGetCoalesceExpression(ScalarExpression scalarExpression)

@@ -27,9 +27,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
              || analysis.TransformFingerprint != MetaTransform.Binding.BindingInputSnapshot.Fingerprint(scriptState)))
             throw new InvalidOperationException("The selected Binding analysis belongs to a different transform workspace or revision. Bind the selected scripts again.");
         var includedTransformScriptIds = bindingModel is null ? null : GetValidatedTransformScriptIds(bindingModel);
-        var dataQualityModel = Discover(model, includedTransformScriptIds, bindingModel);
-        if (analysis is not null)
-            DiscoverOutputPrimaryKeys(model, bindingModel!, analysis, dataQualityModel);
+        var dataQualityModel = Discover(model, includedTransformScriptIds, bindingModel, analysis);
         if (bindingModel is not null)
             dataQualityModel.BindingAssessmentSourceList.Add(new() { Id = "binding", Workspace = Path.GetFullPath(bindingWorkspacePath!),
                 BindingAnalysisId = analysis?.Id });
@@ -59,16 +57,20 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     private static MetaDataQualityModel Discover(
         MetaTransformScriptModel transformModel,
         IReadOnlySet<string>? includedTransformScriptIds,
-        MetaTransformBindingModel? bindingModel)
+        MetaTransformBindingModel? bindingModel,
+        BindingAnalysis? analysis = null)
     {
         // Phase 1: Extract minimal, reusable DQ evidence from TransformScript instances.
-        var extracted = ExtractWorkspaceEvidence(transformModel, includedTransformScriptIds, bindingModel);
+        var navigation = new TransformScriptNavigator(transformModel);
+        var extracted = ExtractWorkspaceEvidence(transformModel, navigation, includedTransformScriptIds, bindingModel);
 
         // Phase 2: Iterate extracted evidence and project sanctioned MetaDataQuality entities.
         var model = MaterializeDataQualityModel(extracted);
 
         // Phase 3: Build corpus-level relationship inference and candidate evidence.
         new MetaDataQualityCorpusInferenceService().Apply(model);
+        if (analysis is not null && bindingModel is not null)
+            DiscoverOutputPrimaryKeys(navigation, bindingModel, analysis, model);
         return model;
     }
 

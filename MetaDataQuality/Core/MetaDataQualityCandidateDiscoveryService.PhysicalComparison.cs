@@ -48,32 +48,30 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     private sealed partial class TransformScriptEvidenceExtractor
     {
         private string? TryResolvePhysicalComparison(
-            string firstTableReferenceId,
-            string secondTableReferenceId,
-            string predicateId,
+            JoinSyntax join,
             ScriptScanResult scan,
             IReadOnlyList<EqualityPredicateEvidence> predicates,
             out IReadOnlyList<EqualityPredicateEvidence>? physicalPredicates)
         {
             physicalPredicates = null;
-            if (firstTableReferenceId == secondTableReferenceId)
+            if (join.First.Id == join.Second.Id)
             {
                 return "The join must refer to two distinct table occurrences.";
             }
 
-            var first = GetPhysicalJoinInput(firstTableReferenceId, scan, out var firstReason);
+            var first = GetPhysicalJoinInput(join.First.Id, scan, out var firstReason);
             if (first is null)
             {
                 return $"The first join input is unsupported. {firstReason}";
             }
 
-            var second = GetPhysicalJoinInput(secondTableReferenceId, scan, out var secondReason);
+            var second = GetPhysicalJoinInput(join.Second.Id, scan, out var secondReason);
             if (second is null)
             {
                 return $"The second join input is unsupported. {secondReason}";
             }
 
-            if (predicates.Count == 0 || !IsConjunctionOfEqualities(predicateId))
+            if (predicates.Count == 0 || join.SearchCondition is null || !IsConjunctionOfEqualities(join.SearchCondition))
             {
                 return "The complete join condition is not a conjunction of equality comparisons.";
             }
@@ -81,8 +79,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             var resolved = new List<EqualityPredicateEvidence>(predicates.Count);
             foreach (var predicate in predicates)
             {
-                var firstOperand = ResolvePhysicalOperand(predicate.FirstExpressionId, first, second, scan);
-                var secondOperand = ResolvePhysicalOperand(predicate.SecondExpressionId, first, second, scan);
+                var firstOperand = ResolvePhysicalOperand(predicate.FirstExpression, first, second, scan);
+                var secondOperand = ResolvePhysicalOperand(predicate.SecondExpression, first, second, scan);
                 if (firstOperand is null || secondOperand is null || firstOperand.Input == secondOperand.Input)
                 {
                     return "Each equality must compare two direct columns, one from each immediate join input.";
@@ -114,29 +112,30 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             ScriptScanResult scan,
             out string? unsupportedReason)
         {
-            if (!TryResolveNamedTableReference(tableReferenceId, out var namedTableId, out _, out var objectName,
-                    out var baseName, out var partCount, out var parts))
+            if (navigation.TryGetTableReference(tableReferenceId) is not { } table ||
+                navigation.TryGetNamedTableReference(table) is not { } named ||
+                !navigation.TryGetNamedTableNameParts(named, out var parts) || parts.Length == 0)
             {
                 unsupportedReason = "The input is not a direct named SQL object.";
                 return null;
             }
 
-            if (partCount is < 1 or > 3
+            if (parts.Length > 3
                 || parts.Any(part => !IsSupportedIdentifier(part))
-                || baseName.StartsWith('#'))
+                || parts[^1].StartsWith('#'))
             {
                 unsupportedReason = "The object identifier is unsupported for deployment.";
                 return null;
             }
 
-            if (sampledNamedTableIds.Contains(namedTableId)
-                || hintedTableAliasIds.Contains(tableReferenceWithAliasByTableReferenceId[tableReferenceId].Id))
+            if (navigation.HasTableSample(named) || navigation.HasTableHints(named.TableReferenceWithAlias))
             {
                 unsupportedReason = "The source has table sampling or hints that the check cannot preserve.";
                 return null;
             }
 
             Bound.TableSource? boundSource = null;
+            var objectName = FormatObjectName(parts);
             var deployedParts = parts;
             if (scan.BindingEvidence is not null)
             {
@@ -160,11 +159,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 }
 
                 objectName = FormatObjectName(identityParts);
-                deployedParts = partCount == 3
+                deployedParts = parts.Length == 3
                     ? [parts[0], identityParts[^2], identityParts[^1]]
                     : [identityParts[^2], identityParts[^1]];
             }
-            else if (partCount == 1)
+            else if (parts.Length == 1)
             {
                 unsupportedReason = "A one-part name requires Binding to distinguish a direct source from a scoped rowset and resolve its schema.";
                 return null;
@@ -176,16 +175,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         }
 
         private PhysicalOperand? ResolvePhysicalOperand(
-            string scalarExpressionId,
+            ScalarExpression expression,
             PhysicalJoinInput first,
             PhysicalJoinInput second,
             ScriptScanResult scan)
         {
-            if (!primaryExpressionByScalarExpressionId.TryGetValue(scalarExpressionId, out var primaryExpression)
-                || !columnReferenceByPrimaryExpressionId.TryGetValue(primaryExpression.Id, out var columnReference)
-                || columnReference.ColumnType != "Regular"
-                || !columnReferenceMultiPartByColumnReferenceId.TryGetValue(columnReference.Id, out var multiPartLink)
-                || !TryGetMultiPartIdentifierValues(multiPartLink.MultiPartIdentifier.Id, out var parts)
+            if (navigation.TryGetDirectColumnReference(expression) is not { ColumnType: "Regular" } columnReference
+                || !navigation.TryGetColumnNameParts(columnReference, out var parts)
                 || parts.Length == 0)
             {
                 return null;
@@ -237,10 +233,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 && input.AuthoredIdentifierParts.TakeLast(qualifier.Length).SequenceEqual(qualifier, comparer);
         }
 
-        private bool IsConjunctionOfEqualities(string predicateId)
+        private bool IsConjunctionOfEqualities(BooleanExpression predicate)
         {
-            if (!rowsetConditions.TryGetValue(predicateId, out var predicate)) return false;
-
             var visited = new HashSet<string>(StringComparer.Ordinal);
             return navigation.GetConjuncts(predicate).All(term =>
                 visited.Add(term.Id) &&

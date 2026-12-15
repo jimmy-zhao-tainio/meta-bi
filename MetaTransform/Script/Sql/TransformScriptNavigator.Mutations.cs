@@ -256,26 +256,21 @@ public sealed partial class TransformScriptNavigator
             .ToArray();
     }
 
-    public Literal? TryGetLiteral(ScalarExpression scalarExpression)
-    {
-        if (!primaryExpressionByScalarExpressionId.TryGetValue(scalarExpression.Id, out var primaryExpression))
-        {
-            return null;
-        }
+    public Literal? TryGetLiteral(ScalarExpression scalarExpression) =>
+        primaryExpressionByScalarExpressionId.TryGetValue(scalarExpression.Id, out var primary) &&
+        valueExpressionByPrimaryExpressionId.TryGetValue(primary.Id, out var value)
+            ? literalByValueExpressionId.GetValueOrDefault(value.Id)
+            : null;
 
-        var valueExpression = model.ValueExpressionList
-            .SingleOrDefault(item => string.Equals(item.PrimaryExpression.Id, primaryExpression.Id, StringComparison.Ordinal));
-        return valueExpression is null
-            ? null
-            : model.LiteralList.SingleOrDefault(item => string.Equals(item.ValueExpression.Id, valueExpression.Id, StringComparison.Ordinal));
-    }
+    public StringLiteral? TryGetStringLiteral(Literal literal) =>
+        stringLiteralByLiteralId.GetValueOrDefault(literal.Id);
 
-    public bool IsNationalStringLiteral(Literal literal)
-    {
-        return model.StringLiteralList.Any(item =>
-            string.Equals(item.Literal.Id, literal.Id, StringComparison.Ordinal) &&
-            string.Equals(item.IsNational, "true", StringComparison.OrdinalIgnoreCase));
-    }
+    public bool IsNationalStringLiteral(Literal literal) =>
+        string.Equals(TryGetStringLiteral(literal)?.IsNational, "true", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsIntegerLiteral(Literal literal) => integerLiteralIds.Contains(literal.Id);
+
+    public bool IsNullLiteral(Literal literal) => nullLiteralIds.Contains(literal.Id);
 
     public string? TryGetDeleteStatementId(TransformScript script) =>
         TryGetDeleteStatement(script)?.Id;

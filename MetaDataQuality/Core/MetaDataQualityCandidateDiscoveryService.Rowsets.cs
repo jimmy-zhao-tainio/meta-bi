@@ -7,19 +7,15 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 {
     private sealed partial class TransformScriptEvidenceExtractor
     {
-        private readonly TransformScriptSqlFragmentWriter fragments;
-        private readonly Dictionary<string, BooleanExpression> rowsetConditions;
-        private readonly HashSet<string> wildcardColumns;
-
-        private RowsetJoinComparison? CompileRowsetJoin(string leftId, string rightId, string conditionId,
+        private RowsetJoinComparison? CompileRowsetJoin(JoinSyntax join,
             IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan, ref string? reason)
         {
             var binding = scan.BindingEvidence!;
             try
             {
-                if (!rowsetConditions.TryGetValue(conditionId, out var predicate))
+                if (join.SearchCondition is not { } predicate)
                     throw new UnsupportedRowset("The join condition is missing.");
-                var inputs = CompileRowsets([leftId, rightId], definitions, scan);
+                var inputs = CompileRowsets([join.First.Id, join.Second.Id], definitions, scan);
                 var left = inputs.Tables[0];
                 var right = inputs.Tables[1];
                 var leftColumns = new Dictionary<ProjectedColumn, string>();
@@ -34,8 +30,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 var second = new ProjectedInput("dq_right", right.Sql, rightColumns);
                 return new RowsetJoinComparison
                 {
-                    FirstInputName = RoleName(leftId, leftColumns),
-                    SecondInputName = RoleName(rightId, rightColumns),
+                    FirstInputName = RoleName(join.First.Id, leftColumns),
+                    SecondInputName = RoleName(join.Second.Id, rightColumns),
                     FirstInputSourceSql = left.Sql,
                     FirstKeyColumnsSql = first.KeyColumns,
                     SecondInputSourceSql = right.Sql,
@@ -52,8 +48,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     if (column is null || column.Column.Rowset != column.TableSource.Rowset)
                         throw new UnsupportedRowset("A predicate column has no unique bound source.");
                     if (expression.ColumnType != "Regular"
-                        || !columnReferenceMultiPartByColumnReferenceId.TryGetValue(expression.Id, out var link)
-                        || !TryGetMultiPartIdentifierValues(link.MultiPartIdentifier.Id, out var parts) || parts.Length == 0)
+                        || !navigation.TryGetColumnNameParts(expression, out var parts) || parts.Length == 0)
                         throw new UnsupportedRowset("A predicate column lacks a regular identifier.");
                     if (!string.Equals(parts[^1], column.Column.Name, StringComparison.OrdinalIgnoreCase))
                         throw new UnsupportedRowset("The authored column name disagrees with its validated binding.");
@@ -127,11 +122,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 var id = named.TableReferenceWithAlias.TableReference.Id;
                 var bound = binding.FindTableSource(scan.ScriptId, id);
-                if (sampledNamedTableIds.Contains(named.Id) || hintedTableAliasIds.Contains(named.TableReferenceWithAlias.Id))
+                if (navigation.HasTableSample(named) || navigation.HasTableHints(named.TableReferenceWithAlias))
                     throw new UnsupportedRowset("The source uses table sampling or hints.");
                 if (bound?.Rowset.DerivationKind == "CommonTableExpression"
-                    && TryResolveNamedTableReference(id, out _, out _, out _, out var name, out var count, out _)
-                    && count == 1 && definitions.TryGetValue(name, out var definition)
+                    && navigation.TryGetNamedTableNameParts(named, out var parts)
+                    && parts is [var name] && definitions.TryGetValue(name, out var definition)
                     && string.Equals(definition.Name, bound.Rowset.Name, StringComparison.Ordinal))
                 {
                     neededCtes.Add(definition.CteId);
@@ -158,7 +153,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 }
                 foreach (var id in fragment.ColumnReferences)
                 {
-                    if (wildcardColumns.Contains(id) && !columnReferenceMultiPartByColumnReferenceId.ContainsKey(id)) continue;
+                    if (navigation.IsUnqualifiedWildcard(id)) continue;
                     var column = binding.FindColumnReference(scan.ScriptId, id);
                     if (column is null || !fragment.TableReferences.Contains(column.TableSource.MetaTransformScriptTableReferenceId))
                         throw new UnsupportedRowset("An input column requires a source outside its rowset.");

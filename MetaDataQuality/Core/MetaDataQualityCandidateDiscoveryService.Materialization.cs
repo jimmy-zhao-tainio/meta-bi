@@ -412,8 +412,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         {
             var predicate = equalityPredicates[i];
             if (string.IsNullOrWhiteSpace(predicate.BooleanComparisonExpressionId)
-                || string.IsNullOrWhiteSpace(predicate.FirstExpressionId)
-                || string.IsNullOrWhiteSpace(predicate.SecondExpressionId))
+                || string.IsNullOrWhiteSpace(predicate.FirstExpression.Id)
+                || string.IsNullOrWhiteSpace(predicate.SecondExpression.Id))
             {
                 continue;
             }
@@ -428,8 +428,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 JoinPattern = joinPattern,
                 Ordinal = (i + 1).ToString(),
                 BooleanComparisonExpressionId = predicate.BooleanComparisonExpressionId,
-                FirstExpressionId = predicate.FirstExpressionId,
-                SecondExpressionId = predicate.SecondExpressionId,
+                FirstExpressionId = predicate.FirstExpression.Id,
+                SecondExpressionId = predicate.SecondExpression.Id,
                 FirstExpressionDisplay = predicate.FirstExpressionDisplay,
                 SecondExpressionDisplay = predicate.SecondExpressionDisplay,
                 FirstJoinInputColumnName = isPhysicalComparison ? predicate.FirstJoinInputColumnName : null,

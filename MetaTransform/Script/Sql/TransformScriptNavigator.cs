@@ -8,8 +8,11 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, TransformScriptStatementLink> scriptStatementLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, List<TransformScriptFunctionParametersItem>> scriptFunctionParametersByOwnerId;
     private readonly IReadOnlyDictionary<string, ScriptObjectView> scriptObjectViewByOwnerId;
+    private readonly IReadOnlyDictionary<TransformScript, (Identifier Schema, Identifier Name)> moduleNames;
+    private readonly IReadOnlyDictionary<TransformScript, IReadOnlyDictionary<string, Identifier>> viewHeaders;
     private readonly IReadOnlyDictionary<string, ScriptObjectTVF> scriptObjectTvfByOwnerId;
     private readonly IReadOnlyDictionary<string, ScriptObjectScalarFunction> scriptObjectScalarFunctionByOwnerId;
+    private readonly ILookup<string, (string Schema, ScriptObjectScalarFunction Function)> scalarFunctionsByName;
     private readonly IReadOnlyDictionary<string, ScriptObjectStoredProcedure> scriptObjectStoredProcedureByOwnerId;
     private readonly IReadOnlyDictionary<string, List<StoredProcedureContract>> storedProcedureContractsByOwnerId;
     private readonly IReadOnlyDictionary<string, List<StoredProcedureContractOperation>> storedProcedureOperationsByContractId;
@@ -87,6 +90,7 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, List<SchemaObjectFunctionTableReferenceParametersItem>> schemaObjectFunctionTableReferenceParametersByOwnerId;
     private readonly IReadOnlyDictionary<string, NamedTableReferenceSchemaObjectLink> namedTableReferenceSchemaObjectLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, NamedTableReferenceTableSampleClauseLink> namedTableReferenceTableSampleClauseLinkByOwnerId;
+    private readonly HashSet<TableReferenceWithAlias> tablesWithHints;
     private readonly IReadOnlyDictionary<string, TableSampleClause> tableSampleClauseById;
     private readonly IReadOnlyDictionary<string, TableSampleClauseSampleNumberLink> tableSampleClauseSampleNumberLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, TableSampleClauseRepeatSeedLink> tableSampleClauseRepeatSeedLinkByOwnerId;
@@ -118,15 +122,22 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, UnaryExpression> unaryExpressionByBaseId;
     private readonly IReadOnlyDictionary<string, UnaryExpressionExpressionLink> unaryExpressionExpressionLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, PrimaryExpression> primaryExpressionByScalarExpressionId;
+    private readonly IReadOnlyDictionary<string, ValueExpression> valueExpressionByPrimaryExpressionId;
+    private readonly IReadOnlyDictionary<string, Literal> literalByValueExpressionId;
+    private readonly IReadOnlyDictionary<string, StringLiteral> stringLiteralByLiteralId;
+    private readonly HashSet<string> integerLiteralIds;
+    private readonly HashSet<string> nullLiteralIds;
     private readonly HashSet<string> collatedScalarExpressions;
     private readonly IReadOnlyDictionary<string, ColumnReferenceExpression> columnReferenceExpressionByPrimaryExpressionId;
     private readonly IReadOnlyDictionary<string, ColumnReferenceExpressionMultiPartIdentifierLink> columnReferenceExpressionLinkByOwnerId;
+    private readonly HashSet<string> unqualifiedWildcardIds;
     private readonly IReadOnlyDictionary<string, ParenthesisExpression> parenthesisExpressionByPrimaryExpressionId;
     private readonly IReadOnlyDictionary<string, ParenthesisExpressionExpressionLink> parenthesisExpressionExpressionLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, ScalarSubquery> scalarSubqueryByPrimaryExpressionId;
     private readonly IReadOnlyDictionary<string, ScalarSubqueryQueryExpressionLink> scalarSubqueryQueryExpressionLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, FunctionCall> functionCallByPrimaryExpressionId;
     private readonly IReadOnlyDictionary<string, FunctionCallFunctionNameLink> functionCallFunctionNameLinkByOwnerId;
+    private readonly IReadOnlyDictionary<string, MultiPartIdentifier?> callTargetNameByFunctionCallId;
     private readonly IReadOnlyDictionary<string, FunctionCallOverClauseLink> functionCallOverClauseLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, Identifier> windowNameByOverClauseId;
     private readonly IReadOnlyDictionary<string, List<FunctionCallParametersItem>> functionCallParametersByOwnerId;
@@ -209,8 +220,17 @@ public sealed partial class TransformScriptNavigator
         scriptStatementLinkByOwnerId = model.TransformScriptStatementLinkList.ToDictionary(item => item.TransformScript.Id, StringComparer.Ordinal);
         scriptFunctionParametersByOwnerId = GroupByOwner(model.TransformScriptFunctionParametersItemList, static item => item.TransformScript?.Id ?? string.Empty);
         scriptObjectViewByOwnerId = model.ScriptObjectViewList.ToDictionary(item => item.TransformScript.Id, StringComparer.Ordinal);
+        moduleNames = model.TransformScriptObjectIdentifierLinkList
+            .Join(model.TransformScriptSchemaIdentifierLinkList, name => name.TransformScript, schema => schema.TransformScript,
+                (name, schema) => (name.TransformScript, Schema: schema.Identifier, Name: name.Identifier))
+            .ToDictionary(item => item.TransformScript, item => (item.Schema, item.Name));
+        viewHeaders = model.TransformScriptViewColumnsItemList.GroupBy(item => item.TransformScript)
+            .ToDictionary(group => group.Key, group => (IReadOnlyDictionary<string, Identifier>)
+                group.ToDictionary(item => item.Ordinal, item => item.Identifier, StringComparer.Ordinal));
         scriptObjectTvfByOwnerId = model.ScriptObjectTVFList.ToDictionary(item => item.TransformScript.Id, StringComparer.Ordinal);
         scriptObjectScalarFunctionByOwnerId = model.ScriptObjectScalarFunctionList.ToDictionary(item => item.TransformScript.Id, StringComparer.Ordinal);
+        scalarFunctionsByName = ScalarFunctionDeclarations().ToLookup(item => item.Name,
+            item => (item.Schema, item.Function), StringComparer.OrdinalIgnoreCase);
         scriptObjectStoredProcedureByOwnerId = model.ScriptObjectStoredProcedureList.ToDictionary(item => item.TransformScript.Id, StringComparer.Ordinal);
         storedProcedureContractsByOwnerId = GroupByOwner(model.StoredProcedureContractList, static item => item.ScriptObjectStoredProcedure?.Id ?? string.Empty);
         storedProcedureOperationsByContractId = GroupByOwner(model.StoredProcedureContractOperationList, static item => item.StoredProcedureContract?.Id ?? string.Empty);
@@ -289,6 +309,7 @@ public sealed partial class TransformScriptNavigator
         schemaObjectFunctionTableReferenceParametersByOwnerId = GroupByOwner(model.SchemaObjectFunctionTableReferenceParametersItemList, static item => item.SchemaObjectFunctionTableReference?.Id ?? string.Empty);
         namedTableReferenceSchemaObjectLinkByOwnerId = model.NamedTableReferenceSchemaObjectLinkList.ToDictionary(item => item.NamedTableReference.Id, StringComparer.Ordinal);
         namedTableReferenceTableSampleClauseLinkByOwnerId = model.NamedTableReferenceTableSampleClauseLinkList.ToDictionary(item => item.NamedTableReference.Id, StringComparer.Ordinal);
+        tablesWithHints = model.TableReferenceWithAliasTableHintsItemList.Select(item => item.TableReferenceWithAlias).ToHashSet();
         tableSampleClauseById = model.TableSampleClauseList.ToDictionary(item => item.Id, StringComparer.Ordinal);
         tableSampleClauseSampleNumberLinkByOwnerId = model.TableSampleClauseSampleNumberLinkList.ToDictionary(item => item.TableSampleClause.Id, StringComparer.Ordinal);
         tableSampleClauseRepeatSeedLinkByOwnerId = model.TableSampleClauseRepeatSeedLinkList.ToDictionary(item => item.TableSampleClause.Id, StringComparer.Ordinal);
@@ -320,16 +341,25 @@ public sealed partial class TransformScriptNavigator
         unaryExpressionByBaseId = model.UnaryExpressionList.ToDictionary(item => item.ScalarExpression.Id, StringComparer.Ordinal);
         unaryExpressionExpressionLinkByOwnerId = model.UnaryExpressionExpressionLinkList.ToDictionary(item => item.UnaryExpression.Id, StringComparer.Ordinal);
         primaryExpressionByScalarExpressionId = model.PrimaryExpressionList.ToDictionary(item => item.ScalarExpression.Id, StringComparer.Ordinal);
+        valueExpressionByPrimaryExpressionId = model.ValueExpressionList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
+        literalByValueExpressionId = model.LiteralList.ToDictionary(item => item.ValueExpression.Id, StringComparer.Ordinal);
+        stringLiteralByLiteralId = model.StringLiteralList.ToDictionary(item => item.Literal.Id, StringComparer.Ordinal);
+        integerLiteralIds = model.IntegerLiteralList.Select(item => item.Literal.Id).ToHashSet(StringComparer.Ordinal);
+        nullLiteralIds = model.NullLiteralList.Select(item => item.Literal.Id).ToHashSet(StringComparer.Ordinal);
         collatedScalarExpressions = model.PrimaryExpressionCollationLinkList
             .Select(link => link.PrimaryExpression.ScalarExpression.Id).ToHashSet(StringComparer.Ordinal);
         columnReferenceExpressionByPrimaryExpressionId = model.ColumnReferenceExpressionList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
         columnReferenceExpressionLinkByOwnerId = model.ColumnReferenceExpressionMultiPartIdentifierLinkList.ToDictionary(item => item.ColumnReferenceExpression.Id, StringComparer.Ordinal);
+        unqualifiedWildcardIds = model.ColumnReferenceExpressionList
+            .Where(column => column.ColumnType == "Wildcard" && !columnReferenceExpressionLinkByOwnerId.ContainsKey(column.Id))
+            .Select(column => column.Id).ToHashSet(StringComparer.Ordinal);
         parenthesisExpressionByPrimaryExpressionId = model.ParenthesisExpressionList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
         parenthesisExpressionExpressionLinkByOwnerId = model.ParenthesisExpressionExpressionLinkList.ToDictionary(item => item.ParenthesisExpression.Id, StringComparer.Ordinal);
         scalarSubqueryByPrimaryExpressionId = model.ScalarSubqueryList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
         scalarSubqueryQueryExpressionLinkByOwnerId = model.ScalarSubqueryQueryExpressionLinkList.ToDictionary(item => item.ScalarSubquery.Id, StringComparer.Ordinal);
         functionCallByPrimaryExpressionId = model.FunctionCallList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
         functionCallFunctionNameLinkByOwnerId = model.FunctionCallFunctionNameLinkList.ToDictionary(item => item.FunctionCall.Id, StringComparer.Ordinal);
+        callTargetNameByFunctionCallId = IndexFunctionCallTargets(model);
         functionCallOverClauseLinkByOwnerId = model.FunctionCallOverClauseLinkList.ToDictionary(item => item.FunctionCall.Id, StringComparer.Ordinal);
         windowNameByOverClauseId = model.OverClauseWindowNameLinkList.ToDictionary(item => item.OverClause.Id, item => item.Identifier, StringComparer.Ordinal);
         functionCallParametersByOwnerId = GroupByOwner(model.FunctionCallParametersItemList, static item => item.FunctionCall?.Id ?? string.Empty);
@@ -699,6 +729,15 @@ public sealed partial class TransformScriptNavigator
         return "View";
     }
 
+    // Both a declared SQL name and a target are required. A bare SELECT can also have a target.
+    public (TransformScript Script, Identifier Schema, Identifier Name)? TryGetMappedViewDeclaration(string scriptId) =>
+        scriptObjectViewByOwnerId.TryGetValue(scriptId, out var view) && moduleNames.TryGetValue(view.TransformScript, out var name)
+            ? (view.TransformScript, name.Schema, name.Name)
+            : null;
+
+    public IReadOnlyDictionary<string, Identifier>? TryGetViewHeader(TransformScript script) =>
+        viewHeaders.GetValueOrDefault(script);
+
     public string? TryGetTransformScriptTargetSqlIdentifier(TransformScript script)
     {
         return scriptObjectViewByOwnerId.TryGetValue(script.Id, out var scriptObjectView)
@@ -748,27 +787,42 @@ public sealed partial class TransformScriptNavigator
             : [];
     }
 
-    public TransformScript? TryResolveScalarFunctionTransformScript(FunctionCall functionCall)
+    private IEnumerable<(string Schema, string Name, ScriptObjectScalarFunction Function)> ScalarFunctionDeclarations()
     {
-        var functionName = TryGetFunctionCallName(functionCall);
-        if (string.IsNullOrWhiteSpace(functionName))
-        {
-            return null;
-        }
+        foreach (var function in scriptObjectScalarFunctionByOwnerId.Values)
+            if (moduleNames.TryGetValue(function.TransformScript, out var declaration) &&
+                declaration.Schema.Value is { Length: > 0 } schema && declaration.Name.Value is { Length: > 0 } name)
+                yield return (schema, name, function);
+    }
 
-        var qualifiedNameParts = GetFunctionCallCallTargetParts(functionCall)
-            .Concat([functionName.Trim()])
-            .Where(static item => !string.IsNullOrWhiteSpace(item))
-            .ToArray();
-        var qualifiedName = string.Join(".", qualifiedNameParts);
-        if (string.IsNullOrWhiteSpace(qualifiedName))
-        {
-            return null;
-        }
+    public TransformScript? TryResolveScalarFunctionTransformScript(FunctionCall functionCall) =>
+        TryResolveScalarFunction(functionCall)?.TransformScript;
 
-        return model.TransformScriptList.SingleOrDefault(item =>
-            scriptObjectScalarFunctionByOwnerId.ContainsKey(item.Id) &&
-            string.Equals(item.Name, qualifiedName, StringComparison.OrdinalIgnoreCase));
+    public ScriptObjectScalarFunction? TryResolveScalarFunction(FunctionCall call, bool allowUniqueUnqualifiedName = false)
+    {
+        if (TryGetFunctionCallName(call) is not { Length: > 0 } name || !scalarFunctionsByName.Contains(name))
+            return null;
+
+        // A supplied qualifier is a constraint, even if only one local function has this name.
+        string? schema = null;
+        if (HasFunctionCallCallTarget(call))
+        {
+            if (!TryGetFunctionCallTargetParts(call, out var parts) || parts is not [var qualifier])
+                return null;
+            schema = qualifier;
+        }
+        else if (!allowUniqueUnqualifiedName)
+            return null;
+
+        ScriptObjectScalarFunction? match = null;
+        foreach (var declaration in scalarFunctionsByName[name])
+        {
+            if (schema is not null && !string.Equals(schema, declaration.Schema, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (match is not null) return null;
+            match = declaration.Function;
+        }
+        return match;
     }
 
     public SqlDataTypeReference? TryGetDeclaredScalarReturnType(TransformScript script) =>
@@ -1188,20 +1242,23 @@ public sealed partial class TransformScriptNavigator
             : null;
     }
 
-    public IReadOnlyList<string> GetNamedTableReferenceParts(NamedTableReference namedTableReference)
-    {
-        if (!namedTableReferenceSchemaObjectLinkByOwnerId.TryGetValue(namedTableReference.Id, out var link))
-        {
-            return [];
-        }
+    public SchemaObjectName? TryGetNamedTableSchemaObjectName(NamedTableReference namedTableReference) =>
+        namedTableReferenceSchemaObjectLinkByOwnerId.TryGetValue(namedTableReference.Id, out var link)
+            ? schemaObjectNameById.GetValueOrDefault(link.SchemaObjectName.Id)
+            : null;
 
-        if (!schemaObjectNameById.TryGetValue(link.SchemaObjectName.Id, out var schemaObjectName))
-        {
-            return [];
-        }
+    public IReadOnlyList<string> GetNamedTableReferenceParts(NamedTableReference namedTableReference) =>
+        TryGetNamedTableSchemaObjectName(namedTableReference) is { } name
+            ? GetMultiPartIdentifierParts(name.MultiPartIdentifier.Id)
+            : [];
 
-        return GetMultiPartIdentifierParts(schemaObjectName.MultiPartIdentifier.Id);
-    }
+    public bool TryGetNamedTableNameParts(NamedTableReference namedTableReference, out string[] parts) =>
+        TryGetMultiPartIdentifierParts(TryGetNamedTableSchemaObjectName(namedTableReference)?.MultiPartIdentifier.Id, out parts);
+
+    public bool HasTableSample(NamedTableReference table) =>
+        namedTableReferenceTableSampleClauseLinkByOwnerId.ContainsKey(table.Id);
+
+    public bool HasTableHints(TableReferenceWithAlias table) => tablesWithHints.Contains(table);
 
     public ScalarExpression? TryGetNamedTableReferenceTableSampleNumber(NamedTableReference namedTableReference)
     {
@@ -1388,6 +1445,11 @@ public sealed partial class TransformScriptNavigator
             .ToArray();
     }
 
+    public bool IsUnqualifiedWildcard(string columnReferenceId) => unqualifiedWildcardIds.Contains(columnReferenceId);
+
+    public bool TryGetColumnNameParts(ColumnReferenceExpression column, out string[] parts) =>
+        TryGetMultiPartIdentifierParts(columnReferenceExpressionLinkByOwnerId.GetValueOrDefault(column.Id)?.MultiPartIdentifier.Id, out parts);
+
     public IReadOnlyList<string> GetColumnReferenceParts(ColumnReferenceExpression columnReferenceExpression)
     {
         if (!columnReferenceExpressionLinkByOwnerId.TryGetValue(columnReferenceExpression.Id, out var link))
@@ -1396,6 +1458,32 @@ public sealed partial class TransformScriptNavigator
         }
 
         return GetMultiPartIdentifierParts(link.MultiPartIdentifier.Id);
+    }
+
+    // A name used for replay must retain every declared position, including literal whitespace in quoted names.
+    private bool TryGetMultiPartIdentifierParts(string? identifierId, out string[] parts)
+    {
+        parts = [];
+        if (identifierId is null ||
+            !multiPartIdentifierById.TryGetValue(identifierId, out var identifier) ||
+            !multiPartIdentifierItemsByOwnerId.TryGetValue(identifierId, out var items) ||
+            !int.TryParse(identifier.Count, out var count) || count != items.Count)
+            return false;
+
+        var values = new string[count];
+        foreach (var item in items)
+        {
+            if (!int.TryParse(item.Ordinal, out var ordinal) || ordinal < 0 || ordinal >= count ||
+                values[ordinal] is not null ||
+                !identifierById.TryGetValue(item.Identifier.Id, out var part) ||
+                part.Value is not { Length: > 0 } value)
+                return false;
+
+            values[ordinal] = value;
+        }
+
+        parts = values;
+        return true;
     }
 
     private IReadOnlyList<string> GetMultiPartIdentifierParts(string multiPartIdentifierId)

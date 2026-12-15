@@ -31,8 +31,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return new QueryFilterEvidence([], true);
             }
 
-            if (navigation.TryGetWhereSearchCondition(query) is not { } condition ||
-                !rowsetConditions.ContainsKey(condition.Id))
+            if (navigation.TryGetWhereSearchCondition(query) is not { } condition)
             {
                 return new QueryFilterEvidence([], false);
             }
@@ -59,7 +58,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             if (navigation.TryGetBooleanIsNullExpression(predicate) is { } isNull
                 && navigation.TryGetBooleanIsNullExpressionOperand(isNull) is { } value)
             {
-                var operand = ResolvePhysicalOperand(value.Id, first, second, scan);
+                var operand = ResolvePhysicalOperand(value, first, second, scan);
                 if (operand is not null)
                 {
                     var operation = string.Equals(isNull.IsNot, "true", StringComparison.OrdinalIgnoreCase)
@@ -104,14 +103,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 _ => null,
             };
             if (operation is null
-                || !primaryExpressionByScalarExpressionId.TryGetValue(literalExpression.Id, out var primary)
-                || !literalByPrimaryExpressionId.TryGetValue(primary.Id, out var literal)
+                || navigation.TryGetLiteral(literalExpression) is not { } literal
                 || !TryFormatFilterLiteral(literal, out var literalDisplay))
             {
                 return null;
             }
 
-            var operand = ResolvePhysicalOperand(columnExpression.Id, first, second, scan);
+            var operand = ResolvePhysicalOperand(columnExpression, first, second, scan);
             return operand is null ? null : new FilterPredicateEvidence
             {
                 BaseObjectName = operand.Input.ObjectName,
@@ -131,9 +129,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         private bool TryFormatFilterLiteral(Literal literal, out string display)
         {
-            if (literal.LiteralType == "String" && stringLiteralByLiteralId.TryGetValue(literal.Id, out var shape))
+            if (literal.LiteralType == "String" && navigation.TryGetStringLiteral(literal) is not null)
             {
-                var prefix = string.Equals(shape.IsNational, "true", StringComparison.OrdinalIgnoreCase) ? "N" : string.Empty;
+                var prefix = navigation.IsNationalStringLiteral(literal) ? "N" : string.Empty;
                 display = prefix + "'" + (literal.Value ?? string.Empty).Replace("'", "''", StringComparison.Ordinal) + "'";
                 return true;
             }

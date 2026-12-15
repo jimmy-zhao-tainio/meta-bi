@@ -34,11 +34,24 @@ public sealed class ProductionMetadataAccessBoundaryTests
             Environment.NewLine + string.Join(Environment.NewLine, violations.Distinct().Order(StringComparer.Ordinal)));
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void DataQuality_EnumeratesScriptsAndLeavesSyntaxCollectionsToTheNavigator()
+    {
+        var project = Path.Combine(FindRoot(), "MetaDataQuality/Core/MetaDataQuality.Core.csproj");
+        var getters = ReadMemberReferences(project)
+            .Where(item => item.Type == typeof(MetaTransformScriptModel).FullName &&
+                           item.Member.StartsWith("get_", StringComparison.Ordinal))
+            .Select(item => item.Member)
+            .Except(["get_" + nameof(MetaTransformScriptModel.TransformScriptList),
+                     "get_" + nameof(MetaTransformScriptModel.TransformScripts)]);
+        Assert.Empty(getters);
+    }
+
     [Theory]
     [Trait("Category", "Integration")]
     [InlineData("MetaTransform/Binding/MetaTransform.Binding.csproj")]
     [InlineData("MetaLineage/Transform/MetaLineage.Transform.csproj")]
-    [InlineData("MetaDataQuality/Core/MetaDataQuality.Core.csproj")]
     public void TransformConsumers_UseNavigatorForSharedSyntaxLinks(string project)
     {
         // The model exposes each relationship through both a list and a record collection.
@@ -49,6 +62,13 @@ public sealed class ProductionMetadataAccessBoundaryTests
             nameof(JoinTableReferenceSecondTableReferenceLink),
             nameof(QualifiedJoinSearchConditionLink),
             nameof(FromClauseTableReferencesItem),
+            nameof(NamedTableReferenceSchemaObjectLink),
+            nameof(NamedTableReferenceTableSampleClauseLink),
+            nameof(TableReferenceWithAliasTableHintsItem),
+            nameof(MultiPartIdentifierIdentifiersItem),
+            nameof(ColumnReferenceExpressionMultiPartIdentifierLink),
+            nameof(FunctionCallCallTargetLink),
+            nameof(MultiPartIdentifierCallTargetMultiPartIdentifierLink),
             nameof(TableReferenceWithAliasAliasLink),
             nameof(QueryDerivedTableQueryExpressionLink),
             nameof(TransformScriptStatementLink),

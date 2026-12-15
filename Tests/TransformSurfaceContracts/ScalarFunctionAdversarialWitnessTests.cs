@@ -32,6 +32,33 @@ public sealed class ScalarFunctionAdversarialWitnessTests
     }
 
     [Fact]
+    public async Task QualifiedScalarFunctionCall_UsesTheDeclaredSchemaAndLiteralObjectName()
+    {
+        using var workspace = new ContractWorkspace();
+        await workspace.ImportTransformScriptsAsync(
+            new TransformScriptSeed("[risk].[fn.with.dot]", """
+                CREATE FUNCTION [risk].[fn.with.dot](@id int) RETURNS int AS BEGIN
+                    RETURN (SELECT COUNT(*) FROM dbo.A a JOIN dbo.B b ON a.Id = b.Id WHERE b.Id = @id);
+                END
+                """),
+            new TransformScriptSeed("dbo.v_Risk", """
+                CREATE VIEW dbo.v_Risk AS SELECT risk.[fn.with.dot](a.Id) AS Score FROM dbo.A a
+                """),
+            new TransformScriptSeed("dbo.v_Audit", """
+                CREATE VIEW dbo.v_Audit AS SELECT audit.[fn.with.dot](a.Id) AS Score FROM dbo.A a
+                """));
+
+        var model = workspace.TransformModel;
+        var syntax = new TransformScriptNavigator(model);
+        var calls = model.FunctionCallList.Where(syntax.HasFunctionCallCallTarget)
+            .ToDictionary(call => Assert.Single(syntax.GetFunctionCallCallTargetParts(call)));
+        Assert.Same(Assert.Single(model.ScriptObjectScalarFunctionList).TransformScript,
+            syntax.TryResolveScalarFunctionTransformScript(calls["risk"]));
+        Assert.Null(syntax.TryResolveScalarFunctionTransformScript(calls["audit"]));
+        Assert.Equal("dbo.v_Risk", Assert.Single(workspace.DiscoverDataQuality().JoinPatternOccurrenceList).TransformScriptName);
+    }
+
+    [Fact]
     public async Task AmbiguousUnqualifiedScalarFunctionCall_DoesNotInventHelperBodyEvidence()
     {
         using var workspace = new ContractWorkspace();

@@ -1,5 +1,6 @@
 using MetaDataQuality;
 using MetaTransformScript;
+using MetaTransformScript.Sql;
 using Bound = MetaTransformBinding;
 
 namespace MetaDataQuality.Core;
@@ -8,10 +9,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 {
     private static IReadOnlyList<ExtractedScriptEvidence> ExtractWorkspaceEvidence(
         MetaTransformScriptModel transformModel,
+        TransformScriptNavigator navigation,
         IReadOnlySet<string>? includedTransformScriptIds,
         Bound.MetaTransformBindingModel? bindingModel)
     {
-        var extractor = new TransformScriptEvidenceExtractor(transformModel);
+        var extractor = new TransformScriptEvidenceExtractor(navigation, new TransformScriptSqlFragmentWriter(transformModel));
         var bindingEvidence = bindingModel is null ? null : new BindingEvidence(bindingModel);
         return transformModel.TransformScriptList
             .Where(script => includedTransformScriptIds is null || includedTransformScriptIds.Contains(script.Id))
@@ -26,68 +28,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
     private sealed partial class TransformScriptEvidenceExtractor
     {
-        private readonly HashSet<string> sampledNamedTableIds;
-        private readonly HashSet<string> hintedTableAliasIds;
-        private readonly Dictionary<string, Identifier> identifierById;
-        private readonly Dictionary<string, ScriptObjectScalarFunction> scalarFunctionByQualifiedName;
-        private readonly Dictionary<string, ScriptObjectScalarFunction> scalarFunctionByUnqualifiedName;
+        private readonly TransformScriptNavigator navigation;
+        private readonly TransformScriptSqlFragmentWriter fragments;
 
-        private readonly Dictionary<string, TableReferenceWithAlias> tableReferenceWithAliasByTableReferenceId;
-        private readonly Dictionary<string, NamedTableReferenceSchemaObjectLink> namedTableSchemaObjectByNamedTableId;
-        private readonly Dictionary<string, SchemaObjectName> schemaObjectById;
-        private readonly Dictionary<string, MultiPartIdentifier> multiPartIdentifierById;
-        private readonly Dictionary<string, List<MultiPartIdentifierIdentifiersItem>> multiPartIdentifierItemsByMultiPartId;
-        private readonly Dictionary<string, PrimaryExpression> primaryExpressionByScalarExpressionId;
-        private readonly Dictionary<string, ColumnReferenceExpression> columnReferenceByPrimaryExpressionId;
-        private readonly Dictionary<string, ColumnReferenceExpressionMultiPartIdentifierLink> columnReferenceMultiPartByColumnReferenceId;
-        private readonly Dictionary<string, IdentifierOrValueExpression> identifierOrValueByPrimaryExpressionId;
-        private readonly Dictionary<string, IdentifierOrValueExpressionIdentifierLink> identifierOrValueIdentifierByOwnerId;
-        private readonly Dictionary<string, Literal> literalByPrimaryExpressionId;
-        private readonly Dictionary<string, StringLiteral> stringLiteralByLiteralId;
-        private readonly Dictionary<string, FunctionCallCallTargetLink> functionCallTargetByFunctionCallId;
-        private readonly Dictionary<string, MultiPartIdentifierCallTarget> multiPartCallTargetByCallTargetId;
-        private readonly Dictionary<string, MultiPartIdentifierCallTargetMultiPartIdentifierLink> multiPartCallTargetIdentifierByOwnerId;
-
-        public TransformScriptEvidenceExtractor(MetaTransformScriptModel model)
+        public TransformScriptEvidenceExtractor(TransformScriptNavigator navigation, TransformScriptSqlFragmentWriter fragments)
         {
-            navigation = new TransformScriptNavigator(model);
-            integerLiterals = model.IntegerLiteralList.Select(row => row.Literal.Id).ToHashSet(StringComparer.Ordinal);
-            nullLiterals = model.NullLiteralList.Select(row => row.Literal.Id).ToHashSet(StringComparer.Ordinal);
-            fragments = new(model);
-            rowsetConditions = model.BooleanExpressionList.ToDictionary(row => row.Id, StringComparer.Ordinal);
-            wildcardColumns = model.ColumnReferenceExpressionList.Where(row => row.ColumnType == "Wildcard")
-                .Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
-            sampledNamedTableIds = model.NamedTableReferenceTableSampleClauseLinkList
-                .Select(link => link.NamedTableReference.Id).ToHashSet(StringComparer.Ordinal);
-            hintedTableAliasIds = model.TableReferenceWithAliasTableHintsItemList
-                .Select(item => item.TableReferenceWithAlias.Id).ToHashSet(StringComparer.Ordinal);
-            identifierById = ToFirstMap(model.IdentifierList, static item => item.Id);
-            scalarFunctionByQualifiedName = model.ScriptObjectScalarFunctionList
-                .Where(static item => !string.IsNullOrWhiteSpace(item.TransformScript.Name))
-                .GroupBy(static item => NormalizeSqlIdentifierName(item.TransformScript.Name), StringComparer.OrdinalIgnoreCase)
-                .Where(static group => !string.IsNullOrWhiteSpace(group.Key) && group.Count() == 1)
-                .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.OrdinalIgnoreCase);
-            scalarFunctionByUnqualifiedName = model.ScriptObjectScalarFunctionList
-                .Where(static item => !string.IsNullOrWhiteSpace(item.TransformScript.Name))
-                .GroupBy(static item => NormalizeSqlIdentifierLeafName(item.TransformScript.Name), StringComparer.OrdinalIgnoreCase)
-                .Where(static group => !string.IsNullOrWhiteSpace(group.Key) && group.Count() == 1)
-                .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.OrdinalIgnoreCase);
-
-            tableReferenceWithAliasByTableReferenceId = ToFirstMap(model.TableReferenceWithAliasList, static item => item.TableReference.Id);
-            namedTableSchemaObjectByNamedTableId = ToFirstMap(model.NamedTableReferenceSchemaObjectLinkList, static item => item.NamedTableReference.Id);
-            schemaObjectById = ToFirstMap(model.SchemaObjectNameList, static item => item.Id);
-            multiPartIdentifierById = ToFirstMap(model.MultiPartIdentifierList, static item => item.Id);
-            multiPartIdentifierItemsByMultiPartId = GroupByKey(model.MultiPartIdentifierIdentifiersItemList, static item => item.MultiPartIdentifier.Id);
-            primaryExpressionByScalarExpressionId = ToFirstMap(model.PrimaryExpressionList, static item => item.ScalarExpression.Id);
-            columnReferenceByPrimaryExpressionId = ToFirstMap(model.ColumnReferenceExpressionList, static item => item.PrimaryExpression.Id);
-            columnReferenceMultiPartByColumnReferenceId = ToFirstMap(model.ColumnReferenceExpressionMultiPartIdentifierLinkList, static item => item.ColumnReferenceExpression.Id);
-            identifierOrValueByPrimaryExpressionId = ToFirstMap(model.IdentifierOrValueExpressionList, static item => item.Id);
-            identifierOrValueIdentifierByOwnerId = ToFirstMap(model.IdentifierOrValueExpressionIdentifierLinkList, static item => item.IdentifierOrValueExpression.Id);
-            literalByPrimaryExpressionId = ToFirstMap(model.LiteralList, static item => item.ValueExpression.PrimaryExpression.Id);
-            stringLiteralByLiteralId = ToFirstMap(model.StringLiteralList, static item => item.Literal.Id);
-            functionCallTargetByFunctionCallId = ToFirstMap(model.FunctionCallCallTargetLinkList, static item => item.FunctionCall.Id);
-            multiPartCallTargetByCallTargetId = ToFirstMap(model.MultiPartIdentifierCallTargetList, static item => item.CallTarget.Id);
-            multiPartCallTargetIdentifierByOwnerId = ToFirstMap(model.MultiPartIdentifierCallTargetMultiPartIdentifierLinkList, static item => item.MultiPartIdentifierCallTarget.Id);
+            this.navigation = navigation;
+            this.fragments = fragments;
         }
 
         public ScriptScanResult ScanScript(TransformScript script, BindingEvidence? bindingEvidence)
@@ -361,7 +308,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 foreach (var argument in navigation.GetFunctionCallParameters(function))
                     Scan(argument, scope.WithPathSegment("FunctionArgument"));
 
-                if (TryResolveKnownScalarFunction(function, out var scalarFunction) &&
+                if (navigation.TryResolveScalarFunction(function, allowUniqueUnqualifiedName: true) is { } scalarFunction &&
                     visitedScalarFunctionScriptIds.Add(scalarFunction.TransformScript.Id))
                     Scan(scalarFunction.ScalarExpression, scope.WithPathSegment($"ScalarFunction:{scalarFunction.TransformScript.Name}"));
             }
@@ -515,17 +462,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         baseTables);
 
                     var equalityPredicates = CollectEqualityPredicates(join.SearchCondition);
-                    var unsupportedReason = TryResolvePhysicalComparison(
-                        firstTableReferenceId,
-                        secondTableReferenceId,
-                        searchConditionBooleanExpressionId,
-                        result,
-                        equalityPredicates,
-                        out var physicalPredicates);
+                    var unsupportedReason = TryResolvePhysicalComparison(join, result, equalityPredicates, out var physicalPredicates);
                     RowsetJoinComparison? rowset = null;
                     if (unsupportedReason is not null && result.BindingEvidence is not null)
-                        rowset = CompileRowsetJoin(firstTableReferenceId, secondTableReferenceId,
-                            searchConditionBooleanExpressionId, cteDefinitionsByName, result, ref unsupportedReason);
+                        rowset = CompileRowsetJoin(join, cteDefinitionsByName, result, ref unsupportedReason);
                     var filters = unsupportedReason is null
                         ? CollectQueryFilterPredicates(query, join, result)
                         : new QueryFilterEvidence([], false);
@@ -709,17 +649,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return;
             }
 
-            if (TryResolveNamedTableReference(
-                    tableReferenceId,
-                    out var namedTableReferenceId,
-                    out var schemaObjectNameId,
-                    out var objectName,
-                    out var objectBaseName,
-                    out var objectPartCount,
-                    out var objectIdentifierParts))
+            if (navigation.TryGetNamedTableReference(table) is { } named &&
+                navigation.TryGetNamedTableSchemaObjectName(named) is { } schemaObject &&
+                navigation.TryGetNamedTableNameParts(named, out var parts) && parts.Length > 0)
             {
-                if (objectPartCount == 1
-                    && cteDefinitionsByName.TryGetValue(objectBaseName, out var cteDefinition)
+                if (parts is [var name]
+                    && cteDefinitionsByName.TryGetValue(name, out var cteDefinition)
                     && !string.IsNullOrWhiteSpace(cteDefinition.QueryExpressionId)
                     && visitedCteIds.Add(cteDefinition.CteId))
                 {
@@ -740,13 +675,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 {
                     JoinInputTableReferenceId = joinInputTableReferenceId,
                     BaseTableReferenceId = tableReferenceId,
-                    BaseNamedTableReferenceId = namedTableReferenceId,
-                    BaseSchemaObjectNameId = schemaObjectNameId,
-                    BaseObjectName = objectName,
-                    BaseObjectIdentifierParts = objectIdentifierParts,
+                    BaseNamedTableReferenceId = named.Id,
+                    BaseSchemaObjectNameId = schemaObject.Id,
+                    BaseObjectName = FormatObjectName(parts),
+                    BaseObjectIdentifierParts = parts,
                     ReferenceName = TryGetTableReferenceAlias(tableReferenceId, out var referenceName)
                         ? referenceName
-                        : objectBaseName,
+                        : parts[^1],
                     ResolutionDepth = depth,
                     ResolutionPath = scope.Path,
                     ResolvedInCteId = scope.CteId,
@@ -819,86 +754,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     cteDefinitionsByName, results, visitedTableReferenceIds, visitedQueryExpressionIds, visitedCteIds, depth + 1);
         }
 
-        private bool TryResolveNamedTableReference(
-            string tableReferenceId,
-            out string namedTableReferenceId,
-            out string schemaObjectNameId,
-            out string objectName,
-            out string objectBaseName,
-            out int objectPartCount,
-            out string[] objectIdentifierParts)
-        {
-            namedTableReferenceId = string.Empty;
-            schemaObjectNameId = string.Empty;
-            objectName = string.Empty;
-            objectBaseName = string.Empty;
-            objectPartCount = 0;
-            objectIdentifierParts = [];
-
-            if (navigation.TryGetTableReference(tableReferenceId) is not { } table ||
-                navigation.TryGetNamedTableReference(table) is not { } namedTable)
-            {
-                return false;
-            }
-
-            if (!namedTableSchemaObjectByNamedTableId.TryGetValue(namedTable.Id, out var schemaObjectLink))
-            {
-                return false;
-            }
-
-            if (!ResolveSchemaObjectName(
-                    schemaObjectLink.SchemaObjectName.Id,
-                    out objectName,
-                    out objectBaseName,
-                    out objectPartCount,
-                    out objectIdentifierParts))
-            {
-                return false;
-            }
-
-            namedTableReferenceId = namedTable.Id;
-            schemaObjectNameId = schemaObjectLink.SchemaObjectName.Id;
-            return true;
-        }
-
-        private bool ResolveSchemaObjectName(
-            string schemaObjectNameId,
-            out string fullName,
-            out string baseName,
-            out int partCount,
-            out string[] identifierParts)
-        {
-            fullName = string.Empty;
-            baseName = string.Empty;
-            partCount = 0;
-            identifierParts = [];
-
-            if (!schemaObjectById.TryGetValue(schemaObjectNameId, out var schemaObject))
-            {
-                return false;
-            }
-
-            if (!multiPartIdentifierById.TryGetValue(schemaObject.MultiPartIdentifier.Id, out var multiPartIdentifier))
-            {
-                return false;
-            }
-
-            if (!TryGetMultiPartIdentifierValues(multiPartIdentifier.Id, out var parts))
-            {
-                return false;
-            }
-            if (parts.Length == 0)
-            {
-                return false;
-            }
-
-            fullName = FormatObjectName(parts);
-            baseName = parts[^1];
-            partCount = parts.Length;
-            identifierParts = parts;
-            return true;
-        }
-
         private static string FormatObjectName(IEnumerable<string> parts) =>
             string.Join(".", parts.Select(CorpusInferenceNormalization.FormatIdentifierPart));
 
@@ -931,9 +786,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         return $"{left} {binary.BinaryExpressionType} {right}".Trim();
                 }
 
-                if (primaryExpressionByScalarExpressionId.TryGetValue(current.Id, out var primary) &&
-                    TryResolvePrimaryExpressionDisplay(primary.Id, out var primaryDisplay))
-                    return primaryDisplay;
+                if (navigation.TryGetLiteral(current) is { } literal && TryFormatFilterLiteral(literal, out var display))
+                    return display;
+
+                if (navigation.TryGetDirectColumnReference(current) is { } column &&
+                    navigation.TryGetColumnNameParts(column, out var parts) && parts.Length > 0)
+                    return TransformScriptSqlIdentifier.FormatParts(parts);
 
                 if (navigation.TryGetParenthesisExpressionOperand(current) is { } parenthesized)
                 {
@@ -944,183 +802,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
                 return current.Id;
             }
-        }
-
-        private bool TryResolvePrimaryExpressionDisplay(
-            string primaryExpressionId,
-            out string display)
-        {
-            display = string.Empty;
-            if (literalByPrimaryExpressionId.TryGetValue(primaryExpressionId, out var literal)
-                && TryFormatFilterLiteral(literal, out display))
-            {
-                return true;
-            }
-
-            if (columnReferenceByPrimaryExpressionId.TryGetValue(primaryExpressionId, out var columnReference)
-                && columnReferenceMultiPartByColumnReferenceId.TryGetValue(columnReference.Id, out var multiPartLink))
-            {
-                var columnName = ResolveMultiPartIdentifierDisplay(multiPartLink.MultiPartIdentifier.Id);
-                if (!string.IsNullOrWhiteSpace(columnName))
-                {
-                    display = columnName;
-                    return true;
-                }
-            }
-
-            if (identifierOrValueByPrimaryExpressionId.TryGetValue(primaryExpressionId, out var identifierOrValue))
-            {
-                if (identifierOrValueIdentifierByOwnerId.TryGetValue(identifierOrValue.Id, out var identifierLink)
-                    && identifierById.TryGetValue(identifierLink.Identifier.Id, out var identifier)
-                    && !string.IsNullOrWhiteSpace(identifier.Value))
-                {
-                    display = identifier.Value;
-                    return true;
-                }
-
-                if (!string.IsNullOrWhiteSpace(identifierOrValue.Value))
-                {
-                    display = identifierOrValue.Value;
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private string ResolveMultiPartIdentifierDisplay(string multiPartIdentifierId)
-        {
-            if (string.IsNullOrWhiteSpace(multiPartIdentifierId))
-            {
-                return string.Empty;
-            }
-
-            if (!TryGetMultiPartIdentifierValues(multiPartIdentifierId, out var parts))
-            {
-                return string.Empty;
-            }
-            return parts.Length == 0
-                ? string.Empty
-                : TransformScriptSqlIdentifier.FormatParts(parts);
-        }
-
-        private bool TryGetMultiPartIdentifierValues(
-            string multiPartIdentifierId,
-            out string[] parts)
-        {
-            parts = [];
-            if (!multiPartIdentifierById.TryGetValue(multiPartIdentifierId, out var identifier)
-                || !multiPartIdentifierItemsByMultiPartId.TryGetValue(multiPartIdentifierId, out var items)
-                || !int.TryParse(identifier.Count, out var count)
-                || count != items.Count)
-            {
-                return false;
-            }
-
-            var values = new string[count];
-            foreach (var item in items)
-            {
-                if (!int.TryParse(item.Ordinal, out var ordinal) || ordinal < 0 || ordinal >= count
-                    || values[ordinal] is not null
-                    || !identifierById.TryGetValue(item.Identifier.Id, out var part)
-                    || part.Value is not { Length: > 0 } value)
-                {
-                    return false;
-                }
-
-                values[ordinal] = value;
-            }
-
-            parts = values;
-            return true;
-        }
-
-        private bool TryResolveKnownScalarFunction(
-            FunctionCall functionCall,
-            out ScriptObjectScalarFunction scalarFunction)
-        {
-            scalarFunction = null!;
-            var name = navigation.TryGetFunctionCallName(functionCall);
-            if (string.IsNullOrWhiteSpace(name))
-                return false;
-
-            var nameParts = GetFunctionCallCallTargetParts(functionCall).Concat([name]).ToArray();
-            var qualifiedName = NormalizeSqlIdentifierPath(nameParts);
-            if (!string.IsNullOrWhiteSpace(qualifiedName) &&
-                scalarFunctionByQualifiedName.TryGetValue(qualifiedName, out var qualifiedFunction))
-            {
-                scalarFunction = qualifiedFunction;
-                return true;
-            }
-
-            var unqualifiedName = NormalizeSqlIdentifierPart(name);
-            if (!string.IsNullOrWhiteSpace(unqualifiedName) &&
-                scalarFunctionByUnqualifiedName.TryGetValue(unqualifiedName, out var unqualifiedFunction))
-            {
-                scalarFunction = unqualifiedFunction;
-                return true;
-            }
-
-            return false;
-        }
-
-        private IReadOnlyList<string> GetFunctionCallCallTargetParts(FunctionCall functionCall)
-        {
-            if (!functionCallTargetByFunctionCallId.TryGetValue(functionCall.Id, out var callTargetLink) ||
-                !multiPartCallTargetByCallTargetId.TryGetValue(callTargetLink.CallTarget.Id, out var multiPartCallTarget) ||
-                !multiPartCallTargetIdentifierByOwnerId.TryGetValue(multiPartCallTarget.Id, out var multiPartIdentifierLink) ||
-                !TryGetMultiPartIdentifierValues(multiPartIdentifierLink.MultiPartIdentifier.Id, out var parts))
-            {
-                return [];
-            }
-
-            return parts;
-        }
-
-        private static string NormalizeSqlIdentifierName(string name)
-        {
-            return NormalizeSqlIdentifierPath(SplitSqlIdentifierName(name));
-        }
-
-        private static string NormalizeSqlIdentifierLeafName(string name)
-        {
-            var parts = SplitSqlIdentifierName(name);
-            return parts.Length == 0
-                ? string.Empty
-                : NormalizeSqlIdentifierPart(parts[^1]);
-        }
-
-        private static string[] SplitSqlIdentifierName(string name)
-        {
-            return TransformScriptSqlIdentifier.TryParseParts(name, out var parts)
-                ? parts
-                    .Select(NormalizeSqlIdentifierPart)
-                    .Where(static part => !string.IsNullOrWhiteSpace(part))
-                    .ToArray()
-                : [];
-        }
-
-        private static string NormalizeSqlIdentifierPath(IEnumerable<string> parts)
-        {
-            return TransformScriptSqlIdentifier.FormatParts(
-                parts
-                    .Select(NormalizeSqlIdentifierPart)
-                    .Where(static part => !string.IsNullOrWhiteSpace(part)));
-        }
-
-        private static string NormalizeSqlIdentifierPart(string part)
-        {
-            var trimmed = part.Trim();
-            if (trimmed.Length >= 2)
-            {
-                if ((trimmed[0] == '[' && trimmed[^1] == ']') ||
-                    (trimmed[0] == '"' && trimmed[^1] == '"'))
-                {
-                    trimmed = trimmed[1..^1];
-                }
-            }
-
-            return trimmed;
         }
 
         private bool TryGetDerivedQueryExpression(string tableReferenceId, out string queryExpressionId, out string aliasName)
@@ -1154,8 +835,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         result.Add(new EqualityPredicateEvidence
                         {
                             BooleanComparisonExpressionId = comparison.Id,
-                            FirstExpressionId = first.Id,
-                            SecondExpressionId = second.Id,
+                            FirstExpression = first,
+                            SecondExpression = second,
                             FirstExpressionDisplay = ResolveScalarExpressionDisplay(first),
                             SecondExpressionDisplay = ResolveScalarExpressionDisplay(second),
                         });
@@ -1317,9 +998,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     {
         public string BooleanComparisonExpressionId { get; init; } = string.Empty;
 
-        public string FirstExpressionId { get; init; } = string.Empty;
+        public required ScalarExpression FirstExpression { get; init; }
 
-        public string SecondExpressionId { get; init; } = string.Empty;
+        public required ScalarExpression SecondExpression { get; init; }
 
         public string FirstExpressionDisplay { get; init; } = string.Empty;
 
@@ -1386,34 +1067,5 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 CteId = cteId ?? string.Empty,
                 CteName = cteName ?? string.Empty,
             };
-    }
-
-    private static Dictionary<string, T> ToFirstMap<T>(
-        IEnumerable<T> rows,
-        Func<T, string> keySelector)
-    {
-        return rows
-            .Select(row => (Key: keySelector(row), Row: row))
-            .Where(static item => !string.IsNullOrWhiteSpace(item.Key))
-            .GroupBy(item => item.Key, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First().Row, StringComparer.Ordinal);
-    }
-
-    private static Dictionary<string, List<T>> GroupByKey<T>(
-        IEnumerable<T> rows,
-        Func<T, string> keySelector)
-    {
-        return rows
-            .Select(row => (Key: keySelector(row), Row: row))
-            .Where(static item => !string.IsNullOrWhiteSpace(item.Key))
-            .GroupBy(item => item.Key, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Select(static item => item.Row).ToList(), StringComparer.Ordinal);
-    }
-
-    private static int ParseOrdinalOrMax(string? ordinal)
-    {
-        return int.TryParse(ordinal, out var parsed)
-            ? parsed
-            : int.MaxValue;
     }
 }

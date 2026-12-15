@@ -57,10 +57,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
     private sealed partial class TransformScriptEvidenceExtractor
     {
-        private readonly TransformScriptNavigator navigation;
-        private readonly HashSet<string> integerLiterals;
-        private readonly HashSet<string> nullLiterals;
-
         private void ScanConsumedReductions(IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
         {
             var dependencies = scan.CteUses.ToLookup(edge => edge.Owner, edge => edge.Referenced, StringComparer.Ordinal);
@@ -363,12 +359,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     yield return (select, body);
         }
 
-        private Literal? ReductionLiteral(ScalarExpression expr) => primaryExpressionByScalarExpressionId.TryGetValue(navigation.UnwrapParentheses(expr).Id, out var primary)
-            ? literalByPrimaryExpressionId.GetValueOrDefault(primary.Id) : null;
+        private Literal? ReductionLiteral(ScalarExpression expr) =>
+            navigation.TryGetLiteral(navigation.UnwrapParentheses(expr));
 
-        private bool IsOne(ScalarExpression expr) => ReductionLiteral(expr) is { Value: "1" } literal && integerLiterals.Contains(literal.Id);
+        private bool IsOne(ScalarExpression expr) => ReductionLiteral(expr) is { Value: "1" } literal && navigation.IsIntegerLiteral(literal);
 
-        private bool IsFunction(FunctionCall call, string name) => !functionCallTargetByFunctionCallId.ContainsKey(call.Id) &&
+        private bool IsFunction(FunctionCall call, string name) => !navigation.HasFunctionCallCallTarget(call) &&
             string.Equals(navigation.TryGetFunctionCallName(call), name, StringComparison.OrdinalIgnoreCase);
 
         private Bound.ColumnReference? BoundColumn(ScalarExpression expr, ScriptScanResult scan)
@@ -402,7 +398,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private bool ConstantNullOrder(ScalarExpression expr) =>
             navigation.TryGetScalarSubquery(navigation.UnwrapParentheses(expr)) is { } sub && navigation.TryGetScalarSubqueryQueryExpressionId(sub) is { } id &&
             navigation.TryGetQuerySpecification(id) is { } query && navigation.TryGetFromClause(query) is null &&
-            SelectBodies(query).ToArray() is [var projection] && ReductionLiteral(projection.Body) is { } lit && nullLiterals.Contains(lit.Id);
+            SelectBodies(query).ToArray() is [var projection] && ReductionLiteral(projection.Body) is { } lit && navigation.IsNullLiteral(lit);
 
         private static string Ref(ReductionInput input, string name) => Quote(input.Alias) + "." + Quote(name);
     }
