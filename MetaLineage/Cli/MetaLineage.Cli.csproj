@@ -13,6 +13,5 @@
     <ProjectReference Include="..\Core\MetaLineage.Core.csproj" />
     <ProjectReference Include="..\Transform\MetaLineage.Transform.csproj" />
     <Content Include="meta-lineage.MetaCli\**\*" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\Workspaces\MetaLineage\*" Link="Workspaces\MetaLineage\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -78,6 +78,27 @@ Use `--source-schema "REFERENCE=path"` for each partition connection reference. 
 
 Use `meta-lineage create --xml .\EmptyLineage` for an empty workspace. Both commands also accept `--csharp <path>` or `--sql <path> --connection-env <name>`. SQL creation requires a connection string targeting a new database named `MetaLineage`.
 
+### Derive in C#
+
+Reference `MetaLineage.Transform` to derive and query a validated snapshot in memory.
+
+```csharp
+using MetaLineage.Core;
+using MetaLineage.Transform;
+
+var inputs = new LineageInputs
+{
+    Bindings = [@"Warehouse\Binding"],
+    PartitionSources = [new("SalesDb", @"Warehouse\Schema")],
+    Analytics = "Analytics",
+    Tabular = ["Tabular"]
+};
+var result = await LineageDerivationService.DeriveAsync(inputs);
+var index = new LineageIndex(result.Model);
+```
+
+`result.Warnings` reports gaps such as unresolved partition sources. To create a workspace, use `LineageDerivationService.DeriveWorkspaceAsync(inputs, outputDirectory)` and pass its `Workspace` to `WorkspaceSurface.CreateAsync`. Supply the XML or C# output directory for relative references, or `null` for SQL. Keep C# output outside the consuming project so the SDK doesn't compile the workspace model twice.
+
 Generic Meta commands check workspace structure. Use `MetaLineage.Core.LineageWorkspace.LoadAsync` and `SaveAsync` for lineage integrity checks, or pass `LineageWorkspace.Binding` to `TypedWorkspaceModelMapper.CreateAsync` when creating a workspace. The generated projection lives under `Core/Bindings`. Tests load the example as a separate workspace.
 
 Run the focused checks with `dotnet test MetaLineage.sln`. The [independent examples](Tests/IndependentWorkspaceTests.cs) cover two deployments with the same names and a file import with filtering, conditional selection, conversion, lookup and a generated timestamp.

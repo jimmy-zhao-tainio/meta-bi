@@ -1,8 +1,10 @@
 using Meta.Integration;
+using Meta.Operations.Domain;
 using MetaBi.Tests.Common;
 using MetaConvert.AnalyticsToMultiDimensional;
 using MetaConvert.AnalyticsToTabular;
 using MetaLineage.Core;
+using MetaLineage.Transform;
 using Xunit;
 using A = MetaAnalytics;
 using M = MetaMultiDimensional;
@@ -13,7 +15,7 @@ namespace MetaLineage.Tests;
 public sealed class AnalyticalDeriveCliTests : IDisposable
 {
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("meta-lineage-analytics-");
-    private static readonly string Runs = Path.Combine(CliTestRunner.FindRepositoryRoot(),
+    private static readonly string Runs = Path.Combine(CliTestRunner.FindRepositoryRoot("Demos"),
         "Demos", "AdventureWorksBiStackDemo", "Runs");
     private static readonly string Analytics = Path.Combine(Runs, "analytics", "Analytics");
     private static readonly string Tabular = Path.Combine(Runs, "analytics", "Tabular");
@@ -136,8 +138,10 @@ public sealed class AnalyticalDeriveCliTests : IDisposable
     }
 
     [Fact]
-    public void SchemaMappingAloneIsNotADerivation()
+    public async Task SchemaMappingAloneIsNotADerivation()
     {
+        await Assert.ThrowsAsync<ArgumentException>(() => LineageDerivationService.DeriveAsync(
+            new LineageInputs { PartitionSources = [new("store", Warehouse)] }));
         var result = CliTestRunner.RunStandardCli("meta-lineage",
             $"derive --source-schema \"store={Warehouse}\" --xml \"{Output}\"");
         Assert.NotEqual(0, result.ExitCode);
@@ -148,6 +152,13 @@ public sealed class AnalyticalDeriveCliTests : IDisposable
     [Fact]
     public async Task StandaloneTabularRetainsUnknownPartitionAndMeasureWithoutGuessingTheWarehouse()
     {
+        var direct = await LineageDerivationService.DeriveAsync(new LineageInputs
+        {
+            Tabular = [Tabular],
+            PartitionSources = [new("Unrelated", Warehouse)]
+        });
+        Assert.Contains(direct.Warnings, warning => warning.Contains("AW_DW_SQL"));
+        Assert.All(direct.Model.WorkspaceRevisions, revision => Assert.True(Path.IsPathFullyQualified(revision.Location)));
         var model = await Derive($"--tabular-workspace \"{Tabular}\" --source-schema \"Unrelated={Warehouse}\"");
         Assert.Empty(model.AnalyticalImplementations);
         var table = Assert.Single(model.Rowsets, r => r.Name == "Sales Orders");
@@ -194,6 +205,21 @@ public sealed class AnalyticalDeriveCliTests : IDisposable
         var binding = Path.Combine(Runs, "dw", "Binding");
         var model = await Derive($"--binding-workspace \"{binding}\" --analytics-workspace \"{Analytics}\" " +
             $"--tabular-workspace \"{Tabular}\" --source-schema \"AW_DW_SQL={Warehouse}\"");
+        var inputs = new LineageInputs
+        {
+            Bindings = [binding], Analytics = Analytics, Tabular = [Tabular],
+            PartitionSources = [new("AW_DW_SQL", Warehouse)]
+        };
+        var direct = await LineageDerivationService.DeriveAsync(inputs);
+        var saved = await TypedWorkspaceModelMapper.LoadStateAsync(Output);
+        foreach (var revision in model.WorkspaceRevisions)
+        {
+            Assert.False(Path.IsPathRooted(revision.Location));
+            Assert.DoesNotContain('\\', revision.Location);
+            revision.Location = Path.GetFullPath(revision.Location, Output);
+        }
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(
+            LineageWorkspace.Binding.Write(model, saved.Model), LineageWorkspace.Binding.Write(direct.Model, saved.Model)));
         var pair = Assert.Single(model.AnalyticalImplementations);
         Assert.Equal("MetaAnalytics", pair.Specification.ModelName);
         Assert.Equal("MetaTabular", pair.Implementation.ModelName);

@@ -1,9 +1,6 @@
 using System.Globalization;
 using Meta.Core.Presentation;
 using Meta.Core.Presentation.Cli;
-using Meta.Integration;
-using Meta.Operations;
-using Meta.Operations.Domain;
 using MetaCli.Core;
 using MetaLineage.Core;
 using MetaLineage.Transform;
@@ -28,7 +25,7 @@ internal static class Program
                 LineageWorkspace.Binding, "app-meta-lineage", setExitCode: code => exitCode = code)
             .UseDefaultHelp(options: new MetaCliHelpOptions("meta-lineage inspect"))
             .Bind("exec-create", [MetaCliWorkspace.Create("output", "xml", "csharp", "sql")],
-                (_, workspaces) => Create(workspaces, MetaLineageModel.CreateEmpty()))
+                (_, workspaces) => Create(workspaces))
             .Bind("exec-derive", [MetaCliWorkspace.Create("output", "xml", "csharp", "sql")], Derive)
             .BindReadOnly("exec-inspect", Inspect)
             .BindReadOnly("exec-sources", (command, model) => Trace(command, model, LineageDirection.Sources))
@@ -40,41 +37,33 @@ internal static class Program
 
     private static async Task Derive(MetaCliInvocation command, MetaCliWorkspaces workspaces)
     {
-        var lineage = new LineageBuilder();
-        foreach (var path in command.Values("binding-workspace"))
-            await lineage.AddBindingAsync(path, await Read(path)).ConfigureAwait(false);
-        foreach (var mapping in command.Values("source-schema"))
+        var inputs = new LineageInputs
         {
-            var parts = mapping.Split('=', 2, StringSplitOptions.TrimEntries);
-            if (parts.Length != 2 || parts.Any(string.IsNullOrWhiteSpace))
-                throw new ArgumentException("Use --source-schema REFERENCE=path to map a partition connection to a schema.");
-            lineage.AddPartitionSource(parts[0], parts[1], await Read(parts[1]));
-        }
-        if (command.Optional("analytics-workspace") is { } analytics)
-            lineage.AddSpecification(analytics, await Read(analytics));
-        foreach (var path in command.Values("tabular-workspace"))
-            lineage.AddTabular(path, await Read(path));
-        foreach (var path in command.Values("multidimensional-workspace"))
-            lineage.AddMultiDimensional(path, await Read(path));
-        foreach (var gap in lineage.Limitations) Presenter.WriteWarning(gap);
-        if ((command.Optional("xml") ?? command.Optional("csharp")) is { } output)
-            foreach (var revision in lineage.Model.WorkspaceRevisions)
-                revision.Location = Path.GetRelativePath(output, revision.Location).Replace(Path.DirectorySeparatorChar, '/');
-        await Create(workspaces, lineage.Model).ConfigureAwait(false);
-
-        static async Task<InMemoryWorkspace> Read(string path)
-        {
-            await using var input = await MetaCliWorkspace.OpenAsync(path).ConfigureAwait(false);
-            return await WorkspaceComposition.MaterializeAsync(input).ConfigureAwait(false);
-        }
+            Bindings = command.Values("binding-workspace"),
+            PartitionSources = command.Values("source-schema").Select(ParsePartitionSource).ToArray(),
+            Analytics = command.Optional("analytics-workspace"),
+            Tabular = command.Values("tabular-workspace"),
+            MultiDimensional = command.Values("multidimensional-workspace")
+        };
+        var result = await LineageDerivationService.DeriveWorkspaceAsync(
+            inputs, command.Optional("xml") ?? command.Optional("csharp")).ConfigureAwait(false);
+        foreach (var warning in result.Warnings) Presenter.WriteWarning(warning);
+        await workspaces.CreateAsync("output", result.Workspace).ConfigureAwait(false);
+        Presenter.WriteOk();
     }
 
-    private static async Task Create(MetaCliWorkspaces workspaces, MetaLineageModel model)
+    private static PartitionSource ParsePartitionSource(string mapping)
     {
-        var template = Path.Combine(AppContext.BaseDirectory, "Workspaces", "MetaLineage");
-        var contract = await TypedWorkspaceModelMapper.LoadStateAsync(template).ConfigureAwait(false);
-        await workspaces.CreateAsync("output", model, contract.Model,
-            LineageWorkspace.Binding).ConfigureAwait(false);
+        var parts = mapping.Split('=', 2, StringSplitOptions.TrimEntries);
+        if (parts.Length != 2 || parts.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("Use --source-schema REFERENCE=path to map a partition connection to a schema.");
+        return new(parts[0], parts[1]);
+    }
+
+    private static async Task Create(MetaCliWorkspaces workspaces)
+    {
+        var contract = await LineageWorkspace.LoadContractAsync().ConfigureAwait(false);
+        await workspaces.CreateAsync("output", MetaLineageModel.CreateEmpty(), contract, LineageWorkspace.Binding).ConfigureAwait(false);
         Presenter.WriteOk();
     }
 

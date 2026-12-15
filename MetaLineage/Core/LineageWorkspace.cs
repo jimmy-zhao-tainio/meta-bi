@@ -10,6 +10,12 @@ public sealed class LineageWorkspace : ITypedWorkspaceBinding<MetaLineageModel>
     private static readonly MetaLineageWorkspaceBinding Projection = new();
     public static LineageWorkspace Binding { get; } = new();
 
+    public static async Task<GenericModel> LoadContractAsync(CancellationToken cancellationToken = default)
+    {
+        var template = Path.Combine(AppContext.BaseDirectory, "Workspaces", "MetaLineage");
+        return (await TypedWorkspaceModelMapper.LoadStateAsync(template, cancellationToken).ConfigureAwait(false)).Model;
+    }
+
     public static Task<MetaLineageModel> LoadAsync(string path, CancellationToken cancellationToken = default) =>
         TypedWorkspaceModelMapper.LoadAsync(path, Binding, cancellationToken: cancellationToken);
 

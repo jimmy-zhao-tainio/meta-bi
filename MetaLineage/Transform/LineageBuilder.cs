@@ -19,7 +19,10 @@ public sealed partial class LineageBuilder
     public MetaLineageModel Model { get; } = MetaLineageModel.CreateEmpty();
     public IReadOnlyList<string> Limitations => limitations;
 
-    public async Task AddBindingAsync(string bindingPath, InMemoryWorkspace bindingState)
+    public Task AddBindingAsync(string bindingPath, InMemoryWorkspace bindingState) =>
+        AddBindingAsync(bindingPath, bindingState, CancellationToken.None);
+
+    internal async Task AddBindingAsync(string bindingPath, InMemoryWorkspace bindingState, CancellationToken cancellationToken)
     {
         var binding = new B.MetaTransformBindingWorkspaceBinding().Read(bindingState);
         if (binding.BindingAnalysisList.Count != 1)
@@ -29,12 +32,12 @@ public sealed partial class LineageBuilder
         if (revisions.ContainsKey(PathKey(bindingPath)))
             throw new InvalidDataException($"Binding workspace '{bindingPath}' was selected more than once.");
 
-        var target = await SchemaAsync(analysis.TargetSchemaWorkspace, analysis.TargetSchemaFingerprint);
+        var target = await SchemaAsync(analysis.TargetSchemaWorkspace, analysis.TargetSchemaFingerprint, cancellationToken).ConfigureAwait(false);
         var sources = new SchemaIndex();
         foreach (var source in binding.AnalysisSourceSchemaList)
-            sources.IncludeSource(await SchemaAsync(source.Workspace, source.Fingerprint));
+            sources.IncludeSource(await SchemaAsync(source.Workspace, source.Fingerprint, cancellationToken).ConfigureAwait(false));
 
-        var scriptState = await LoadInputAsync(analysis.TransformWorkspace, analysis.TransformFingerprint, "transform");
+        var scriptState = await LoadInputAsync(analysis.TransformWorkspace, analysis.TransformFingerprint, "transform", cancellationToken).ConfigureAwait(false);
         var scripts = new MetaTransformScriptWorkspaceBinding().Read(scriptState);
         var scriptRevision = Register(analysis.TransformWorkspace, scriptState, target.System + " transforms",
             analysis.TransformFingerprint);
@@ -45,14 +48,17 @@ public sealed partial class LineageBuilder
         var writes = TransformRowsets.Extract(binding, scripts, expressions.Navigator);
         foreach (var gap in writes.Limitations) limitations.Add($"{bindingPath} — {gap}");
         foreach (var write in writes.Writers)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             AddWriter(write, sources, target, expressions, scriptRevision, bindingRevision);
+        }
     }
 
     private static string PathKey(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
-    private static async Task<InMemoryWorkspace> LoadInputAsync(string path, string expected, string role)
+    private static async Task<InMemoryWorkspace> LoadInputAsync(string path, string expected, string role, CancellationToken cancellationToken)
     {
-        var state = await TypedWorkspaceModelMapper.LoadStateAsync(path).ConfigureAwait(false);
+        var state = await TypedWorkspaceModelMapper.LoadStateAsync(path, cancellationToken).ConfigureAwait(false);
         if (BindingInputSnapshot.Fingerprint(state) != expected)
             throw new InvalidDataException($"The {role} workspace '{path}' changed after binding. Bind the transforms again.");
         return state;
@@ -90,7 +96,7 @@ public sealed partial class LineageBuilder
         return reference;
     }
 
-    private async Task<SchemaIndex> SchemaAsync(string path, string fingerprint)
+    private async Task<SchemaIndex> SchemaAsync(string path, string fingerprint, CancellationToken cancellationToken)
     {
         var key = PathKey(path);
         if (schemas.TryGetValue(key, out var cached))
@@ -99,7 +105,7 @@ public sealed partial class LineageBuilder
                 throw new InvalidDataException($"The selected bindings use different revisions of schema '{path}'.");
             return cached;
         }
-        return AddSchema(path, await LoadInputAsync(path, fingerprint, "schema"), fingerprint);
+        return AddSchema(path, await LoadInputAsync(path, fingerprint, "schema", cancellationToken).ConfigureAwait(false), fingerprint);
     }
 
     private SchemaIndex AddSchema(string path, InMemoryWorkspace state, string fingerprint)

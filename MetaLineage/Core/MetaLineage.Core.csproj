@@ -8,5 +8,8 @@
     <PackageReference Include="Meta.Integration" Version="$(MetaFoundationPackageVersion)" />
     <PackageReference Include="Meta.TypedModels" Version="$(MetaFoundationPackageVersion)" />
     <Compile Include="..\Workspaces\MetaLineage\MetaLineage.meta.cs" Link="MetaLineage.meta.cs" />
+    <Content Include="..\Workspaces\MetaLineage\*" Link="Workspaces\MetaLineage\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" Pack="true" PackageCopyToOutput="true"
+             PackagePath="contentFiles\any\any\Workspaces\MetaLineage\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
