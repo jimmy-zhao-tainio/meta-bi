@@ -208,33 +208,19 @@ internal sealed class TransformValueLineage(B.MetaTransformBindingModel binding,
                 foreach (var alternative in Syntax.GetCoalesceExpressions(coalesce))
                     Visit(alternative, condition);
             }
-            else if (Syntax.TryGetSearchedCaseExpression(e) is { } searched)
+            else if (Syntax.TryGetConditional(e) is { } choice)
             {
                 calculated = true;
-                foreach (var clause in Syntax.GetSearchedWhenClauses(searched))
+                var simple = choice.Kind == S.ConditionalKind.SimpleCase;
+                if (simple) Visit(choice.Input, true);
+                foreach (var branch in choice.Branches)
                 {
-                    Predicate(Syntax.TryGetSearchedWhenClauseCondition(clause));
-                    Visit(Syntax.TryGetWhenClauseThenExpression(clause), condition);
+                    if (simple) Visit(branch.Match, true);
+                    else Predicate(branch.Predicate);
+                    Visit(branch.Result, condition);
                 }
-                if (Syntax.TryGetCaseElseExpression(searched) is { } fallback) Visit(fallback, condition);
-            }
-            else if (Syntax.TryGetSimpleCaseExpression(e) is { } simple)
-            {
-                calculated = true;
-                Visit(Syntax.TryGetSimpleCaseInputExpression(simple), true);
-                foreach (var clause in Syntax.GetSimpleWhenClauses(simple))
-                {
-                    Visit(Syntax.TryGetSimpleWhenClauseWhenExpression(clause), true);
-                    Visit(Syntax.TryGetWhenClauseThenExpression(clause), condition);
-                }
-                if (Syntax.TryGetCaseElseExpression(simple) is { } fallback) Visit(fallback, condition);
-            }
-            else if (Syntax.TryGetIIfCall(e) is { } choice)
-            {
-                calculated = true;
-                Predicate(Syntax.TryGetIIfPredicate(choice));
-                Visit(Syntax.TryGetIIfThenExpression(choice), condition);
-                Visit(Syntax.TryGetIIfElseExpression(choice), condition);
+                if (choice.ElseExpression != null || choice.Kind == S.ConditionalKind.IIf)
+                    Visit(choice.ElseExpression, condition);
             }
             else if (Syntax.TryGetFunctionCall(e) is { } function)
                 Function(function, condition);

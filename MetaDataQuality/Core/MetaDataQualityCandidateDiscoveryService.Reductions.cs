@@ -71,18 +71,18 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 foreach (var next in dependencies[owner])
                     if (reachable.Add(next)) pending.Enqueue(next);
 
-            foreach (var (owner, query) in scan.ReductionQueries.Values)
+            foreach (var (owner, query, consumesProjection) in scan.ReductionQueries.Values)
                 if (reachable.Contains(owner))
-                    ScanReductions(query, FromTables(query.Id), definitions, scan);
+                    ScanReductions(query, FromTables(query), definitions, scan, consumesProjection);
         }
 
         private void ScanReductions(QuerySpecification query, IReadOnlyList<TableReference> tables,
-            IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
+            IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan, bool consumesProjection)
         {
             if (navigation.TryGetWhereSearchCondition(query) is { } where)
                 FindRankFilter(where, null, definitions, scan);
             foreach (var table in tables) WalkJoin(table);
-            if (tables.Count != 1) return;
+            if (!consumesProjection || tables.Count != 1) return;
             FindExtrema(query, tables[0].Id, definitions, scan);
             foreach (var column in SelectBodies(query))
                 if (navigation.TryGetScalarSubquery(navigation.UnwrapParentheses(column.Body)) is { } sub &&
@@ -125,7 +125,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 string? queryId = null;
                 if (col.TableSource.Rowset.DerivationKind == "CommonTableExpression" &&
                     definitions.TryGetValue(col.TableSource.Rowset.Name, out var cte) &&
-                    navigation.GetCommonTableExpressionColumnAliases(rowsetCtes[cte.CteId]).Count == 0)
+                    navigation.GetCommonTableExpressionColumnAliases(cte.Declaration).Count == 0)
                     queryId = cte.QueryExpressionId;
                 else if (navigation.TryGetQueryDerivedTable(table) is { } derived)
                     queryId = navigation.TryGetQueryDerivedTableQueryExpressionId(derived);
@@ -302,7 +302,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         {
             if (navigation.HasDistinctRowFilter(query) || navigation.TryGetHavingSearchCondition(query) is not null ||
                 navigation.TryGetQueryExpressionOffsetClause(query.QueryExpression.Id) is not null) return null;
-            return FromTables(query.Id) is [var table] ? table.Id : null;
+            return FromTables(query) is [var table] ? table.Id : null;
         }
 
         private sealed record ReductionInput(string ObjectName, string Alias, string SourceSql, Bound.TableSource BoundSource);

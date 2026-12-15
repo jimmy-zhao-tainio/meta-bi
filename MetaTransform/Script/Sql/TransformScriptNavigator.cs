@@ -40,6 +40,7 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, TruncateStatementTargetLink> truncateStatementTargetLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, StatementWithCtesAndXmlNamespacesWithCtesAndXmlNamespacesLink> statementWithCtesLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, WithCtesAndXmlNamespaces> withCtesAndXmlNamespacesById;
+    private readonly HashSet<string> withClauseIdsWithXmlNamespaces;
     private readonly IReadOnlyDictionary<string, List<WithCtesAndXmlNamespacesCommonTableExpressionsItem>> commonTableExpressionsByWithClauseOwnerId;
     private readonly IReadOnlyDictionary<string, CommonTableExpression> commonTableExpressionById;
     private readonly IReadOnlyDictionary<string, CommonTableExpressionExpressionNameLink> commonTableExpressionNameLinkByOwnerId;
@@ -186,6 +187,8 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, BooleanComparisonExpression> booleanComparisonExpressionByBaseId;
     private readonly IReadOnlyDictionary<string, BooleanComparisonExpressionFirstExpressionLink> booleanComparisonExpressionFirstExpressionLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, BooleanComparisonExpressionSecondExpressionLink> booleanComparisonExpressionSecondExpressionLinkByOwnerId;
+    private readonly IReadOnlyDictionary<string, BooleanIsNullExpression> booleanIsNullExpressionByBaseId;
+    private readonly IReadOnlyDictionary<string, BooleanIsNullExpressionExpressionLink> booleanIsNullOperandByOwnerId;
     private readonly IReadOnlyDictionary<string, BooleanNotExpression> booleanNotExpressionByBaseId;
     private readonly IReadOnlyDictionary<string, BooleanNotExpressionExpressionLink> booleanNotExpressionExpressionLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, BooleanParenthesisExpression> booleanParenthesisExpressionByBaseId;
@@ -194,6 +197,7 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, ExistsPredicateSubqueryLink> existsPredicateSubqueryLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, InPredicate> inPredicateByBaseId;
     private readonly IReadOnlyDictionary<string, InPredicateExpressionLink> inPredicateExpressionLinkByOwnerId;
+    private readonly IReadOnlyDictionary<string, List<InPredicateValuesItem>> inPredicateValuesByOwnerId;
     private readonly IReadOnlyDictionary<string, InPredicateSubqueryLink> inPredicateSubqueryLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, SubqueryComparisonPredicate> subqueryComparisonPredicateByBaseId;
     private readonly IReadOnlyDictionary<string, SubqueryComparisonPredicateExpressionLink> subqueryComparisonPredicateExpressionLinkByOwnerId;
@@ -237,6 +241,8 @@ public sealed partial class TransformScriptNavigator
         truncateStatementTargetLinkByOwnerId = model.TruncateStatementTargetLinkList.ToDictionary(item => item.TruncateStatement.Id, StringComparer.Ordinal);
         statementWithCtesLinkByOwnerId = model.StatementWithCtesAndXmlNamespacesWithCtesAndXmlNamespacesLinkList.ToDictionary(item => item.StatementWithCtesAndXmlNamespaces.Id, StringComparer.Ordinal);
         withCtesAndXmlNamespacesById = model.WithCtesAndXmlNamespacesList.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        withClauseIdsWithXmlNamespaces = model.WithCtesAndXmlNamespacesXmlNamespacesLinkList
+            .Select(item => item.WithCtesAndXmlNamespaces.Id).ToHashSet(StringComparer.Ordinal);
         commonTableExpressionsByWithClauseOwnerId = GroupByOwner(model.WithCtesAndXmlNamespacesCommonTableExpressionsItemList, static item => item.WithCtesAndXmlNamespaces?.Id ?? string.Empty);
         commonTableExpressionById = model.CommonTableExpressionList.ToDictionary(item => item.Id, StringComparer.Ordinal);
         commonTableExpressionNameLinkByOwnerId = model.CommonTableExpressionExpressionNameLinkList.ToDictionary(item => item.CommonTableExpression.Id, StringComparer.Ordinal);
@@ -384,6 +390,8 @@ public sealed partial class TransformScriptNavigator
         booleanComparisonExpressionByBaseId = model.BooleanComparisonExpressionList.ToDictionary(item => item.BooleanExpression.Id, StringComparer.Ordinal);
         booleanComparisonExpressionFirstExpressionLinkByOwnerId = model.BooleanComparisonExpressionFirstExpressionLinkList.ToDictionary(item => item.BooleanComparisonExpression.Id, StringComparer.Ordinal);
         booleanComparisonExpressionSecondExpressionLinkByOwnerId = model.BooleanComparisonExpressionSecondExpressionLinkList.ToDictionary(item => item.BooleanComparisonExpression.Id, StringComparer.Ordinal);
+        booleanIsNullExpressionByBaseId = model.BooleanIsNullExpressionList.ToDictionary(item => item.BooleanExpression.Id, StringComparer.Ordinal);
+        booleanIsNullOperandByOwnerId = model.BooleanIsNullExpressionExpressionLinkList.ToDictionary(item => item.BooleanIsNullExpression.Id, StringComparer.Ordinal);
         booleanNotExpressionByBaseId = model.BooleanNotExpressionList.ToDictionary(item => item.BooleanExpression.Id, StringComparer.Ordinal);
         booleanNotExpressionExpressionLinkByOwnerId = model.BooleanNotExpressionExpressionLinkList.ToDictionary(item => item.BooleanNotExpression.Id, StringComparer.Ordinal);
         booleanParenthesisExpressionByBaseId = model.BooleanParenthesisExpressionList.ToDictionary(item => item.BooleanExpression.Id, StringComparer.Ordinal);
@@ -392,6 +400,7 @@ public sealed partial class TransformScriptNavigator
         existsPredicateSubqueryLinkByOwnerId = model.ExistsPredicateSubqueryLinkList.ToDictionary(item => item.ExistsPredicate.Id, StringComparer.Ordinal);
         inPredicateByBaseId = model.InPredicateList.ToDictionary(item => item.BooleanExpression.Id, StringComparer.Ordinal);
         inPredicateExpressionLinkByOwnerId = model.InPredicateExpressionLinkList.ToDictionary(item => item.InPredicate.Id, StringComparer.Ordinal);
+        inPredicateValuesByOwnerId = GroupByOwner(model.InPredicateValuesItemList, static item => item.InPredicate.Id);
         inPredicateSubqueryLinkByOwnerId = model.InPredicateSubqueryLinkList.ToDictionary(item => item.InPredicate.Id, StringComparer.Ordinal);
         subqueryComparisonPredicateByBaseId = model.SubqueryComparisonPredicateList.ToDictionary(item => item.BooleanExpression.Id, StringComparer.Ordinal);
         subqueryComparisonPredicateExpressionLinkByOwnerId = model.SubqueryComparisonPredicateExpressionLinkList.ToDictionary(item => item.SubqueryComparisonPredicate.Id, StringComparer.Ordinal);
@@ -645,7 +654,7 @@ public sealed partial class TransformScriptNavigator
             : null;
     }
 
-    private StatementWithCtesAndXmlNamespaces? TryGetStatementWithCtes(TransformScript script)
+    public StatementWithCtesAndXmlNamespaces? TryGetStatementWithCtes(TransformScript script)
     {
         return scriptStatementLinkByOwnerId.TryGetValue(script.Id, out var link) &&
                statementWithCtesBySqlStatementId.TryGetValue(link.TSqlStatement.Id, out var statementWithCtes)
@@ -818,7 +827,11 @@ public sealed partial class TransformScriptNavigator
             : GetCommonTableExpressions(statementWithCtes);
     }
 
-    private IReadOnlyList<CommonTableExpression> GetCommonTableExpressions(StatementWithCtesAndXmlNamespaces statementWithCtes)
+    public bool HasXmlNamespaces(StatementWithCtesAndXmlNamespaces statement) =>
+        statementWithCtesLinkByOwnerId.TryGetValue(statement.Id, out var link) &&
+        withClauseIdsWithXmlNamespaces.Contains(link.WithCtesAndXmlNamespaces.Id);
+
+    public IReadOnlyList<CommonTableExpression> GetCommonTableExpressions(StatementWithCtesAndXmlNamespaces statementWithCtes)
     {
         if (!statementWithCtesLinkByOwnerId.TryGetValue(statementWithCtes.Id, out var withCtesLink))
         {
@@ -878,16 +891,12 @@ public sealed partial class TransformScriptNavigator
     public BinaryQueryExpression? TryGetBinaryQueryExpression(string queryExpressionId) =>
         binaryQueryExpressionByQueryExpressionId.GetValueOrDefault(queryExpressionId);
 
-    public (string FirstQueryExpressionId, string SecondQueryExpressionId)? TryGetBinaryQueryExpressionChildren(BinaryQueryExpression binaryQueryExpression)
-    {
-        if (!binaryQueryExpressionFirstQueryExpressionLinkByOwnerId.TryGetValue(binaryQueryExpression.Id, out var firstLink) ||
-            !binaryQueryExpressionSecondQueryExpressionLinkByOwnerId.TryGetValue(binaryQueryExpression.Id, out var secondLink))
-        {
-            return null;
-        }
+    public (QueryExpression? First, QueryExpression? Second) GetBinaryQueryOperands(BinaryQueryExpression binary) =>
+        (binaryQueryExpressionFirstQueryExpressionLinkByOwnerId.GetValueOrDefault(binary.Id)?.QueryExpression,
+         binaryQueryExpressionSecondQueryExpressionLinkByOwnerId.GetValueOrDefault(binary.Id)?.QueryExpression);
 
-        return (firstLink.QueryExpression.Id, secondLink.QueryExpression.Id);
-    }
+    public (string FirstQueryExpressionId, string SecondQueryExpressionId)? TryGetBinaryQueryExpressionChildren(BinaryQueryExpression binaryQueryExpression) =>
+        GetBinaryQueryOperands(binaryQueryExpression) is ({ } first, { } second) ? (first.Id, second.Id) : null;
 
     public FromClause? TryGetFromClause(QuerySpecification querySpecification)
     {

@@ -380,6 +380,82 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         });
     }
 
+    [Theory]
+    [InlineData("EXISTS", "ExistsPredicate")]
+    [InlineData("s.RowId IN", "InPredicate")]
+    [InlineData("s.RowId = ANY", "SubqueryComparisonPredicate")]
+    public async Task PredicateSubqueryKeepsTheInnerJoinSeparateFromTheOuterFilter(string test, string path)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            var sql = $"""
+                SELECT s.RowId FROM dbo.SourceRows s
+                WHERE s.Population = 3 AND {test} (
+                    SELECT i.RowId FROM dbo.AllowedCodes a JOIN dbo.IncomingCodes i ON a.Code = i.Code
+                    WHERE i.RowId = s.RowId
+                );
+                """;
+            Assert.Equal(new[] { 11, 12 }, await ReadIntsAsync(connection, sql));
+            var model = await DiscoverAsync(root, sql);
+            var occurrence = Assert.Single(model.JoinPatternOccurrenceList);
+            Assert.Equal($"MainQuery > Where > BooleanRight > {path} > From", occurrence.ScopePath);
+            Assert.Single(model.PhysicalJoinComparisonList);
+            Assert.Empty(model.FilterPredicateObservationList);
+            Assert.Empty(model.CompleteOccurrenceFilterScopeList);
+
+            var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
+            CheckScope.Only(model, orphan);
+            var check = await RegisterSingleCheckAsync(Materialize(model, root), connection);
+            Assert.Equal(new[] { ("Code=9", 1L) }, await ReadDetailsAsync(connection, check));
+        });
+    }
+
+    [Fact]
+    public async Task PredicateSubqueryScansBothInOperandsAndSkipsUnusedExistsValues()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            const string sql = """
+                SELECT s.RowId FROM dbo.SourceRows s
+                WHERE (SELECT COUNT(*) FROM dbo.AllowedCodes a JOIN dbo.IncomingCodes i ON i.Code = a.Code)
+                    IN (0, (SELECT COUNT(*) FROM dbo.SourceRows t JOIN dbo.AllowedCodes b ON t.Population = b.Code))
+                AND EXISTS (
+                    SELECT (SELECT COUNT(*) FROM dbo.SourceRows u JOIN dbo.IncomingCodes j ON u.RowId = j.RowId)
+                    FROM dbo.AllowedCodes c WHERE c.Code = s.Population
+                );
+                """;
+            Assert.Equal(new[] { 1, 2 }, await ReadIntsAsync(connection, sql));
+            var model = await DiscoverAsync(root, sql);
+            Assert.Equal(
+                [
+                    "MainQuery > Where > BooleanLeft > InExpression > ScalarSubquery > From",
+                    "MainQuery > Where > BooleanLeft > InValue > ScalarSubquery > From"
+                ],
+                model.JoinPatternOccurrenceList.Select(row => row.ScopePath).Order(StringComparer.Ordinal));
+        });
+    }
+
+    [Fact]
+    public async Task PredicateSubqueryWithOuterReferenceInJoinCannotReplayAPartialCondition()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            const string sql = """
+                SELECT s.RowId FROM dbo.SourceRows s
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM dbo.AllowedCodes a JOIN dbo.IncomingCodes i
+                        ON a.Code = i.Code AND i.RowId = s.RowId
+                );
+                """;
+            Assert.Equal(new[] { 1, 2, 13 }, await ReadIntsAsync(connection, sql));
+            var model = await DiscoverAsync(root, sql);
+            var occurrence = Assert.Single(model.JoinPatternOccurrenceList);
+            Assert.Equal("MainQuery > Where > BooleanNot > ExistsPredicate > From", occurrence.ScopePath);
+            Assert.Contains("outside the two immediate inputs", occurrence.JoinPattern.UnsupportedReason);
+            Assert.Empty(model.DataQualityCandidateList);
+        });
+    }
+
     [Fact]
     public async Task RangeJoinReplaysDependentCtesAndTheirColumnLists()
     {

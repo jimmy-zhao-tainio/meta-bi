@@ -105,16 +105,19 @@ public sealed class DeriveCliTests : IDisposable
         Assert.Same(lines, filter.RowsetInput);
     }
 
-    [Fact]
-    public async Task NestedProjectionPreservesTheConditionAndBothBranchesOfASelection()
+    [Theory]
+    [InlineData("CASE WHEN c.Flag = 1 THEN c.A ELSE c.B END")]
+    [InlineData("CASE c.Flag WHEN 1 THEN c.A ELSE c.B END")]
+    [InlineData("IIF(c.Flag = 1, c.A, c.B)")]
+    public async Task NestedProjectionPreservesTheConditionAndBothBranchesOfASelection(string selectionSql)
     {
         CreateSchema(("Readings", ["IsReady", "Actual", "Estimate"]), ("Report", ["Amount", "Batch"]));
-        var binding = await BindAsync("Project", """
+        var binding = await BindAsync("Project", $"""
             WITH chosen AS (
                 SELECT r.IsReady AS Flag, r.Actual AS A, r.Estimate AS B FROM dbo.Readings AS r
             )
             INSERT INTO dbo.Report (Amount, Batch)
-            SELECT CASE WHEN c.Flag = 1 THEN c.A ELSE c.B END, 42
+            SELECT {selectionSql}, 42
             FROM chosen AS c;
             """);
         var result = CliTestRunner.RunStandardCli("meta-lineage",

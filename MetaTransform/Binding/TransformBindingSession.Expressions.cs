@@ -190,42 +190,24 @@ internal sealed partial class TransformBindingSession
             return;
         }
 
-        var iIfCall = navigator.TryGetIIfCall(scalarExpression);
-        if (iIfCall is not null)
+        if (navigator.TryGetConditional(scalarExpression) is { } choice)
         {
-            var predicate = navigator.TryGetIIfPredicate(iIfCall);
-            if (predicate is not null)
+            BindValue(choice.Input);
+            foreach (var branch in choice.Branches)
             {
-                BindBooleanExpression(predicate, scope, inputRowset, groupingContext, withinAggregate);
+                if (branch.Predicate is { } predicate)
+                    BindBooleanExpression(predicate, scope, inputRowset, groupingContext, withinAggregate);
+                BindValue(branch.Match);
+                BindValue(branch.Result);
             }
+            BindValue(choice.ElseExpression);
+            return;
 
-            var thenExpression = navigator.TryGetIIfThenExpression(iIfCall);
-            if (thenExpression is not null)
+            void BindValue(ScalarExpression? value)
             {
-                BindScalarExpression(thenExpression, scope, inputRowset, groupingContext, withinAggregate);
+                if (value is not null)
+                    BindScalarExpression(value, scope, inputRowset, groupingContext, withinAggregate);
             }
-
-            var elseExpression = navigator.TryGetIIfElseExpression(iIfCall);
-            if (elseExpression is not null)
-            {
-                BindScalarExpression(elseExpression, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var searchedCaseExpression = navigator.TryGetSearchedCaseExpression(scalarExpression);
-        if (searchedCaseExpression is not null)
-        {
-            BindSearchedCaseExpression(searchedCaseExpression, scope, inputRowset, groupingContext, withinAggregate);
-            return;
-        }
-
-        var simpleCaseExpression = navigator.TryGetSimpleCaseExpression(scalarExpression);
-        if (simpleCaseExpression is not null)
-        {
-            BindSimpleCaseExpression(simpleCaseExpression, scope, inputRowset, groupingContext, withinAggregate);
-            return;
         }
 
         var castCall = navigator.TryGetCastCall(scalarExpression);
@@ -580,70 +562,6 @@ internal sealed partial class TransformBindingSession
             "UnsupportedBooleanExpressionShape",
             $"BooleanExpression '{booleanExpression.Id}' is not yet supported by binding traversal.",
             booleanExpression.Id));
-    }
-
-    private void BindSearchedCaseExpression(
-        SearchedCaseExpression searchedCaseExpression,
-        BindingScope scope,
-        RuntimeRowset? inputRowset,
-        RuntimeGroupingContext? groupingContext,
-        bool withinAggregate)
-    {
-        foreach (var whenClause in navigator.GetSearchedWhenClauses(searchedCaseExpression))
-        {
-            var whenCondition = navigator.TryGetSearchedWhenClauseCondition(whenClause);
-            if (whenCondition is not null)
-            {
-                BindBooleanExpression(whenCondition, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            var thenExpression = navigator.TryGetWhenClauseThenExpression(whenClause);
-            if (thenExpression is not null)
-            {
-                BindScalarExpression(thenExpression, scope, inputRowset, groupingContext, withinAggregate);
-            }
-        }
-
-        var elseExpression = navigator.TryGetCaseElseExpression(searchedCaseExpression);
-        if (elseExpression is not null)
-        {
-            BindScalarExpression(elseExpression, scope, inputRowset, groupingContext, withinAggregate);
-        }
-    }
-
-    private void BindSimpleCaseExpression(
-        SimpleCaseExpression simpleCaseExpression,
-        BindingScope scope,
-        RuntimeRowset? inputRowset,
-        RuntimeGroupingContext? groupingContext,
-        bool withinAggregate)
-    {
-        var inputExpression = navigator.TryGetSimpleCaseInputExpression(simpleCaseExpression);
-        if (inputExpression is not null)
-        {
-            BindScalarExpression(inputExpression, scope, inputRowset, groupingContext, withinAggregate);
-        }
-
-        foreach (var whenClause in navigator.GetSimpleWhenClauses(simpleCaseExpression))
-        {
-            var whenExpression = navigator.TryGetSimpleWhenClauseWhenExpression(whenClause);
-            if (whenExpression is not null)
-            {
-                BindScalarExpression(whenExpression, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            var thenExpression = navigator.TryGetWhenClauseThenExpression(whenClause);
-            if (thenExpression is not null)
-            {
-                BindScalarExpression(thenExpression, scope, inputRowset, groupingContext, withinAggregate);
-            }
-        }
-
-        var elseExpression = navigator.TryGetCaseElseExpression(simpleCaseExpression);
-        if (elseExpression is not null)
-        {
-            BindScalarExpression(elseExpression, scope, inputRowset, groupingContext, withinAggregate);
-        }
     }
 
     private bool IsAggregateFunctionCall(FunctionCall functionCall)

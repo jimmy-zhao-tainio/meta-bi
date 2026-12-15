@@ -9,9 +9,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     {
         private readonly TransformScriptSqlFragmentWriter fragments;
         private readonly Dictionary<string, BooleanExpression> rowsetConditions;
-        private readonly Dictionary<string, CommonTableExpression> rowsetCtes;
         private readonly HashSet<string> wildcardColumns;
-        private readonly HashSet<string> xmlNamespaces;
 
         private RowsetJoinComparison? CompileRowsetJoin(string leftId, string rightId, string conditionId,
             IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan, ref string? reason)
@@ -98,10 +96,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         {
             var binding = scan.BindingEvidence!;
             var neededCtes = new HashSet<string>(StringComparer.Ordinal);
-            var statement = scriptStatementByScriptId[scan.ScriptId].TSqlStatement;
-            var owner = statementWithCtesBySqlStatementId[statement.Id];
-            if (withCtesLinkByStatementWithCtesId.TryGetValue(owner.Id, out var withClause)
-                && xmlNamespaces.Contains(withClause.WithCtesAndXmlNamespaces.Id))
+            if (scan.HasXmlNamespaces)
                 throw new UnsupportedRowset("The input requires the enclosing XML namespace scope.");
 
             var tables = tableIds.Select(id =>
@@ -114,15 +109,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
             // Walk dependencies from last to first, then emit the reachable CTEs in declaration order.
             var ctes = new List<string>();
-            if (withClause is not null && cteItemsByWithCtesId.TryGetValue(withClause.WithCtesAndXmlNamespaces.Id, out var declared))
+            for (var i = scan.DeclaredCtes.Count - 1; i >= 0 && neededCtes.Count != 0; i--)
             {
-                foreach (var item in declared.OrderByDescending(row => ParseOrdinalOrMax(row.Ordinal)))
-                {
-                    if (!neededCtes.Remove(item.CommonTableExpression.Id)) continue;
-                    var cte = fragments.Write(rowsetCtes[item.CommonTableExpression.Id], ResolveNamedSource);
-                    VerifyScope(cte);
-                    ctes.Add(cte.Sql);
-                }
+                var declaration = scan.DeclaredCtes[i];
+                if (!neededCtes.Remove(declaration.Id)) continue;
+                var cte = fragments.Write(declaration, ResolveNamedSource);
+                VerifyScope(cte);
+                ctes.Add(cte.Sql);
             }
             if (neededCtes.Count != 0)
                 throw new UnsupportedRowset("A recursive or out-of-scope CTE requires its enclosing execution context.");

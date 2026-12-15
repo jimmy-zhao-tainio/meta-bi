@@ -6,6 +6,32 @@ namespace MetaBi.TransformSurfaceContracts.Tests;
 public sealed class ScalarFunctionAdversarialWitnessTests
 {
     [Fact]
+    public async Task Iif_PreservesJoinsInThePredicateAndBothResults()
+    {
+        using var workspace = new ContractWorkspace();
+        await workspace.ImportTransformScriptsAsync(new TransformScriptSeed(
+            "dbo.v_PeerCount",
+            """
+            CREATE VIEW dbo.v_PeerCount AS
+            SELECT IIF(
+                (SELECT COUNT(*) FROM dbo.A a JOIN dbo.B b ON a.Id = b.Id) > 0,
+                (SELECT COUNT(*) FROM dbo.C c JOIN dbo.D d ON c.Id = d.Id),
+                (SELECT COUNT(*) FROM dbo.E e JOIN dbo.F f ON e.Id = f.Id)
+            ) AS PeerCount
+            """));
+
+        ContractAssertions.AssertBoundWithoutErrors(workspace.Bind());
+        var quality = workspace.DiscoverDataQuality();
+        Assert.Equal(
+            [
+                "MainQuery > Select > IIF > Else > ScalarSubquery > From",
+                "MainQuery > Select > IIF > Predicate > ComparisonLeft > ScalarSubquery > From",
+                "MainQuery > Select > IIF > Then > ScalarSubquery > From"
+            ],
+            quality.JoinPatternOccurrenceList.Select(item => item.ScopePath).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task AmbiguousUnqualifiedScalarFunctionCall_DoesNotInventHelperBodyEvidence()
     {
         using var workspace = new ContractWorkspace();
@@ -187,7 +213,10 @@ FROM dbo.Customer AS c
 
         ContractAssertions.AssertBoundWithoutErrors(workspace.Bind());
         ContractAssertions.AssertStatementKind(workspace, "dbo.v_CaseRisk", TransformScriptStatementKind.Select);
-        ContractAssertions.AssertDataQualitySawJoin(workspace.DiscoverDataQuality(), "dbo.v_CaseRisk");
+        var quality = workspace.DiscoverDataQuality();
+        ContractAssertions.AssertDataQualitySawJoin(quality, "dbo.v_CaseRisk");
+        Assert.Equal("MainQuery > Select > CaseExpression > Else > ScalarFunction:dbo.fnCaseRisk > ScalarSubquery > From",
+            Assert.Single(quality.JoinPatternOccurrenceList, item => item.TransformScriptName == "dbo.v_CaseRisk").ScopePath);
 
         var script = workspace.ResolveScript("dbo.v_CaseRisk");
         workspace.BuildPipeline(new PipelineSeed("CaseRisk", script, "dbo.CaseRisk"));

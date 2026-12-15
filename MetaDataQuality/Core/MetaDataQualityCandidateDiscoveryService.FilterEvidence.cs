@@ -9,11 +9,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     private sealed partial class TransformScriptEvidenceExtractor
     {
         private QueryFilterEvidence CollectQueryFilterPredicates(
-            string querySpecificationId,
+            QuerySpecification? query,
             JoinSyntax join,
             ScriptScanResult scan)
         {
-            if (FromTables(querySpecificationId) is not [var table] ||
+            if (query is null || FromTables(query) is not [var table] ||
                 navigation.TryGetJoin(table)?.Reference != join.Reference)
             {
                 return new QueryFilterEvidence([], false);
@@ -26,13 +26,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return new QueryFilterEvidence([], false);
             }
 
-            if (!whereClauseLinkByQuerySpecificationId.ContainsKey(querySpecificationId))
+            if (!navigation.HasWhereClause(query))
             {
                 return new QueryFilterEvidence([], true);
             }
 
-            if (!TryResolveWhereBooleanExpressionId(querySpecificationId, out var conditionId) ||
-                !rowsetConditions.TryGetValue(conditionId, out var condition))
+            if (navigation.TryGetWhereSearchCondition(query) is not { } condition ||
+                !rowsetConditions.ContainsKey(condition.Id))
             {
                 return new QueryFilterEvidence([], false);
             }
@@ -42,7 +42,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             var visited = new HashSet<string>(StringComparer.Ordinal);
             foreach (var term in navigation.GetConjuncts(condition))
             {
-                if (visited.Add(term.Id) && ResolveFilterConjunct(term.Id, first, second, scan) is { } observation)
+                if (visited.Add(term.Id) && ResolveFilterConjunct(term, first, second, scan) is { } observation)
                     observations.Add(observation);
                 else
                     complete = false;
@@ -50,29 +50,16 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             return new QueryFilterEvidence(observations, complete);
         }
 
-        private bool TryResolveWhereBooleanExpressionId(string querySpecificationId, out string whereBooleanExpressionId)
-        {
-            whereBooleanExpressionId = string.Empty;
-            if (!whereClauseLinkByQuerySpecificationId.TryGetValue(querySpecificationId, out var whereClause)
-                || !whereClauseSearchConditionByWhereClauseId.TryGetValue(whereClause.WhereClause.Id, out var condition))
-            {
-                return false;
-            }
-
-            whereBooleanExpressionId = condition.BooleanExpression.Id;
-            return !string.IsNullOrWhiteSpace(whereBooleanExpressionId);
-        }
-
         private FilterPredicateEvidence? ResolveFilterConjunct(
-            string predicateId,
+            BooleanExpression predicate,
             PhysicalJoinInput first,
             PhysicalJoinInput second,
             ScriptScanResult scan)
         {
-            if (booleanIsNullByBooleanExpressionId.TryGetValue(predicateId, out var isNull)
-                && booleanIsNullExpressionLinkByOwnerId.TryGetValue(isNull.Id, out var link))
+            if (navigation.TryGetBooleanIsNullExpression(predicate) is { } isNull
+                && navigation.TryGetBooleanIsNullExpressionOperand(isNull) is { } value)
             {
-                var operand = ResolvePhysicalOperand(link.ScalarExpression.Id, first, second, scan);
+                var operand = ResolvePhysicalOperand(value.Id, first, second, scan);
                 if (operand is not null)
                 {
                     var operation = string.Equals(isNull.IsNot, "true", StringComparison.OrdinalIgnoreCase)
@@ -81,30 +68,27 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     {
                         BaseObjectName = operand.Input.ObjectName,
                         PredicateSignature = SignaturePart(operand.Column) + operation,
-                        PredicateDisplay = ResolveScalarExpressionDisplay(link.ScalarExpression.Id) + " " + operation,
+                        PredicateDisplay = ResolveScalarExpressionDisplay(value) + " " + operation,
                     };
                 }
 
                 return null;
             }
 
-            if (!booleanComparisonByBooleanExpressionId.TryGetValue(predicateId, out var comparison)
-                || !booleanComparisonFirstByOwnerId.TryGetValue(comparison.Id, out var left)
-                || !booleanComparisonSecondByOwnerId.TryGetValue(comparison.Id, out var right))
+            if (navigation.TryGetBooleanComparisonExpression(predicate) is not { } comparison
+                || navigation.TryGetBooleanComparisonExpressionOperands(comparison) is not { First: { } left, Second: { } right })
             {
                 return null;
             }
 
-            var leftId = left.ScalarExpression.Id;
-            var rightId = right.ScalarExpression.Id;
-            return ResolveColumnLiteralFilter(leftId, comparison.ComparisonType, rightId, first, second, scan)
-                ?? ResolveColumnLiteralFilter(rightId, ReverseComparison(comparison.ComparisonType), leftId, first, second, scan);
+            return ResolveColumnLiteralFilter(left, comparison.ComparisonType, right, first, second, scan)
+                ?? ResolveColumnLiteralFilter(right, ReverseComparison(comparison.ComparisonType), left, first, second, scan);
         }
 
         private FilterPredicateEvidence? ResolveColumnLiteralFilter(
-            string columnExpressionId,
+            ScalarExpression columnExpression,
             string? comparison,
-            string literalExpressionId,
+            ScalarExpression literalExpression,
             PhysicalJoinInput first,
             PhysicalJoinInput second,
             ScriptScanResult scan)
@@ -120,19 +104,19 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 _ => null,
             };
             if (operation is null
-                || !primaryExpressionByScalarExpressionId.TryGetValue(literalExpressionId, out var primary)
+                || !primaryExpressionByScalarExpressionId.TryGetValue(literalExpression.Id, out var primary)
                 || !literalByPrimaryExpressionId.TryGetValue(primary.Id, out var literal)
                 || !TryFormatFilterLiteral(literal, out var literalDisplay))
             {
                 return null;
             }
 
-            var operand = ResolvePhysicalOperand(columnExpressionId, first, second, scan);
+            var operand = ResolvePhysicalOperand(columnExpression.Id, first, second, scan);
             return operand is null ? null : new FilterPredicateEvidence
             {
                 BaseObjectName = operand.Input.ObjectName,
                 PredicateSignature = SignaturePart(operand.Column) + SignaturePart(operation) + SignaturePart(literalDisplay),
-                PredicateDisplay = $"{ResolveScalarExpressionDisplay(columnExpressionId)} {operation} {literalDisplay}",
+                PredicateDisplay = $"{ResolveScalarExpressionDisplay(columnExpression)} {operation} {literalDisplay}",
             };
         }
 

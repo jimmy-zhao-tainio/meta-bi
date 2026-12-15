@@ -79,43 +79,16 @@ internal sealed partial class TransformBindingSession
 
     private RuntimeColumnDataType? TryCreateCaseDataType(ScalarExpression expression)
     {
-        IReadOnlyList<(BooleanExpression? Condition, ScalarExpression? Result)> branches;
-        ScalarExpression? elseExpression;
-
-        if (navigator.TryGetSearchedCaseExpression(expression) is { } searchedCaseExpression)
-        {
-            branches = navigator.GetSearchedWhenClauses(searchedCaseExpression)
-                .Select(clause => (navigator.TryGetSearchedWhenClauseCondition(clause),
-                    navigator.TryGetWhenClauseThenExpression(clause)))
-                .ToArray();
-            elseExpression = navigator.TryGetCaseElseExpression(searchedCaseExpression);
-        }
-        else if (navigator.TryGetSimpleCaseExpression(expression) is { } simpleCaseExpression)
-        {
-            branches = navigator.GetSimpleWhenClauses(simpleCaseExpression)
-                .Select(clause => ((BooleanExpression?)null, navigator.TryGetWhenClauseThenExpression(clause)))
-                .ToArray();
-            elseExpression = navigator.TryGetCaseElseExpression(simpleCaseExpression);
-        }
-        else if (navigator.TryGetIIfCall(expression) is { } iif)
-        {
-            branches = [(navigator.TryGetIIfPredicate(iif), navigator.TryGetIIfThenExpression(iif))];
-            elseExpression = navigator.TryGetIIfElseExpression(iif);
-            if (elseExpression is null) return null;
-        }
-        else
+        if (navigator.TryGetConditional(expression) is not { } choice || choice.Branches.Count == 0 ||
+            (choice.Kind == ConditionalKind.IIf && choice.ElseExpression is null))
         {
             return null;
         }
 
-        if (branches.Count == 0)
-        {
-            return null;
-        }
-
+        var elseExpression = choice.ElseExpression;
         var resultDataTypes = new List<RuntimeColumnDataType?>();
         var precedingGuards = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (condition, result) in branches)
+        foreach (var (condition, _, result) in choice.Branches)
         {
             if (result is null) return null;
             var current = new HashSet<string>(precedingGuards, StringComparer.Ordinal);

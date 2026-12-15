@@ -28,27 +28,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     {
         private readonly HashSet<string> sampledNamedTableIds;
         private readonly HashSet<string> hintedTableAliasIds;
-        private readonly Dictionary<string, TransformScriptStatementLink> scriptStatementByScriptId;
-        private readonly Dictionary<string, SelectStatement> selectStatementById;
-        private readonly Dictionary<string, StatementWithCtesAndXmlNamespaces> statementWithCtesBySqlStatementId;
-        private readonly Dictionary<string, StatementWithCtesAndXmlNamespacesWithCtesAndXmlNamespacesLink> withCtesLinkByStatementWithCtesId;
-        private readonly Dictionary<string, List<WithCtesAndXmlNamespacesCommonTableExpressionsItem>> cteItemsByWithCtesId;
-        private readonly Dictionary<string, CommonTableExpressionQueryExpressionLink> cteQueryByCteId;
-        private readonly Dictionary<string, CommonTableExpressionExpressionNameLink> cteNameByCteId;
         private readonly Dictionary<string, Identifier> identifierById;
         private readonly Dictionary<string, ScriptObjectScalarFunction> scalarFunctionByQualifiedName;
         private readonly Dictionary<string, ScriptObjectScalarFunction> scalarFunctionByUnqualifiedName;
-
-        private readonly Dictionary<string, BinaryQueryExpression> binaryQueryByQueryExpressionId;
-        private readonly Dictionary<string, BinaryQueryExpressionFirstQueryExpressionLink> binaryFirstQueryByOwnerId;
-        private readonly Dictionary<string, BinaryQueryExpressionSecondQueryExpressionLink> binarySecondQueryByOwnerId;
-
-        private readonly Dictionary<string, QuerySpecificationFromClauseLink> fromClauseLinkByQuerySpecificationId;
-        private readonly Dictionary<string, QuerySpecificationWhereClauseLink> whereClauseLinkByQuerySpecificationId;
-        private readonly Dictionary<string, WhereClauseSearchConditionLink> whereClauseSearchConditionByWhereClauseId;
-        private readonly Dictionary<string, List<QuerySpecificationSelectElementsItem>> selectElementItemsByQuerySpecificationId;
-        private readonly Dictionary<string, SelectScalarExpression> selectScalarBySelectElementId;
-        private readonly Dictionary<string, SelectScalarExpressionExpressionLink> selectScalarExpressionLinkBySelectScalarId;
 
         private readonly Dictionary<string, TableReferenceWithAlias> tableReferenceWithAliasByTableReferenceId;
         private readonly Dictionary<string, NamedTableReferenceSchemaObjectLink> namedTableSchemaObjectByNamedTableId;
@@ -58,41 +40,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private readonly Dictionary<string, PrimaryExpression> primaryExpressionByScalarExpressionId;
         private readonly Dictionary<string, ColumnReferenceExpression> columnReferenceByPrimaryExpressionId;
         private readonly Dictionary<string, ColumnReferenceExpressionMultiPartIdentifierLink> columnReferenceMultiPartByColumnReferenceId;
-        private readonly Dictionary<string, UnaryExpression> unaryByScalarExpressionId;
-        private readonly Dictionary<string, UnaryExpressionExpressionLink> unaryInnerByUnaryExpressionId;
-        private readonly Dictionary<string, BinaryExpression> binaryByScalarExpressionId;
-        private readonly Dictionary<string, BinaryExpressionFirstExpressionLink> binaryFirstByBinaryExpressionId;
-        private readonly Dictionary<string, BinaryExpressionSecondExpressionLink> binarySecondByBinaryExpressionId;
         private readonly Dictionary<string, IdentifierOrValueExpression> identifierOrValueByPrimaryExpressionId;
         private readonly Dictionary<string, IdentifierOrValueExpressionIdentifierLink> identifierOrValueIdentifierByOwnerId;
         private readonly Dictionary<string, Literal> literalByPrimaryExpressionId;
         private readonly Dictionary<string, StringLiteral> stringLiteralByLiteralId;
-        private readonly Dictionary<string, CoalesceExpression> coalesceExpressionByPrimaryExpressionId;
-        private readonly Dictionary<string, List<CoalesceExpressionExpressionsItem>> coalesceExpressionItemsByCoalesceId;
-        private readonly Dictionary<string, CaseExpression> caseExpressionByPrimaryExpressionId;
-        private readonly Dictionary<string, SearchedCaseExpression> searchedCaseByCaseExpressionId;
-        private readonly Dictionary<string, List<SearchedCaseExpressionWhenClausesItem>> searchedCaseItemsBySearchedCaseId;
-        private readonly Dictionary<string, SearchedWhenClauseWhenExpressionLink> searchedWhenExpressionBySearchedWhenClauseId;
-        private readonly Dictionary<string, SimpleCaseExpression> simpleCaseByCaseExpressionId;
-        private readonly Dictionary<string, SimpleCaseExpressionInputExpressionLink> simpleCaseInputExpressionBySimpleCaseId;
-        private readonly Dictionary<string, List<SimpleCaseExpressionWhenClausesItem>> simpleCaseItemsBySimpleCaseId;
-        private readonly Dictionary<string, SimpleWhenClauseWhenExpressionLink> simpleWhenExpressionBySimpleWhenClauseId;
-        private readonly Dictionary<string, WhenClauseThenExpressionLink> whenThenExpressionByWhenClauseId;
-        private readonly Dictionary<string, CaseExpressionElseExpressionLink> caseElseExpressionByCaseExpressionId;
-        private readonly Dictionary<string, FunctionCall> functionCallByPrimaryExpressionId;
-        private readonly Dictionary<string, FunctionCallFunctionNameLink> functionCallNameByFunctionCallId;
         private readonly Dictionary<string, FunctionCallCallTargetLink> functionCallTargetByFunctionCallId;
         private readonly Dictionary<string, MultiPartIdentifierCallTarget> multiPartCallTargetByCallTargetId;
         private readonly Dictionary<string, MultiPartIdentifierCallTargetMultiPartIdentifierLink> multiPartCallTargetIdentifierByOwnerId;
-        private readonly Dictionary<string, List<FunctionCallParametersItem>> functionCallParametersByFunctionCallId;
-        private readonly Dictionary<string, ScalarSubquery> scalarSubqueryByPrimaryExpressionId;
-        private readonly Dictionary<string, ScalarSubqueryQueryExpressionLink> scalarSubqueryQueryByScalarSubqueryId;
-
-        private readonly Dictionary<string, BooleanComparisonExpression> booleanComparisonByBooleanExpressionId;
-        private readonly Dictionary<string, BooleanComparisonExpressionFirstExpressionLink> booleanComparisonFirstByOwnerId;
-        private readonly Dictionary<string, BooleanComparisonExpressionSecondExpressionLink> booleanComparisonSecondByOwnerId;
-        private readonly Dictionary<string, BooleanIsNullExpression> booleanIsNullByBooleanExpressionId;
-        private readonly Dictionary<string, BooleanIsNullExpressionExpressionLink> booleanIsNullExpressionLinkByOwnerId;
 
         public TransformScriptEvidenceExtractor(MetaTransformScriptModel model)
         {
@@ -101,24 +55,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             nullLiterals = model.NullLiteralList.Select(row => row.Literal.Id).ToHashSet(StringComparer.Ordinal);
             fragments = new(model);
             rowsetConditions = model.BooleanExpressionList.ToDictionary(row => row.Id, StringComparer.Ordinal);
-            rowsetCtes = model.CommonTableExpressionList.ToDictionary(row => row.Id, StringComparer.Ordinal);
             wildcardColumns = model.ColumnReferenceExpressionList.Where(row => row.ColumnType == "Wildcard")
                 .Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
-            xmlNamespaces = model.WithCtesAndXmlNamespacesXmlNamespacesLinkList
-                .Select(row => row.WithCtesAndXmlNamespaces.Id).ToHashSet(StringComparer.Ordinal);
             sampledNamedTableIds = model.NamedTableReferenceTableSampleClauseLinkList
                 .Select(link => link.NamedTableReference.Id).ToHashSet(StringComparer.Ordinal);
             hintedTableAliasIds = model.TableReferenceWithAliasTableHintsItemList
                 .Select(item => item.TableReferenceWithAlias.Id).ToHashSet(StringComparer.Ordinal);
-            scriptStatementByScriptId = ToFirstMap(model.TransformScriptStatementLinkList, static item => item.TransformScript.Id);
-            selectStatementById = ToFirstMap(model.SelectStatementList, static item => item.Id);
-            statementWithCtesBySqlStatementId = ToFirstMap(model.StatementWithCtesAndXmlNamespacesList, static item => item.TSqlStatement.Id);
-            withCtesLinkByStatementWithCtesId = ToFirstMap(
-                model.StatementWithCtesAndXmlNamespacesWithCtesAndXmlNamespacesLinkList,
-                static item => item.StatementWithCtesAndXmlNamespaces.Id);
-            cteItemsByWithCtesId = GroupByKey(model.WithCtesAndXmlNamespacesCommonTableExpressionsItemList, static item => item.WithCtesAndXmlNamespaces.Id);
-            cteQueryByCteId = ToFirstMap(model.CommonTableExpressionQueryExpressionLinkList, static item => item.CommonTableExpression.Id);
-            cteNameByCteId = ToFirstMap(model.CommonTableExpressionExpressionNameLinkList, static item => item.CommonTableExpression.Id);
             identifierById = ToFirstMap(model.IdentifierList, static item => item.Id);
             scalarFunctionByQualifiedName = model.ScriptObjectScalarFunctionList
                 .Where(static item => !string.IsNullOrWhiteSpace(item.TransformScript.Name))
@@ -131,17 +73,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 .Where(static group => !string.IsNullOrWhiteSpace(group.Key) && group.Count() == 1)
                 .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.OrdinalIgnoreCase);
 
-            binaryQueryByQueryExpressionId = ToFirstMap(model.BinaryQueryExpressionList, static item => item.QueryExpression.Id);
-            binaryFirstQueryByOwnerId = ToFirstMap(model.BinaryQueryExpressionFirstQueryExpressionLinkList, static item => item.BinaryQueryExpression.Id);
-            binarySecondQueryByOwnerId = ToFirstMap(model.BinaryQueryExpressionSecondQueryExpressionLinkList, static item => item.BinaryQueryExpression.Id);
-
-            fromClauseLinkByQuerySpecificationId = ToFirstMap(model.QuerySpecificationFromClauseLinkList, static item => item.QuerySpecification.Id);
-            whereClauseLinkByQuerySpecificationId = ToFirstMap(model.QuerySpecificationWhereClauseLinkList, static item => item.QuerySpecification.Id);
-            whereClauseSearchConditionByWhereClauseId = ToFirstMap(model.WhereClauseSearchConditionLinkList, static item => item.WhereClause.Id);
-            selectElementItemsByQuerySpecificationId = GroupByKey(model.QuerySpecificationSelectElementsItemList, static item => item.QuerySpecification.Id);
-            selectScalarBySelectElementId = ToFirstMap(model.SelectScalarExpressionList, static item => item.SelectElement.Id);
-            selectScalarExpressionLinkBySelectScalarId = ToFirstMap(model.SelectScalarExpressionExpressionLinkList, static item => item.SelectScalarExpression.Id);
-
             tableReferenceWithAliasByTableReferenceId = ToFirstMap(model.TableReferenceWithAliasList, static item => item.TableReference.Id);
             namedTableSchemaObjectByNamedTableId = ToFirstMap(model.NamedTableReferenceSchemaObjectLinkList, static item => item.NamedTableReference.Id);
             schemaObjectById = ToFirstMap(model.SchemaObjectNameList, static item => item.Id);
@@ -150,53 +81,28 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             primaryExpressionByScalarExpressionId = ToFirstMap(model.PrimaryExpressionList, static item => item.ScalarExpression.Id);
             columnReferenceByPrimaryExpressionId = ToFirstMap(model.ColumnReferenceExpressionList, static item => item.PrimaryExpression.Id);
             columnReferenceMultiPartByColumnReferenceId = ToFirstMap(model.ColumnReferenceExpressionMultiPartIdentifierLinkList, static item => item.ColumnReferenceExpression.Id);
-            unaryByScalarExpressionId = ToFirstMap(model.UnaryExpressionList, static item => item.ScalarExpression.Id);
-            unaryInnerByUnaryExpressionId = ToFirstMap(model.UnaryExpressionExpressionLinkList, static item => item.UnaryExpression.Id);
-            binaryByScalarExpressionId = ToFirstMap(model.BinaryExpressionList, static item => item.ScalarExpression.Id);
-            binaryFirstByBinaryExpressionId = ToFirstMap(model.BinaryExpressionFirstExpressionLinkList, static item => item.BinaryExpression.Id);
-            binarySecondByBinaryExpressionId = ToFirstMap(model.BinaryExpressionSecondExpressionLinkList, static item => item.BinaryExpression.Id);
             identifierOrValueByPrimaryExpressionId = ToFirstMap(model.IdentifierOrValueExpressionList, static item => item.Id);
             identifierOrValueIdentifierByOwnerId = ToFirstMap(model.IdentifierOrValueExpressionIdentifierLinkList, static item => item.IdentifierOrValueExpression.Id);
             literalByPrimaryExpressionId = ToFirstMap(model.LiteralList, static item => item.ValueExpression.PrimaryExpression.Id);
             stringLiteralByLiteralId = ToFirstMap(model.StringLiteralList, static item => item.Literal.Id);
-            coalesceExpressionByPrimaryExpressionId = ToFirstMap(model.CoalesceExpressionList, static item => item.PrimaryExpression.Id);
-            coalesceExpressionItemsByCoalesceId = GroupByKey(model.CoalesceExpressionExpressionsItemList, static item => item.CoalesceExpression.Id);
-            caseExpressionByPrimaryExpressionId = ToFirstMap(model.CaseExpressionList, static item => item.PrimaryExpression.Id);
-            searchedCaseByCaseExpressionId = ToFirstMap(model.SearchedCaseExpressionList, static item => item.CaseExpression.Id);
-            searchedCaseItemsBySearchedCaseId = GroupByKey(model.SearchedCaseExpressionWhenClausesItemList, static item => item.SearchedCaseExpression.Id);
-            searchedWhenExpressionBySearchedWhenClauseId = ToFirstMap(model.SearchedWhenClauseWhenExpressionLinkList, static item => item.SearchedWhenClause.Id);
-            simpleCaseByCaseExpressionId = ToFirstMap(model.SimpleCaseExpressionList, static item => item.CaseExpression.Id);
-            simpleCaseInputExpressionBySimpleCaseId = ToFirstMap(model.SimpleCaseExpressionInputExpressionLinkList, static item => item.SimpleCaseExpression.Id);
-            simpleCaseItemsBySimpleCaseId = GroupByKey(model.SimpleCaseExpressionWhenClausesItemList, static item => item.SimpleCaseExpression.Id);
-            simpleWhenExpressionBySimpleWhenClauseId = ToFirstMap(model.SimpleWhenClauseWhenExpressionLinkList, static item => item.SimpleWhenClause.Id);
-            whenThenExpressionByWhenClauseId = ToFirstMap(model.WhenClauseThenExpressionLinkList, static item => item.WhenClause.Id);
-            caseElseExpressionByCaseExpressionId = ToFirstMap(model.CaseExpressionElseExpressionLinkList, static item => item.CaseExpression.Id);
-            functionCallByPrimaryExpressionId = ToFirstMap(model.FunctionCallList, static item => item.PrimaryExpression.Id);
-            functionCallNameByFunctionCallId = ToFirstMap(model.FunctionCallFunctionNameLinkList, static item => item.FunctionCall.Id);
             functionCallTargetByFunctionCallId = ToFirstMap(model.FunctionCallCallTargetLinkList, static item => item.FunctionCall.Id);
             multiPartCallTargetByCallTargetId = ToFirstMap(model.MultiPartIdentifierCallTargetList, static item => item.CallTarget.Id);
             multiPartCallTargetIdentifierByOwnerId = ToFirstMap(model.MultiPartIdentifierCallTargetMultiPartIdentifierLinkList, static item => item.MultiPartIdentifierCallTarget.Id);
-            functionCallParametersByFunctionCallId = GroupByKey(model.FunctionCallParametersItemList, static item => item.FunctionCall.Id);
-            scalarSubqueryByPrimaryExpressionId = ToFirstMap(model.ScalarSubqueryList, static item => item.PrimaryExpression.Id);
-            scalarSubqueryQueryByScalarSubqueryId = ToFirstMap(model.ScalarSubqueryQueryExpressionLinkList, static item => item.ScalarSubquery.Id);
-
-            booleanComparisonByBooleanExpressionId = ToFirstMap(model.BooleanComparisonExpressionList, static item => item.BooleanExpression.Id);
-            booleanComparisonFirstByOwnerId = ToFirstMap(model.BooleanComparisonExpressionFirstExpressionLinkList, static item => item.BooleanComparisonExpression.Id);
-            booleanComparisonSecondByOwnerId = ToFirstMap(model.BooleanComparisonExpressionSecondExpressionLinkList, static item => item.BooleanComparisonExpression.Id);
-            booleanIsNullByBooleanExpressionId = ToFirstMap(model.BooleanIsNullExpressionList, static item => item.BooleanExpression.Id);
-            booleanIsNullExpressionLinkByOwnerId = ToFirstMap(model.BooleanIsNullExpressionExpressionLinkList, static item => item.BooleanIsNullExpression.Id);
         }
 
         public ScriptScanResult ScanScript(TransformScript script, BindingEvidence? bindingEvidence)
         {
-            var result = new ScriptScanResult(script.Id, bindingEvidence);
-            if (!scriptStatementByScriptId.TryGetValue(script.Id, out var scriptStatementLink) ||
-                !statementWithCtesBySqlStatementId.TryGetValue(scriptStatementLink.TSqlStatement.Id, out var statementWithCtes))
+            if (navigation.TryGetStatementWithCtes(script) is not { } statementWithCtes)
             {
-                return result;
+                return new ScriptScanResult(script.Id, bindingEvidence);
             }
 
-            var cteDefinitionsByName = BuildCteDefinitionsByStatementWithCtesId(statementWithCtes.Id);
+            var result = new ScriptScanResult(script.Id, bindingEvidence)
+            {
+                DeclaredCtes = navigation.GetCommonTableExpressions(statementWithCtes),
+                HasXmlNamespaces = navigation.HasXmlNamespaces(statementWithCtes),
+            };
+            var cteDefinitionsByName = BuildCteDefinitionsByName(result.DeclaredCtes);
 
             if (navigation.TryGetSelectStatement(script) is { } select &&
                 navigation.TryGetSelectStatementQueryExpressionId(select) is { } selectQueryId)
@@ -225,7 +131,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 ScanFromClause(
                     $"{statementWithCtes.Id}.UpdateFrom",
-                    $"{statementWithCtes.Id}.UpdateFrom",
                     updateFrom,
                     QueryScope.Main().WithPathSegment("UpdateFrom"),
                     cteDefinitionsByName,
@@ -234,7 +139,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             else if (navigation.TryGetDeleteStatementFromClause(script) is { } deleteFrom)
             {
                 ScanFromClause(
-                    $"{statementWithCtes.Id}.DeleteFrom",
                     $"{statementWithCtes.Id}.DeleteFrom",
                     deleteFrom,
                     QueryScope.Main().WithPathSegment("DeleteFrom"),
@@ -245,7 +149,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 ScanTableReference(
                     $"{statementWithCtes.Id}.MergeSource",
-                    $"{statementWithCtes.Id}.MergeSource",
+                    null,
                     mergeSource.Id,
                     QueryScope.Main().WithPathSegment("MergeSource"),
                     cteDefinitionsByName,
@@ -273,74 +177,24 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             return result;
         }
 
-        private IReadOnlyDictionary<string, CteDefinition> BuildCteDefinitionsByName(string selectStatementId)
-        {
-            if (!selectStatementById.TryGetValue(selectStatementId, out var selectStatement))
-            {
-                return new Dictionary<string, CteDefinition>(StringComparer.OrdinalIgnoreCase);
-            }
-
-            return BuildCteDefinitionsByStatementWithCtesId(selectStatement.StatementWithCtesAndXmlNamespaces.Id);
-        }
-
-        private IReadOnlyDictionary<string, CteDefinition> BuildCteDefinitionsByStatementWithCtesId(string statementWithCtesId)
+        private IReadOnlyDictionary<string, CteDefinition> BuildCteDefinitionsByName(IReadOnlyList<CommonTableExpression> declarations)
         {
             var map = new Dictionary<string, CteDefinition>(StringComparer.OrdinalIgnoreCase);
-            if (!withCtesLinkByStatementWithCtesId.TryGetValue(statementWithCtesId, out var withCtesLink))
+            foreach (var declaration in declarations)
             {
-                return map;
-            }
-
-            if (!cteItemsByWithCtesId.TryGetValue(withCtesLink.WithCtesAndXmlNamespaces.Id, out var cteItems))
-            {
-                return map;
-            }
-
-            foreach (var cteItem in cteItems.OrderBy(static item => ParseOrdinalOrMax(item.Ordinal)))
-            {
-                if (!cteQueryByCteId.TryGetValue(cteItem.CommonTableExpression.Id, out var cteQuery))
+                var name = navigation.TryGetCommonTableExpressionName(declaration);
+                if (!string.IsNullOrWhiteSpace(name) &&
+                    navigation.TryGetCommonTableExpressionQueryExpressionId(declaration) is { } queryId)
                 {
-                    continue;
-                }
-
-                var cteName = ResolveCteName(cteItem.CommonTableExpression.Id);
-                if (string.IsNullOrWhiteSpace(cteName))
-                {
-                    continue;
-                }
-
-                if (!map.ContainsKey(cteName))
-                {
-                    map.Add(
-                        cteName,
-                        new CteDefinition
-                        {
-                            CteId = cteItem.CommonTableExpression.Id,
-                            Name = cteName,
-                            QueryExpressionId = cteQuery.QueryExpression.Id,
-                        });
+                    map.TryAdd(name, new CteDefinition(declaration, name, queryId));
                 }
             }
 
             return map;
         }
 
-        private string ResolveCteName(string cteId)
-        {
-            if (!cteNameByCteId.TryGetValue(cteId, out var cteNameLink))
-            {
-                return string.Empty;
-            }
-
-            return identifierById.TryGetValue(cteNameLink.Identifier.Id, out var identifier)
-                ? identifier.Value ?? string.Empty
-                : string.Empty;
-        }
-
-        private IReadOnlyList<TableReference> FromTables(string querySpecificationId) =>
-            fromClauseLinkByQuerySpecificationId.TryGetValue(querySpecificationId, out var link)
-                ? navigation.GetTableReferences(link.FromClause)
-                : [];
+        private IReadOnlyList<TableReference> FromTables(QuerySpecification query) =>
+            navigation.TryGetFromClause(query) is { } from ? navigation.GetTableReferences(from) : [];
 
         private static QueryScope WithDerivedScope(QueryScope scope, string aliasName)
         {
@@ -357,84 +211,33 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             ScriptScanResult result,
             HashSet<string> visitedQueryExpressionIds,
             HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds)
+            HashSet<string> visitedTableReferenceIds,
+            bool consumesProjection = true)
         {
             if (string.IsNullOrWhiteSpace(queryExpressionId) || !visitedQueryExpressionIds.Add(queryExpressionId))
-            {
                 return;
-            }
 
-            if (navigation.TryGetQuerySpecification(queryExpressionId) is { } querySpecification)
+            if (navigation.TryGetQuerySpecification(queryExpressionId) is { } query)
+                ScanQuerySpecification(queryExpressionId, query, scope, cteDefinitionsByName, result,
+                    visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds, consumesProjection);
+
+            if (navigation.TryGetBinaryQueryExpression(queryExpressionId) is { } binary)
             {
-                ScanQuerySpecification(
-                    queryExpressionId,
-                    querySpecification,
-                    scope,
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds);
-            }
-
-            ScanQueryExpressionChildren(
-                queryExpressionId,
-                scope,
-                cteDefinitionsByName,
-                result,
-                visitedQueryExpressionIds,
-                visitedQuerySpecificationIds,
-                visitedTableReferenceIds);
-        }
-
-        private void ScanQueryExpressionChildren(
-            string queryExpressionId,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            ScriptScanResult result,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds)
-        {
-            if (binaryQueryByQueryExpressionId.TryGetValue(queryExpressionId, out var binaryQuery))
-            {
-                if (binaryFirstQueryByOwnerId.TryGetValue(binaryQuery.Id, out var first))
-                {
-                    ScanQueryExpression(
-                        first.QueryExpression.Id,
-                        scope,
-                        cteDefinitionsByName,
-                        result,
-                        visitedQueryExpressionIds,
-                        visitedQuerySpecificationIds,
-                        visitedTableReferenceIds);
-                }
-
-                if (binarySecondQueryByOwnerId.TryGetValue(binaryQuery.Id, out var second))
-                {
-                    ScanQueryExpression(
-                        second.QueryExpression.Id,
-                        scope,
-                        cteDefinitionsByName,
-                        result,
-                        visitedQueryExpressionIds,
-                        visitedQuerySpecificationIds,
-                        visitedTableReferenceIds);
-                }
+                // EXISTS ignores output values, but INTERSECT and EXCEPT use them to determine membership.
+                var needsValues = consumesProjection || binary.BinaryQueryExpressionType is "Intersect" or "Except";
+                var (first, second) = navigation.GetBinaryQueryOperands(binary);
+                if (first is not null)
+                    ScanQueryExpression(first.Id, scope, cteDefinitionsByName, result,
+                        visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds, needsValues);
+                if (second is not null)
+                    ScanQueryExpression(second.Id, scope, cteDefinitionsByName, result,
+                        visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds, needsValues);
             }
 
             if (navigation.TryGetQueryParenthesisExpression(queryExpressionId) is { } wrapper &&
                 navigation.TryGetQueryParenthesisExpressionInnerQueryExpressionId(wrapper) is { } innerQueryId)
-            {
-                ScanQueryExpression(
-                    innerQueryId,
-                    scope.WithPathSegment("QueryParenthesis"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds);
-            }
+                ScanQueryExpression(innerQueryId, scope.WithPathSegment("QueryParenthesis"), cteDefinitionsByName, result,
+                    visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds, consumesProjection);
         }
 
         private void ScanQuerySpecification(
@@ -445,7 +248,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             ScriptScanResult result,
             HashSet<string> visitedQueryExpressionIds,
             HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds)
+            HashSet<string> visitedTableReferenceIds,
+            bool consumesProjection)
         {
             if (!visitedQuerySpecificationIds.Add(querySpecification.Id))
             {
@@ -453,12 +257,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             }
 
             if (result.BindingEvidence is not null)
-                result.ReductionQueries.TryAdd(querySpecification.Id, (scope.CteId, querySpecification));
-            foreach (var table in FromTables(querySpecification.Id))
+                result.ReductionQueries.TryAdd(querySpecification.Id, (scope.CteId, querySpecification, consumesProjection));
+            foreach (var table in FromTables(querySpecification))
             {
                 ScanTableReference(
                     queryExpressionId,
-                    querySpecification.Id,
+                    querySpecification,
                     table.Id,
                     scope.WithPathSegment("From"),
                     cteDefinitionsByName,
@@ -468,65 +272,24 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     visitedTableReferenceIds);
             }
 
-            ScanSelectScalarExpressions(
-                queryExpressionId,
-                querySpecification.Id,
-                scope.WithPathSegment("Select"),
-                cteDefinitionsByName,
-                result,
-                visitedQueryExpressionIds,
-                visitedQuerySpecificationIds,
-                visitedTableReferenceIds);
-
-            ScanWhereBooleanExpression(
-                queryExpressionId,
-                querySpecification.Id,
-                scope.WithPathSegment("Where"),
-                cteDefinitionsByName,
-                result,
-                visitedQueryExpressionIds,
-                visitedQuerySpecificationIds,
-                visitedTableReferenceIds);
-        }
-
-        private void ScanSelectScalarExpressions(
-            string queryExpressionId,
-            string querySpecificationId,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            ScriptScanResult result,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds)
-        {
-            if (!selectElementItemsByQuerySpecificationId.TryGetValue(querySpecificationId, out var selectElementItems))
+            if (consumesProjection)
             {
-                return;
+                foreach (var (_, body) in SelectBodies(querySpecification))
+                    ScanScalarExpression(body, scope.WithPathSegment("Select"), cteDefinitionsByName, result,
+                        visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds,
+                        new(StringComparer.Ordinal), new(StringComparer.Ordinal));
             }
 
-            foreach (var selectElementItem in selectElementItems.OrderBy(static item => ParseOrdinalOrMax(item.Ordinal)))
+            if (navigation.TryGetWhereSearchCondition(querySpecification) is { } condition)
             {
-                if (!selectScalarBySelectElementId.TryGetValue(selectElementItem.SelectElement.Id, out var selectScalar) ||
-                    !selectScalarExpressionLinkBySelectScalarId.TryGetValue(selectScalar.Id, out var expressionLink))
-                {
-                    continue;
-                }
-
-                ScanScalarExpression(
-                    expressionLink.ScalarExpression.Id,
-                    scope,
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    new HashSet<string>(StringComparer.Ordinal),
-                    new HashSet<string>(StringComparer.Ordinal));
+                ScanBooleanExpression(condition, scope.WithPathSegment("Where"), cteDefinitionsByName, result,
+                    visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds,
+                    new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal));
             }
         }
 
         private void ScanScalarExpression(
-            string scalarExpressionId,
+            ScalarExpression expression,
             QueryScope scope,
             IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
             ScriptScanResult result,
@@ -536,399 +299,76 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             HashSet<string> visitedScalarExpressionIds,
             HashSet<string> visitedScalarFunctionScriptIds)
         {
-            if (string.IsNullOrWhiteSpace(scalarExpressionId) || !visitedScalarExpressionIds.Add(scalarExpressionId))
-            {
+            if (string.IsNullOrWhiteSpace(expression.Id) || !visitedScalarExpressionIds.Add(expression.Id))
                 return;
+
+            void Scan(ScalarExpression? child, QueryScope childScope)
+            {
+                if (child is not null)
+                    ScanScalarExpression(child, childScope, cteDefinitionsByName, result,
+                        visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds,
+                        visitedScalarExpressionIds, visitedScalarFunctionScriptIds);
             }
 
-            if (TryGetUnaryInnerScalarExpression(scalarExpressionId, out _, out var unaryInnerScalarExpressionId))
+            if (navigation.TryGetUnaryExpression(expression) is { } unary)
+                Scan(navigation.TryGetUnaryExpressionOperand(unary), scope.WithPathSegment("UnaryExpression"));
+            else if (navigation.TryGetBinaryExpression(expression) is { } binary &&
+                     navigation.TryGetBinaryExpressionOperands(binary) is { } operands)
             {
-                ScanScalarExpression(
-                    unaryInnerScalarExpressionId,
-                    scope.WithPathSegment("UnaryExpression"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
+                Scan(operands.First, scope.WithPathSegment("BinaryLeft"));
+                Scan(operands.Second, scope.WithPathSegment("BinaryRight"));
             }
-
-            if (TryGetBinaryScalarExpressionChildren(
-                    scalarExpressionId,
-                    out _,
-                    out var binaryFirstScalarExpressionId,
-                    out var binarySecondScalarExpressionId))
+            else if (navigation.TryGetParenthesisExpressionOperand(expression) is { } inner)
+                Scan(inner, scope.WithPathSegment("ParenthesizedExpression"));
+            else if (navigation.TryGetScalarSubquery(expression) is { } subquery &&
+                     navigation.TryGetScalarSubqueryQueryExpressionId(subquery) is { } queryId)
             {
-                ScanScalarExpression(
-                    binaryFirstScalarExpressionId,
-                    scope.WithPathSegment("BinaryLeft"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-                ScanScalarExpression(
-                    binarySecondScalarExpressionId,
-                    scope.WithPathSegment("BinaryRight"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
+                ScanQueryExpression(queryId, scope.WithPathSegment("ScalarSubquery"), cteDefinitionsByName, result,
+                    visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds);
             }
-
-            if (!primaryExpressionByScalarExpressionId.TryGetValue(scalarExpressionId, out var primaryExpression))
+            else if (navigation.TryGetCoalesceExpression(expression) is { } coalesce)
             {
-                return;
+                foreach (var alternative in navigation.GetCoalesceExpressions(coalesce))
+                    Scan(alternative, scope.WithPathSegment("CoalesceExpression"));
             }
-
-            if (navigation.TryGetParenthesisExpressionOperand(primaryExpression.ScalarExpression) is { } inner)
+            else if (navigation.TryGetConditional(expression) is { } choice)
             {
-                ScanScalarExpression(
-                    inner.Id,
-                    scope.WithPathSegment("ParenthesizedExpression"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-            }
-
-            if (scalarSubqueryByPrimaryExpressionId.TryGetValue(primaryExpression.Id, out var scalarSubquery) &&
-                scalarSubqueryQueryByScalarSubqueryId.TryGetValue(scalarSubquery.Id, out var scalarSubqueryLink))
-            {
-                ScanQueryExpression(
-                    scalarSubqueryLink.QueryExpression.Id,
-                    scope.WithPathSegment("ScalarSubquery"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds);
-            }
-
-            if (coalesceExpressionByPrimaryExpressionId.TryGetValue(primaryExpression.Id, out var coalesceExpression))
-            {
-                ScanCoalesceExpression(
-                    coalesceExpression,
-                    scope.WithPathSegment("CoalesceExpression"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-            }
-
-            if (caseExpressionByPrimaryExpressionId.TryGetValue(primaryExpression.Id, out var caseExpression))
-            {
-                ScanCaseExpression(
-                    caseExpression,
-                    scope.WithPathSegment("CaseExpression"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-            }
-
-            if (!functionCallByPrimaryExpressionId.TryGetValue(primaryExpression.Id, out var functionCall))
-            {
-                return;
-            }
-
-            if (functionCallParametersByFunctionCallId.TryGetValue(functionCall.Id, out var parameters))
-            {
-                foreach (var parameter in parameters.OrderBy(static item => ParseOrdinalOrMax(item.Ordinal)))
+                var iif = choice.Kind == ConditionalKind.IIf;
+                var root = scope.WithPathSegment(iif ? "IIF" : "CaseExpression");
+                var branches = choice.Kind switch
                 {
-                    ScanScalarExpression(
-                        parameter.ScalarExpression.Id,
-                        scope.WithPathSegment("FunctionArgument"),
-                        cteDefinitionsByName,
-                        result,
-                        visitedQueryExpressionIds,
-                        visitedQuerySpecificationIds,
-                        visitedTableReferenceIds,
-                        visitedScalarExpressionIds,
-                        visitedScalarFunctionScriptIds);
-                }
-            }
-
-            if (TryResolveKnownScalarFunction(functionCall, out var scalarFunction) &&
-                visitedScalarFunctionScriptIds.Add(scalarFunction.TransformScript.Id))
-            {
-                ScanScalarExpression(
-                    scalarFunction.ScalarExpression.Id,
-                    scope.WithPathSegment($"ScalarFunction:{scalarFunction.TransformScript.Name}"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-            }
-        }
-
-        private void ScanCoalesceExpression(
-            CoalesceExpression coalesceExpression,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            ScriptScanResult result,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds,
-            HashSet<string> visitedScalarExpressionIds,
-            HashSet<string> visitedScalarFunctionScriptIds)
-        {
-            if (!coalesceExpressionItemsByCoalesceId.TryGetValue(coalesceExpression.Id, out var items))
-            {
-                return;
-            }
-
-            foreach (var item in items.OrderBy(static row => ParseOrdinalOrMax(row.Ordinal)))
-            {
-                ScanScalarExpression(
-                    item.ScalarExpression.Id,
-                    scope,
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-            }
-        }
-
-        private void ScanCaseExpression(
-            CaseExpression caseExpression,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            ScriptScanResult result,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds,
-            HashSet<string> visitedScalarExpressionIds,
-            HashSet<string> visitedScalarFunctionScriptIds)
-        {
-            if (searchedCaseByCaseExpressionId.TryGetValue(caseExpression.Id, out var searchedCaseExpression))
-            {
-                ScanSearchedCaseExpression(
-                    searchedCaseExpression,
-                    scope.WithPathSegment("SearchedCase"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-            }
-
-            if (simpleCaseByCaseExpressionId.TryGetValue(caseExpression.Id, out var simpleCaseExpression))
-            {
-                ScanSimpleCaseExpression(
-                    simpleCaseExpression,
-                    scope.WithPathSegment("SimpleCase"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-            }
-
-            if (caseElseExpressionByCaseExpressionId.TryGetValue(caseExpression.Id, out var elseExpression))
-            {
-                ScanScalarExpression(
-                    elseExpression.ScalarExpression.Id,
-                    scope.WithPathSegment("Else"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-            }
-        }
-
-        private void ScanSearchedCaseExpression(
-            SearchedCaseExpression searchedCaseExpression,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            ScriptScanResult result,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds,
-            HashSet<string> visitedScalarExpressionIds,
-            HashSet<string> visitedScalarFunctionScriptIds)
-        {
-            if (!searchedCaseItemsBySearchedCaseId.TryGetValue(searchedCaseExpression.Id, out var items))
-            {
-                return;
-            }
-
-            foreach (var item in items.OrderBy(static row => ParseOrdinalOrMax(row.Ordinal)))
-            {
-                if (searchedWhenExpressionBySearchedWhenClauseId.TryGetValue(item.SearchedWhenClause.Id, out var whenExpression))
+                    ConditionalKind.SimpleCase => root.WithPathSegment("SimpleCase"),
+                    ConditionalKind.SearchedCase => root.WithPathSegment("SearchedCase"),
+                    _ => root
+                };
+                if (choice.Input is { } input)
+                    Scan(input, branches.WithPathSegment("Input"));
+                foreach (var branch in choice.Branches)
                 {
-                    ScanBooleanExpression(
-                        whenExpression.BooleanExpression.Id,
-                        scope.WithPathSegment("When"),
-                        cteDefinitionsByName,
-                        result,
-                        visitedQueryExpressionIds,
-                        visitedQuerySpecificationIds,
-                        visitedTableReferenceIds,
-                        new HashSet<string>(StringComparer.Ordinal),
-                        visitedScalarExpressionIds,
-                        visitedScalarFunctionScriptIds);
+                    if (branch.Predicate is { } predicate)
+                        ScanBooleanExpression(predicate, branches.WithPathSegment(iif ? "Predicate" : "When"),
+                            cteDefinitionsByName, result, visitedQueryExpressionIds, visitedQuerySpecificationIds,
+                            visitedTableReferenceIds, new(StringComparer.Ordinal),
+                            visitedScalarExpressionIds, visitedScalarFunctionScriptIds);
+                    if (branch.Match is { } match)
+                        Scan(match, branches.WithPathSegment("When"));
+                    Scan(branch.Result, branches.WithPathSegment("Then"));
                 }
-
-                ScanCaseWhenThenExpression(
-                    item.SearchedWhenClause.WhenClause.Id,
-                    scope.WithPathSegment("Then"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
+                Scan(choice.ElseExpression, root.WithPathSegment("Else"));
             }
-        }
-
-        private void ScanSimpleCaseExpression(
-            SimpleCaseExpression simpleCaseExpression,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            ScriptScanResult result,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds,
-            HashSet<string> visitedScalarExpressionIds,
-            HashSet<string> visitedScalarFunctionScriptIds)
-        {
-            if (simpleCaseInputExpressionBySimpleCaseId.TryGetValue(simpleCaseExpression.Id, out var inputExpression))
+            else if (navigation.TryGetFunctionCall(expression) is { } function)
             {
-                ScanScalarExpression(
-                    inputExpression.ScalarExpression.Id,
-                    scope.WithPathSegment("Input"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
+                foreach (var argument in navigation.GetFunctionCallParameters(function))
+                    Scan(argument, scope.WithPathSegment("FunctionArgument"));
+
+                if (TryResolveKnownScalarFunction(function, out var scalarFunction) &&
+                    visitedScalarFunctionScriptIds.Add(scalarFunction.TransformScript.Id))
+                    Scan(scalarFunction.ScalarExpression, scope.WithPathSegment($"ScalarFunction:{scalarFunction.TransformScript.Name}"));
             }
-
-            if (!simpleCaseItemsBySimpleCaseId.TryGetValue(simpleCaseExpression.Id, out var items))
-            {
-                return;
-            }
-
-            foreach (var item in items.OrderBy(static row => ParseOrdinalOrMax(row.Ordinal)))
-            {
-                if (simpleWhenExpressionBySimpleWhenClauseId.TryGetValue(item.SimpleWhenClause.Id, out var whenExpression))
-                {
-                    ScanScalarExpression(
-                        whenExpression.ScalarExpression.Id,
-                        scope.WithPathSegment("When"),
-                        cteDefinitionsByName,
-                        result,
-                        visitedQueryExpressionIds,
-                        visitedQuerySpecificationIds,
-                        visitedTableReferenceIds,
-                        visitedScalarExpressionIds,
-                        visitedScalarFunctionScriptIds);
-                }
-
-                ScanCaseWhenThenExpression(
-                    item.SimpleWhenClause.WhenClause.Id,
-                    scope.WithPathSegment("Then"),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
-            }
-        }
-
-        private void ScanCaseWhenThenExpression(
-            string whenClauseId,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            ScriptScanResult result,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds,
-            HashSet<string> visitedScalarExpressionIds,
-            HashSet<string> visitedScalarFunctionScriptIds)
-        {
-            if (!whenThenExpressionByWhenClauseId.TryGetValue(whenClauseId, out var thenExpression))
-            {
-                return;
-            }
-
-            ScanScalarExpression(
-                thenExpression.ScalarExpression.Id,
-                scope,
-                cteDefinitionsByName,
-                result,
-                visitedQueryExpressionIds,
-                visitedQuerySpecificationIds,
-                visitedTableReferenceIds,
-                visitedScalarExpressionIds,
-                visitedScalarFunctionScriptIds);
-        }
-
-        private void ScanWhereBooleanExpression(
-            string queryExpressionId,
-            string querySpecificationId,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            ScriptScanResult result,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds)
-        {
-            if (!TryResolveWhereBooleanExpressionId(querySpecificationId, out var whereBooleanExpressionId))
-            {
-                return;
-            }
-
-            ScanBooleanExpression(
-                whereBooleanExpressionId,
-                scope,
-                cteDefinitionsByName,
-                result,
-                visitedQueryExpressionIds,
-                visitedQuerySpecificationIds,
-                visitedTableReferenceIds,
-                new HashSet<string>(StringComparer.Ordinal),
-                new HashSet<string>(StringComparer.Ordinal),
-                new HashSet<string>(StringComparer.Ordinal));
         }
 
         private void ScanBooleanExpression(
-            string booleanExpressionId,
+            BooleanExpression expression,
             QueryScope scope,
             IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
             ScriptScanResult result,
@@ -939,82 +379,58 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             HashSet<string> visitedScalarExpressionIds,
             HashSet<string> visitedScalarFunctionScriptIds)
         {
-            if (string.IsNullOrWhiteSpace(booleanExpressionId) || !visitedBooleanExpressionIds.Add(booleanExpressionId))
-            {
+            if (string.IsNullOrWhiteSpace(expression.Id) || !visitedBooleanExpressionIds.Add(expression.Id))
                 return;
+
+            void Scan(ScalarExpression? operand, string path)
+            {
+                if (operand is not null)
+                    ScanScalarExpression(operand, scope.WithPathSegment(path), cteDefinitionsByName, result,
+                        visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds,
+                        visitedScalarExpressionIds, visitedScalarFunctionScriptIds);
             }
 
-            if (booleanComparisonByBooleanExpressionId.TryGetValue(booleanExpressionId, out var comparison))
+            // The nested query owns its comparisons. Never collect them as keys of the outer join.
+            void ScanSubquery(ScalarSubquery? subquery, string path, bool consumesProjection = true)
             {
-                if (booleanComparisonFirstByOwnerId.TryGetValue(comparison.Id, out var first))
-                {
-                    ScanScalarExpression(
-                        first.ScalarExpression.Id,
-                        scope.WithPathSegment("ComparisonLeft"),
-                        cteDefinitionsByName,
-                        result,
-                        visitedQueryExpressionIds,
-                        visitedQuerySpecificationIds,
-                        visitedTableReferenceIds,
-                        visitedScalarExpressionIds,
-                        visitedScalarFunctionScriptIds);
-                }
-
-                if (booleanComparisonSecondByOwnerId.TryGetValue(comparison.Id, out var second))
-                {
-                    ScanScalarExpression(
-                        second.ScalarExpression.Id,
-                        scope.WithPathSegment("ComparisonRight"),
-                        cteDefinitionsByName,
-                        result,
-                        visitedQueryExpressionIds,
-                        visitedQuerySpecificationIds,
-                        visitedTableReferenceIds,
-                        visitedScalarExpressionIds,
-                        visitedScalarFunctionScriptIds);
-                }
-
-                return;
+                if (subquery is not null && navigation.TryGetScalarSubqueryQueryExpressionId(subquery) is { } queryId)
+                    ScanQueryExpression(queryId, scope.WithPathSegment(path), cteDefinitionsByName, result,
+                        visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds, consumesProjection);
             }
 
-            if (booleanIsNullByBooleanExpressionId.TryGetValue(booleanExpressionId, out var isNullExpression))
+            if (navigation.TryGetBooleanComparisonExpression(expression) is { } comparison &&
+                navigation.TryGetBooleanComparisonExpressionOperands(comparison) is { } operands)
             {
-                if (booleanIsNullExpressionLinkByOwnerId.TryGetValue(isNullExpression.Id, out var isNullLink))
-                {
-                    ScanScalarExpression(
-                        isNullLink.ScalarExpression.Id,
-                        scope.WithPathSegment("IsNullExpression"),
-                        cteDefinitionsByName,
-                        result,
-                        visitedQueryExpressionIds,
-                        visitedQuerySpecificationIds,
-                        visitedTableReferenceIds,
-                        visitedScalarExpressionIds,
-                        visitedScalarFunctionScriptIds);
-                }
-
-                return;
+                Scan(operands.First, "ComparisonLeft");
+                Scan(operands.Second, "ComparisonRight");
             }
-
-            foreach (var (child, path) in PredicateChildren(booleanExpressionId))
+            else if (navigation.TryGetBooleanIsNullExpression(expression) is { } isNull)
+                Scan(navigation.TryGetBooleanIsNullExpressionOperand(isNull), "IsNullExpression");
+            else if (navigation.TryGetExistsPredicate(expression) is { } exists)
+                ScanSubquery(navigation.TryGetExistsPredicateSubquery(exists), nameof(ExistsPredicate), consumesProjection: false);
+            else if (navigation.TryGetInPredicate(expression) is { } membership)
             {
-                ScanBooleanExpression(
-                    child.Id,
-                    scope.WithPathSegment(path),
-                    cteDefinitionsByName,
-                    result,
-                    visitedQueryExpressionIds,
-                    visitedQuerySpecificationIds,
-                    visitedTableReferenceIds,
-                    visitedBooleanExpressionIds,
-                    visitedScalarExpressionIds,
-                    visitedScalarFunctionScriptIds);
+                Scan(navigation.TryGetInPredicateExpression(membership), "InExpression");
+                foreach (var value in navigation.GetInPredicateValues(membership))
+                    Scan(value, "InValue");
+                ScanSubquery(navigation.TryGetInPredicateSubquery(membership), nameof(InPredicate));
+            }
+            else if (navigation.TryGetSubqueryComparisonPredicate(expression) is { } quantified)
+            {
+                Scan(navigation.TryGetSubqueryComparisonPredicateExpression(quantified), "ComparisonLeft");
+                ScanSubquery(navigation.TryGetSubqueryComparisonPredicateSubquery(quantified), nameof(SubqueryComparisonPredicate));
+            }
+            else
+            {
+                foreach (var (child, path) in PredicateChildren(expression))
+                    ScanBooleanExpression(child, scope.WithPathSegment(path), cteDefinitionsByName, result,
+                        visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds,
+                        visitedBooleanExpressionIds, visitedScalarExpressionIds, visitedScalarFunctionScriptIds);
             }
         }
 
         private void ScanFromClause(
             string queryExpressionId,
-            string querySpecificationId,
             FromClause fromClause,
             QueryScope scope,
             IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
@@ -1024,7 +440,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 ScanTableReference(
                     queryExpressionId,
-                    querySpecificationId,
+                    null,
                     table.Id,
                     scope,
                     cteDefinitionsByName,
@@ -1037,7 +453,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         private void ScanTableReference(
             string queryExpressionId,
-            string querySpecificationId,
+            QuerySpecification? query,
             string tableReferenceId,
             QueryScope scope,
             IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
@@ -1060,7 +476,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 ScanTableReference(
                     queryExpressionId,
-                    querySpecificationId,
+                    query,
                     inner.Id,
                     scope.WithPathSegment("JoinParenthesis"),
                     cteDefinitionsByName,
@@ -1079,19 +495,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 if (join.Qualified is { } qualifiedJoin)
                 {
                     var searchConditionBooleanExpressionId = join.SearchCondition?.Id ?? string.Empty;
-                    if (!string.IsNullOrWhiteSpace(searchConditionBooleanExpressionId))
+                    if (join.SearchCondition is { } condition)
                     {
-                        ScanBooleanExpression(
-                            searchConditionBooleanExpressionId,
-                            scope.WithPathSegment("JoinPredicate"),
-                            cteDefinitionsByName,
-                            result,
-                            visitedQueryExpressionIds,
-                            visitedQuerySpecificationIds,
-                            visitedTableReferenceIds,
-                            new HashSet<string>(StringComparer.Ordinal),
-                            new HashSet<string>(StringComparer.Ordinal),
-                            new HashSet<string>(StringComparer.Ordinal));
+                        ScanBooleanExpression(condition, scope.WithPathSegment("JoinPredicate"), cteDefinitionsByName,
+                            result, visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds,
+                            new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal));
                     }
 
                     var baseTables = new List<BaseTableEvidence>();
@@ -1106,7 +514,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         cteDefinitionsByName,
                         baseTables);
 
-                    var equalityPredicates = CollectEqualityPredicates(searchConditionBooleanExpressionId);
+                    var equalityPredicates = CollectEqualityPredicates(join.SearchCondition);
                     var unsupportedReason = TryResolvePhysicalComparison(
                         firstTableReferenceId,
                         secondTableReferenceId,
@@ -1119,13 +527,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         rowset = CompileRowsetJoin(firstTableReferenceId, secondTableReferenceId,
                             searchConditionBooleanExpressionId, cteDefinitionsByName, result, ref unsupportedReason);
                     var filters = unsupportedReason is null
-                        ? CollectQueryFilterPredicates(querySpecificationId, join, result)
+                        ? CollectQueryFilterPredicates(query, join, result)
                         : new QueryFilterEvidence([], false);
 
                     result.AddJoinLocation(new JoinLocationEvidence
                     {
                         QueryExpressionId = queryExpressionId,
-                        QuerySpecificationId = querySpecificationId,
+                        QuerySpecificationId = query?.Id ?? queryExpressionId,
                         JoinTableReferenceId = join.Reference.Id,
                         QualifiedJoinId = qualifiedJoin.Id,
                         QualifiedJoinType = qualifiedJoin.QualifiedJoinType ?? string.Empty,
@@ -1146,9 +554,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     });
                 }
 
-                ScanJoinChildTableReference(
+                ScanTableReference(
                     queryExpressionId,
-                    querySpecificationId,
+                    query,
                     firstTableReferenceId,
                     scope.WithPathSegment("JoinFirst"),
                     cteDefinitionsByName,
@@ -1156,9 +564,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     visitedQueryExpressionIds,
                     visitedQuerySpecificationIds,
                     visitedTableReferenceIds);
-                ScanJoinChildTableReference(
+                ScanTableReference(
                     queryExpressionId,
-                    querySpecificationId,
+                    query,
                     secondTableReferenceId,
                     scope.WithPathSegment("JoinSecond"),
                     cteDefinitionsByName,
@@ -1212,34 +620,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 new HashSet<string>(StringComparer.Ordinal),
                 new HashSet<string>(StringComparer.Ordinal),
                 depth: 0);
-        }
-
-        private void ScanJoinChildTableReference(
-            string queryExpressionId,
-            string querySpecificationId,
-            string childTableReferenceId,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            ScriptScanResult result,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedQuerySpecificationIds,
-            HashSet<string> visitedTableReferenceIds)
-        {
-            if (string.IsNullOrWhiteSpace(childTableReferenceId))
-            {
-                return;
-            }
-
-            ScanTableReference(
-                queryExpressionId,
-                querySpecificationId,
-                childTableReferenceId,
-                scope,
-                cteDefinitionsByName,
-                result,
-                visitedQueryExpressionIds,
-                visitedQuerySpecificationIds,
-                visitedTableReferenceIds);
         }
 
         private void ResolveJoinChildBaseTables(
@@ -1408,7 +788,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
             if (navigation.TryGetQuerySpecification(queryExpressionId) is { } querySpecification)
             {
-                foreach (var table in FromTables(querySpecification.Id))
+                foreach (var table in FromTables(querySpecification))
                 {
                     ResolveBaseTables(
                         table.Id,
@@ -1423,74 +803,20 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 }
             }
 
-            ResolveBaseTablesFromQueryExpressionChildren(
-                queryExpressionId,
-                joinInputTableReferenceId,
-                scope,
-                cteDefinitionsByName,
-                results,
-                visitedTableReferenceIds,
-                visitedQueryExpressionIds,
-                visitedCteIds,
-                depth);
-        }
-
-        private void ResolveBaseTablesFromQueryExpressionChildren(
-            string queryExpressionId,
-            string joinInputTableReferenceId,
-            QueryScope scope,
-            IReadOnlyDictionary<string, CteDefinition> cteDefinitionsByName,
-            List<BaseTableEvidence> results,
-            HashSet<string> visitedTableReferenceIds,
-            HashSet<string> visitedQueryExpressionIds,
-            HashSet<string> visitedCteIds,
-            int depth)
-        {
-            if (binaryQueryByQueryExpressionId.TryGetValue(queryExpressionId, out var binaryQuery))
+            if (navigation.TryGetBinaryQueryExpression(queryExpressionId) is { } binary)
             {
-                if (binaryFirstQueryByOwnerId.TryGetValue(binaryQuery.Id, out var first))
-                {
-                    ResolveBaseTablesFromQueryExpression(
-                        first.QueryExpression.Id,
-                        joinInputTableReferenceId,
-                        scope.WithPathSegment("BinaryFirst"),
-                        cteDefinitionsByName,
-                        results,
-                        visitedTableReferenceIds,
-                        visitedQueryExpressionIds,
-                        visitedCteIds,
-                        depth + 1);
-                }
-
-                if (binarySecondQueryByOwnerId.TryGetValue(binaryQuery.Id, out var second))
-                {
-                    ResolveBaseTablesFromQueryExpression(
-                        second.QueryExpression.Id,
-                        joinInputTableReferenceId,
-                        scope.WithPathSegment("BinarySecond"),
-                        cteDefinitionsByName,
-                        results,
-                        visitedTableReferenceIds,
-                        visitedQueryExpressionIds,
-                        visitedCteIds,
-                        depth + 1);
-                }
+                var (first, second) = navigation.GetBinaryQueryOperands(binary);
+                if (first is not null) ResolveChild(first.Id, "BinaryFirst");
+                if (second is not null) ResolveChild(second.Id, "BinarySecond");
             }
 
             if (navigation.TryGetQueryParenthesisExpression(queryExpressionId) is { } wrapper &&
                 navigation.TryGetQueryParenthesisExpressionInnerQueryExpressionId(wrapper) is { } innerQueryId)
-            {
-                ResolveBaseTablesFromQueryExpression(
-                    innerQueryId,
-                    joinInputTableReferenceId,
-                    scope.WithPathSegment("QueryParenthesis"),
-                    cteDefinitionsByName,
-                    results,
-                    visitedTableReferenceIds,
-                    visitedQueryExpressionIds,
-                    visitedCteIds,
-                    depth + 1);
-            }
+                ResolveChild(innerQueryId, "QueryParenthesis");
+
+            void ResolveChild(string childId, string segment) =>
+                ResolveBaseTablesFromQueryExpression(childId, joinInputTableReferenceId, scope.WithPathSegment(segment),
+                    cteDefinitionsByName, results, visitedTableReferenceIds, visitedQueryExpressionIds, visitedCteIds, depth + 1);
         }
 
         private bool TryResolveNamedTableReference(
@@ -1576,121 +902,48 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private static string FormatObjectName(IEnumerable<string> parts) =>
             string.Join(".", parts.Select(CorpusInferenceNormalization.FormatIdentifierPart));
 
-        private string ResolveScalarExpressionDisplay(string scalarExpressionId)
+        private string ResolveScalarExpressionDisplay(ScalarExpression expression)
         {
-            if (string.IsNullOrWhiteSpace(scalarExpressionId))
-            {
-                return string.Empty;
-            }
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            return Display(expression);
 
-            return ResolveScalarExpressionDisplayRecursive(
-                scalarExpressionId,
-                new HashSet<string>(StringComparer.Ordinal));
-        }
-
-        private string ResolveScalarExpressionDisplayRecursive(
-            string scalarExpressionId,
-            HashSet<string> visitedScalarExpressionIds)
-        {
-            if (string.IsNullOrWhiteSpace(scalarExpressionId) || !visitedScalarExpressionIds.Add(scalarExpressionId))
+            string Display(ScalarExpression current)
             {
-                return scalarExpressionId;
-            }
+                if (string.IsNullOrWhiteSpace(current.Id) || !visited.Add(current.Id))
+                    return current.Id;
 
-            if (TryGetUnaryInnerScalarExpression(scalarExpressionId, out var unaryExpressionType, out var unaryInnerScalarExpressionId))
-            {
-                var inner = ResolveScalarExpressionDisplayRecursive(unaryInnerScalarExpressionId, visitedScalarExpressionIds);
-                if (!string.IsNullOrWhiteSpace(inner))
+                if (navigation.TryGetUnaryExpression(current) is { } unary &&
+                    navigation.TryGetUnaryExpressionOperand(unary) is { } operand)
                 {
-                    return string.IsNullOrWhiteSpace(unaryExpressionType)
-                        ? inner
-                        : $"{unaryExpressionType} {inner}";
+                    var inner = Display(operand);
+                    if (!string.IsNullOrWhiteSpace(inner))
+                        return string.IsNullOrWhiteSpace(unary.UnaryExpressionType)
+                            ? inner
+                            : $"{unary.UnaryExpressionType} {inner}";
                 }
-            }
 
-            if (TryGetBinaryScalarExpressionChildren(
-                    scalarExpressionId,
-                    out var binaryExpressionType,
-                    out var binaryFirstScalarExpressionId,
-                    out var binarySecondScalarExpressionId))
-            {
-                var left = ResolveScalarExpressionDisplayRecursive(binaryFirstScalarExpressionId, visitedScalarExpressionIds);
-                var right = ResolveScalarExpressionDisplayRecursive(binarySecondScalarExpressionId, visitedScalarExpressionIds);
-                if (!string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right))
+                if (navigation.TryGetBinaryExpression(current) is { } binary &&
+                    navigation.TryGetBinaryExpressionOperands(binary) is { First: { } first, Second: { } second })
                 {
-                    return $"{left} {binaryExpressionType} {right}".Trim();
+                    var left = Display(first);
+                    var right = Display(second);
+                    if (!string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right))
+                        return $"{left} {binary.BinaryExpressionType} {right}".Trim();
                 }
-            }
 
-            if (!primaryExpressionByScalarExpressionId.TryGetValue(scalarExpressionId, out var primaryExpression))
-            {
-                return scalarExpressionId;
-            }
+                if (primaryExpressionByScalarExpressionId.TryGetValue(current.Id, out var primary) &&
+                    TryResolvePrimaryExpressionDisplay(primary.Id, out var primaryDisplay))
+                    return primaryDisplay;
 
-            if (TryResolvePrimaryExpressionDisplay(primaryExpression.Id, out var primaryDisplay))
-            {
-                return primaryDisplay;
-            }
-
-            if (navigation.TryGetParenthesisExpressionOperand(primaryExpression.ScalarExpression) is { } operand)
-            {
-                var inner = ResolveScalarExpressionDisplayRecursive(operand.Id, visitedScalarExpressionIds);
-                if (!string.IsNullOrWhiteSpace(inner))
+                if (navigation.TryGetParenthesisExpressionOperand(current) is { } parenthesized)
                 {
-                    return $"({inner})";
+                    var inner = Display(parenthesized);
+                    if (!string.IsNullOrWhiteSpace(inner))
+                        return $"({inner})";
                 }
+
+                return current.Id;
             }
-
-            return scalarExpressionId;
-        }
-
-        private bool TryGetUnaryInnerScalarExpression(
-            string scalarExpressionId,
-            out string unaryExpressionType,
-            out string innerScalarExpressionId)
-        {
-            unaryExpressionType = string.Empty;
-            innerScalarExpressionId = string.Empty;
-            if (!unaryByScalarExpressionId.TryGetValue(scalarExpressionId, out var unary))
-            {
-                return false;
-            }
-
-            if (!unaryInnerByUnaryExpressionId.TryGetValue(unary.Id, out var unaryInner))
-            {
-                return false;
-            }
-
-            unaryExpressionType = unary.UnaryExpressionType ?? string.Empty;
-            innerScalarExpressionId = unaryInner.ScalarExpression.Id;
-            return !string.IsNullOrWhiteSpace(innerScalarExpressionId);
-        }
-
-        private bool TryGetBinaryScalarExpressionChildren(
-            string scalarExpressionId,
-            out string binaryExpressionType,
-            out string firstScalarExpressionId,
-            out string secondScalarExpressionId)
-        {
-            binaryExpressionType = string.Empty;
-            firstScalarExpressionId = string.Empty;
-            secondScalarExpressionId = string.Empty;
-            if (!binaryByScalarExpressionId.TryGetValue(scalarExpressionId, out var binary))
-            {
-                return false;
-            }
-
-            if (!binaryFirstByBinaryExpressionId.TryGetValue(binary.Id, out var first)
-                || !binarySecondByBinaryExpressionId.TryGetValue(binary.Id, out var second))
-            {
-                return false;
-            }
-
-            binaryExpressionType = binary.BinaryExpressionType ?? string.Empty;
-            firstScalarExpressionId = first.ScalarExpression.Id;
-            secondScalarExpressionId = second.ScalarExpression.Id;
-            return !string.IsNullOrWhiteSpace(firstScalarExpressionId)
-                   && !string.IsNullOrWhiteSpace(secondScalarExpressionId);
         }
 
         private bool TryResolvePrimaryExpressionDisplay(
@@ -1787,16 +1040,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             out ScriptObjectScalarFunction scalarFunction)
         {
             scalarFunction = null!;
-            if (!functionCallNameByFunctionCallId.TryGetValue(functionCall.Id, out var nameLink) ||
-                !identifierById.TryGetValue(nameLink.Identifier.Id, out var nameIdentifier) ||
-                string.IsNullOrWhiteSpace(nameIdentifier.Value))
-            {
+            var name = navigation.TryGetFunctionCallName(functionCall);
+            if (string.IsNullOrWhiteSpace(name))
                 return false;
-            }
 
-            var nameParts = GetFunctionCallCallTargetParts(functionCall)
-                .Concat([nameIdentifier.Value])
-                .ToArray();
+            var nameParts = GetFunctionCallCallTargetParts(functionCall).Concat([name]).ToArray();
             var qualifiedName = NormalizeSqlIdentifierPath(nameParts);
             if (!string.IsNullOrWhiteSpace(qualifiedName) &&
                 scalarFunctionByQualifiedName.TryGetValue(qualifiedName, out var qualifiedFunction))
@@ -1805,7 +1053,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return true;
             }
 
-            var unqualifiedName = NormalizeSqlIdentifierPart(nameIdentifier.Value);
+            var unqualifiedName = NormalizeSqlIdentifierPart(name);
             if (!string.IsNullOrWhiteSpace(unqualifiedName) &&
                 scalarFunctionByUnqualifiedName.TryGetValue(unqualifiedName, out var unqualifiedFunction))
             {
@@ -1887,53 +1135,43 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             return !string.IsNullOrWhiteSpace(queryExpressionId);
         }
 
-        private List<EqualityPredicateEvidence> CollectEqualityPredicates(string booleanExpressionId)
+        private List<EqualityPredicateEvidence> CollectEqualityPredicates(BooleanExpression? condition)
         {
             var result = new List<EqualityPredicateEvidence>();
-            CollectEqualityPredicatesRecursive(
-                booleanExpressionId,
-                new HashSet<string>(StringComparer.Ordinal),
-                result);
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            if (condition is not null) Collect(condition);
             return result;
-        }
 
-        private void CollectEqualityPredicatesRecursive(
-            string booleanExpressionId,
-            HashSet<string> visitedBooleanExpressionIds,
-            List<EqualityPredicateEvidence> result)
-        {
-            if (string.IsNullOrWhiteSpace(booleanExpressionId) || !visitedBooleanExpressionIds.Add(booleanExpressionId))
+            void Collect(BooleanExpression predicate)
             {
-                return;
-            }
+                if (!visited.Add(predicate.Id)) return;
 
-            if (booleanComparisonByBooleanExpressionId.TryGetValue(booleanExpressionId, out var comparison))
-            {
-                if (string.Equals(comparison.ComparisonType, "Equals", StringComparison.OrdinalIgnoreCase)
-                    && booleanComparisonFirstByOwnerId.TryGetValue(comparison.Id, out var first)
-                    && booleanComparisonSecondByOwnerId.TryGetValue(comparison.Id, out var second))
+                if (navigation.TryGetBooleanComparisonExpression(predicate) is { } comparison)
                 {
-                    result.Add(new EqualityPredicateEvidence
+                    if (string.Equals(comparison.ComparisonType, "Equals", StringComparison.OrdinalIgnoreCase) &&
+                        navigation.TryGetBooleanComparisonExpressionOperands(comparison) is { First: { } first, Second: { } second })
                     {
-                        BooleanComparisonExpressionId = comparison.Id,
-                        FirstExpressionId = first.ScalarExpression.Id,
-                        SecondExpressionId = second.ScalarExpression.Id,
-                        FirstExpressionDisplay = ResolveScalarExpressionDisplay(first.ScalarExpression.Id),
-                        SecondExpressionDisplay = ResolveScalarExpressionDisplay(second.ScalarExpression.Id),
-                    });
+                        result.Add(new EqualityPredicateEvidence
+                        {
+                            BooleanComparisonExpressionId = comparison.Id,
+                            FirstExpressionId = first.Id,
+                            SecondExpressionId = second.Id,
+                            FirstExpressionDisplay = ResolveScalarExpressionDisplay(first),
+                            SecondExpressionDisplay = ResolveScalarExpressionDisplay(second),
+                        });
+                    }
+
+                    return;
                 }
 
-                return;
+                foreach (var (child, _) in PredicateChildren(predicate))
+                    Collect(child);
             }
-
-            foreach (var (child, _) in PredicateChildren(booleanExpressionId))
-                CollectEqualityPredicatesRecursive(child.Id, visitedBooleanExpressionIds, result);
         }
 
         // Evidence records the authored path, including predicates under OR and NOT.
-        private IEnumerable<(BooleanExpression Child, string Path)> PredicateChildren(string id)
+        private IEnumerable<(BooleanExpression Child, string Path)> PredicateChildren(BooleanExpression expression)
         {
-            if (!rowsetConditions.TryGetValue(id, out var expression)) yield break;
             if (navigation.TryGetBooleanBinaryExpression(expression) is { } binary &&
                 navigation.TryGetBooleanBinaryExpressionChildren(binary) is { } children)
             {
@@ -1952,9 +1190,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     private sealed class ScriptScanResult(string scriptId, BindingEvidence? bindingEvidence)
     {
         public string ScriptId { get; } = scriptId;
+        public IReadOnlyList<CommonTableExpression> DeclaredCtes { get; init; } = [];
+        public bool HasXmlNamespaces { get; init; }
 
         public BindingEvidence? BindingEvidence { get; } = bindingEvidence;
-        public Dictionary<string, (string Owner, QuerySpecification Query)> ReductionQueries { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, (string Owner, QuerySpecification Query, bool ConsumesProjection)> ReductionQueries { get; } = new(StringComparer.Ordinal);
         public HashSet<(string Owner, string Referenced)> CteUses { get; } = new();
         public Dictionary<string, ReductionEvidence> Reductions { get; } = new(StringComparer.Ordinal);
 
@@ -2107,13 +1347,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         public string PredicateDisplay { get; init; } = string.Empty;
     }
 
-    private sealed class CteDefinition
+    private sealed record CteDefinition(CommonTableExpression Declaration, string Name, string QueryExpressionId)
     {
-        public string CteId { get; init; } = string.Empty;
-
-        public string Name { get; init; } = string.Empty;
-
-        public string QueryExpressionId { get; init; } = string.Empty;
+        public string CteId => Declaration.Id;
     }
 
     private readonly record struct QueryScope(

@@ -3,6 +3,20 @@ using System.Linq;
 
 namespace MetaTransformScript;
 
+public enum ConditionalKind { SearchedCase, SimpleCase, IIf }
+
+// Simple CASE compares Input to each Match. Searched CASE and IIF test a Predicate.
+public readonly record struct ConditionalBranch(
+    BooleanExpression? Predicate,
+    ScalarExpression? Match,
+    ScalarExpression? Result);
+
+public readonly record struct ConditionalSyntax(
+    ConditionalKind Kind,
+    ScalarExpression? Input,
+    IReadOnlyList<ConditionalBranch> Branches,
+    ScalarExpression? ElseExpression);
+
 public sealed partial class TransformScriptNavigator
 {
     public GroupByClause? TryGetGroupByClause(QuerySpecification querySpecification)
@@ -116,6 +130,9 @@ public sealed partial class TransformScriptNavigator
             ? scalarExpressionById.GetValueOrDefault(link.ScalarExpression.Id)
             : null;
     }
+
+    public bool HasWhereClause(QuerySpecification querySpecification) =>
+        whereClauseLinkByOwnerId.ContainsKey(querySpecification.Id);
 
     public BooleanExpression? TryGetWhereSearchCondition(QuerySpecification querySpecification)
     {
@@ -367,6 +384,28 @@ public sealed partial class TransformScriptNavigator
         return (
             scalarExpressionById.GetValueOrDefault(firstLink.ScalarExpression.Id),
             scalarExpressionById.GetValueOrDefault(secondLink.ScalarExpression.Id));
+    }
+
+    public ConditionalSyntax? TryGetConditional(ScalarExpression expression)
+    {
+        if (TryGetIIfCall(expression) is { } choice)
+            return new(ConditionalKind.IIf, null,
+                [new(TryGetIIfPredicate(choice), null, TryGetIIfThenExpression(choice))],
+                TryGetIIfElseExpression(choice));
+
+        if (TryGetSearchedCaseExpression(expression) is { } searched)
+            return new(ConditionalKind.SearchedCase, null,
+                GetSearchedWhenClauses(searched).Select(clause => new ConditionalBranch(
+                    TryGetSearchedWhenClauseCondition(clause), null, TryGetWhenClauseThenExpression(clause))).ToArray(),
+                TryGetCaseElseExpression(searched));
+
+        if (TryGetSimpleCaseExpression(expression) is { } simple)
+            return new(ConditionalKind.SimpleCase, TryGetSimpleCaseInputExpression(simple),
+                GetSimpleWhenClauses(simple).Select(clause => new ConditionalBranch(
+                    null, TryGetSimpleWhenClauseWhenExpression(clause), TryGetWhenClauseThenExpression(clause))).ToArray(),
+                TryGetCaseElseExpression(simple));
+
+        return null;
     }
 
     public IIfCall? TryGetIIfCall(ScalarExpression scalarExpression)
@@ -743,20 +782,13 @@ public sealed partial class TransformScriptNavigator
             scalarExpressionById.GetValueOrDefault(thirdLink.ScalarExpression.Id));
     }
 
-    public BooleanIsNullExpression? TryGetBooleanIsNullExpression(BooleanExpression booleanExpression)
-    {
-        return model.BooleanIsNullExpressionList
-            .FirstOrDefault(item => string.Equals(item.BooleanExpression.Id, booleanExpression.Id, StringComparison.Ordinal));
-    }
+    public BooleanIsNullExpression? TryGetBooleanIsNullExpression(BooleanExpression booleanExpression) =>
+        booleanIsNullExpressionByBaseId.GetValueOrDefault(booleanExpression.Id);
 
-    public ScalarExpression? TryGetBooleanIsNullExpressionOperand(BooleanIsNullExpression booleanIsNullExpression)
-    {
-        var link = model.BooleanIsNullExpressionExpressionLinkList
-            .FirstOrDefault(item => string.Equals(item.BooleanIsNullExpression.Id, booleanIsNullExpression.Id, StringComparison.Ordinal));
-        return link is null
-            ? null
-            : scalarExpressionById.GetValueOrDefault(link.ScalarExpression.Id);
-    }
+    public ScalarExpression? TryGetBooleanIsNullExpressionOperand(BooleanIsNullExpression booleanIsNullExpression) =>
+        booleanIsNullOperandByOwnerId.TryGetValue(booleanIsNullExpression.Id, out var link)
+            ? scalarExpressionById.GetValueOrDefault(link.ScalarExpression.Id)
+            : null;
 
     public LikePredicate? TryGetLikePredicate(BooleanExpression booleanExpression)
     {
@@ -866,12 +898,8 @@ public sealed partial class TransformScriptNavigator
     public ExistsPredicate? TryGetExistsPredicate(BooleanExpression booleanExpression) =>
         existsPredicateByBaseId.GetValueOrDefault(booleanExpression.Id);
 
-    public ScalarSubquery? TryGetExistsPredicateSubquery(ExistsPredicate existsPredicate)
-    {
-        return existsPredicateSubqueryLinkByOwnerId.TryGetValue(existsPredicate.Id, out var link)
-            ? scalarSubqueryByPrimaryExpressionId.Values.FirstOrDefault(item => string.Equals(item.Id, link.ScalarSubquery.Id, StringComparison.Ordinal))
-            : null;
-    }
+    public ScalarSubquery? TryGetExistsPredicateSubquery(ExistsPredicate existsPredicate) =>
+        existsPredicateSubqueryLinkByOwnerId.GetValueOrDefault(existsPredicate.Id)?.ScalarSubquery;
 
     public InPredicate? TryGetInPredicate(BooleanExpression booleanExpression) =>
         inPredicateByBaseId.GetValueOrDefault(booleanExpression.Id);
@@ -883,23 +911,12 @@ public sealed partial class TransformScriptNavigator
             : null;
     }
 
-    public ScalarSubquery? TryGetInPredicateSubquery(InPredicate inPredicate)
-    {
-        return inPredicateSubqueryLinkByOwnerId.TryGetValue(inPredicate.Id, out var link)
-            ? scalarSubqueryByPrimaryExpressionId.Values.FirstOrDefault(item => string.Equals(item.Id, link.ScalarSubquery.Id, StringComparison.Ordinal))
-            : null;
-    }
+    public ScalarSubquery? TryGetInPredicateSubquery(InPredicate inPredicate) =>
+        inPredicateSubqueryLinkByOwnerId.GetValueOrDefault(inPredicate.Id)?.ScalarSubquery;
 
-    public IReadOnlyList<ScalarExpression> GetInPredicateValues(InPredicate inPredicate)
-    {
-        return model.InPredicateValuesItemList
-            .Where(item => string.Equals(item.InPredicate.Id, inPredicate.Id, StringComparison.Ordinal))
-            .OrderBy(item => ParseOrdinal(item.Ordinal))
-            .Select(item => scalarExpressionById.GetValueOrDefault(item.ScalarExpression.Id))
-            .Where(item => item is not null)
-            .Cast<ScalarExpression>()
-            .ToArray();
-    }
+    public IReadOnlyList<ScalarExpression> GetInPredicateValues(InPredicate inPredicate) =>
+        GetOrderedScalarExpressions(inPredicateValuesByOwnerId, inPredicate.Id,
+            static item => item.Ordinal, static item => item.ScalarExpression);
 
     public SubqueryComparisonPredicate? TryGetSubqueryComparisonPredicate(BooleanExpression booleanExpression) =>
         subqueryComparisonPredicateByBaseId.GetValueOrDefault(booleanExpression.Id);
@@ -911,12 +928,8 @@ public sealed partial class TransformScriptNavigator
             : null;
     }
 
-    public ScalarSubquery? TryGetSubqueryComparisonPredicateSubquery(SubqueryComparisonPredicate subqueryComparisonPredicate)
-    {
-        return subqueryComparisonPredicateSubqueryLinkByOwnerId.TryGetValue(subqueryComparisonPredicate.Id, out var link)
-            ? scalarSubqueryByPrimaryExpressionId.Values.FirstOrDefault(item => string.Equals(item.Id, link.ScalarSubquery.Id, StringComparison.Ordinal))
-            : null;
-    }
+    public ScalarSubquery? TryGetSubqueryComparisonPredicateSubquery(SubqueryComparisonPredicate subqueryComparisonPredicate) =>
+        subqueryComparisonPredicateSubqueryLinkByOwnerId.GetValueOrDefault(subqueryComparisonPredicate.Id)?.ScalarSubquery;
 
     private IReadOnlyList<ScalarExpression> GetOrderedScalarExpressions<T>(
         IReadOnlyDictionary<string, List<T>> itemsByOwnerId,
