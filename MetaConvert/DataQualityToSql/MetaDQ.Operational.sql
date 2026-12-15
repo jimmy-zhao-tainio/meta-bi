@@ -734,21 +734,24 @@ RETURNS TABLE AS RETURN (
         (@TransformScriptId IS NULL AND review.TransformNo IS NULL AND originalResult.RuleObject IS NOT NULL
          AND currentCheck.CandidateId=review.CandidateId
          AND currentCheck.ReviewDefinitionHash=reviewedCheck.ReviewDefinitionHash
-         -- A count delta is a single event. A fixed-table deviation stays
-         -- reviewed only while the same content persists against that baseline.
+         -- A retry is the same change only while the reference, observed
+         -- count and (for fixed tables) content remain the same.
          AND (originalResult.ObservationRunId IS NULL OR original.RunId=measured.RunId OR
-             (originalResult.IsEstimate=0 AND original.RunId<measured.RunId AND EXISTS (
+             (original.RunId<measured.RunId AND EXISTS (
                  SELECT 1 FROM dbo.TableObservation reviewedTable
                  JOIN dbo.TableObservation currentTable ON currentTable.CandidateId=reviewedTable.CandidateId
                      AND currentTable.ReferenceRunId=reviewedTable.ReferenceRunId
-                     AND currentTable.ContentHash=reviewedTable.ContentHash
+                     AND currentTable.ObservedRows=reviewedTable.ObservedRows
+                     AND (currentTable.ContentHash=reviewedTable.ContentHash
+                          OR (currentTable.ContentHash IS NULL AND reviewedTable.ContentHash IS NULL))
                  WHERE reviewedTable.RunId=original.RunId AND reviewedTable.CandidateId=review.CandidateId
                    AND currentTable.RunId=measured.RunId
                    AND NOT EXISTS (SELECT 1 FROM dbo.TableObservation intervening
                        WHERE intervening.CandidateId=reviewedTable.CandidateId
                          AND intervening.ReferenceRunId=reviewedTable.ReferenceRunId
-                         AND intervening.RunId BETWEEN original.RunId AND measured.RunId
-                         AND intervening.ContentHash<>reviewedTable.ContentHash))))
+                         AND intervening.RunId>original.RunId AND intervening.RunId<measured.RunId
+                         AND (intervening.ObservedRows<>reviewedTable.ObservedRows
+                              OR intervening.ContentHash<>reviewedTable.ContentHash)))))
          AND EXISTS (SELECT 1 FROM dbo.AssessmentRule b WHERE b.AssessmentId=measured.AssessmentId
                      AND b.CandidateId=currentCheck.CandidateId COLLATE Latin1_General_100_BIN2))
         OR
@@ -1213,7 +1216,10 @@ BEGIN
         CROSS JOIN (
             SELECT COUNT(CASE WHEN AlarmLevel=N''Critical'' THEN 1 END) AS CriticalAlarms,
                    COUNT(CASE WHEN AlarmLevel=N''Warning'' THEN 1 END) AS Warnings
-            FROM dbo.RuleMeasurements WHERE RunId=@RunId
+            FROM dbo.CheckReview r
+            OUTER APPLY dbo.ApplicableFindingReview(r.RunId,r.CandidateId,NULL,NULL) review
+            WHERE r.RunId=@RunId AND r.RuleObject IS NOT NULL AND r.AlarmLevel IS NOT NULL
+              AND COALESCE(review.Disposition,r.ReviewDisposition)=N''Awaiting review''
         ) alarms
         WHERE RunId=@RunId;
 END;

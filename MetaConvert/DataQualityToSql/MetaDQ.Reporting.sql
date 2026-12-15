@@ -57,7 +57,8 @@ SELECT a.SourceDatabaseName,a.TransformScriptId,
            CASE WHEN paused.RunId IS NOT NULL THEN N''Automatic runs skip this check after a timeout. Open Check SQL and use Run again to retry.'' END
        ),N'''') AS AttemptNote,
        b.ObjectName AS RuleObject, b.Expectation, r.Thresholds,
-       CASE WHEN a.RunId=a.ResultRunId THEN r.AlarmLevel END AS AlarmLevel
+       CASE WHEN a.RunId=a.ResultRunId AND COALESCE(review.Disposition,r.ReviewDisposition)=N''Awaiting review''
+            THEN r.AlarmLevel END AS AlarmLevel
 FROM results a
 OUTER APPLY (SELECT TOP (1) p.Kind FROM dbo.AssessmentCandidate p
     WHERE p.AssessmentId=a.AssessmentId AND p.CandidateId=a.CandidateId) kind
@@ -177,8 +178,20 @@ GO
 
 EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.MonitoringMeasurement AS
-SELECT c.RunId, c.Outcome, c.ReviewDisposition, c.FindingTitle
+-- Keep one row per execution. Count the findings represented by that row separately.
+SELECT c.RunId, c.Outcome,
+    CASE WHEN reviews.Dismissed>0 AND reviews.AwaitingReview>0 THEN N''Mixed''
+         WHEN reviews.Dismissed>0 THEN N''Dismissed by reviewer''
+         ELSE c.ReviewDisposition END AS ReviewDisposition,
+    c.FindingTitle, reviews.AwaitingReview, reviews.Dismissed
 FROM dbo.CheckReview c
+CROSS APPLY (
+    SELECT COUNT_BIG(CASE WHEN decision.Disposition=N''Awaiting review'' THEN 1 END) AS AwaitingReview,
+           COUNT_BIG(CASE WHEN decision.Disposition=N''Dismissed by reviewer'' THEN 1 END) AS Dismissed
+    FROM dbo.RunFindingReviews(c.RunId,c.CandidateId) f
+    CROSS APPLY (VALUES (COALESCE(f.Disposition,c.ReviewDisposition))) decision(Disposition)
+    WHERE c.Outcome IN (N''Suspect rows found'',N''Table changed'')
+) reviews
 WHERE c.Outcome=''Timed out'' OR c.OutputMode=''RuntimeCheck'' OR
     (c.OutputMode IS NULL AND EXISTS (
         SELECT 1 FROM dbo.AssessmentCandidate a WHERE a.AssessmentId=c.AssessmentId
@@ -195,12 +208,11 @@ FROM dbo.RunLog r
 CROSS APPLY (
     SELECT COUNT_BIG(CASE WHEN c.Outcome IN (''No suspect rows'',''Baseline recorded'',''Within limits'',''Unchanged'',''Table changed'',''Suspect rows found'',''Execution error'',''Measurement unavailable'',''Timed out'') THEN 1 END) AS Executed,
         COUNT_BIG(CASE WHEN c.Outcome IN (''No suspect rows'',''Baseline recorded'',''Within limits'',''Unchanged'') THEN 1 END) AS ClearResults,
-        COUNT_BIG(CASE WHEN c.Outcome IN (''Suspect rows found'',''Table changed'') THEN 1 END) AS Suspect,
+        COALESCE(SUM(c.AwaitingReview+c.Dismissed),0) AS Suspect,
         COUNT_BIG(CASE WHEN c.Outcome=''Execution error'' THEN 1 END) AS Errors,
         COUNT_BIG(CASE WHEN c.Outcome=''Timed out'' THEN 1 END) AS TimedOut,
         COUNT_BIG(CASE WHEN c.Outcome=''Measurement unavailable'' THEN 1 END) AS Unavailable,
-        COUNT_BIG(CASE WHEN c.Outcome IN (''Suspect rows found'',''Table changed'') AND c.ReviewDisposition=''Awaiting review'' THEN 1 END) AS AwaitingReview,
-        COUNT_BIG(CASE WHEN c.Outcome IN (''Suspect rows found'',''Table changed'') AND c.ReviewDisposition=''Dismissed by reviewer'' THEN 1 END) AS Dismissed
+        COALESCE(SUM(c.AwaitingReview),0) AS AwaitingReview, COALESCE(SUM(c.Dismissed),0) AS Dismissed
     FROM dbo.MonitoringMeasurement c WHERE c.RunId=r.RunId
 ) m
 WHERE r.TransformScriptId IS NULL AND r.TransformName IS NULL AND r.RequestedCandidateId IS NULL
@@ -237,14 +249,6 @@ GO
 
 EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.SourceFindingDistribution AS
-WITH flagged AS (
-    SELECT c.SourceDatabaseName,c.CandidateId,
-        MAX(CASE WHEN c.RuleObject IS NOT NULL THEN N''Business rules'' ELSE c.[Check] END) AS Category,
-        CASE WHEN MAX(CASE WHEN c.ReviewDisposition=N''Awaiting review'' THEN 1 ELSE 0 END)=1
-             THEN N''Awaiting review'' ELSE N''Marked no issue'' END AS Disposition
-    FROM dbo.CurrentCheckFindings c
-    GROUP BY c.SourceDatabaseName,c.AssessmentId,c.CandidateId
-)
 SELECT s.SourceDatabaseName,bucket.Population,bucket.Category,COUNT_BIG(*) AS Findings,f.FindingClass
 FROM dbo.MonitoringScope s
 JOIN dbo.AssessmentFinding f ON f.AssessmentId=s.AssessmentId
@@ -260,7 +264,14 @@ CROSS APPLY (VALUES (
 )) bucket(Population, Category)
 GROUP BY s.SourceDatabaseName,bucket.Population,bucket.Category,f.FindingClass
 UNION ALL
-SELECT SourceDatabaseName,Disposition,Category,COUNT_BIG(*),NULL FROM flagged GROUP BY SourceDatabaseName,Disposition,Category;
+-- CurrentCheckFindings already has one row for each independently reviewable finding.
+SELECT c.SourceDatabaseName,bucket.Disposition,bucket.Category,COUNT_BIG(*),NULL
+FROM dbo.CurrentCheckFindings c
+CROSS APPLY (VALUES (
+    CASE WHEN c.ReviewDisposition=N''Dismissed by reviewer'' THEN N''Marked no issue'' ELSE c.ReviewDisposition END,
+    CASE WHEN c.RuleObject IS NOT NULL THEN N''Business rules'' ELSE c.[Check] END
+)) bucket(Disposition, Category)
+GROUP BY c.SourceDatabaseName,bucket.Disposition,bucket.Category;
 ';
 GO
 
@@ -269,7 +280,7 @@ CREATE OR ALTER VIEW dbo.MonitoringDistribution AS
 SELECT Population,Category,SUM(Findings) AS Findings,FindingClass FROM dbo.SourceFindingDistribution
 GROUP BY Population,Category,FindingClass
 UNION ALL
-SELECT ''Suspect'', COALESCE(c.FindingTitle,N''Other suspect measurements''), COUNT_BIG(*), NULL
+SELECT ''Suspect'', COALESCE(c.FindingTitle,N''Other suspect measurements''), SUM(c.AwaitingReview+c.Dismissed), NULL
 FROM dbo.MonitoringScope s JOIN dbo.MonitoringMeasurement c ON c.RunId=s.RunId
 WHERE c.Outcome IN (''Suspect rows found'',''Table changed'')
 GROUP BY COALESCE(c.FindingTitle,N''Other suspect measurements'')
@@ -523,7 +534,8 @@ BEGIN
         CASE WHEN s.BindingAnalysisId IS NOT NULL THEN COALESCE(t.Limitations,0) END AS [Assessment limitations],
         CASE WHEN s.BindingAnalysisId IS NOT NULL THEN t.Limited END AS [Transforms with limitations],
         c.Checks AS [Checks],c.Placements AS [Check placements],
-        c.OpenChecks AS [Checks awaiting review], c.Errors AS [Checks with execution errors], c.Timeouts AS [Timed out checks]
+        c.AwaitingReview AS [Awaiting review], c.Dismissed AS [Marked no issue],
+        c.Errors AS [Checks with execution errors], c.Timeouts AS [Timed out checks]
     FROM #sources s CROSS APPLY (
         SELECT COUNT_BIG(*) Assessed,
             SUM(ContractViolations) Violations,COUNT_BIG(CASE WHEN ContractViolations>0 THEN 1 END) WithViolations,
@@ -531,7 +543,8 @@ BEGIN
         FROM #transforms WHERE AssessmentId=s.AssessmentId
     ) t CROSS APPLY (
         SELECT COUNT(DISTINCT CandidateId) Checks,COUNT_BIG(TransformScriptId) Placements,
-            COUNT(DISTINCT CASE WHEN ReviewDisposition=N''Awaiting review'' THEN CandidateId END) OpenChecks,
+            COUNT_BIG(CASE WHEN ReviewDisposition=N''Awaiting review'' THEN 1 END) AwaitingReview,
+            COUNT_BIG(CASE WHEN ReviewDisposition=N''Dismissed by reviewer'' THEN 1 END) Dismissed,
             COUNT(DISTINCT CASE WHEN LatestAttemptOutcome IN (N''Execution error'',N''Run interrupted'') THEN CandidateId END) Errors,
             COUNT(DISTINCT CASE WHEN IsTimedOut=1 THEN CandidateId END) Timeouts
         FROM #checks WHERE SourceDatabaseName=s.SourceDatabaseName
@@ -595,7 +608,7 @@ BEGIN
         SELECT [SQL],[What it does] FROM (VALUES
             (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Copy Check SQL to open a result or run one pending check. A failed attempt preserves the last successful result.''),
             (2,N''EXEC [MetaDQ].dbo.Dashboard @Details=1;'',N''Include reviews, coverage and categories. For a transform, include its diagnostics.''),
-            (2,N''EXEC [MetaDQ].dbo.Diagnostics @SourceDatabaseName=N''''Source'''';'',N''Show diagnostic summaries, every assessed transformation, observation and check candidate. @Transform filters by ID or name.''),
+            (2,N''EXEC [MetaDQ].dbo.Diagnostics @SourceDatabaseName=N''''Source'''';'',N''Show diagnostic summaries, transformations, observations and checks. @Transform filters by ID or name.''),
             (3,N''EXEC [MetaDQ].dbo.[Check] @SourceDatabaseName=N''''Source'''', @Transform=N''''Transform'''', @CandidateId=N''''Candidate'''';'',N''Use Show SQL for saved queries. Investigate requests evidence. Run again retries one check, including a timeout.''),
             (4,N''SELECT * FROM [MetaDQ].dbo.ConformanceFindings;'',N''Historical observations, including the diagnostic, site and expected and observed evidence.''),
             (5,N''SELECT * FROM [MetaDQ].dbo.CheckReview;'',N''Results and review history by run and check. Use Check SQL in the dashboard for individual check evidence.''),
@@ -604,7 +617,7 @@ BEGIN
         ) h(n,[SQL],[What it does]) ORDER BY n;
         RETURN;
     END;
-    -- Capture the placements and the distinct-finding totals from the same
+    -- Capture the individual findings and their totals from the same
     -- registrations, completed measurements and review decisions.
     SET XACT_ABORT ON;
     SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
@@ -659,7 +672,7 @@ BEGIN
                 CASE WHEN @SourceDatabaseName IS NULL THEN N''All sources'' ELSE N''Database'' END AS Scope,
                 @SourceDatabaseName AS [Source],TotalChecks AS [Checks],MeasuredChecks AS [Checks with results],TotalOpenFindings AS [Open findings],
                 TotalAssessedTransforms AS [Transformations assessed],SourcesWithoutTransformCount AS [Sources with unknown transform total],
-                OpenChecks AS [Checks awaiting review],
+                OpenChecks AS [Awaiting review],
                 ContractFindings AS [Contract violations],BindingFindings AS [Binding diagnostics],
                 OtherLimits AS [Other analysis limits],DismissedChecks AS [Marked no issue],
                 ExecutionErrors AS [Checks with execution errors],
@@ -676,20 +689,21 @@ BEGIN
 
         IF @Details=0
             SELECT COALESCE([Source],Scope) AS [Source],[Checks],[Checks with results],[Open findings],
+                [Awaiting review],[Marked no issue],[Contract violations],
                 [Critical alarms],[Warnings],[Checks with execution errors] AS [Errors],[Timed out checks] AS [Timed out],
                 [Checks with unavailable results] AS [Unavailable],[Binding diagnostics]+[Other analysis limits] AS [Coverage limits],
                 [Transformations assessed] AS [Transforms]
             FROM #status ORDER BY sortOrder,[Source];
         ELSE
         BEGIN
-            SELECT Scope,[Source],[Checks],[Checks with results],[Open findings],[Checks awaiting review],
+            SELECT Scope,[Source],[Checks],[Checks with results],[Open findings],[Awaiting review],
                 [Critical alarms],[Warnings],[Checks with execution errors],[Timed out checks],[Checks with unavailable results],
                 [Marked no issue],[Transformations assessed],[Sources with unknown transform total],
                 [Contract violations],[Binding diagnostics],[Other analysis limits]
             FROM #status ORDER BY sortOrder,[Source];
 
         SELECT SourceDatabaseName AS [Source],CASE Population WHEN N''Structural'' THEN N''Target contract violations''
-                    WHEN N''Limitations'' THEN N''Coverage diagnostics'' WHEN N''Check findings'' THEN N''Flagged checks'' ELSE Population END AS [Section],
+                    WHEN N''Limitations'' THEN N''Coverage diagnostics'' WHEN N''Check findings'' THEN N''Findings by check'' ELSE Population END AS [Section],
             Label AS [Category], COALESCE(FindingCount,CoverageCount) AS [Count],
             CASE WHEN Population=N''Check findings'' THEN OpenCount END AS [Awaiting review],
             CASE WHEN Population=N''Check findings'' THEN DismissedCount END AS [Marked no issue]
@@ -700,13 +714,14 @@ BEGIN
     ELSE
     BEGIN
         WITH scoped AS (
-            SELECT [Source],Checks,0 AS OpenFindings,0 AS FindingPlacements,0 AS PendingPlacements,
+            SELECT [Source],Checks,0 AS Violations,0 AS AwaitingReview,0 AS Dismissed,0 AS Pending,
                    0 AS Timeouts,0 AS Errors,0 AS Measured FROM #transformChecks
             UNION ALL
             SELECT [Source],NULL,
-                COUNT_BIG(CASE WHEN Outcome=N''Target contract violation'' THEN 1 END)
-                    + COUNT_BIG(DISTINCT CASE WHEN [Review decision]=N''Awaiting review'' THEN FindingId END),
-                COUNT_BIG(CASE WHEN DisplayOrder=0 THEN 1 END),COUNT_BIG(CASE WHEN Outcome=N''Not run'' THEN 1 END),
+                COUNT_BIG(CASE WHEN Outcome=N''Target contract violation'' THEN 1 END),
+                COUNT_BIG(CASE WHEN [Review decision]=N''Awaiting review'' THEN 1 END),
+                COUNT_BIG(CASE WHEN [Review decision]=N''Dismissed by reviewer'' THEN 1 END),
+                COUNT_BIG(CASE WHEN Outcome=N''Not run'' THEN 1 END),
                 COUNT_BIG(DISTINCT CASE WHEN IsTimedOut=1 THEN FindingId END),
                 COUNT_BIG(DISTINCT CASE WHEN LatestAttemptOutcome IN (N''Execution error'',N''Run interrupted'') THEN FindingId END),
                 COUNT_BIG(DISTINCT CASE WHEN Outcome IN (N''No suspect rows'',N''Suspect rows found'',N''Transform pattern identified'')
@@ -715,9 +730,11 @@ BEGIN
         )
         SELECT @Transform AS [Transformation filter],[Source],
             COALESCE(MAX(Checks),0) AS [Checks],COALESCE(SUM(Measured),0) AS [Checks with results],
-            COALESCE(SUM(OpenFindings),0) AS [Open findings],COALESCE(SUM(Errors),0) AS [Errors],
-            COALESCE(SUM(FindingPlacements),0) AS [Finding placements],COALESCE(SUM(PendingPlacements),0) AS [Check placements not run],
-            COALESCE(SUM(Timeouts),0) AS [Timed out]
+            COALESCE(SUM(Violations+AwaitingReview),0) AS [Open findings],
+            COALESCE(SUM(AwaitingReview),0) AS [Awaiting review],COALESCE(SUM(Dismissed),0) AS [Marked no issue],
+            COALESCE(SUM(Violations),0) AS [Contract violations],
+            COALESCE(SUM(Violations+AwaitingReview+Dismissed),0) AS [Findings],COALESCE(SUM(Pending),0) AS [Not run],
+            COALESCE(SUM(Errors),0) AS [Errors],COALESCE(SUM(Timeouts),0) AS [Timed out]
         FROM scoped
         GROUP BY GROUPING SETS (([Source]),())
         HAVING GROUPING([Source])=0 OR (@SourceDatabaseName IS NULL AND COUNT_BIG(*)=0)
@@ -728,8 +745,8 @@ BEGIN
                 WHEN LatestAttemptOutcome IN (N''Execution error'',N''Run interrupted'',N''Measurement unavailable'',N''Running'',N''Waiting to run'')
                 THEN LatestAttemptOutcome WHEN RunId IS NOT NULL THEN CONCAT(N''Run '',RunId) END AS [Latest attempt],
         AlarmLevel AS [Alarm],COALESCE(RuleObject,[Transform] COLLATE DATABASE_DEFAULT) AS [Object],
-        Finding AS [Check], Outcome,[Review decision], Evidence,[Check SQL],
-        AttemptNote AS [Latest attempt note],PlacementNote AS [Placement note]
+        Finding AS [Check], Outcome,[Review decision], ReviewReason AS [Review reason], Evidence,[Check SQL],
+        AttemptNote AS [Latest attempt note]
     FROM #worklist ORDER BY CASE WHEN IsTimedOut=1 OR LatestAttemptOutcome IN
         (N''Execution error'',N''Run interrupted'',N''Measurement unavailable'') THEN -1 ELSE DisplayOrder END,
         CASE AlarmLevel WHEN N''Critical'' THEN 0 WHEN N''Warning'' THEN 1 ELSE 2 END,

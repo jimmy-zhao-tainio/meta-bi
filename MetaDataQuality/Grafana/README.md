@@ -21,11 +21,11 @@
    GRANT SELECT ON OBJECT::dbo.MonitoringFindingLocations TO [GrafanaReader];
    ```
 
-4. Import `overview.json`, select that data source and retain the supplied UID to replace the previous overview. If the current overview already works, reimporting the JSON is the only step required for this layout update. Earlier installations may have additional grants on diagnostic or historical views. Review those grants separately for the Grafana identity. [Grafana dashboard import](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/import-dashboards/)
+4. Import `overview.json`, select that data source and retain the supplied UID to replace the previous overview. For individual review counts, update the SQL in step 1 before reimporting the dashboard. Existing measurements and reviews are reused. Earlier installations may have additional grants on diagnostic or historical views. Review those grants separately for the Grafana identity. [Grafana dashboard import](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/import-dashboards/)
 
 ## Table monitoring
 
-Run `meta-data-quality nightly` to register tables and start collecting estimates. For an existing installation, update [MetaDQ.Reporting.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Reporting.sql) before importing [table-monitoring.json](table-monitoring.json). Grant the dashboard reader access to these objects.
+Run `meta-data-quality nightly` to register tables and start collecting estimates. For an existing installation, apply the SQL in step 1 before importing [table-monitoring.json](table-monitoring.json). Grant the dashboard reader access to these objects.
 
 ```sql
 USE [MetaDQ];
@@ -44,21 +44,21 @@ Rankings do not trigger alarms. Set [rules](../../scripts/DataQuality/README.md#
 
 ## Review findings
 
-**Open findings** uses the same count as `MetaDQ.dbo.Dashboard`. It adds confirmed **target contract violations** to **checks awaiting review**. A check shared by several transformations counts once per source while any flagged placement awaits review.
+**Open findings** adds confirmed **target contract violations** to **findings awaiting review**, just like `MetaDQ.dbo.Dashboard`. If one join check flags Orders and Invoices, it runs once and produces two findings. Mark Orders **no issue** and only Invoices remains open. Each transformation keeps its own decision and reason.
 
-**Flagged checks** includes findings marked **no issue**. The decision closes the review for that placement and preserves the observation and reason. A database with only reviewed findings shows zero open findings. Databases without current findings or alarms are omitted. Bars share a scale across databases within each section.
+**Findings by check** includes both **awaiting review** and **marked no issue**. The category total matches the rows in the findings table, including reviewed findings. A database with only reviewed findings shows zero open findings. Databases without current findings or alarms are omitted. Bars share a scale across databases within each section.
 
 The findings table puts critical and warning alarms first and reviewed findings last. Expand a row for the saved observation, explanation, review decision and reason. Copy **Check SQL** into SSMS to inspect the saved result, **Show SQL**, **Investigate**, or **Dismiss finding**. **Original review evidence** opens the observation that the reviewer assessed.
 
-Each placement uses its last valid result from a finished run in the current assessment. A failed retry leaves the finding visible. A clean result clears it. An unchanged check definition can keep its review across deployments when the same placement is unambiguous. A revised definition starts a new review if it flags data.
+Each transformation shows the last valid result from a finished run for the current check. A failed retry leaves the finding visible. A clean result clears it. An unchanged check keeps its review across deployments when the transformation can be matched unambiguously. A revised definition starts a new review if it flags data.
 
 ### Rule alarms
 
 [Application rules](../../scripts/DataQuality/README.md#add-business-rules) appear under their table, view or query file. Expand a finding for the expectation, thresholds and counts. One violation is critical by default. A query counts each returned row as a violation and has no percentage.
 
-**Rule alarms** count the highest threshold reached by each rule on its latest successful attempt. A later execution error suppresses that alarm and leaves the earlier finding visible. Marking a finding **no issue** closes the review while preserving the measured alarm. Changes to thresholds alone keep that review. The dashboard displays alarms without sending notifications.
+**Rule alarms** show the highest threshold reached on the latest attempt for each rule awaiting review. Marking a finding **no issue** clears its active alarm immediately. The measured severity remains in **Saved alarm** and in the history. Changing thresholds alone keeps the review. An execution error suppresses the alarm and leaves the earlier finding visible.
 
-**Table changed** shows the reference run and observed count. Fixed tables stay critical while their content differs from the baseline. A review stays closed while the same deviation persists. Another edit opens a new review. A row-count review applies to one comparison. Use `SELECT * FROM MetaDQ.dbo.TableChanges ORDER BY RunId DESC;` for the full history.
+**Table changed** shows the reference run and observed count. A fixed-table review covers the same deviation until another edit. Dismissing a row-count change also covers retries with the same reference run and observed count. A different count or reference starts a new comparison. Use `SELECT * FROM MetaDQ.dbo.TableChanges ORDER BY RunId DESC;` for the full history.
 
 For saved measurements and the thresholds used at the time, run
 
@@ -72,7 +72,7 @@ ORDER BY RunId DESC, RuleName;
 
 ### All checks and diagnostics
 
-Run `EXEC MetaDQ.dbo.Dashboard;` in SSMS for every registered placement, including pending and clean checks, baselines, failed attempts and timeouts. Filter with `@SourceDatabaseName` or `@Transform`. Use **Check SQL** to run a pending check or **Run again** to retry a paused check.
+Run `EXEC MetaDQ.dbo.Dashboard;` in SSMS for all registered checks and their transformations, including pending and clean checks, baselines, failed attempts and timeouts. Filter with `@SourceDatabaseName` or `@Transform`. Use **Check SQL** to run a pending check or **Run again** to retry a paused check.
 
 Run `EXEC MetaDQ.dbo.Diagnostics;` for binding, validation, generation and execution details. See [application status and logs](../../scripts/DataQuality/README.md#inspect-or-repeat-an-operation) for CLI troubleshooting. After a source is unregistered, its history remains in `dbo.AssessmentHistory`, `dbo.MeasurementRuns` and `dbo.MeasurementEvidence`.
 

@@ -104,7 +104,7 @@ meta-data-quality nightly
 | `--compare-to baseline` | Compare with the first count until you explicitly reset it. |
 | `--direction both` (default), `growth` or `shrinkage` | To set different limits in each direction, create two named rules. |
 
-Review the initial baseline. To accept an intended change, verify the table and run the following together. The next successful scan sets a new baseline. Previous measurements remain in `MetaDQ.dbo.TableChanges`.
+Dismissing a finding clears its active alarm and preserves the original measurement and baseline. To replace the baseline, verify the table and run the following together. The next successful scan sets a new baseline. Previous measurements remain in `MetaDQ.dbo.TableChanges`.
 
 ```powershell
 meta-data-quality rule reset-baseline --database SalesDb --name "Legal provisions"
@@ -254,21 +254,21 @@ EXEC MetaDQ.dbo.Dashboard @SourceDatabaseName=N'SalesDb', @Transform=N'dbo.Order
 EXEC MetaDQ.dbo.Diagnostics;
 ```
 
-**Checks** counts each registered check once per source. **Checks with results** includes successful clean results. **Open findings** counts target contract violations plus checks with at least one flagged placement awaiting review. Analysis limitations, execution errors and timeouts are separate. Diagnostics includes the binding, validation, generation and execution details.
+**Checks** counts each registered check once per source. **Checks with results** includes successful clean results. **Open findings** adds target contract violations to findings awaiting review. When one check flags two transformations, a source-wide run executes it once and reports two findings. Each has its own decision and reason. Analysis limitations, execution errors and timeouts are separate. Diagnostics includes the binding, validation, generation and execution details.
 
-The [Grafana overview](../../MetaDataQuality/Grafana/README.md) shows target contract violations, flagged checks, rule alarms and review decisions. Expand a finding for evidence and copy **Check SQL** into SSMS when available.
+The [Grafana overview](../../MetaDataQuality/Grafana/README.md) shows target contract violations, findings by check, rule alarms and review decisions. Expand a finding for evidence and copy **Check SQL** into SSMS when available.
 
-In SSMS, the first `dbo.Dashboard` grid summarizes the selected scope. The second lists every check placement, including **Not run** and **No suspect rows**. Failed attempts come first. The **Object** column identifies a transform, table or query. Use `@Details=1` for category totals or transform diagnostics. `dbo.[Check]` runs a pending check or opens saved evidence.
+In SSMS, the first `dbo.Dashboard` grid summarizes the selected scope. The second lists each check by object, including **Not run** and **No suspect rows**. Failed attempts come first. The **Object** column identifies a transform, table or query. Use `@Details=1` for category totals including reviewed findings, or for transform diagnostics. `dbo.[Check]` runs a pending check or opens saved evidence.
 
-- **Dismiss finding** records a `dbo.MarkNoIssue` decision for that placement, including after a whole-source run. Dismissing the final flagged placement closes the finding and preserves the outcome.
+- **Dismiss finding** records a `dbo.MarkNoIssue` decision for that finding. On refresh, **Open findings** and **Awaiting review** each decrease by one and **Marked no issue** increases by one. The saved outcome stays visible.
 - **Run again** (`@Run=1`) explicitly retries one check. Direct SQL execution is synchronous and uses the SQL client's timeout. Use the CLI for parallelism and per-check timeout recording.
 - **Failed attempt** opens the error when a newer attempt failed after a valid result.
 - **Show SQL** returns the saved query and any investigation queries without executing them. **Left input keys** and **Right input keys** include all join key columns.
 - **Investigate** requests current evidence. For table changes it reads the last 20 saved observations.
 
-The last valid result and review decision stay visible if a later attempt fails. Without a valid result the outcome is unknown. A later clean result clears the finding. A source-wide run applies to every placement of a check. A scoped run applies only to its selected transformation.
+The last valid result and review decision stay visible if a later attempt fails. Without a valid result the outcome is unknown. A later clean result clears the finding. A source-wide run applies to every transformation that uses the check. A scoped run applies only to its selected transformation.
 
-Current reporting uses registrations in `dbo.CheckSource`. `dbo.DashboardChecks` shows the last valid result and the latest attempt for each placement. After unregistering a source, use `dbo.AssessmentHistory`, `dbo.MeasurementRuns` and `dbo.MeasurementEvidence` to read saved history. Use `dbo.TransformationCoverage`, `dbo.ConformanceFindings` and `dbo.CandidateCoverage` to inspect a particular assessment.
+Current reporting uses registrations in `dbo.CheckSource`. `dbo.DashboardChecks` shows the last valid result and the latest attempt for each check and object. After unregistering a source, use `dbo.AssessmentHistory`, `dbo.MeasurementRuns` and `dbo.MeasurementEvidence` to read saved history. Use `dbo.TransformationCoverage`, `dbo.ConformanceFindings` and `dbo.CandidateCoverage` to inspect a particular assessment.
 
 ## Interpreting repeated rows
 

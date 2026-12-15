@@ -112,8 +112,10 @@ public sealed class StoredReviewSqlServerIntegrationTests
 
             var firstRun = await RunReview(source, measure);
             var first = await Read(master, dashboard);
-            Assert.Equal(firstRun.Select(x => x.Investigate).Order(), first.Select(x => x.BatchCommand).Distinct().Order());
-            var finding = Assert.Single(firstRun, x => x.Check == "Missing referenced rows");
+            Assert.Equal(firstRun.Select(x => x.Investigate).Order(), first.Select(x => x.Investigate).Order());
+            var finding = Assert.Single(firstRun, x => x.Check == "Missing referenced rows" && x.Transform == "dbo.v_customer_orders");
+            var regions = Assert.Single(firstRun, x => x.Check == finding.Check && x.Transform == "dbo.v_customer_regions");
+            Assert.NotEqual(finding.Investigate, regions.Investigate);
             var pattern = Assert.Single(firstRun, x => x.Detail.StartsWith("The transform differs", StringComparison.Ordinal));
             var matchFinding = Assert.Single(firstRun, x => x.Check == "Join may repeat rows");
             var outerFinding = Assert.Single(firstRun, x => x.Check == "Missing matches in outer joins");
@@ -124,11 +126,11 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.Equal("Suspect rows found", outerFinding.Outcome);
             Assert.Equal(outerFinding.Outcome, listedOuter.Outcome);
             Assert.Equal(outerFinding.Detail, listedOuter.Detail);
-            Assert.Equal(outerFinding.Investigate, listedOuter.BatchCommand);
+            Assert.Equal(outerFinding.Investigate, listedOuter.Investigate);
 
             var explanation = await Explain(master, finding);
-            Assert.False(explanation.Notes.ContainsKey("Dismiss finding"));
-            Assert.Contains("@Transform", explanation.Notes["Review decision"], StringComparison.Ordinal);
+            Assert.Contains("@TransformScriptId", explanation.Notes["Dismiss finding"], StringComparison.Ordinal);
+            Assert.Equal("dbo.v_customer_orders", explanation.Notes["Transform"]);
             Assert.Equal("2 unmatched row occurrences across 2 join comparisons.", explanation.Notes["Saved result"]);
             Assert.Equal(2, explanation.Notes.Keys.Count(k => k.StartsWith("Left input keys (", StringComparison.Ordinal)));
             Assert.Equal(2, explanation.Notes.Keys.Count(k => k.StartsWith("Right input keys (", StringComparison.Ordinal)));
@@ -171,8 +173,8 @@ public sealed class StoredReviewSqlServerIntegrationTests
             var saved = await Read(master, dashboard);
             Assert.Equal("Suspect rows found", Assert.Single(saved, row => row.Investigate == scoped.Investigate).Detail);
             Assert.Equal("Suspect rows found", Assert.Single(saved, row =>
-                row.Transform == "dbo.v_customer_regions" && row.BatchCommand == finding.Investigate).Detail);
-            Assert.Contains(saved, row => row.BatchCommand == matchFinding.Investigate);
+                row.Transform == "dbo.v_customer_regions" && row.Investigate == regions.Investigate).Detail);
+            Assert.Contains(saved, row => row.Investigate == matchFinding.Investigate);
             var listedReview = Assert.Single(await RunReview(master, diagnosticDashboard, hasSummary: true),
                 row => row.Investigate == scoped.Investigate);
             Assert.Equal("Dismissed by reviewer. Kopplingen saknas avsiktligt.", listedReview.Detail);
@@ -332,7 +334,9 @@ public sealed class StoredReviewSqlServerIntegrationTests
             await SetSourceReadOnly(false);
             await Execute(source, "INSERT dbo.Customer VALUES (3, 3); INSERT dbo.[Order] VALUES (2, 0xA1B2C3D4); INSERT dbo.CustomerRegion VALUES (2); INSERT dbo.Shipment VALUES (0x0102FDFE); DELETE dbo.OrderLine;");
             await SetSourceReadOnly(true);
-            Assert.Contains(await Read(master, dashboard), row => row.BatchCommand == finding.Investigate);
+            var beforeRefresh = await Read(master, dashboard);
+            Assert.Contains(beforeRefresh, row => row.Investigate == regions.Investigate);
+            Assert.Contains(beforeRefresh, row => row.Investigate == rerun.Investigate);
             var secondRun = await RunReview(source, measure);
             var latestPattern = Assert.Single(secondRun);
             Assert.Equal(pattern.Check, latestPattern.Check);
@@ -503,14 +507,14 @@ public sealed class StoredReviewSqlServerIntegrationTests
         await using var command = new SqlCommand(sql, connection) { CommandTimeout = 60 };
         await using var reader = await command.ExecuteReaderAsync();
         var expectedPlacements = 0L;
-        var checksNeedingReview = 0;
+        var findingsNeedingReview = 0L;
         var checksWithErrors = 0;
         var measurementCounts = new Dictionary<(string Outcome,string Decision), long>();
         if (hasSummary)
         {
             Assert.True(await reader.ReadAsync());
             expectedPlacements = reader.GetInt64(reader.GetOrdinal("Check placements"));
-            checksNeedingReview = reader.GetInt32(reader.GetOrdinal("Checks awaiting review"));
+            findingsNeedingReview = reader.GetInt64(reader.GetOrdinal("Awaiting review"));
             checksWithErrors = reader.GetInt32(reader.GetOrdinal("Checks with execution errors"));
             Assert.Equal(4, reader.GetInt32(reader.GetOrdinal("Checks")));
             Assert.Equal("Unavailable", reader.GetString(reader.GetOrdinal("Binding evidence")));
@@ -539,7 +543,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
         {
             Assert.Equal(expectedPlacements, review.Count);
             Assert.Equal(expectedPlacements, measurementCounts.Values.Sum());
-            Assert.Equal(checksNeedingReview, review.Where(r => r.Decision == "Awaiting review").Select(r => r.Check).Distinct().Count());
+            Assert.Equal(findingsNeedingReview, review.LongCount(r => r.Decision == "Awaiting review"));
             Assert.Equal(checksWithErrors, review.Where(r => r.LatestAttempt is "Execution error" or "Run interrupted").Select(r => r.Check).Distinct().Count());
             foreach (var group in review.GroupBy(r => (r.Outcome!,r.Decision!)))
                 Assert.Equal(group.LongCount(), measurementCounts[group.Key]);
@@ -558,7 +562,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
             Assert.True(await reader.ReadAsync());
             var runId = reader.GetInt64(0);
             Assert.True(runId > 0);
-            Assert.All(review, row => Assert.EndsWith($"@RunId = {runId};", row.Investigate, StringComparison.Ordinal));
+            Assert.All(review, row => Assert.Matches($"@RunId = {runId}(?:, @TransformScriptId = N'(?:[^']|'')+')?;$", row.Investigate));
             Assert.False(await reader.ReadAsync());
         }
         Assert.False(await reader.NextResultAsync());
@@ -577,7 +581,7 @@ public sealed class StoredReviewSqlServerIntegrationTests
     private static async Task<List<ReviewRow>> ReadRows(SqlDataReader reader, bool showHints = false, bool dashboard = false)
     {
         string[] columns = dashboard ? ["Source", "Transform", "Check", "Outcome", "Review decision", "Why look", "Last result UTC", "RunId", "Next step",
-            "Latest attempt", "Latest attempt run", "Latest attempt SQL", "Placement note", "Latest attempt note"] : showHints ? ["Transform", "Check", "Why look", "Next step", "Outcome"]
+            "Latest attempt", "Latest attempt run", "Latest attempt SQL", "Placement note", "Latest attempt note"] : showHints ? ["Transform", "Check", "Why look", "Next step", "Outcome", "Review decision", "Review reason"]
             : ["Transform", "Check", "Outcome", "Investigate"];
         Assert.Equal(columns, Enumerable.Range(0, reader.FieldCount).Select(reader.GetName));
         var results = new List<ReviewRow>();
@@ -650,7 +654,6 @@ public sealed class StoredReviewSqlServerIntegrationTests
     private sealed record EvidenceGrid(string[] Columns, List<object[]> Rows);
     private sealed record ReviewRow(string? Transform, string Check, string Detail, string? Investigate)
     {
-        public string? BatchCommand => Investigate is null ? null : Investigate.Split(", @TransformScriptId = ")[0].TrimEnd(';') + ";";
         public string? Outcome { get; init; }
         public string? Decision { get; init; }
         public string? LatestAttempt { get; init; }

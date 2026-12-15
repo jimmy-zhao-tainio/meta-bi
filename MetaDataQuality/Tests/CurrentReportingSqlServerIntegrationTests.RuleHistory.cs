@@ -1,10 +1,46 @@
 using System.Data;
+using MetaBi.Tests.Common;
 using MetaDataQuality.Core.Rules;
 
 namespace MetaDataQuality.Tests;
 
 public sealed partial class CurrentReportingSqlServerIntegrationTests
 {
+    [Fact]
+    public async Task RuleHistoryDismissalClearsCurrentAlarmsUntilTheCountChangesAgain()
+    {
+        var alert = await File.ReadAllTextAsync(Path.Combine(CliTestRunner.FindRepositoryRoot(),
+            "MetaDataQuality", "Grafana", "rule-alarms.sql"));
+        async Task<int> Severity() => (int)Assert.Single((await Query(alert)).Tables[0].AsEnumerable())["severity"];
+        await Execute("CREATE TABLE dbo.Events (Id int); INSERT dbo.Events VALUES (1),(2),(3);");
+        await Deploy(new TableRule("volume", "Volume", new Population("dbo", "Events"),
+            new RowCountChange(), new Percentage(10), new Percentage(50)));
+        await Measure();
+        await Execute("INSERT dbo.Events VALUES (4);");
+        await Measure();
+        Assert.Equal(1, await Severity());
+        var check = (string)Assert.Single((await Query("EXEC dbo.Dashboard")).Tables[1].AsEnumerable())["Check SQL"];
+        var notes = await CheckNotes(check);
+        await Execute(notes["Dismiss finding"]);
+
+        var dashboard = await Query("EXEC dbo.Dashboard");
+        Assert.Equal(0L, dashboard.Tables[0].Rows[0]["Warnings"]);
+        var dismissed = Assert.Single(dashboard.Tables[1].AsEnumerable());
+        Assert.True(dismissed.IsNull("Alarm"));
+        Assert.Equal("Table changed", dismissed["Outcome"]);
+        Assert.Equal(0, await Severity());
+        var retry = await CheckNotes(notes["Run again"]);
+        Assert.Equal("Warning", retry["Saved alarm"]);
+        Assert.False(retry.ContainsKey("Alarm"));
+        Assert.Equal(0, await Severity());
+        Assert.Equal("Warning", (await Query("SELECT AlarmLevel FROM dbo.TableChanges WHERE RunId=3")).Tables[0].Rows[0][0]);
+
+        await Execute("INSERT dbo.Events VALUES (5),(6),(7);");
+        await Measure();
+        Assert.Equal(2, await Severity());
+        Assert.Equal("Awaiting review", Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable())["ReviewStatus"]);
+    }
+
     [Fact]
     public async Task RuleHistoryManualRetryAfterFailedRefreshUsesLastSuccessfulCount()
     {

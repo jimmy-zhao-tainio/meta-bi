@@ -10,6 +10,25 @@ GROUP BY a.SourceDatabaseName,a.RegisteredAtUtc,t.AssessmentId,t.TransformNo,t.T
 ';
 GO
 
+-- A whole-source measurement can have a separate decision for each saved
+-- transformation. A scoped run or a rule contributes just one result.
+EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER FUNCTION dbo.RunFindingReviews(@RunId bigint, @CandidateId nvarchar(256))
+RETURNS TABLE AS RETURN (
+    SELECT t.TransformScriptId, COALESCE(t.[Transform], l.TransformName COLLATE Latin1_General_100_BIN2) AS [Transform],
+           d.Disposition, d.Reason
+    FROM dbo.RunLog l
+    LEFT JOIN dbo.CandidateCoverage t ON t.AssessmentId=l.AssessmentId
+        AND t.CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2
+        AND l.TransformScriptId IS NULL AND l.TransformName IS NULL
+    OUTER APPLY dbo.ApplicableFindingReview(l.RunId, @CandidateId,
+        COALESCE(t.TransformScriptId, l.TransformScriptId COLLATE Latin1_General_100_BIN2),
+        COALESCE(t.[Transform], l.TransformName COLLATE Latin1_General_100_BIN2)) d
+    WHERE l.RunId=@RunId
+);
+';
+GO
+
 EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER PROCEDURE [dbo].[Check]
     @SourceDatabaseName sysname = NULL,
@@ -35,7 +54,7 @@ BEGIN
     BEGIN
         IF @CheckNo IS NULL OR @RunId IS NULL OR @SourceDatabaseName IS NOT NULL OR @Transform IS NOT NULL
             OR @CandidateId IS NOT NULL OR @Run=1
-            THROW 51000, N''Open a saved check with @RunId and @CheckNo. To run it again, select its source and candidate instead.'', 1;
+            THROW 51000, N''Open a saved check with @RunId and @CheckNo. To run it again, use Run again.'', 1;
     END
     ELSE
     BEGIN
@@ -49,10 +68,17 @@ BEGIN
             IF @Run=1 OR @Investigate=1
                 THROW 51000, N''Select one check with @CandidateId to rerun or investigate it.'', 1;
             EXEC dbo.Run @SourceDatabaseName=@SourceDatabaseName, @RunId=@RunId OUTPUT, @EmitResults=0, @Transform=@Transform;
-            SELECT COALESCE(r.TransformName,r.Transforms) AS [Transform], COALESCE(r.FindingTitle,r.CheckName) AS [Check],
+            SELECT COALESCE(f.[Transform] COLLATE DATABASE_DEFAULT, r.TransformName, r.Transforms) AS [Transform], COALESCE(r.FindingTitle,r.CheckName) AS [Check],
                    r.[Why look],
-                   CONCAT(N''EXEC [MetaDQ].dbo.[Check] @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,N'';'') AS [Next step], r.Outcome
+                   CONCAT(N''EXEC [MetaDQ].dbo.[Check] @CheckNo = '',r.CheckNo,N'', @RunId = '',r.RunId,
+                       N'', @TransformScriptId = N''+CHAR(39)+REPLACE(f.TransformScriptId,CHAR(39),CHAR(39)+CHAR(39))+CHAR(39),
+                       N'';'') AS [Next step], r.Outcome,
+                   COALESCE(f.Disposition,r.ReviewDisposition) AS [Review decision], COALESCE(f.Reason,r.ReviewReason) AS [Review reason]
             FROM dbo.ReviewDetails r
+            OUTER APPLY (
+                SELECT * FROM dbo.RunFindingReviews(r.RunId,r.CandidateId)
+                WHERE r.Outcome IN (N''Suspect rows found'',N''Transform pattern identified'',N''Table changed'')
+            ) f
             WHERE r.RunId=@RunId AND (@IncludeClean=1 OR r.Outcome NOT IN (N''No suspect rows'',N''Baseline recorded'',N''Within limits'',N''Unchanged''))
             ORDER BY [Transform], [Check], r.CandidateId;
             RETURN;
@@ -78,7 +104,7 @@ BEGIN
               AND (@TransformScriptId IS NULL OR r.TransformScriptId=@TransformScriptId);
             DECLARE @Placements int=@@ROWCOUNT;
             IF @Placements>1
-                THROW 51000, N''This check has multiple placements. Select one with @Transform.'', 1;
+                THROW 51000, N''This check is used by multiple transformations. Select one with @Transform.'', 1;
             IF @Placements=0
                 THROW 51000, N''The selected check is not registered in this scope.'', 1;
             IF @RunId IS NULL AND EXISTS (SELECT 1 FROM dbo.TimedOutChecks
@@ -160,7 +186,7 @@ BEGIN
               AND t.CandidateId=@CandidateId COLLATE Latin1_General_100_BIN2
               AND t.TransformScriptId=@TransformScriptId;
         IF @PlacementId IS NULL AND @TransformScriptId IS NOT NULL
-            THROW 51000, N''The selected placement cannot be identified for this check.'', 1;
+            THROW 51000, N''The selected transformation cannot be identified for this check.'', 1;
         SET @Transforms=COALESCE(@PlacementName,@Transforms);
     END;
 
@@ -276,8 +302,8 @@ BEGIN
     ELSE IF @Outcome IN (N''Table changed'',N''Baseline recorded'',N''Within limits'',N''Unchanged'')
     BEGIN
         SET @ShowSample=1;
-        SET @Decision=CASE WHEN @Outcome=N''Table changed'' AND @IsEstimate=0
-            THEN N''Verify the change with the table owner. Dismissing the finding keeps the baseline and alarm.'' END;
+        SET @Decision=CASE WHEN @Outcome=N''Table changed'' AND @IsEstimate=0 AND @ReviewedBy IS NULL
+            THEN N''Verify the change with the table owner. Dismissing the finding clears the alarm and keeps the baseline.'' END;
     END
     ELSE IF @Outcome = N''No suspect rows''
         SET @Observed = N''This check found zero suspect groups in the saved run.'';
@@ -367,7 +393,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
         (11, N''Review'', CASE WHEN @ReviewedBy IS NOT NULL THEN CONCAT(@ReviewDisposition, N'' ('', @ReviewedBy, N'')'') END),
         (12, N''Review reason'', @ReviewReason),
         (13, N''Review decision'', CASE WHEN @RuleObject IS NULL AND @ScopedTransform IS NULL AND @PlacementNo IS NULL AND @ReviewedBy IS NULL AND @CanReview=1
-            THEN N''Select the saved placement with @TransformScriptId to review one transform.'' END),
+            THEN N''Choose a transformation in Dashboard and copy its Check SQL to review this finding.'' END),
         (14, N''Dismiss finding'', CASE WHEN (@RuleObject IS NOT NULL OR @ScopedTransform IS NOT NULL OR @PlacementNo IS NOT NULL) AND @ReviewedBy IS NULL AND @CanReview=1 THEN
             CONCAT(N''EXEC [MetaDQ].dbo.MarkNoIssue @RunId = '', @RunId,
                    N'', @CheckNo = '', @CheckNo,
@@ -391,7 +417,7 @@ ORDER BY [RelationshipLabel], [OutlierPattern], [FindingId];'';
                    CASE WHEN @ScopedTransform IS NULL THEN N'', @TransformScriptId = ''+@PlacementSql END,N'', @ShowSql = 1;'') END),
         (4, N''Expected'', @Expectation),
         (5, N''Thresholds'', @Thresholds),
-        (6, CASE WHEN @failedAttempt IS NULL THEN N''Alarm'' ELSE N''Saved alarm'' END, @RuleAlarm)
+        (6, CASE WHEN @failedAttempt IS NULL AND @ReviewDisposition=N''Awaiting review'' THEN N''Alarm'' ELSE N''Saved alarm'' END, @RuleAlarm)
     ) AS notes([Position], [Topic], [WhatToKnow])
     UNION ALL
     SELECT info.Position,j.JoinNo,
@@ -456,7 +482,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM dbo.AssessmentRule WHERE AssessmentId=@AssessmentId AND CandidateId=@CandidateId)
     BEGIN
         IF @TransformScriptId IS NOT NULL
-            THROW 51000, N''A business rule has no transformation placement.'', 1;
+            THROW 51000, N''A business rule applies to its source database.'', 1;
     END
     ELSE IF @ScopedId IS NULL AND @ScopedName IS NULL
     BEGIN
@@ -465,7 +491,7 @@ BEGIN
           AND TransformScriptId=@TransformScriptId
         HAVING COUNT(*)=1;
         IF @TransformNo IS NULL
-            THROW 51000, N''Select one recorded placement for this finding with @TransformScriptId.'', 1;
+            THROW 51000, N''Select one transformation for this finding with @TransformScriptId.'', 1;
     END
     ELSE IF @TransformScriptId IS NOT NULL AND (@ScopedId IS NULL OR @ScopedId COLLATE Latin1_General_100_BIN2<>@TransformScriptId)
         THROW 51000, N''This transform was not checked in the selected run.'', 1;
