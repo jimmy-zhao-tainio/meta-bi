@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\MetaDataQuality\Core\MetaDataQuality.Core.csproj" />
+    <ProjectReference Include="..\..\MetaLineage\Transform\MetaLineage.Transform.csproj" />
     <ProjectReference Include="..\..\MetaOrchestration\Core\MetaOrchestration.Core.csproj" />
     <ProjectReference Include="..\..\MetaPipeline\Core\MetaPipeline.Core.csproj" />
     <ProjectReference Include="..\..\MetaTransform\Binding\MetaTransform.Binding.csproj" />

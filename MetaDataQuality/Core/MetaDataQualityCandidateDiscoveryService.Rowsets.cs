@@ -8,7 +8,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     private sealed partial class TransformScriptEvidenceExtractor
     {
         private readonly TransformScriptSqlFragmentWriter fragments;
-        private readonly Dictionary<string, TableReference> rowsetTables;
         private readonly Dictionary<string, BooleanExpression> rowsetConditions;
         private readonly Dictionary<string, CommonTableExpression> rowsetCtes;
         private readonly HashSet<string> wildcardColumns;
@@ -107,7 +106,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
             var tables = tableIds.Select(id =>
             {
-                var fragment = fragments.Write(rowsetTables[id], ResolveNamedSource);
+                var reference = navigation.TryGetTableReference(id) ?? throw new UnsupportedRowset("The source table reference is missing.");
+                var fragment = fragments.Write(reference, ResolveNamedSource);
                 VerifyScope(fragment);
                 return fragment;
             }).ToArray();
@@ -154,11 +154,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 VerifyReplayable(fragment);
                 foreach (var id in fragment.TableReferences)
                 {
-                    if (joinByTableReferenceId.ContainsKey(id) || joinParenthesisByTableReferenceId.ContainsKey(id)) continue;
+                    var table = navigation.TryGetTableReference(id) ?? throw new UnsupportedRowset("The source table reference is missing.");
+                    if (navigation.TryGetJoin(table) != null) continue;
                     var source = binding.FindTableSource(scan.ScriptId, id);
-                    if (source is null || !tableReferenceWithAliasByTableReferenceId.TryGetValue(id, out var alias)
-                        || !(namedTableByAliasId.ContainsKey(alias.Id) || tableReferenceWithAliasAndColumnsByAliasId.TryGetValue(alias.Id, out var aliasColumns)
-                            && queryDerivedByAliasAndColumnsId.ContainsKey(aliasColumns.Id)))
+                    if (source is null || (navigation.TryGetNamedTableReference(table) is null && navigation.TryGetQueryDerivedTable(table) is null))
                         throw new UnsupportedRowset("A table expression lacks a supported independent binding.");
                     if (TryGetTableReferenceAlias(id, out var authoredAlias)
                         && !string.Equals(authoredAlias, source.ExposedName, StringComparison.Ordinal))

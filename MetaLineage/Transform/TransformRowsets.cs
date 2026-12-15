@@ -56,7 +56,6 @@ internal sealed record TransformRowsets(IReadOnlyList<TransformWriter> Writers, 
         var sources = binding.ValidationSourceRowsetLinkList.ToLookup(link => link.Validation);
         var occurrences = binding.TableSourceList.ToLookup(t => t.Rowset);
         var boundTables = binding.TableSourceList.ToLookup(t => (t.TransformBinding, t.MetaTransformScriptTableReferenceId));
-        var tables = scripts.TableReferenceList.ToDictionary(t => t.Id, StringComparer.Ordinal);
         var writers = new List<TransformWriter>();
         foreach (var write in binding.WriteList.OrderBy(w => w.Id, StringComparer.Ordinal))
         {
@@ -93,7 +92,7 @@ internal sealed record TransformRowsets(IReadOnlyList<TransformWriter> Writers, 
                 }
                 var occurrence = candidates[0];
                 if (occurrence.TransformBinding != transform ||
-                    !tables.TryGetValue(occurrence.MetaTransformScriptTableReferenceId, out var table) ||
+                    navigator.TryGetTableReference(occurrence.MetaTransformScriptTableReferenceId) is not { } table ||
                     navigator.TryGetTableAlias(table) is { } alias && alias != occurrence.ExposedName)
                     throw new InvalidDataException($"Table source '{occurrence.Id}' does not match the transform script.");
                 reads.Add(new(link, occurrence, navigator.TryGetTableAlias(table)));

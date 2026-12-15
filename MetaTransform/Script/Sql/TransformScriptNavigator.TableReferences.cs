@@ -1,5 +1,13 @@
 namespace MetaTransformScript;
 
+public readonly record struct JoinSyntax(
+    JoinTableReference Reference,
+    TableReference First,
+    TableReference Second,
+    QualifiedJoin? Qualified,
+    string? Operator,
+    BooleanExpression? SearchCondition);
+
 public sealed partial class TransformScriptNavigator
 {
     public XmlNodesTableReference? TryGetXmlNodesTableReference(TableReference tableReference)

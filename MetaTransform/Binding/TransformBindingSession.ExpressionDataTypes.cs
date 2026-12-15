@@ -26,11 +26,7 @@ internal sealed partial class TransformBindingSession
             return CreateLiteralDataType(literal);
         }
 
-        var parenthesisExpression = navigator.TryGetParenthesisExpression(expression);
-        var parenthesizedExpression = parenthesisExpression is null
-            ? null
-            : navigator.TryGetParenthesisExpressionOperand(parenthesisExpression);
-        if (parenthesizedExpression is not null)
+        if (navigator.TryGetParenthesisExpressionOperand(expression) is { } parenthesizedExpression)
         {
             return TryResolveExpressionDataType(parenthesizedExpression);
         }
@@ -285,11 +281,7 @@ internal sealed partial class TransformBindingSession
             return CreateLiteralDataType(literal)?.IsNullable;
         }
 
-        var parenthesisExpression = navigator.TryGetParenthesisExpression(expression);
-        var parenthesizedExpression = parenthesisExpression is null
-            ? null
-            : navigator.TryGetParenthesisExpressionOperand(parenthesisExpression);
-        if (parenthesizedExpression is not null)
+        if (navigator.TryGetParenthesisExpressionOperand(expression) is { } parenthesizedExpression)
         {
             return TryResolveExpressionNullability(parenthesizedExpression);
         }

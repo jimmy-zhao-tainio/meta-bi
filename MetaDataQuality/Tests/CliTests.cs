@@ -438,9 +438,10 @@ LEFT OUTER JOIN dbo.[Order] o ON {condition};
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Discovery_RecordsMandatoryWhereConjunctsAndWhetherTheFilterScopeIsComplete(bool includeUnsupportedFilter)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Discovery_RecordsMandatoryWhereConjunctsAndWhetherTheFilterScopeIsComplete(bool includeUnsupportedFilter, bool parenthesized)
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
         var transformWorkspacePath = Path.Combine(rootPath, "transform");
@@ -450,11 +451,11 @@ LEFT OUTER JOIN dbo.[Order] o ON {condition};
             var finalFilter = includeUnsupportedFilter
                 ? "(o.IsBackordered = 1 OR NOT (o.OrderId = 2))"
                 : "c.ValidTo IS NULL";
+            var join = "dbo.Customer c INNER JOIN dbo.[Order] o ON c.CustomerId = o.CustomerId";
+            if (parenthesized) join = $"({join})";
             var sql = $"""
 SELECT c.CustomerId, o.OrderId
-FROM dbo.Customer c
-INNER JOIN dbo.[Order] o
-    ON c.CustomerId = o.CustomerId
+FROM {join}
 WHERE c.IsDeleted = 0
   AND c.Status = N'Å '
   AND {finalFilter};

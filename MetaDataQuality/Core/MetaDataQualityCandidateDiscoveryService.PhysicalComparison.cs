@@ -73,7 +73,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return $"The second join input is unsupported. {secondReason}";
             }
 
-            if (predicates.Count == 0 || !IsConjunctionOfEqualities(predicateId, new HashSet<string>(StringComparer.Ordinal)))
+            if (predicates.Count == 0 || !IsConjunctionOfEqualities(predicateId))
             {
                 return "The complete join condition is not a conjunction of equality comparisons.";
             }
@@ -237,31 +237,15 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 && input.AuthoredIdentifierParts.TakeLast(qualifier.Length).SequenceEqual(qualifier, comparer);
         }
 
-        private bool IsConjunctionOfEqualities(string predicateId, HashSet<string> visited)
+        private bool IsConjunctionOfEqualities(string predicateId)
         {
-            if (!visited.Add(predicateId))
-            {
-                return false;
-            }
+            if (!rowsetConditions.TryGetValue(predicateId, out var predicate)) return false;
 
-            if (booleanComparisonByBooleanExpressionId.TryGetValue(predicateId, out var comparison))
-            {
-                return comparison.ComparisonType == "Equals"
-                    && booleanComparisonFirstByOwnerId.ContainsKey(comparison.Id)
-                    && booleanComparisonSecondByOwnerId.ContainsKey(comparison.Id);
-            }
-
-            if (TryGetParenthesizedBooleanExpressionId(predicateId, out var inner))
-            {
-                return IsConjunctionOfEqualities(inner, visited);
-            }
-
-            return booleanBinaryByBooleanExpressionId.TryGetValue(predicateId, out var binary)
-                && binary.BinaryExpressionType == "And"
-                && booleanBinaryFirstByOwnerId.TryGetValue(binary.Id, out var first)
-                && booleanBinarySecondByOwnerId.TryGetValue(binary.Id, out var second)
-                && IsConjunctionOfEqualities(first.BooleanExpression.Id, visited)
-                && IsConjunctionOfEqualities(second.BooleanExpression.Id, visited);
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            return navigation.GetConjuncts(predicate).All(term =>
+                visited.Add(term.Id) &&
+                navigation.TryGetBooleanComparisonExpression(term) is { ComparisonType: "Equals" } comparison &&
+                navigation.TryGetBooleanComparisonExpressionOperands(comparison) is { First: not null, Second: not null });
         }
 
         private static bool IsSupportedIdentifier(string value)

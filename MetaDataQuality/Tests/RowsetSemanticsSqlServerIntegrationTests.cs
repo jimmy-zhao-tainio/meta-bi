@@ -581,18 +581,21 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     }
 
     [Theory]
-    [InlineData("(SELECT NULL)")]
-    [InlineData("s.Population")]
-    public async Task RankOneOnTheLookupSideOfAJoinCanTieAcrossTheEntirePartition(string ordering)
+    [InlineData("(SELECT NULL)", false)]
+    [InlineData("s.Population", false)]
+    [InlineData("s.Population", true)]
+    public async Task RankOneOnTheLookupSideOfAJoinCanTieAcrossTheEntirePartition(string ordering, bool parenthesized)
     {
         await WithSqlServerAsync(async (connection, root) =>
         {
             await ExecuteAsync(connection, "INSERT dbo.AllowedCodes VALUES (3);");
-            var model = await DiscoverAsync(root, $"""
-                SELECT a.Code AS RowId FROM dbo.AllowedCodes a LEFT JOIN
+            var join = $"""
+                dbo.AllowedCodes a LEFT JOIN
                 (SELECT s.Population, ROW_NUMBER() OVER (PARTITION BY s.Population ORDER BY {ordering}) AS rn
-                 FROM dbo.SourceRows s) d ON d.Population = a.Code AND d.rn = 1;
-                """);
+                 FROM dbo.SourceRows s) d ON d.Population = a.Code AND d.rn = 1
+                """;
+            if (parenthesized) join = $"({join})";
+            var model = await DiscoverAsync(root, $"SELECT a.Code AS RowId FROM {join};");
             var tie = Assert.Single(model.NonDeterministicRowSelectionList).DataQualityCandidate;
             CheckScope.Only(model, tie);
             var rows = await ReadDetailsAsync(connection, await RegisterSingleCheckAsync(Materialize(model, root), connection));

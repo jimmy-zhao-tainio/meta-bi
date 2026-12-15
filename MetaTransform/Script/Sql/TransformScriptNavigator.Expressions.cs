@@ -130,7 +130,7 @@ public sealed partial class TransformScriptNavigator
         }
 
         return whereClauseSearchConditionLinkByOwnerId.TryGetValue(whereClause.Id, out var searchConditionLink)
-            ? new BooleanExpression { Id = searchConditionLink.BooleanExpression.Id }
+            ? searchConditionLink.BooleanExpression
             : null;
     }
 
@@ -147,7 +147,7 @@ public sealed partial class TransformScriptNavigator
         }
 
         return havingClauseSearchConditionLinkByOwnerId.TryGetValue(havingClause.Id, out var searchConditionLink)
-            ? new BooleanExpression { Id = searchConditionLink.BooleanExpression.Id }
+            ? searchConditionLink.BooleanExpression
             : null;
     }
 
@@ -382,7 +382,7 @@ public sealed partial class TransformScriptNavigator
     public BooleanExpression? TryGetIIfPredicate(IIfCall iIfCall)
     {
         return iIfCallPredicateLinkByOwnerId.TryGetValue(iIfCall.Id, out var link)
-            ? new BooleanExpression { Id = link.BooleanExpression.Id }
+            ? link.BooleanExpression
             : null;
     }
 
@@ -433,7 +433,7 @@ public sealed partial class TransformScriptNavigator
     public BooleanExpression? TryGetSearchedWhenClauseCondition(SearchedWhenClause searchedWhenClause)
     {
         return searchedWhenClauseWhenExpressionLinkByOwnerId.TryGetValue(searchedWhenClause.Id, out var link)
-            ? new BooleanExpression { Id = link.BooleanExpression.Id }
+            ? link.BooleanExpression
             : null;
     }
 
@@ -663,6 +663,30 @@ public sealed partial class TransformScriptNavigator
             : null;
     }
 
+    /// <summary>Visit mandatory terms in source order. OR and NOT remain intact.</summary>
+    public IEnumerable<BooleanExpression> GetConjuncts(BooleanExpression predicate)
+    {
+        var pending = new Stack<(BooleanExpression Term, int Depth)>();
+        pending.Push((predicate, 0));
+        while (pending.TryPop(out var next))
+        {
+            var term = UnwrapParentheses(next.Term);
+            if (TryGetBooleanBinaryExpression(term) is { } binary &&
+                string.Equals(binary.BinaryExpressionType, "And", StringComparison.OrdinalIgnoreCase) &&
+                TryGetBooleanBinaryExpressionChildren(binary) is { First: { } first, Second: { } second })
+            {
+                if (next.Depth >= booleanBinaryExpressionByBaseId.Count)
+                    throw new InvalidOperationException($"Boolean expression '{term.Id}' has a cycle in its conjunction.");
+                pending.Push((second, next.Depth + 1));
+                pending.Push((first, next.Depth + 1));
+            }
+            else
+            {
+                yield return term;
+            }
+        }
+    }
+
     public BooleanBinaryExpression? TryGetBooleanBinaryExpression(BooleanExpression booleanExpression) =>
         booleanBinaryExpressionByBaseId.GetValueOrDefault(booleanExpression.Id);
 
@@ -674,7 +698,7 @@ public sealed partial class TransformScriptNavigator
             return null;
         }
 
-        return (new BooleanExpression { Id = firstLink.BooleanExpression.Id }, new BooleanExpression { Id = secondLink.BooleanExpression.Id });
+        return (firstLink.BooleanExpression, secondLink.BooleanExpression);
     }
 
     public BooleanComparisonExpression? TryGetBooleanComparisonExpression(BooleanExpression booleanExpression) =>
@@ -825,7 +849,7 @@ public sealed partial class TransformScriptNavigator
     public BooleanExpression? TryGetBooleanNotExpressionOperand(BooleanNotExpression booleanNotExpression)
     {
         return booleanNotExpressionExpressionLinkByOwnerId.TryGetValue(booleanNotExpression.Id, out var link)
-            ? new BooleanExpression { Id = link.BooleanExpression.Id }
+            ? link.BooleanExpression
             : null;
     }
 
@@ -835,7 +859,7 @@ public sealed partial class TransformScriptNavigator
     public BooleanExpression? TryGetBooleanParenthesisExpressionOperand(BooleanParenthesisExpression booleanParenthesisExpression)
     {
         return booleanParenthesisExpressionExpressionLinkByOwnerId.TryGetValue(booleanParenthesisExpression.Id, out var link)
-            ? new BooleanExpression { Id = link.BooleanExpression.Id }
+            ? link.BooleanExpression
             : null;
     }
 

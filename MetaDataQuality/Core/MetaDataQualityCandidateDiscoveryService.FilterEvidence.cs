@@ -10,19 +10,17 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     {
         private QueryFilterEvidence CollectQueryFilterPredicates(
             string querySpecificationId,
-            string joinTableReferenceId,
-            string firstTableReferenceId,
-            string secondTableReferenceId,
+            JoinSyntax join,
             ScriptScanResult scan)
         {
-            var from = GetOrderedFromTableReferenceIds(querySpecificationId);
-            if (from.Count != 1 || from[0] != joinTableReferenceId)
+            if (FromTables(querySpecificationId) is not [var table] ||
+                navigation.TryGetJoin(table)?.Reference != join.Reference)
             {
                 return new QueryFilterEvidence([], false);
             }
 
-            var first = GetPhysicalJoinInput(firstTableReferenceId, scan);
-            var second = GetPhysicalJoinInput(secondTableReferenceId, scan);
+            var first = GetPhysicalJoinInput(join.First.Id, scan);
+            var second = GetPhysicalJoinInput(join.Second.Id, scan);
             if (first is null || second is null || string.Equals(first.ObjectName, second.ObjectName, StringComparison.OrdinalIgnoreCase))
             {
                 return new QueryFilterEvidence([], false);
@@ -33,14 +31,22 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return new QueryFilterEvidence([], true);
             }
 
-            if (!TryResolveWhereBooleanExpressionId(querySpecificationId, out var conditionId))
+            if (!TryResolveWhereBooleanExpressionId(querySpecificationId, out var conditionId) ||
+                !rowsetConditions.TryGetValue(conditionId, out var condition))
             {
                 return new QueryFilterEvidence([], false);
             }
 
             var observations = new List<FilterPredicateEvidence>();
-            var complete = CollectFilterConjuncts(conditionId, first, second, scan,
-                new HashSet<string>(StringComparer.Ordinal), observations);
+            var complete = true;
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var term in navigation.GetConjuncts(condition))
+            {
+                if (visited.Add(term.Id) && ResolveFilterConjunct(term.Id, first, second, scan) is { } observation)
+                    observations.Add(observation);
+                else
+                    complete = false;
+            }
             return new QueryFilterEvidence(observations, complete);
         }
 
@@ -55,44 +61,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
             whereBooleanExpressionId = condition.BooleanExpression.Id;
             return !string.IsNullOrWhiteSpace(whereBooleanExpressionId);
-        }
-
-        private bool CollectFilterConjuncts(
-            string predicateId,
-            PhysicalJoinInput first,
-            PhysicalJoinInput second,
-            ScriptScanResult scan,
-            HashSet<string> visited,
-            List<FilterPredicateEvidence> observations)
-        {
-            if (!visited.Add(predicateId))
-            {
-                return false;
-            }
-
-            if (TryGetParenthesizedBooleanExpressionId(predicateId, out var inner))
-            {
-                return CollectFilterConjuncts(inner, first, second, scan, visited, observations);
-            }
-
-            if (booleanBinaryByBooleanExpressionId.TryGetValue(predicateId, out var binary)
-                && binary.BinaryExpressionType == "And"
-                && booleanBinaryFirstByOwnerId.TryGetValue(binary.Id, out var left)
-                && booleanBinarySecondByOwnerId.TryGetValue(binary.Id, out var right))
-            {
-                var leftComplete = CollectFilterConjuncts(left.BooleanExpression.Id, first, second, scan, visited, observations);
-                var rightComplete = CollectFilterConjuncts(right.BooleanExpression.Id, first, second, scan, visited, observations);
-                return leftComplete && rightComplete;
-            }
-
-            var observation = ResolveFilterConjunct(predicateId, first, second, scan);
-            if (observation is null)
-            {
-                return false;
-            }
-
-            observations.Add(observation);
-            return true;
         }
 
         private FilterPredicateEvidence? ResolveFilterConjunct(

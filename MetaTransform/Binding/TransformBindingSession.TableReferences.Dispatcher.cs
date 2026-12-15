@@ -100,48 +100,24 @@ internal sealed partial class TransformBindingSession
                 inheritedScope);
         }
 
-        var parenthesizedJoinReference = navigator.TryGetJoinParenthesisInnerJoinReference(tableReference);
-        if (parenthesizedJoinReference is not null)
+        if (navigator.TryGetJoin(tableReference) is { } join)
         {
-            return BindTableReference(
-                parenthesizedJoinReference,
-                visibleCommonTableExpressionOrdinal,
-                inheritedScope,
-                inheritedInputRowset);
-        }
-
-        var joinChildren = navigator.TryGetJoinChildren(tableReference);
-        if (joinChildren is not null)
-        {
-            var joinOperator = navigator.TryGetJoinOperator(tableReference);
+            tableReference = join.Reference.TableReference;
+            var joinOperator = join.Operator;
             var isApply =
                 string.Equals(joinOperator, "CrossApply", StringComparison.Ordinal) ||
                 string.Equals(joinOperator, "OuterApply", StringComparison.Ordinal);
 
-            RuntimeTableReferenceBinding? first = null;
-            RuntimeTableReferenceBinding? second = null;
-
-            if (joinChildren.Value.First is not null)
-            {
-                first = BindTableReference(
-                    joinChildren.Value.First,
-                    visibleCommonTableExpressionOrdinal,
-                    inheritedScope,
-                    inheritedInputRowset);
-            }
-
-            if (joinChildren.Value.Second is not null)
-            {
-                second = BindTableReference(
-                    joinChildren.Value.Second,
-                    visibleCommonTableExpressionOrdinal,
-                    isApply
-                        ? inheritedScope.WithLocalSources(first?.VisibleTableSources ?? [])
-                        : inheritedScope,
-                    isApply
-                        ? ComposeJoinSideInputRowset(tableReference, inheritedInputRowset, first?.Rowset)
-                        : inheritedInputRowset);
-            }
+            var first = BindTableReference(
+                join.First,
+                visibleCommonTableExpressionOrdinal,
+                inheritedScope,
+                inheritedInputRowset);
+            var second = BindTableReference(
+                join.Second,
+                visibleCommonTableExpressionOrdinal,
+                isApply ? inheritedScope.WithLocalSources(first?.VisibleTableSources ?? []) : inheritedScope,
+                isApply ? ComposeJoinSideInputRowset(tableReference, inheritedInputRowset, first?.Rowset) : inheritedInputRowset);
 
             if (first is null || second is null)
             {
@@ -180,7 +156,7 @@ internal sealed partial class TransformBindingSession
             TrackRowset(joinRowset);
 
             var visibleSources = first.VisibleTableSources.Concat(second.VisibleTableSources).ToArray();
-            if (navigator.TryGetJoinSearchCondition(tableReference) is { } condition)
+            if (join.SearchCondition is { } condition)
                 BindBooleanExpression(condition,
                     inheritedScope.WithLocalSources(predicateSources),
                     joinRowset, groupingContext: null);

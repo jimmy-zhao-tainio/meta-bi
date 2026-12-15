@@ -21,35 +21,19 @@ internal sealed partial class TransformBindingSession
             return;
         }
 
-        var parenthesisExpression = navigator.TryGetBooleanParenthesisExpression(expression);
-        if (parenthesisExpression is not null)
+        // A failed conjunction proves nothing about either individual operand.
+        if (!whenTrue)
         {
-            CollectConjunctiveNonNullableColumns(
-                navigator.TryGetBooleanParenthesisExpressionOperand(parenthesisExpression),
-                columnIds,
-                whenTrue);
+            CollectNonNullableColumn(navigator.UnwrapParentheses(expression), columnIds, false);
             return;
         }
 
-        var binaryExpression = navigator.TryGetBooleanBinaryExpression(expression);
-        if (binaryExpression is not null)
-        {
-            // A failed conjunction proves nothing about either individual operand.
-            if (!whenTrue || !string.Equals(binaryExpression.BinaryExpressionType, "And", StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
+        foreach (var term in navigator.GetConjuncts(expression))
+            CollectNonNullableColumn(term, columnIds, true);
+    }
 
-            var children = navigator.TryGetBooleanBinaryExpressionChildren(binaryExpression);
-            if (children is not null)
-            {
-                CollectConjunctiveNonNullableColumns(children.Value.First, columnIds);
-                CollectConjunctiveNonNullableColumns(children.Value.Second, columnIds);
-            }
-
-            return;
-        }
-
+    private void CollectNonNullableColumn(BooleanExpression expression, HashSet<string> columnIds, bool whenTrue)
+    {
         var isNullExpression = navigator.TryGetBooleanIsNullExpression(expression);
         if (isNullExpression is null ||
             (whenTrue ? !string.Equals(isNullExpression.IsNot, "true", StringComparison.OrdinalIgnoreCase)

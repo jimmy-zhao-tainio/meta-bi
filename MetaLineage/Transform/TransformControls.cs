@@ -35,10 +35,7 @@ internal static class TransformControls
 
         void Query(string? id, bool guard)
         {
-            if (id == null) return;
-            if (syntax.TryGetQueryParenthesisExpression(id) is { } wrapper)
-                Query(syntax.TryGetQueryParenthesisExpressionInnerQueryExpressionId(wrapper), guard);
-            if (syntax.TryGetQuerySpecification(id) is not { } query) return;
+            if (syntax.TryGetUnwrappedQuerySpecification(id) is not { } query) return;
             if (syntax.TryGetFromClause(query) is { } from)
                 foreach (var table in syntax.GetTableReferences(from)) Table(table, guard);
             Predicate(syntax.TryGetWhereSearchCondition(query));
@@ -46,12 +43,11 @@ internal static class TransformControls
 
         void Table(S.TableReference table, bool guard)
         {
-            if (syntax.TryGetJoinParenthesisInnerJoinReference(table) is { } inner) Table(inner, guard);
-            else if (syntax.TryGetJoinChildren(table) is { First: { } left, Second: { } right })
+            if (syntax.TryGetJoin(table) is { } join)
             {
-                Table(left, guard);
-                Table(right, guard);
-                Predicate(syntax.TryGetJoinSearchCondition(table));
+                Table(join.First, guard);
+                Table(join.Second, guard);
+                Predicate(join.SearchCondition);
             }
             else if (syntax.TryGetQueryDerivedTable(table) is { } derived)
                 Query(syntax.TryGetQueryDerivedTableQueryExpressionId(derived), guard);
@@ -184,12 +180,11 @@ internal static class TransformControls
         HashSet<Input> Table(S.TableReference table)
         {
             if (inputs.TryGetValue(table.Id, out var input)) return [input];
-            if (syntax.TryGetJoinParenthesisInnerJoinReference(table) is { } parenthesis) return Table(parenthesis);
-            if (syntax.TryGetJoinChildren(table) is { First: { } first, Second: { } second })
+            if (syntax.TryGetJoin(table) is { } join)
             {
-                var left = Table(first);
-                var right = Table(second);
-                if (syntax.TryGetJoinSearchCondition(table) is { } on)
+                var left = Table(join.First);
+                var right = Table(join.Second);
+                if (join.SearchCondition is { } on)
                     Capture(ConditionRole.Join, on, new(left, right));
                 return [.. left, .. right];
             }

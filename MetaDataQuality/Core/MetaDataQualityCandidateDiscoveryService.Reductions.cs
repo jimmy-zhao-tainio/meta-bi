@@ -60,8 +60,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private readonly TransformScriptNavigator navigation;
         private readonly HashSet<string> integerLiterals;
         private readonly HashSet<string> nullLiterals;
-        private readonly HashSet<string> collatedExpressions;
-        private readonly HashSet<string> namedWindows;
 
         private void ScanConsumedReductions(IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
         {
@@ -75,46 +73,46 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
             foreach (var (owner, query) in scan.ReductionQueries.Values)
                 if (reachable.Contains(owner))
-                    ScanReductions(query, GetOrderedFromTableReferenceIds(query.Id), definitions, scan);
+                    ScanReductions(query, FromTables(query.Id), definitions, scan);
         }
 
-        private void ScanReductions(QuerySpecification query, IReadOnlyList<string> tables,
+        private void ScanReductions(QuerySpecification query, IReadOnlyList<TableReference> tables,
             IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
         {
             if (navigation.TryGetWhereSearchCondition(query) is { } where)
                 FindRankFilter(where, null, definitions, scan);
-            foreach (var table in tables) WalkJoin(rowsetTables[table]);
+            foreach (var table in tables) WalkJoin(table);
             if (tables.Count != 1) return;
-            FindExtrema(query, tables[0], definitions, scan);
+            FindExtrema(query, tables[0].Id, definitions, scan);
             foreach (var column in SelectBodies(query))
-                if (navigation.TryGetScalarSubquery(Unwrap(column.Body)) is { } sub &&
+                if (navigation.TryGetScalarSubquery(navigation.UnwrapParentheses(column.Body)) is { } sub &&
                     navigation.TryGetScalarSubqueryQueryExpressionId(sub) is { } nested)
-                    FindCorrelatedTop(nested, query, tables[0], definitions, scan);
+                    FindCorrelatedTop(nested, query, tables[0].Id, definitions, scan);
 
             void WalkJoin(TableReference table)
             {
-                if (navigation.TryGetJoinChildren(table) is not { First: { } left, Second: { } right }) return;
-                var kind = navigation.TryGetJoinOperator(table);
-                if (navigation.TryGetJoinSearchCondition(table) is { } condition && kind is "Inner" or "LeftOuter" or "RightOuter")
+                if (navigation.TryGetJoin(table) is not { } join) return;
+                var kind = join.Operator;
+                if (join.SearchCondition is { } condition && kind is "Inner" or "LeftOuter" or "RightOuter")
                 {
                     // In an outer join a failed ON predicate still preserves the outer input.
                     var allowed = new HashSet<string>(StringComparer.Ordinal);
-                    if (kind != "LeftOuter") allowed.Add(left.Id);
-                    if (kind != "RightOuter") allowed.Add(right.Id);
+                    if (kind != "LeftOuter") allowed.Add(join.First.Id);
+                    if (kind != "RightOuter") allowed.Add(join.Second.Id);
                     FindRankFilter(condition, allowed, definitions, scan);
                 }
-                if (kind is "CrossApply" or "OuterApply" && tables.Count == 1 && tables[0] == table.Id &&
-                    navigation.TryGetQueryDerivedTable(right) is { } derived && navigation.TryGetQueryDerivedTableQueryExpressionId(derived) is { } nested)
-                    FindCorrelatedTop(nested, query, left.Id, definitions, scan);
-                WalkJoin(left);
-                WalkJoin(right);
+                if (kind is "CrossApply" or "OuterApply" && tables.Count == 1 && tables[0] == table &&
+                    navigation.TryGetQueryDerivedTable(join.Second) is { } derived && navigation.TryGetQueryDerivedTableQueryExpressionId(derived) is { } nested)
+                    FindCorrelatedTop(nested, query, join.First.Id, definitions, scan);
+                WalkJoin(join.First);
+                WalkJoin(join.Second);
             }
         }
 
         private void FindRankFilter(BooleanExpression predicate, HashSet<string>? allowed,
             IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
         {
-            foreach (var term in Conjuncts(predicate))
+            foreach (var term in navigation.GetConjuncts(predicate))
             {
                 var comparison = navigation.TryGetBooleanComparisonExpression(term);
                 if (comparison?.ComparisonType != "Equals" ||
@@ -122,7 +120,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 var operand = IsOne(first) ? second : IsOne(second) ? first : null;
                 if (operand is null || BoundColumn(operand, scan) is not { } col ||
                     (allowed is not null && !allowed.Contains(col.TableSource.MetaTransformScriptTableReferenceId))) continue;
-                var table = rowsetTables.GetValueOrDefault(col.TableSource.MetaTransformScriptTableReferenceId);
+                var table = navigation.TryGetTableReference(col.TableSource.MetaTransformScriptTableReferenceId);
                 if (table is null || navigation.GetTableReferenceColumnAliases(table).Count != 0) continue;
                 string? queryId = null;
                 if (col.TableSource.Rowset.DerivationKind == "CommonTableExpression" &&
@@ -135,9 +133,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 foreach (var (select, body) in SelectBodies(producer))
                 {
                     if (!string.Equals(navigation.TryGetSelectScalarExpressionAlias(select), col.Column.Name, StringComparison.Ordinal) ||
-                        navigation.TryGetFunctionCall(Unwrap(body)) is not { } call || !IsFunction(call, "ROW_NUMBER") ||
+                        navigation.TryGetFunctionCall(navigation.UnwrapParentheses(body)) is not { } call || !IsFunction(call, "ROW_NUMBER") ||
                         navigation.TryGetFunctionCallOverClause(call) is not { } window ||
-                        namedWindows.Contains(window.Id) ||
+                        navigation.TryGetOverClauseWindowName(window) is not null ||
                         PlainInputTable(producer) is not { } tableId || navigation.TryGetGroupByClause(producer) is not null ||
                         navigation.TryGetTopRowFilter(producer) is not null ||
                         navigation.TryGetOverClauseOrderByClause(window) is not { } order) continue;
@@ -242,7 +240,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             var correlations = new List<string>();
             var filters = new List<string>();
             var driverAlias = input.Alias.Equals("dq_keys", StringComparison.OrdinalIgnoreCase) ? "dq_driver" : "dq_keys";
-            foreach (var term in Conjuncts(where))
+            foreach (var term in navigation.GetConjuncts(where))
             {
                 var eq = navigation.TryGetBooleanComparisonExpression(term);
                 if (eq?.ComparisonType == "Equals" && navigation.TryGetBooleanComparisonExpressionOperands(eq) is { First: { } l, Second: { } r })
@@ -304,7 +302,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         {
             if (navigation.HasDistinctRowFilter(query) || navigation.TryGetHavingSearchCondition(query) is not null ||
                 navigation.TryGetQueryExpressionOffsetClause(query.QueryExpression.Id) is not null) return null;
-            return GetOrderedFromTableReferenceIds(query.Id) is [var table] ? table : null;
+            return FromTables(query.Id) is [var table] ? table.Id : null;
         }
 
         private sealed record ReductionInput(string ObjectName, string Alias, string SourceSql, Bound.TableSource BoundSource);
@@ -358,16 +356,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             catch (Exception ex) when (ex is UnsupportedRowset or InvalidOperationException) { return false; }
         }
 
-        private IEnumerable<BooleanExpression> Conjuncts(BooleanExpression term)
-        {
-            if (TryGetParenthesizedBooleanExpressionId(term.Id, out var inner))
-                return Conjuncts(rowsetConditions[inner]);
-            if (booleanBinaryByBooleanExpressionId.TryGetValue(term.Id, out var binary) && binary.BinaryExpressionType == "And")
-                return Conjuncts(booleanBinaryFirstByOwnerId[binary.Id].BooleanExpression)
-                    .Concat(Conjuncts(booleanBinarySecondByOwnerId[binary.Id].BooleanExpression));
-            return [term];
-        }
-
         private IEnumerable<(SelectScalarExpression Select, ScalarExpression Body)> SelectBodies(QuerySpecification query)
         {
             foreach (var el in navigation.GetSelectElements(query))
@@ -375,14 +363,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     yield return (select, body);
         }
 
-        private ScalarExpression Unwrap(ScalarExpression expression)
-        {
-            while (!collatedExpressions.Contains(expression.Id) && navigation.TryGetParenthesisExpression(expression) is { } paren &&
-                navigation.TryGetParenthesisExpressionOperand(paren) is { } inner) expression = inner;
-            return expression;
-        }
-
-        private Literal? ReductionLiteral(ScalarExpression expr) => primaryExpressionByScalarExpressionId.TryGetValue(Unwrap(expr).Id, out var primary)
+        private Literal? ReductionLiteral(ScalarExpression expr) => primaryExpressionByScalarExpressionId.TryGetValue(navigation.UnwrapParentheses(expr).Id, out var primary)
             ? literalByPrimaryExpressionId.GetValueOrDefault(primary.Id) : null;
 
         private bool IsOne(ScalarExpression expr) => ReductionLiteral(expr) is { Value: "1" } literal && integerLiterals.Contains(literal.Id);
@@ -392,8 +373,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
         private Bound.ColumnReference? BoundColumn(ScalarExpression expr, ScriptScanResult scan)
         {
-            expr = Unwrap(expr);
-            return !collatedExpressions.Contains(expr.Id) && navigation.TryGetDirectColumnReference(expr) is { } column
+            expr = navigation.UnwrapParentheses(expr);
+            return !navigation.HasCollation(expr) && navigation.TryGetDirectColumnReference(expr) is { } column
                 ? scan.BindingEvidence!.FindColumnReference(scan.ScriptId, column.Id) : null;
         }
 
@@ -408,7 +389,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 if (navigation.TryGetExpressionWithSortOrderExpression(item) is not { } expr) return null;
                 // A fresh GUID chooses among rows still tied on the preceding terms.
                 // Counting those contenders is repeatable even when the transform's choice is random.
-                if (navigation.TryGetFunctionCall(Unwrap(expr)) is { } call && IsFunction(call, "NEWID") &&
+                if (navigation.TryGetFunctionCall(navigation.UnwrapParentheses(expr)) is { } call && IsFunction(call, "NEWID") &&
                     navigation.GetFunctionCallParameters(call).Count == 0 && !navigation.HasFunctionCallOverClause(call))
                     return terms.Count == 0 ? "(SELECT NULL)" : string.Join(", ", terms);
                 var term = columnSql(expr) ?? (ConstantNullOrder(expr) ? "(SELECT NULL)" : null);
@@ -419,7 +400,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         }
 
         private bool ConstantNullOrder(ScalarExpression expr) =>
-            navigation.TryGetScalarSubquery(Unwrap(expr)) is { } sub && navigation.TryGetScalarSubqueryQueryExpressionId(sub) is { } id &&
+            navigation.TryGetScalarSubquery(navigation.UnwrapParentheses(expr)) is { } sub && navigation.TryGetScalarSubqueryQueryExpressionId(sub) is { } id &&
             navigation.TryGetQuerySpecification(id) is { } query && navigation.TryGetFromClause(query) is null &&
             SelectBodies(query).ToArray() is [var projection] && ReductionLiteral(projection.Body) is { } lit && nullLiterals.Contains(lit.Id);
 

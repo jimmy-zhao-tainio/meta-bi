@@ -97,6 +97,7 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, JoinParenthesisTableReference> joinParenthesisTableReferenceByTableReferenceId;
     private readonly IReadOnlyDictionary<string, JoinParenthesisTableReferenceJoinLink> joinParenthesisTableReferenceJoinLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, QualifiedJoin> qualifiedJoinByBaseId;
+    private readonly IReadOnlyDictionary<string, QualifiedJoinSearchConditionLink> joinConditionByQualifiedJoinId;
     private readonly IReadOnlyDictionary<string, UnqualifiedJoin> unqualifiedJoinByBaseId;
     private readonly IReadOnlyDictionary<string, JoinTableReferenceFirstTableReferenceLink> joinFirstTableReferenceLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, JoinTableReferenceSecondTableReferenceLink> joinSecondTableReferenceLinkByOwnerId;
@@ -116,6 +117,7 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, UnaryExpression> unaryExpressionByBaseId;
     private readonly IReadOnlyDictionary<string, UnaryExpressionExpressionLink> unaryExpressionExpressionLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, PrimaryExpression> primaryExpressionByScalarExpressionId;
+    private readonly HashSet<string> collatedScalarExpressions;
     private readonly IReadOnlyDictionary<string, ColumnReferenceExpression> columnReferenceExpressionByPrimaryExpressionId;
     private readonly IReadOnlyDictionary<string, ColumnReferenceExpressionMultiPartIdentifierLink> columnReferenceExpressionLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, ParenthesisExpression> parenthesisExpressionByPrimaryExpressionId;
@@ -125,6 +127,7 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, FunctionCall> functionCallByPrimaryExpressionId;
     private readonly IReadOnlyDictionary<string, FunctionCallFunctionNameLink> functionCallFunctionNameLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, FunctionCallOverClauseLink> functionCallOverClauseLinkByOwnerId;
+    private readonly IReadOnlyDictionary<string, Identifier> windowNameByOverClauseId;
     private readonly IReadOnlyDictionary<string, List<FunctionCallParametersItem>> functionCallParametersByOwnerId;
     private readonly IReadOnlyDictionary<string, LeftFunctionCall> leftFunctionCallByPrimaryExpressionId;
     private readonly IReadOnlyDictionary<string, List<LeftFunctionCallParametersItem>> leftFunctionCallParametersByOwnerId;
@@ -291,6 +294,7 @@ public sealed partial class TransformScriptNavigator
         joinParenthesisTableReferenceByTableReferenceId = model.JoinParenthesisTableReferenceList.ToDictionary(item => item.TableReference.Id, StringComparer.Ordinal);
         joinParenthesisTableReferenceJoinLinkByOwnerId = model.JoinParenthesisTableReferenceJoinLinkList.ToDictionary(item => item.JoinParenthesisTableReference.Id, StringComparer.Ordinal);
         qualifiedJoinByBaseId = model.QualifiedJoinList.ToDictionary(item => item.JoinTableReference.Id, StringComparer.Ordinal);
+        joinConditionByQualifiedJoinId = model.QualifiedJoinSearchConditionLinkList.ToDictionary(item => item.QualifiedJoin.Id, StringComparer.Ordinal);
         unqualifiedJoinByBaseId = model.UnqualifiedJoinList.ToDictionary(item => item.JoinTableReference.Id, StringComparer.Ordinal);
         joinFirstTableReferenceLinkByOwnerId = model.JoinTableReferenceFirstTableReferenceLinkList.ToDictionary(item => item.JoinTableReference.Id, StringComparer.Ordinal);
         joinSecondTableReferenceLinkByOwnerId = model.JoinTableReferenceSecondTableReferenceLinkList.ToDictionary(item => item.JoinTableReference.Id, StringComparer.Ordinal);
@@ -310,6 +314,8 @@ public sealed partial class TransformScriptNavigator
         unaryExpressionByBaseId = model.UnaryExpressionList.ToDictionary(item => item.ScalarExpression.Id, StringComparer.Ordinal);
         unaryExpressionExpressionLinkByOwnerId = model.UnaryExpressionExpressionLinkList.ToDictionary(item => item.UnaryExpression.Id, StringComparer.Ordinal);
         primaryExpressionByScalarExpressionId = model.PrimaryExpressionList.ToDictionary(item => item.ScalarExpression.Id, StringComparer.Ordinal);
+        collatedScalarExpressions = model.PrimaryExpressionCollationLinkList
+            .Select(link => link.PrimaryExpression.ScalarExpression.Id).ToHashSet(StringComparer.Ordinal);
         columnReferenceExpressionByPrimaryExpressionId = model.ColumnReferenceExpressionList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
         columnReferenceExpressionLinkByOwnerId = model.ColumnReferenceExpressionMultiPartIdentifierLinkList.ToDictionary(item => item.ColumnReferenceExpression.Id, StringComparer.Ordinal);
         parenthesisExpressionByPrimaryExpressionId = model.ParenthesisExpressionList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
@@ -319,6 +325,7 @@ public sealed partial class TransformScriptNavigator
         functionCallByPrimaryExpressionId = model.FunctionCallList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
         functionCallFunctionNameLinkByOwnerId = model.FunctionCallFunctionNameLinkList.ToDictionary(item => item.FunctionCall.Id, StringComparer.Ordinal);
         functionCallOverClauseLinkByOwnerId = model.FunctionCallOverClauseLinkList.ToDictionary(item => item.FunctionCall.Id, StringComparer.Ordinal);
+        windowNameByOverClauseId = model.OverClauseWindowNameLinkList.ToDictionary(item => item.OverClause.Id, item => item.Identifier, StringComparer.Ordinal);
         functionCallParametersByOwnerId = GroupByOwner(model.FunctionCallParametersItemList, static item => item.FunctionCall?.Id ?? string.Empty);
         leftFunctionCallByPrimaryExpressionId = model.LeftFunctionCallList.ToDictionary(item => item.PrimaryExpression.Id, StringComparer.Ordinal);
         leftFunctionCallParametersByOwnerId = GroupByOwner(model.LeftFunctionCallParametersItemList, static item => item.LeftFunctionCall?.Id ?? string.Empty);
@@ -531,24 +538,10 @@ public sealed partial class TransformScriptNavigator
         out string resolvedSqlIdentifier)
     {
         resolvedSqlIdentifier = string.Empty;
-        if (TryGetJoinParenthesisInnerJoinReference(tableReference) is { } innerJoinReference)
+        if (TryGetJoin(tableReference) is { } join)
         {
-            return TryResolveOnePartTableReferenceTarget(innerJoinReference, targetNameOrAlias, out resolvedSqlIdentifier);
-        }
-
-        if (TryGetJoinChildren(tableReference) is { } children)
-        {
-            if (children.First is not null &&
-                TryResolveOnePartTableReferenceTarget(children.First, targetNameOrAlias, out resolvedSqlIdentifier))
-            {
-                return true;
-            }
-
-            if (children.Second is not null &&
-                TryResolveOnePartTableReferenceTarget(children.Second, targetNameOrAlias, out resolvedSqlIdentifier))
-            {
-                return true;
-            }
+            return TryResolveOnePartTableReferenceTarget(join.First, targetNameOrAlias, out resolvedSqlIdentifier) ||
+                   TryResolveOnePartTableReferenceTarget(join.Second, targetNameOrAlias, out resolvedSqlIdentifier);
         }
 
         var namedTableReference = TryGetNamedTableReference(tableReference);
@@ -1068,6 +1061,28 @@ public sealed partial class TransformScriptNavigator
             .ToArray();
     }
 
+    public TableReference? TryGetTableReference(string tableReferenceId) =>
+        tableReferenceById.GetValueOrDefault(tableReferenceId);
+
+    /// <summary>Read one join through any enclosing parentheses. Both operands retain their original grouping.</summary>
+    public JoinSyntax? TryGetJoin(TableReference tableReference)
+    {
+        var remaining = joinParenthesisTableReferenceByTableReferenceId.Count;
+        while (TryGetJoinParenthesisInnerJoinReference(tableReference) is { } inner)
+        {
+            if (remaining-- == 0)
+                throw new InvalidDataException($"Cyclic join parentheses at table reference '{tableReference.Id}'.");
+            tableReference = inner;
+        }
+
+        if (TryGetJoinChildren(tableReference) is not { First: { } first, Second: { } second })
+            return null;
+
+        var join = joinTableReferenceByTableReferenceId[tableReference.Id];
+        return new(join, first, second, qualifiedJoinByBaseId.GetValueOrDefault(join.Id),
+            TryGetJoinOperator(tableReference), TryGetJoinSearchCondition(tableReference));
+    }
+
     public (TableReference? First, TableReference? Second)? TryGetJoinChildren(TableReference tableReference)
     {
         if (!joinTableReferenceByTableReferenceId.TryGetValue(tableReference.Id, out var joinBase))
@@ -1090,7 +1105,7 @@ public sealed partial class TransformScriptNavigator
     {
         if (!joinTableReferenceByTableReferenceId.TryGetValue(tableReference.Id, out var joinBase) ||
             !qualifiedJoinByBaseId.TryGetValue(joinBase.Id, out var join)) return null;
-        return model.QualifiedJoinSearchConditionLinkList.SingleOrDefault(link => link.QualifiedJoin.Id == join.Id)?.BooleanExpression;
+        return joinConditionByQualifiedJoinId.GetValueOrDefault(join.Id)?.BooleanExpression;
     }
 
     public string? TryGetJoinOperator(TableReference tableReference)

@@ -23,6 +23,8 @@ internal sealed class ContractWorkspace : IDisposable
 
     public string BindingWorkspacePath => Path.Combine(rootPath, "Binding");
 
+    public string SchemaWorkspacePath => Path.Combine(rootPath, "Schema");
+
     public string PipelineWorkspacePath => Path.Combine(rootPath, "Pipeline");
 
     public MetaTransformScriptModel TransformModel { get; private set; } = MetaTransformScriptModel.CreateEmpty();

@@ -37,10 +37,8 @@ internal sealed class TransformValueLineage(B.MetaTransformBindingModel binding,
         .ToLookup(t => (t.TransformBinding, t.MetaTransformScriptTableReferenceId));
     private readonly Dictionary<B.Column, B.ValidationSourceColumnLink> columns = binding.ValidationSourceColumnLinkList
         .ToDictionary(c => c.Column);
-    private readonly Dictionary<string, S.TableReference> tables = scripts.TableReferenceList.ToDictionary(t => t.Id);
     private readonly Dictionary<string, S.TransformScript> transforms = scripts.TransformScriptList.ToDictionary(t => t.Id);
     private readonly Dictionary<string, S.ScalarExpression> scalars = scripts.ScalarExpressionList.ToDictionary(e => e.Id);
-    private readonly HashSet<S.OverClause> namedWindows = scripts.OverClauseWindowNameLinkList.Select(l => l.OverClause).ToHashSet();
 
     public TransformValueTrace Trace(B.WriteValue value)
     {
@@ -81,13 +79,7 @@ internal sealed class TransformValueLineage(B.MetaTransformBindingModel binding,
         if (!int.TryParse(column.Ordinal, NumberStyles.None, CultureInfo.InvariantCulture, out var ordinal))
             return null;
 
-        var wrappers = new HashSet<string>();
-        while (query != null && Navigator.TryGetQueryParenthesisExpression(query) is { } wrapper)
-        {
-            if (!wrappers.Add(query)) return null;
-            query = Navigator.TryGetQueryParenthesisExpressionInnerQueryExpressionId(wrapper);
-        }
-        if (query == null || Navigator.TryGetQuerySpecification(query) is not { } spec) return null;
+        if (Navigator.TryGetUnwrappedQuerySpecification(query) is not { } spec) return null;
         var elements = Navigator.GetSelectElements(spec);
         // A star expands to a variable number of fields. Its position and later positions are unsafe.
         if (ordinal >= elements.Count || elements.Take(ordinal).Any(e => Navigator.TryGetSelectStarExpression(e) != null))
@@ -101,7 +93,7 @@ internal sealed class TransformValueLineage(B.MetaTransformBindingModel binding,
 
     private string? InnerQuery(B.TableSource occurrence)
     {
-        if (!tables.TryGetValue(occurrence.MetaTransformScriptTableReferenceId, out var table)) return null;
+        if (Navigator.TryGetTableReference(occurrence.MetaTransformScriptTableReferenceId) is not { } table) return null;
         if (occurrence.Rowset.DerivationKind == "DerivedTable" && Navigator.TryGetQueryDerivedTable(table) is { } derived)
             return Navigator.TryGetQueryDerivedTableQueryExpressionId(derived);
         if (occurrence.Rowset.DerivationKind != "CommonTableExpression" ||
@@ -312,7 +304,7 @@ internal sealed class TransformValueLineage(B.MetaTransformBindingModel binding,
 
         private void RowNumber(S.OverClause over)
         {
-            if (owner.namedWindows.Contains(over) || Syntax.TryGetOverClauseWindowFrameClause(over) != null ||
+            if (Syntax.TryGetOverClauseWindowName(over) != null || Syntax.TryGetOverClauseWindowFrameClause(over) != null ||
                 Syntax.TryGetOverClauseOrderByClause(over) is not { } order ||
                 Syntax.GetOrderByElements(order) is not { Count: > 0 } elements)
             {

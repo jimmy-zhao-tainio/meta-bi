@@ -6,6 +6,30 @@ using MetaTransformScript.Sql;
 
 public sealed class TransformScriptNavigatorIntegrationTests
 {
+    [Fact]
+    public void NavigationPreservesPredicateGroupingAndWindowReferences()
+    {
+        var model = new MetaTransformScriptSqlService().ImportFromSqlCode("""
+            CREATE VIEW dbo.Ranked AS
+            SELECT SUM(s.Amount) OVER ByGroup AS Total
+            FROM dbo.Source AS s
+            WHERE (s.Amount > 0 AND (s.Flag = 1 OR s.Flag = 2)) AND NOT (s.Id = 0)
+            WINDOW ByGroup AS (PARTITION BY s.GroupId ORDER BY s.Id)
+            """);
+        var navigator = new TransformScriptNavigator(model);
+        var query = Assert.Single(model.QuerySpecificationList);
+        var predicate = navigator.TryGetWhereSearchCondition(query);
+        Assert.Same(Assert.Single(model.WhereClauseSearchConditionLinkList).BooleanExpression, predicate);
+        Assert.NotNull(predicate);
+        Assert.Collection(navigator.GetConjuncts(predicate),
+            term => Assert.Equal("GreaterThan", navigator.TryGetBooleanComparisonExpression(term)?.ComparisonType),
+            term => Assert.Equal("Or", navigator.TryGetBooleanBinaryExpression(term)?.BinaryExpressionType),
+            term => Assert.NotNull(navigator.TryGetBooleanNotExpression(term)));
+        var name = navigator.TryGetOverClauseWindowName(Assert.Single(model.OverClauseList));
+        Assert.Same(Assert.Single(model.OverClauseWindowNameLinkList).Identifier, name);
+        Assert.Equal("ByGroup", name?.Value);
+    }
+
     [Theory]
     [InlineData("xml")]
     [InlineData("csharp")]

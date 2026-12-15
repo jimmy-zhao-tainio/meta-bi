@@ -41,6 +41,9 @@ public sealed partial class TransformScriptNavigator
             .ToArray();
     }
 
+    public Identifier? TryGetOverClauseWindowName(OverClause overClause) =>
+        windowNameByOverClauseId.GetValueOrDefault(overClause.Id);
+
     public IReadOnlyList<ScalarExpression> GetOverClausePartitions(OverClause overClause)
     {
         return model.OverClausePartitionsItemList
