@@ -10,6 +10,7 @@
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-output-sql" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-output-sql" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-output-xml" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-output-xml" />
     <ExecutableCommandParameter Id="exec-from-transform-workspace:parameter:param-from-transform-workspace-transform-workspace" ExecutableCommandId="exec-from-transform-workspace" ParameterId="param-from-transform-workspace-transform-workspace" />
+    <ExecutableCommandParameter Id="exec-generate:parameter:param-generate-application" ExecutableCommandId="exec-generate" ParameterId="param-generate-application" />
     <ExecutableCommandParameter Id="exec-import:parameter:param-import-application" ExecutableCommandId="exec-import" ParameterId="param-import-application" />
     <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-show-candidate-ids" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-show-candidate-ids" />
     <ExecutableCommandParameter Id="exec-inspect:parameter:param-inspect-show-cases" ExecutableCommandId="exec-inspect" ParameterId="param-inspect-show-cases" />

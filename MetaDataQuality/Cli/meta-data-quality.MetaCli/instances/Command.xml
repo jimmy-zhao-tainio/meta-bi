@@ -16,6 +16,11 @@
       <Name>from-transform-workspace</Name>
       <Token>from-transform-workspace</Token>
     </Command>
+    <Command Id="cmd-generate" ApplicationId="app-meta-data-quality">
+      <Description>Regenerate check SQL from the last import and current business rules.</Description>
+      <Name>generate</Name>
+      <Token>generate</Token>
+    </Command>
     <Command Id="cmd-help" ApplicationId="app-meta-data-quality">
       <Description>Show help.</Description>
       <Name>help</Name>

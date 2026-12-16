@@ -7,6 +7,7 @@
     <Option Id="opt-from-transform-workspace-binding-workspace" ParameterId="param-from-transform-workspace-binding-workspace" />
     <Option Id="opt-from-transform-workspace-candidate-kind" ParameterId="param-from-transform-workspace-candidate-kind" />
     <Option Id="opt-from-transform-workspace-transform-workspace" ParameterId="param-from-transform-workspace-transform-workspace" />
+    <Option Id="opt-generate-application" ParameterId="param-generate-application" />
     <Option Id="opt-import-application" ParameterId="param-import-application" />
     <Option Id="opt-inspect-show-candidate-ids" ParameterId="param-inspect-show-candidate-ids" />
     <Option Id="opt-inspect-show-cases" ParameterId="param-inspect-show-cases" />

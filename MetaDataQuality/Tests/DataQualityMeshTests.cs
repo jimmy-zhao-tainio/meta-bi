@@ -537,7 +537,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.DoesNotContain("setup-mesh", help.Output);
         Assert.DoesNotContain("import-snapshot", help.Output);
         Assert.Contains("from-transform-workspace", help.Output);
-        foreach (var command in new[] { "setup", "setup-schedule", "mapping", "import", "deploy", "run", "nightly", "status", "configuration" })
+        foreach (var command in new[] { "setup", "setup-schedule", "mapping", "import", "generate", "deploy", "run", "nightly", "status", "configuration" })
             Assert.Contains(command, help.Output);
         Assert.DoesNotContain("MetaMesh", help.Output);
         Assert.DoesNotContain("phase", help.Output);
@@ -556,6 +556,40 @@ public sealed class DataQualityMeshTests : IDisposable
         var literal = CliTestRunner.RunStandardCli("meta-data-quality", "run --connection-env Server=example;Password=secret");
         Assert.NotEqual(0, literal.ExitCode);
         Assert.DoesNotContain("secret", literal.Output);
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public async Task GenerateUsesEditedRulesWithoutReimportingDeployingOrRunning()
+    {
+        var site = Path.Combine(root, "Team checks");
+        var setup = Run($"setup --application \"{site}\" --database Sales");
+        Assert.True(setup.ExitCode == 0, setup.Output);
+
+        // A saved schema and an empty transform import are sufficient for rule-only checks.
+        var settings = ApplicationSettings.Load(Path.Combine(site, ApplicationSetup.Configuration));
+        File.WriteAllText(Path.Combine(site, "Sales-Views.txt"), "");
+        SqlModules.Split(site, settings);
+        await new ApplicationPhase(site, settings, _ => { }).ExecuteAsync("import-transforms", default);
+        var schema = new MetaSchema.MetaSchemaModel { SystemList = [new() { Id = "db", Name = "Sales" }] };
+        TypedWorkspaceModelMapper.Create(schema, MetaSchema.Core.MetaSchemaModels.CreateMetaSchemaModel(),
+            new MetaSchema.MetaSchemaWorkspaceBinding(), Path.Combine(site, "SchemaWS", "Sales"), "xml");
+
+        const string rule = "rule add missing-value --name Date --table Orders --column ";
+        var pack = Path.Combine(site, "DataQualityViews-Sales.sql");
+        Assert.Equal(0, Run(rule + "BookedAt", site).ExitCode);
+        var first = Run("generate", site);
+        Assert.True(first.ExitCode == 0, first.Output);
+        Assert.Contains("[BookedAt]", File.ReadAllText(pack));
+
+        Assert.Equal(0, Run(rule + "ShippedAt", site).ExitCode);
+        var second = Run($"generate --application \"{site}\"");
+        Assert.True(second.ExitCode == 0, second.Output);
+        Assert.Contains($"meta-data-quality deploy --application '{site}'", second.Output);
+        var sql = File.ReadAllText(pack);
+        Assert.Contains("[ShippedAt]", sql);
+        Assert.DoesNotContain("[BookedAt]", sql);
+        var reports = Directory.GetDirectories(Path.Combine(site, "TestRuns")).Order(StringComparer.Ordinal);
+        Assert.Equal(["import-transforms", "generate", "generate"], reports.Select(path => Path.GetFileName(path).Split('_', 2)[1]));
     }
 
     [Fact, Trait("Category", "Integration")]
@@ -773,9 +807,9 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.Single(Directory.GetFiles(Path.Combine(site, "Sales", "Tvf"), "*.sql", SearchOption.AllDirectories),
             f => File.ReadAllText(f).Contains("fnInlineOrders"));
         Assert.True(File.Exists(Path.Combine(site, "Sales", "split-manifest.tsv")));
-        var generated = Run("phase --name generate", site);
+        var generated = Run("generate", site);
         Assert.NotEqual(0, generated.ExitCode);
-        Assert.Contains("Run import-transforms", generated.Output);
+        Assert.Contains("Run meta-data-quality import", generated.Output);
         Assert.False(File.Exists(Path.Combine(site, "DataQualityViews-Sales.sql")));
     }
 }

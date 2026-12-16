@@ -4,6 +4,7 @@
     <ExecutableCommand Id="exec-configuration" CommandId="cmd-configuration" />
     <ExecutableCommand Id="exec-deploy" CommandId="cmd-deploy" />
     <ExecutableCommand Id="exec-from-transform-workspace" CommandId="cmd-from-transform-workspace" />
+    <ExecutableCommand Id="exec-generate" CommandId="cmd-generate" />
     <ExecutableCommand Id="exec-help" CommandId="cmd-help" />
     <ExecutableCommand Id="exec-import" CommandId="cmd-import" />
     <ExecutableCommand Id="exec-inspect" CommandId="cmd-inspect" />

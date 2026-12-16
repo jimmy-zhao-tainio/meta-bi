@@ -154,7 +154,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
                 throw new MetaCliExitException(process.ExitCode);
             var next = invocation.Command.Name switch
             {
-                "import" => "deploy",
+                "import" or "generate" => "deploy",
                 "deploy" => "run",
                 _ => null
             };

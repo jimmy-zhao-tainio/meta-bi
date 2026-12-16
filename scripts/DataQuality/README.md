@@ -151,6 +151,14 @@ meta-data-quality rule remove --database SalesDb --name "Date order"
 
 Commit the changed `Rules/` workspace, even when empty. Avoid sensitive filter values because literals are saved with the rule.
 
+After editing rules, rebuild the SQL from the last successful import. Generation runs offline and leaves deployed checks and results untouched.
+
+```powershell
+meta-data-quality generate
+```
+
+From another folder, use `meta-data-quality generate --application 'C:\Apps\data-quality'`. Review the SQL and run `meta-data-quality deploy` when ready. Changes to source definitions, schemas or destination mappings still require `import`.
+
 The next `meta-data-quality nightly` imports, deploys and runs the updated checks together. A standalone `run` uses the last deployment. SQL Server resolves object and column references at execution. A missing column is an execution error. An alarm leaves the run successful if execution succeeded.
 
 ## Import, deploy and run
@@ -235,7 +243,7 @@ The first matching target rule wins. Patterns use case-insensitive, culture-inva
 ```powershell
 meta-mesh run --workspace .\DataQuality.MetaMesh --operation bind
 if ($LASTEXITCODE) { throw 'Binding failed.' }
-meta-mesh run --workspace .\DataQuality.MetaMesh --operation generate
+meta-data-quality generate
 if ($LASTEXITCODE) { throw 'Generation failed.' }
 meta-data-quality inspect --workspace .\DataQualityWS\SalesDb --show-cases
 ```

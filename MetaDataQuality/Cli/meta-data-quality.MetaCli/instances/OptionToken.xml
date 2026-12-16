@@ -31,6 +31,9 @@
     <OptionToken Id="token-from-transform-workspace-transform-workspace" OptionId="opt-from-transform-workspace-transform-workspace">
       <Token>--transform-workspace</Token>
     </OptionToken>
+    <OptionToken Id="token-generate-application" OptionId="opt-generate-application">
+      <Token>--application</Token>
+    </OptionToken>
     <OptionToken Id="token-import-application" OptionId="opt-import-application">
       <Token>--application</Token>
     </OptionToken>

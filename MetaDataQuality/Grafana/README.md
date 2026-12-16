@@ -25,7 +25,7 @@
 
 ## Table monitoring
 
-Run `meta-data-quality nightly` to register tables and start collecting estimates. For an existing installation, apply the SQL in step 1 before importing [table-monitoring.json](table-monitoring.json). Grant the dashboard reader access to these objects.
+Run `meta-data-quality nightly` to register tables and start collecting estimates. To upgrade an existing Table Monitoring dashboard to daily comparisons, apply [MetaDQ.Reporting.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Reporting.sql) and reimport [table-monitoring.json](table-monitoring.json). The reader grants stay the same.
 
 ```sql
 USE [MetaDQ];
@@ -34,13 +34,13 @@ GRANT SELECT ON OBJECT::dbo.TableCountHistory TO [GrafanaReader];
 GRANT SELECT ON OBJECT::dbo.TableCountRanking TO [GrafanaReader];
 ```
 
-The dashboard opens on 30 days of estimated row counts across all registered databases. **Top** sets the maximum number of tables in each column to 5 (default), 10 or 20. Each line has its own scale. A gap means the count was unavailable. Hover for the count and full table name.
+The dashboard opens on 30 days of estimated row counts across all registered databases. Charts and rankings use the last observation from a finished refresh per table and UTC day. A later refresh on the same day replaces that day's point. **Top** sets the maximum number of tables in each column to 5 (default), 10 or 20. Each line has its own scale. Hover for the count and full table name.
 
 - **Largest tables** ranks by the latest row count.
-- **Decreases** and **Increases** compare the last two refreshes. Changes beyond three standard deviations from the table's prior average change come first, ordered by distance from that average. Remaining places go to the largest changes in rows. The comparison needs two earlier changes and skips gaps.
+- **Decreases** and **Increases** compare the latest day with the previous calendar day. A missing day or unavailable count breaks the comparison. With at least two earlier daily changes, changes beyond three standard deviations from the prior average come first. Remaining places go to the largest changes in rows.
 - **Row count volatility** ranks tables by the standard deviation of daily row count changes over the last seven days. It uses the last count per UTC day and skips changes across gaps.
 
-Rankings do not trigger alarms. Set [rules](../../scripts/DataQuality/README.md#monitor-table-changes) for explicit limits and review them in [Overview](overview.json).
+Every refresh remains in `dbo.TableCountHistory`. Row-count alarms still use the previous successful observation, including same-day runs. Set [rules](../../scripts/DataQuality/README.md#monitor-table-changes) for explicit limits and review them in [Overview](overview.json).
 
 ## Review findings
 

@@ -50,6 +50,7 @@ internal static class Program
                 "exec-from-transform-workspace",
                 [MetaCliWorkspace.Create("output", "output-xml", "output-csharp", "output-sql", "output-connection-env")],
                 handlers.RunFromTransformWorkspaceAsync)
+            .Bind("exec-generate", handlers.RunApplicationAsync)
             .Bind("exec-import", handlers.RunApplicationAsync)
             .Bind("exec-inspect", handlers.RunInspect)
             .Bind("exec-mapping-list", handlers.Mappings)

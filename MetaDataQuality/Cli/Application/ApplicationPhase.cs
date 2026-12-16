@@ -88,7 +88,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
     private void RequireCleanImport()
     {
         var latest = LatestReport("*_import-transforms")
-            ?? throw new InvalidOperationException("Run import-transforms before generating checks.");
+            ?? throw new InvalidOperationException("Run meta-data-quality import before generating checks.");
         var failures = Path.Combine(latest, "import-failures.tsv");
         if (!Passed(latest, "import-transforms") ||
             !File.Exists(failures) || File.ReadLines(failures).Take(2).Count() != 1)
@@ -258,6 +258,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         var passed = status == $"Final status: {step} PASSED";
         var action = step switch
         {
+            "generate" => "Check generation",
             "deploy" or "verify-targets" => "Deployment",
             "run" => "Check run",
             "inspect" => "Inspection",

@@ -238,7 +238,7 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM dbo.TableCountHistory h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.TableId IN (${rows:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc",
+          "rawSql": "WITH daily AS (\n    SELECT h.TableId,h.ObservedAtUtc,h.EstimatedRows,\n           ROW_NUMBER() OVER (PARTITION BY h.TableId,CONVERT(date,h.ObservedAtUtc)\n               ORDER BY h.ObservedAtUtc DESC,h.RunId DESC) AS DailyRank\n    FROM dbo.TableCountHistory h\n    WHERE h.TableId IN (${rows:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\n)\nSELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM daily h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.DailyRank=1\nORDER BY h.ObservedAtUtc",
           "format": "time_series"
         }
       ],
@@ -306,7 +306,7 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM dbo.TableCountHistory h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.TableId IN (${drops:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc",
+          "rawSql": "WITH daily AS (\n    SELECT h.TableId,h.ObservedAtUtc,h.EstimatedRows,\n           ROW_NUMBER() OVER (PARTITION BY h.TableId,CONVERT(date,h.ObservedAtUtc)\n               ORDER BY h.ObservedAtUtc DESC,h.RunId DESC) AS DailyRank\n    FROM dbo.TableCountHistory h\n    WHERE h.TableId IN (${drops:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\n)\nSELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM daily h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.DailyRank=1\nORDER BY h.ObservedAtUtc",
           "format": "time_series"
         }
       ],
@@ -374,7 +374,7 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM dbo.TableCountHistory h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.TableId IN (${increases:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc",
+          "rawSql": "WITH daily AS (\n    SELECT h.TableId,h.ObservedAtUtc,h.EstimatedRows,\n           ROW_NUMBER() OVER (PARTITION BY h.TableId,CONVERT(date,h.ObservedAtUtc)\n               ORDER BY h.ObservedAtUtc DESC,h.RunId DESC) AS DailyRank\n    FROM dbo.TableCountHistory h\n    WHERE h.TableId IN (${increases:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\n)\nSELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM daily h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.DailyRank=1\nORDER BY h.ObservedAtUtc",
           "format": "time_series"
         }
       ],
@@ -442,7 +442,7 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM dbo.TableCountHistory h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.TableId IN (${swings:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\nORDER BY h.ObservedAtUtc",
+          "rawSql": "WITH daily AS (\n    SELECT h.TableId,h.ObservedAtUtc,h.EstimatedRows,\n           ROW_NUMBER() OVER (PARTITION BY h.TableId,CONVERT(date,h.ObservedAtUtc)\n               ORDER BY h.ObservedAtUtc DESC,h.RunId DESC) AS DailyRank\n    FROM dbo.TableCountHistory h\n    WHERE h.TableId IN (${swings:sqlstring}) AND $__timeFilter(h.ObservedAtUtc)\n)\nSELECT h.ObservedAtUtc AS [time], h.EstimatedRows AS [value],\n       CONCAT(m.SourceDatabaseName COLLATE Latin1_General_100_BIN2,N'.',m.QualifiedName) AS metric\nFROM daily h JOIN dbo.MonitoredTables m ON m.TableId=h.TableId\nWHERE h.DailyRank=1\nORDER BY h.ObservedAtUtc",
           "format": "time_series"
         }
       ],

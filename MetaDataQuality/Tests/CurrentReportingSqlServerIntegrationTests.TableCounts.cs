@@ -85,7 +85,7 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
     }
 
     [Fact]
-    public async Task TableCountsDashboardUsesOnlyCurrentTablesAndAdjacentWholeSourceSamples()
+    public async Task TableCountsDashboardUsesCurrentTablesAndFinalCountsOnConsecutiveDays()
     {
         await Execute($"""
             INSERT dbo.MonitoredTable(SourceDatabaseName,SchemaName,TableName,Active)
@@ -103,6 +103,19 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
                 WHEN N'Gap' THEN CASE WHEN r.RunId<>3 THEN 100 END
                 WHEN N'From zero' THEN CASE WHEN r.RunId=4 THEN 3 ELSE 0 END END
             FROM dbo.MonitoredTable t CROSS JOIN dbo.RunLog r;
+
+            -- Run 30 reverses both trends. Only the final observation per date should appear.
+            SET IDENTITY_INSERT dbo.RunLog ON;
+            INSERT dbo.RunLog(RunId,SourceDatabaseName,Status,StartedAtUtc,CompletedAtUtc)
+            SELECT id,N'{database}',N'Completed',observed,observed FROM (VALUES
+                (28,'2026-01-05T12:00:00'),(29,'2026-01-05T12:00:00'),(30,'2026-01-06T08:00:00'),
+                (31,'2026-01-06T12:00:00'),(32,'2026-01-08T12:00:00')) v(id,observed);
+            SET IDENTITY_INSERT dbo.RunLog OFF;
+            INSERT dbo.TableRowCount(RunId,TableId,EstimatedRows)
+            SELECT id,t.TableId,CASE t.TableName WHEN N'Increasing' THEN rising ELSE falling END
+            FROM dbo.MonitoredTable t CROSS JOIN (VALUES
+                (28,999,999),(29,100,100),(30,300,0),(31,120,80),(32,140,60)) v(id,rising,falling)
+            WHERE t.TableName IN (N'Increasing',N'Decreasing');
             CREATE USER TableReader WITHOUT LOGIN;
             GRANT SELECT ON dbo.MonitoredTables TO TableReader;
             GRANT SELECT ON dbo.TableCountHistory TO TableReader;
@@ -127,12 +140,12 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
         Assert.Equal(new[] { "drops", "increases", "rows", "swings" }, lists.Keys.Order());
         Assert.Equal(lists.Keys.Order(), panels.Keys.Order());
 
-        async Task<DataTable> Read(string query, string rank = "Rows", int top = 5, string from = "20260101")
+        async Task<DataTable> Read(string query, string rank = "Rows", int top = 5, string from = "20260101", string to = "20260104")
         {
             var sql = query.Replace("${database:sqlstring}", $"'{database}'").Replace("${rank:sqlstring}", $"'{rank}'")
                 .Replace("${limit:sqlstring}", $"'{top}'")
-                .Replace("$__timeFrom()", $"'{from}'").Replace("$__timeTo()", "'20260104'")
-                .Replace("$__timeFilter(h.ObservedAtUtc)", $"h.ObservedAtUtc BETWEEN '{from}' AND '20260104'");
+                .Replace("$__timeFrom()", $"'{from}'").Replace("$__timeTo()", $"'{to}'")
+                .Replace("$__timeFilter(h.ObservedAtUtc)", $"h.ObservedAtUtc BETWEEN '{from}' AND '{to}'");
             return (await Query(sql)).Tables[0];
         }
 
@@ -185,11 +198,23 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
             Assert.Equal(Math.Sqrt(50), (double)growth[0]["CountDeviation"], 8);
             Assert.True(growth[1].IsNull("ChangePercent"));
             Assert.Equal("[dbo].[Variable]", growth[2]["QualifiedName"]);
+
+            foreach (var (group, table, count) in new[] { ("drops", "Decreasing", 80L), ("increases", "Increasing", 120L) })
+            {
+                var ranked = Assert.Single((await Read(lists[group], from: "20260105", to: "20260107")).AsEnumerable());
+                Assert.Equal(table, ranked["__text"]);
+                var chart = panels[group].Replace("${" + group + ":sqlstring}", $"'{ranked["__value"]}'");
+                var history = await Read(chart, from: "20260105", to: "20260107");
+                Assert.Equal(new[] { 100L, count }, history.AsEnumerable().Select(r => r.Field<long>("value")));
+                Assert.Equal(new DateTime(2026, 1, 6, 12, 0, 0), history.Rows[1]["time"]);
+                // No observations on Jan 7. Do not rank Jan 8 against Jan 6.
+                Assert.Empty((await Read(lists[group], from: "20260105", to: "20260109")).Rows);
+            }
         }
         finally { await Execute("REVERT;"); }
         await Execute("DELETE dbo.CheckSource;");
         foreach (var query in lists.Values) Assert.Empty((await Read(query)).Rows);
-        Assert.Equal(28, (await Query("SELECT * FROM dbo.TableCountHistory")).Tables[0].Rows.Count);
+        Assert.Equal(38, (await Query("SELECT * FROM dbo.TableCountHistory")).Tables[0].Rows.Count);
     }
 
     [Fact]

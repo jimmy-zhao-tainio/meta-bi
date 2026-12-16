@@ -2795,29 +2795,30 @@ WHERE r.CompletedAtUtc IS NOT NULL;
 GO
 
 EXEC [MetaDQ].sys.sp_executesql N'
--- All comparisons use adjacent observations inside the selected window.
--- A NULL count breaks the comparison. A zero count is a real observation.
+-- Dashboard rankings use the last completed observation of each UTC day in the window.
+-- A missing day or NULL count breaks the comparison. Zero is a real observation.
 CREATE OR ALTER FUNCTION dbo.TableCountRanking(
     @Source sysname,@FromUtc datetime2(3),@ToUtc datetime2(3),
     @RankBy nvarchar(32),@Limit int,@TableId bigint)
 RETURNS TABLE AS RETURN (
 WITH observations AS (
-    -- Seven daily changes need the final count from each of eight UTC dates.
     SELECT h.TableId,h.RunId,h.ObservedAtUtc,h.EstimatedRows,
-        CASE WHEN @RankBy=N''Swings'' THEN ROW_NUMBER() OVER (
-            PARTITION BY h.TableId,CONVERT(date,h.ObservedAtUtc) ORDER BY h.ObservedAtUtc DESC,h.RunId DESC)
-            ELSE 1 END AS DailyRank
+        CASE WHEN @RankBy IN (N''Rows'',N''Drops'',N''Increases'',N''Swings'') THEN
+            ROW_NUMBER() OVER (PARTITION BY h.TableId,CONVERT(date,h.ObservedAtUtc)
+                ORDER BY h.ObservedAtUtc DESC,h.RunId DESC) END AS DailyRank
     FROM dbo.TableCountHistory h
     WHERE (@Source IS NULL OR h.SourceDatabaseName=@Source) AND h.ObservedAtUtc BETWEEN @FromUtc AND @ToUtc
         AND (@TableId IS NULL OR h.TableId=@TableId)
+        -- Seven daily changes need the final count from each of eight UTC dates.
         AND (@RankBy IS NULL OR @RankBy<>N''Swings'' OR h.ObservedAtUtc>=DATEADD(day,-7,CONVERT(date,@ToUtc)))
 ), samples AS (
     SELECT TableId,RunId,ObservedAtUtc,EstimatedRows,
-        CASE WHEN @RankBy=N''Swings'' AND DATEDIFF(day,
-                  LAG(ObservedAtUtc) OVER (PARTITION BY TableId ORDER BY RunId),ObservedAtUtc)<>1
-             THEN NULL ELSE LAG(EstimatedRows) OVER (PARTITION BY TableId ORDER BY RunId) END AS PreviousRows,
-        MAX(RunId) OVER (PARTITION BY TableId) AS LastRun
-    FROM observations WHERE DailyRank=1
+        CASE WHEN DailyRank IS NOT NULL AND DATEDIFF(day,
+                  LEAD(ObservedAtUtc) OVER (PARTITION BY TableId ORDER BY ObservedAtUtc DESC,RunId DESC),ObservedAtUtc)<>1
+             THEN NULL ELSE LEAD(EstimatedRows) OVER (PARTITION BY TableId ORDER BY ObservedAtUtc DESC,RunId DESC) END AS PreviousRows,
+        FIRST_VALUE(RunId) OVER (PARTITION BY TableId ORDER BY ObservedAtUtc DESC,RunId DESC) AS LastRun
+    FROM observations
+    WHERE DailyRank=1 OR DailyRank IS NULL
 ), changes AS (
     SELECT *,EstimatedRows-PreviousRows AS Delta,
         -- Center the counts before STDEV to preserve small changes in very large tables.

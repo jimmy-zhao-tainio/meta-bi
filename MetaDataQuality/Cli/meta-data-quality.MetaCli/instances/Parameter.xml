@@ -43,6 +43,10 @@
       <IsRequired>true</IsRequired>
       <Name>transform-workspace</Name>
     </Parameter>
+    <Parameter Id="param-generate-application" ValueShapeId="shape-path">
+      <Description>Application folder. Defaults to the current directory.</Description>
+      <Name>application</Name>
+    </Parameter>
     <Parameter Id="param-import-application" ValueShapeId="shape-path">
       <Description>Application folder. Defaults to the current directory.</Description>
       <Name>application</Name>
