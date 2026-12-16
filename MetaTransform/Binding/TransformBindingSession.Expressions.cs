@@ -122,28 +122,6 @@ internal sealed partial class TransformBindingSession
             return;
         }
 
-        var leftFunctionCall = navigator.TryGetLeftFunctionCall(scalarExpression);
-        if (leftFunctionCall is not null)
-        {
-            foreach (var parameter in navigator.GetLeftFunctionCallParameters(leftFunctionCall))
-            {
-                BindScalarExpression(parameter, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var rightFunctionCall = navigator.TryGetRightFunctionCall(scalarExpression);
-        if (rightFunctionCall is not null)
-        {
-            foreach (var parameter in navigator.GetRightFunctionCallParameters(rightFunctionCall))
-            {
-                BindScalarExpression(parameter, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
         if (navigator.TryGetParameterlessCall(scalarExpression) is not null)
         {
             return;
@@ -170,23 +148,10 @@ internal sealed partial class TransformBindingSession
             return;
         }
 
-        var nullIfExpression = navigator.TryGetNullIfExpression(scalarExpression);
-        if (nullIfExpression is not null)
+        if (navigator.TryGetIntrinsicArguments(scalarExpression) is { } arguments)
         {
-            var operands = navigator.TryGetNullIfExpressionOperands(nullIfExpression);
-            if (operands is not null)
-            {
-                if (operands.Value.First is not null)
-                {
-                    BindScalarExpression(operands.Value.First, scope, inputRowset, groupingContext, withinAggregate);
-                }
-
-                if (operands.Value.Second is not null)
-                {
-                    BindScalarExpression(operands.Value.Second, scope, inputRowset, groupingContext, withinAggregate);
-                }
-            }
-
+            foreach (var argument in arguments)
+                BindScalarExpression(argument, scope, inputRowset, groupingContext, withinAggregate);
             return;
         }
 
@@ -208,120 +173,6 @@ internal sealed partial class TransformBindingSession
                 if (value is not null)
                     BindScalarExpression(value, scope, inputRowset, groupingContext, withinAggregate);
             }
-        }
-
-        var castCall = navigator.TryGetCastCall(scalarExpression);
-        if (castCall is not null)
-        {
-            var parameter = navigator.TryGetCastCallParameter(castCall);
-            if (parameter is not null)
-            {
-                BindScalarExpression(parameter, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var tryCastCall = navigator.TryGetTryCastCall(scalarExpression);
-        if (tryCastCall is not null)
-        {
-            var parameter = navigator.TryGetTryCastCallParameter(tryCastCall);
-            if (parameter is not null)
-            {
-                BindScalarExpression(parameter, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var convertCall = navigator.TryGetConvertCall(scalarExpression);
-        if (convertCall is not null)
-        {
-            var parameter = navigator.TryGetConvertCallParameter(convertCall);
-            if (parameter is not null)
-            {
-                BindScalarExpression(parameter, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            var style = navigator.TryGetConvertCallStyle(convertCall);
-            if (style is not null)
-            {
-                BindScalarExpression(style, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var tryConvertCall = navigator.TryGetTryConvertCall(scalarExpression);
-        if (tryConvertCall is not null)
-        {
-            var parameter = navigator.TryGetTryConvertCallParameter(tryConvertCall);
-            if (parameter is not null)
-            {
-                BindScalarExpression(parameter, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            var style = navigator.TryGetTryConvertCallStyle(tryConvertCall);
-            if (style is not null)
-            {
-                BindScalarExpression(style, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var parseCall = navigator.TryGetParseCall(scalarExpression);
-        if (parseCall is not null)
-        {
-            var stringValue = navigator.TryGetParseCallStringValue(parseCall);
-            if (stringValue is not null)
-            {
-                BindScalarExpression(stringValue, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            var culture = navigator.TryGetParseCallCulture(parseCall);
-            if (culture is not null)
-            {
-                BindScalarExpression(culture, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var tryParseCall = navigator.TryGetTryParseCall(scalarExpression);
-        if (tryParseCall is not null)
-        {
-            var stringValue = navigator.TryGetTryParseCallStringValue(tryParseCall);
-            if (stringValue is not null)
-            {
-                BindScalarExpression(stringValue, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            var culture = navigator.TryGetTryParseCallCulture(tryParseCall);
-            if (culture is not null)
-            {
-                BindScalarExpression(culture, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var atTimeZoneCall = navigator.TryGetAtTimeZoneCall(scalarExpression);
-        if (atTimeZoneCall is not null)
-        {
-            var dateValue = navigator.TryGetAtTimeZoneDateValue(atTimeZoneCall);
-            if (dateValue is not null)
-            {
-                BindScalarExpression(dateValue, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            var timeZone = navigator.TryGetAtTimeZoneTimeZone(atTimeZoneCall);
-            if (timeZone is not null)
-            {
-                BindScalarExpression(timeZone, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
         }
 
         issues.Add(new TransformBindingIssue(
@@ -381,48 +232,14 @@ internal sealed partial class TransformBindingSession
             return;
         }
 
-        var booleanComparisonExpression = navigator.TryGetBooleanComparisonExpression(booleanExpression);
-        if (booleanComparisonExpression is not null)
+        if (navigator.TryGetComparisonOperands(booleanExpression) is { } operands)
         {
-            var operands = navigator.TryGetBooleanComparisonExpressionOperands(booleanComparisonExpression);
-            if (operands is not null)
-            {
-                if (operands.Value.First is not null)
-                {
-                    BindScalarExpression(operands.Value.First, scope, inputRowset, groupingContext, withinAggregate);
-                }
-
-                if (operands.Value.Second is not null)
-                {
-                    BindScalarExpression(operands.Value.Second, scope, inputRowset, groupingContext, withinAggregate);
-                }
-            }
-
-            return;
-        }
-
-        var booleanTernaryExpression = navigator.TryGetBooleanTernaryExpression(booleanExpression);
-        if (booleanTernaryExpression is not null)
-        {
-            var operands = navigator.TryGetBooleanTernaryExpressionOperands(booleanTernaryExpression);
-            if (operands is not null)
-            {
-                if (operands.Value.First is not null)
-                {
-                    BindScalarExpression(operands.Value.First, scope, inputRowset, groupingContext, withinAggregate);
-                }
-
-                if (operands.Value.Second is not null)
-                {
-                    BindScalarExpression(operands.Value.Second, scope, inputRowset, groupingContext, withinAggregate);
-                }
-
-                if (operands.Value.Third is not null)
-                {
-                    BindScalarExpression(operands.Value.Third, scope, inputRowset, groupingContext, withinAggregate);
-                }
-            }
-
+            if (operands.First is { } first)
+                BindScalarExpression(first, scope, inputRowset, groupingContext, withinAggregate);
+            if (operands.Second is { } second)
+                BindScalarExpression(second, scope, inputRowset, groupingContext, withinAggregate);
+            if (operands.Third is { } third)
+                BindScalarExpression(third, scope, inputRowset, groupingContext, withinAggregate);
             return;
         }
 
@@ -433,52 +250,6 @@ internal sealed partial class TransformBindingSession
             if (operand is not null)
             {
                 BindScalarExpression(operand, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var likePredicate = navigator.TryGetLikePredicate(booleanExpression);
-        if (likePredicate is not null)
-        {
-            var operands = navigator.TryGetLikePredicateOperands(likePredicate);
-            if (operands is not null)
-            {
-                if (operands.Value.First is not null)
-                {
-                    BindScalarExpression(operands.Value.First, scope, inputRowset, groupingContext, withinAggregate);
-                }
-
-                if (operands.Value.Second is not null)
-                {
-                    BindScalarExpression(operands.Value.Second, scope, inputRowset, groupingContext, withinAggregate);
-                }
-            }
-
-            var escapeExpression = navigator.TryGetLikePredicateEscapeExpression(likePredicate);
-            if (escapeExpression is not null)
-            {
-                BindScalarExpression(escapeExpression, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var distinctPredicate = navigator.TryGetDistinctPredicate(booleanExpression);
-        if (distinctPredicate is not null)
-        {
-            var operands = navigator.TryGetDistinctPredicateOperands(distinctPredicate);
-            if (operands is not null)
-            {
-                if (operands.Value.First is not null)
-                {
-                    BindScalarExpression(operands.Value.First, scope, inputRowset, groupingContext, withinAggregate);
-                }
-
-                if (operands.Value.Second is not null)
-                {
-                    BindScalarExpression(operands.Value.Second, scope, inputRowset, groupingContext, withinAggregate);
-                }
             }
 
             return;
@@ -566,7 +337,7 @@ internal sealed partial class TransformBindingSession
 
     private bool IsAggregateFunctionCall(FunctionCall functionCall)
     {
-        if (navigator.HasFunctionCallOverClause(functionCall))
+        if (navigator.HasFunctionCallCallTarget(functionCall) || navigator.HasFunctionCallOverClause(functionCall))
         {
             return false;
         }
@@ -621,27 +392,15 @@ internal sealed partial class TransformBindingSession
             return;
         }
 
-        var previousInlineFunctionState = isInlineTableValuedFunction;
-        var previousParameterNames = activeTransformFunctionParameterNames.ToArray();
+        var caller = scriptScope;
         try
         {
-            isInlineTableValuedFunction = false;
-            activeTransformFunctionParameterNames.Clear();
-            foreach (var parameterName in navigator.GetTransformScriptFunctionParameterNames(scalarFunctionScript))
-            {
-                activeTransformFunctionParameterNames.Add(parameterName);
-            }
-
+            scriptScope = new ScriptScope(navigator.GetTransformScriptFunctionParameterNames(scalarFunctionScript));
             BindScalarExpression(returnExpression, BindingScope.Empty, inputRowset: null, groupingContext: null, withinAggregate: false);
         }
         finally
         {
-            isInlineTableValuedFunction = previousInlineFunctionState;
-            activeTransformFunctionParameterNames.Clear();
-            foreach (var parameterName in previousParameterNames)
-            {
-                activeTransformFunctionParameterNames.Add(parameterName);
-            }
+            scriptScope = caller;
         }
     }
 
@@ -668,7 +427,7 @@ internal sealed partial class TransformBindingSession
     private bool ShouldSkipFunctionCallParameterBinding(FunctionCall functionCall, ScalarExpression parameter, int parameterOrdinal)
     {
         var directColumnReference = navigator.TryGetDirectColumnReference(parameter);
-        if (directColumnReference is null)
+        if (directColumnReference is null || navigator.HasFunctionCallCallTarget(functionCall))
         {
             return false;
         }
@@ -682,7 +441,7 @@ internal sealed partial class TransformBindingSession
         var normalizedFunctionName = functionName.Trim().ToUpperInvariant();
         var parts = navigator.GetColumnReferenceParts(directColumnReference);
 
-        if (parameterOrdinal == 0 && !navigator.HasFunctionCallCallTarget(functionCall) &&
+        if (parameterOrdinal == 0 &&
             SqlServerDatePart.IsFunction(normalizedFunctionName) && IsDatePartIdentifier(parts))
         {
             return true;

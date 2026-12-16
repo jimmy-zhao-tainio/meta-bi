@@ -1,4 +1,5 @@
 using MetaOrchestration.Core;
+using MetaTransform.Binding;
 using MetaTransformScript;
 
 namespace MetaBi.TransformSurfaceContracts.Tests;
@@ -56,6 +57,67 @@ public sealed class ScalarFunctionAdversarialWitnessTests
             syntax.TryResolveScalarFunctionTransformScript(calls["risk"]));
         Assert.Null(syntax.TryResolveScalarFunctionTransformScript(calls["audit"]));
         Assert.Equal("dbo.v_Risk", Assert.Single(workspace.DiscoverDataQuality().JoinPatternOccurrenceList).TransformScriptName);
+    }
+
+    [Fact]
+    public async Task ScalarFunctionBody_CannotReadTheCallersCte()
+    {
+        using var workspace = new ContractWorkspace();
+        await workspace.ImportTransformScriptsAsync(
+            new TransformScriptSeed("[risk].[fn.with.dot]", """
+                CREATE FUNCTION [risk].[fn.with.dot]() RETURNS int AS BEGIN
+                    RETURN (SELECT COUNT(*) FROM Rates r JOIN dbo.B b ON b.Id = r.Id);
+                END
+                """),
+            new TransformScriptSeed("dbo.v_Risk", """
+                CREATE VIEW dbo.v_Risk AS
+                WITH Rates AS (SELECT c.Id FROM dbo.C c)
+                SELECT risk.[fn.with.dot]() AS Score FROM Rates
+                """));
+
+        ContractAssertions.AssertBoundWithoutErrors(workspace.Bind());
+        var caller = workspace.ResolveBinding(workspace.ResolveScript("dbo.v_Risk"));
+        var sources = workspace.BindingModel.TableSourceList.Where(s => s.TransformBinding == caller);
+        Assert.Equal("CommonTableExpression", Assert.Single(sources, s => s.ExposedName == "Rates").Rowset.DerivationKind);
+        Assert.Equal("Rates", Assert.Single(sources, s => s.ExposedName == "r").Rowset.SqlIdentifier);
+
+        var quality = workspace.DiscoverDataQuality();
+        Assert.Equal(["Rates", "dbo.B"], quality.JoinPatternOccurrenceBaseTableList
+            .Select(t => t.BaseObjectName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task BuiltInFunction_DoesNotInheritTheJoinOfAnEquallyNamedScalarFunction()
+    {
+        using var workspace = new ContractWorkspace();
+        await workspace.ImportTransformScriptsAsync(
+            new TransformScriptSeed("dbo.[ABS]", """
+                CREATE FUNCTION dbo.[ABS](@id int) RETURNS int AS BEGIN
+                    RETURN (SELECT COUNT(*) FROM dbo.A a JOIN dbo.B b ON b.Id = a.Id WHERE a.Id = @id);
+                END
+                """),
+            new TransformScriptSeed("dbo.v_Builtin", "CREATE VIEW dbo.v_Builtin AS SELECT ABS(c.Id) AS x FROM dbo.C c"),
+            new TransformScriptSeed("dbo.v_User", "CREATE VIEW dbo.v_User AS SELECT dbo.[ABS](c.Id) AS x FROM dbo.C c"));
+
+        ContractAssertions.AssertBoundWithoutErrors(workspace.Bind());
+        var builtin = workspace.ResolveBinding(workspace.ResolveScript("dbo.v_Builtin"));
+        Assert.Equal("dbo.C", Assert.Single(workspace.BindingModel.TableSourceList,
+            s => s.TransformBinding == builtin).Rowset.SqlIdentifier);
+        Assert.Equal("dbo.v_User", Assert.Single(workspace.DiscoverDataQuality().JoinPatternOccurrenceList).TransformScriptName);
+    }
+
+    [Fact]
+    public async Task QualifiedScalarFunction_IsNotAnAggregateWhenNamedSum()
+    {
+        using var workspace = new ContractWorkspace();
+        await workspace.ImportTransformScriptsAsync(
+            new TransformScriptSeed("dbo.[SUM]", "CREATE FUNCTION dbo.[SUM](@x int) RETURNS int AS BEGIN RETURN @x; END"),
+            new TransformScriptSeed("dbo.v_Totals", """
+                CREATE VIEW dbo.v_Totals AS SELECT a.GroupId, dbo.[SUM](a.Id) AS x FROM dbo.A a GROUP BY a.GroupId
+                """));
+
+        var result = new TransformBindingService().BindTransform(workspace.TransformModel, workspace.ResolveScript("dbo.v_Totals"));
+        Assert.Contains(result.Issues, issue => issue.Code == "UngroupedColumnReference");
     }
 
     [Fact]

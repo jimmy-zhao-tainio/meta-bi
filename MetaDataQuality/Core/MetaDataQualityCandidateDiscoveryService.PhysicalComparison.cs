@@ -180,7 +180,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             PhysicalJoinInput second,
             ScriptScanResult scan)
         {
-            if (navigation.TryGetDirectColumnReference(expression) is not { ColumnType: "Regular" } columnReference
+            // Physical keys replay plain column equality. COLLATE needs the complete bound predicate.
+            if (navigation.HasCollation(expression)
+                || navigation.TryGetDirectColumnReference(expression) is not { ColumnType: "Regular" } columnReference
                 || !navigation.TryGetColumnNameParts(columnReference, out var parts)
                 || parts.Length == 0)
             {

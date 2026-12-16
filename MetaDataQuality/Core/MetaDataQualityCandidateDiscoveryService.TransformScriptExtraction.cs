@@ -28,6 +28,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
     private sealed partial class TransformScriptEvidenceExtractor
     {
+        private static readonly IReadOnlyDictionary<string, CteDefinition> NoCtes =
+            System.Collections.Frozen.FrozenDictionary<string, CteDefinition>.Empty;
         private readonly TransformScriptNavigator navigation;
         private readonly TransformScriptSqlFragmentWriter fragments;
 
@@ -227,9 +229,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         new(StringComparer.Ordinal), new(StringComparer.Ordinal));
             }
 
-            if (navigation.TryGetWhereSearchCondition(querySpecification) is { } condition)
+            ScanFilter(navigation.TryGetWhereSearchCondition(querySpecification), "Where");
+            ScanFilter(navigation.TryGetHavingSearchCondition(querySpecification), "Having");
+
+            void ScanFilter(BooleanExpression? condition, string path)
             {
-                ScanBooleanExpression(condition, scope.WithPathSegment("Where"), cteDefinitionsByName, result,
+                if (condition is null) return;
+                ScanBooleanExpression(condition, scope.WithPathSegment(path), cteDefinitionsByName, result,
                     visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds,
                     new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal));
             }
@@ -278,6 +284,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 foreach (var alternative in navigation.GetCoalesceExpressions(coalesce))
                     Scan(alternative, scope.WithPathSegment("CoalesceExpression"));
             }
+            else if (navigation.TryGetIntrinsicArguments(expression) is { } arguments)
+            {
+                foreach (var argument in arguments)
+                    Scan(argument, scope.WithPathSegment("FunctionArgument"));
+            }
             else if (navigation.TryGetConditional(expression) is { } choice)
             {
                 var iif = choice.Kind == ConditionalKind.IIf;
@@ -308,9 +319,15 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 foreach (var argument in navigation.GetFunctionCallParameters(function))
                     Scan(argument, scope.WithPathSegment("FunctionArgument"));
 
-                if (navigation.TryResolveScalarFunction(function, allowUniqueUnqualifiedName: true) is { } scalarFunction &&
+                if (navigation.TryResolveScalarFunction(function) is { } scalarFunction &&
                     visitedScalarFunctionScriptIds.Add(scalarFunction.TransformScript.Id))
-                    Scan(scalarFunction.ScalarExpression, scope.WithPathSegment($"ScalarFunction:{scalarFunction.TransformScript.Name}"));
+                {
+                    // The arguments belong to the caller. The function body cannot see the caller's CTEs.
+                    var bodyScope = scope.WithPathSegment($"ScalarFunction:{scalarFunction.TransformScript.Name}");
+                    ScanScalarExpression(scalarFunction.ScalarExpression, bodyScope, NoCtes, result,
+                        visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds,
+                        visitedScalarExpressionIds, visitedScalarFunctionScriptIds);
+                }
             }
         }
 
@@ -345,14 +362,16 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         visitedQueryExpressionIds, visitedQuerySpecificationIds, visitedTableReferenceIds, consumesProjection);
             }
 
-            if (navigation.TryGetBooleanComparisonExpression(expression) is { } comparison &&
-                navigation.TryGetBooleanComparisonExpressionOperands(comparison) is { } operands)
+            if (navigation.TryGetComparisonOperands(expression) is { } operands)
             {
                 Scan(operands.First, "ComparisonLeft");
                 Scan(operands.Second, "ComparisonRight");
+                Scan(operands.Third, "ComparisonThird");
             }
             else if (navigation.TryGetBooleanIsNullExpression(expression) is { } isNull)
                 Scan(navigation.TryGetBooleanIsNullExpressionOperand(isNull), "IsNullExpression");
+            else if (navigation.TryGetFullTextPredicate(expression) is { } fullText)
+                Scan(navigation.TryGetFullTextPredicateValueExpression(fullText), "FullTextPredicate");
             else if (navigation.TryGetExistsPredicate(expression) is { } exists)
                 ScanSubquery(navigation.TryGetExistsPredicateSubquery(exists), nameof(ExistsPredicate), consumesProjection: false);
             else if (navigation.TryGetInPredicate(expression) is { } membership)

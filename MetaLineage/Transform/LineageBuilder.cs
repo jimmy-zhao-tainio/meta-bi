@@ -45,7 +45,7 @@ public sealed partial class LineageBuilder
             BindingInputSnapshot.Fingerprint(bindingState));
 
         var expressions = new TransformValueLineage(binding, scripts);
-        var writes = TransformRowsets.Extract(binding, scripts, expressions.Navigator);
+        var writes = TransformRowsets.Extract(binding, scripts, expressions);
         foreach (var gap in writes.Limitations) limitations.Add($"{bindingPath} — {gap}");
         foreach (var write in writes.Writers)
         {

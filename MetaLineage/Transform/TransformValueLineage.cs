@@ -38,14 +38,13 @@ internal sealed class TransformValueLineage(B.MetaTransformBindingModel binding,
     private readonly Dictionary<B.Column, B.ValidationSourceColumnLink> columns = binding.ValidationSourceColumnLinkList
         .ToDictionary(c => c.Column);
     private readonly Dictionary<string, S.TransformScript> transforms = scripts.TransformScriptList.ToDictionary(t => t.Id);
-    private readonly Dictionary<string, S.ScalarExpression> scalars = scripts.ScalarExpressionList.ToDictionary(e => e.Id);
 
     public TransformValueTrace Trace(B.WriteValue value)
     {
         var transform = value.Write.ValidationTargetRowsetLink.Validation.TransformBinding;
         var walk = new ExpressionWalk(this, transform);
         if (assignments.TryGetValue(value, out var expression))
-            walk.Visit(scalars.GetValueOrDefault(expression));
+            walk.Visit(Navigator.TryGetScalarExpression(expression));
         else if (inserts.TryGetValue(value.Write, out var query))
             walk.Visit(Projection(query, value.ValidationTargetColumnLink.Column));
         else
@@ -88,10 +87,10 @@ internal sealed class TransformValueLineage(B.MetaTransformBindingModel binding,
             ? Navigator.TryGetSelectScalarExpressionBody(scalar) : null;
     }
 
-    public string? InnerQuery(B.TransformBinding transform, string tableReferenceId) =>
-        occurrences[(transform, tableReferenceId)].ToArray() is [var occurrence] ? InnerQuery(occurrence) : null;
+    public B.TableSource? Occurrence(B.TransformBinding transform, string tableReferenceId) =>
+        occurrences[(transform, tableReferenceId)].ToArray() is [var occurrence] ? occurrence : null;
 
-    private string? InnerQuery(B.TableSource occurrence)
+    public string? InnerQuery(B.TableSource occurrence)
     {
         if (Navigator.TryGetTableReference(occurrence.MetaTransformScriptTableReferenceId) is not { } table) return null;
         if (occurrence.Rowset.DerivationKind == "DerivedTable" && Navigator.TryGetQueryDerivedTable(table) is { } derived)
@@ -177,6 +176,8 @@ internal sealed class TransformValueLineage(B.MetaTransformBindingModel binding,
 
         private void Scalar(S.ScalarExpression e, bool condition)
         {
+            // A collation cast preserves the source but can change which keys compare equal.
+            if (Syntax.HasCollation(e)) converted = true;
             if (Syntax.TryGetDirectColumnReference(e) is { } column)
                 Column(column.Id, condition);
             else if (Syntax.TryGetParenthesisExpression(e) is { } wrapper)

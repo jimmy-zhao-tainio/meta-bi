@@ -31,8 +31,9 @@ internal sealed record TransformWriter(
 internal sealed record TransformRowsets(IReadOnlyList<TransformWriter> Writers, IReadOnlyList<string> Limitations)
 {
     public static TransformRowsets Extract(
-        B.MetaTransformBindingModel binding, S.MetaTransformScriptModel scripts, S.TransformScriptNavigator navigator)
+        B.MetaTransformBindingModel binding, S.MetaTransformScriptModel scripts, TransformValueLineage expressions)
     {
+        var navigator = expressions.Navigator;
         var scriptsById = scripts.TransformScriptList.ToDictionary(s => s.Id, StringComparer.Ordinal);
         S.TransformScript Script(string id, string? name)
         {
@@ -55,7 +56,6 @@ internal sealed record TransformRowsets(IReadOnlyList<TransformWriter> Writers, 
         var parents = binding.SourceTargetList.ToLookup(edge => edge.Target, edge => edge.Source);
         var sources = binding.ValidationSourceRowsetLinkList.ToLookup(link => link.Validation);
         var occurrences = binding.TableSourceList.ToLookup(t => t.Rowset);
-        var boundTables = binding.TableSourceList.ToLookup(t => (t.TransformBinding, t.MetaTransformScriptTableReferenceId));
         var writers = new List<TransformWriter>();
         foreach (var write in binding.WriteList.OrderBy(w => w.Id, StringComparer.Ordinal))
         {
@@ -67,9 +67,7 @@ internal sealed record TransformRowsets(IReadOnlyList<TransformWriter> Writers, 
                 throw new InvalidDataException($"Write '{write.Id}' has no corresponding script action.");
 
             var outputs = values[write].ToArray();
-            var guardInputs = TransformControls.GuardTables(navigator, bound[transform], action)
-                .Select(table => boundTables[(transform, table.Id)].ToArray())
-                .Where(matches => matches.Length == 1).Select(matches => matches[0].Rowset);
+            var guardInputs = TransformControls.GuardInputs(expressions, transform, bound[transform], action);
             var reached = Ancestors(write, outputs, guardInputs, parents);
             var gaps = new List<string>();
             var reads = new List<TransformRead>();

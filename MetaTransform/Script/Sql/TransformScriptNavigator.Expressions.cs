@@ -19,6 +19,8 @@ public readonly record struct ConditionalSyntax(
 
 public sealed partial class TransformScriptNavigator
 {
+    public ScalarExpression? TryGetScalarExpression(string id) => scalarExpressionById.GetValueOrDefault(id);
+
     public GroupByClause? TryGetGroupByClause(QuerySpecification querySpecification)
     {
         if (!groupByClauseLinkByOwnerId.TryGetValue(querySpecification.Id, out var link))
@@ -281,6 +283,50 @@ public sealed partial class TransformScriptNavigator
 
     public bool HasFunctionCallOverClause(FunctionCall functionCall) =>
         functionCallOverClauseLinkByOwnerId.ContainsKey(functionCall.Id);
+
+    /// <summary>
+    /// Ordered scalar inputs of built-ins with dedicated syntax. Ordinary function calls and
+    /// conditional branches have their own binding rules and are traversed separately.
+    /// </summary>
+    public IReadOnlyList<ScalarExpression>? TryGetIntrinsicArguments(ScalarExpression expression)
+    {
+        if (!primaryExpressionByScalarExpressionId.TryGetValue(expression.Id, out var primary))
+            return null;
+
+        if (leftFunctionCallByPrimaryExpressionId.TryGetValue(primary.Id, out var left))
+            return GetLeftFunctionCallParameters(left);
+        if (rightFunctionCallByPrimaryExpressionId.TryGetValue(primary.Id, out var right))
+            return GetRightFunctionCallParameters(right);
+        if (nullIfExpressionByPrimaryExpressionId.TryGetValue(primary.Id, out var nullIf))
+        {
+            var pair = TryGetNullIfExpressionOperands(nullIf);
+            return Arguments(pair?.First, pair?.Second);
+        }
+        if (castCallByPrimaryExpressionId.TryGetValue(primary.Id, out var cast))
+            return Arguments(TryGetCastCallParameter(cast));
+        if (tryCastCallByPrimaryExpressionId.TryGetValue(primary.Id, out var tryCast))
+            return Arguments(TryGetTryCastCallParameter(tryCast));
+        if (convertCallByPrimaryExpressionId.TryGetValue(primary.Id, out var convert))
+            return Arguments(TryGetConvertCallParameter(convert), TryGetConvertCallStyle(convert));
+        if (tryConvertCallByPrimaryExpressionId.TryGetValue(primary.Id, out var tryConvert))
+            return Arguments(TryGetTryConvertCallParameter(tryConvert), TryGetTryConvertCallStyle(tryConvert));
+        if (parseCallByPrimaryExpressionId.TryGetValue(primary.Id, out var parse))
+            return Arguments(TryGetParseCallStringValue(parse), TryGetParseCallCulture(parse));
+        if (tryParseCallByPrimaryExpressionId.TryGetValue(primary.Id, out var tryParse))
+            return Arguments(TryGetTryParseCallStringValue(tryParse), TryGetTryParseCallCulture(tryParse));
+        if (atTimeZoneCallByPrimaryExpressionId.TryGetValue(primary.Id, out var zone))
+            return Arguments(TryGetAtTimeZoneDateValue(zone), TryGetAtTimeZoneTimeZone(zone));
+        return null;
+
+        static IReadOnlyList<ScalarExpression> Arguments(ScalarExpression? first, ScalarExpression? second = null)
+            => (first, second) switch
+            {
+                (null, null) => [],
+                (null, _) => [second],
+                (_, null) => [first],
+                _ => [first, second]
+            };
+    }
 
     public LeftFunctionCall? TryGetLeftFunctionCall(ScalarExpression scalarExpression)
     {
@@ -736,6 +782,31 @@ public sealed partial class TransformScriptNavigator
         }
 
         return (firstLink.BooleanExpression, secondLink.BooleanExpression);
+    }
+
+    /// <summary>Scalar comparisons in source order, including BETWEEN bounds and LIKE ESCAPE.
+    /// For join keys inspect the actual comparison operator instead.</summary>
+    public (ScalarExpression? First, ScalarExpression? Second, ScalarExpression? Third)? TryGetComparisonOperands(
+        BooleanExpression expression)
+    {
+        if (TryGetBooleanComparisonExpression(expression) is { } comparison)
+        {
+            var pair = TryGetBooleanComparisonExpressionOperands(comparison);
+            return (pair?.First, pair?.Second, null);
+        }
+        if (TryGetBooleanTernaryExpression(expression) is { } between)
+            return TryGetBooleanTernaryExpressionOperands(between) ?? (null, null, null);
+        if (TryGetLikePredicate(expression) is { } like)
+        {
+            var pair = TryGetLikePredicateOperands(like);
+            return (pair?.First, pair?.Second, TryGetLikePredicateEscapeExpression(like));
+        }
+        if (TryGetDistinctPredicate(expression) is { } distinct)
+        {
+            var pair = TryGetDistinctPredicateOperands(distinct);
+            return (pair?.First, pair?.Second, null);
+        }
+        return null;
     }
 
     public BooleanComparisonExpression? TryGetBooleanComparisonExpression(BooleanExpression booleanExpression) =>

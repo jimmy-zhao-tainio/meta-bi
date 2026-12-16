@@ -172,7 +172,7 @@ internal sealed partial class TransformBindingSession
             .Where(static item => !string.IsNullOrWhiteSpace(item))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        orderByOutputAliasScopeStack.Push(outputAliasNames);
+        scriptScope.OrderByAliases.Push(outputAliasNames);
         try
         {
             foreach (var orderByElement in navigator.GetOrderByElements(orderByClause))
@@ -193,7 +193,7 @@ internal sealed partial class TransformBindingSession
         }
         finally
         {
-            orderByOutputAliasScopeStack.Pop();
+            scriptScope.OrderByAliases.Pop();
         }
     }
 
@@ -370,12 +370,12 @@ internal sealed partial class TransformBindingSession
             BindBooleanExpression(whereSearchCondition, scope, inputRowset, null);
         }
 
-        nonNullableColumnScopeStack.Push(FindConjunctiveNonNullableColumns(whereSearchCondition));
-        var previousGroupingContext = projectionGroupingContext;
+        scriptScope.NonNullableColumns.Push(FindConjunctiveNonNullableColumns(whereSearchCondition));
+        var previousGroupingContext = scriptScope.ProjectionGrouping;
         try
         {
             var groupingContext = BindGrouping(querySpecification, scope, inputRowset);
-            projectionGroupingContext = groupingContext;
+            scriptScope.ProjectionGrouping = groupingContext;
             var projectionInputRowset = groupingContext?.GroupedRowset ?? inputRowset;
 
             var havingSearchCondition = navigator.TryGetHavingSearchCondition(querySpecification);
@@ -392,8 +392,8 @@ internal sealed partial class TransformBindingSession
         }
         finally
         {
-            projectionGroupingContext = previousGroupingContext;
-            nonNullableColumnScopeStack.Pop();
+            scriptScope.ProjectionGrouping = previousGroupingContext;
+            scriptScope.NonNullableColumns.Pop();
         }
     }
 

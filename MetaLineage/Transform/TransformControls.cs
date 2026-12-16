@@ -1,4 +1,5 @@
 using MetaLineage.Core;
+using B = MetaTransformBinding;
 using S = MetaTransformScript;
 using Field = MetaTransformBinding.ValidationSourceColumnLink;
 using Input = MetaTransformBinding.ValidationSourceRowsetLink;
@@ -12,16 +13,19 @@ internal static class TransformControls
 {
     // EXISTS reads have no projection edge to the outer query. Select only table occurrences
     // under a guard of this statement or this MERGE action, never every read of the validation.
-    public static IEnumerable<S.TableReference> GuardTables(
-        S.TransformScriptNavigator syntax, S.TransformScript script, WriteAction action)
+    public static IEnumerable<B.Rowset> GuardInputs(
+        TransformValueLineage expressions, B.TransformBinding transform, S.TransformScript script, WriteAction action)
     {
-        var guards = new List<S.TableReference>();
+        var syntax = expressions.Navigator;
+        var guards = new HashSet<B.Rowset>();
+        var visited = new HashSet<(string Query, bool Guard)>();
         switch (action.Operation)
         {
             case WriteOperation.InsertQuery:
                 Query(action.Id, false);
                 break;
             case WriteOperation.Update:
+                From(syntax.TryGetUpdateStatementFromClause(script), false);
                 Predicate(syntax.TryGetUpdateStatementSearchCondition(script));
                 break;
             case WriteOperation.MergeInsert:
@@ -35,10 +39,15 @@ internal static class TransformControls
 
         void Query(string? id, bool guard)
         {
-            if (syntax.TryGetUnwrappedQuerySpecification(id) is not { } query) return;
-            if (syntax.TryGetFromClause(query) is { } from)
-                foreach (var table in syntax.GetTableReferences(from)) Table(table, guard);
+            if (syntax.TryGetUnwrappedQuerySpecification(id) is not { } query || !visited.Add((query.Id, guard))) return;
+            From(syntax.TryGetFromClause(query), guard);
             Predicate(syntax.TryGetWhereSearchCondition(query));
+        }
+
+        void From(S.FromClause? from, bool guard)
+        {
+            if (from != null)
+                foreach (var table in syntax.GetTableReferences(from)) Table(table, guard);
         }
 
         void Table(S.TableReference table, bool guard)
@@ -49,9 +58,11 @@ internal static class TransformControls
                 Table(join.Second, guard);
                 Predicate(join.SearchCondition);
             }
-            else if (syntax.TryGetQueryDerivedTable(table) is { } derived)
-                Query(syntax.TryGetQueryDerivedTableQueryExpressionId(derived), guard);
-            else if (guard) guards.Add(table);
+            else if (expressions.Occurrence(transform, table.Id) is { } source)
+            {
+                if (guard) guards.Add(source.Rowset);
+                if (expressions.InnerQuery(source) is { } inner) Query(inner, guard);
+            }
         }
 
         void Predicate(S.BooleanExpression? test)
@@ -188,7 +199,8 @@ internal static class TransformControls
                     Capture(ConditionRole.Join, on, new(left, right));
                 return [.. left, .. right];
             }
-            if (expressions.InnerQuery(writer.Transform, table.Id) is { } inner) return Query(inner);
+            if (expressions.Occurrence(writer.Transform, table.Id) is { } source &&
+                expressions.InnerQuery(source) is { } inner) return Query(inner);
             if (syntax.TryGetInlineDerivedTable(table) == null)
                 limitation($"Controls for table reference '{table.Id}' could not be traced.");
             return [];

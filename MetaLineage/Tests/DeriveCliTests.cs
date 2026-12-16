@@ -258,6 +258,48 @@ public sealed class DeriveCliTests : IDisposable
     }
 
     [Fact]
+    public async Task AntiExistenceInsideReferencedCteRetainsFilterInputs()
+    {
+        CreateSchema(("Incoming", ["Token", "Payload"]), ("Rejected", ["BlockId"]), ("Report", ["Result"]));
+        var binding = await BindAsync("Filtered", """
+            WITH chosen AS (
+                SELECT i.Payload FROM dbo.Incoming AS i
+                WHERE NOT EXISTS (SELECT 1 FROM dbo.Rejected AS r WHERE r.BlockId = i.Token)
+            )
+            INSERT INTO dbo.Report (Result) SELECT c.Payload FROM chosen AS c;
+            """);
+        var lineage = await DeriveAsync(binding);
+        Assert.Equal(new[] { "dbo.Incoming", "dbo.Rejected" },
+            lineage.RowsetInputs.Select(input => input.Rowset.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "BlockId", "Token" }, ConditionColumns(lineage, Assert.Single(lineage.RowFilters).RowCondition));
+        var copy = Assert.Single(lineage.DirectCopyList).ValueDerivation;
+        Assert.Equal("Payload", Assert.Single(lineage.Contributors(copy)).Value.Name);
+        Assert.Empty(lineage.DerivationLimitations);
+    }
+
+    [Fact]
+    public async Task CollatedComparisonKeepsConditionInputsWithoutClaimingADirectKeyMatch()
+    {
+        CreateSchema(schema =>
+        {
+            foreach (var field in schema.FieldList.Where(f => f.Name is "Code" or "RefCode"))
+            {
+                field.MetaDataTypeId = "sqlserver:type:nvarchar";
+                schema.FieldDataTypeDetailList.Add(new() { Id = field.Id, Field = field, Name = "Length", Value = "12" });
+            }
+        }, ("Incoming", ["Code", "Payload"]), ("Allowed", ["RefCode"]), ("Report", ["Result"]));
+        var binding = await BindAsync("Match", """
+            INSERT INTO dbo.Report (Result)
+            SELECT i.Payload FROM dbo.Incoming AS i
+            JOIN dbo.Allowed AS a ON (i.Code) COLLATE Latin1_General_100_BIN2 = a.RefCode;
+            """);
+        var lineage = await DeriveAsync(binding);
+        Assert.Equal(new[] { "Code", "RefCode" }, ConditionColumns(lineage, Assert.Single(lineage.JoinConditionList).RowCondition));
+        Assert.Empty(lineage.KeyMatchList);
+        Assert.Empty(lineage.DerivationLimitations);
+    }
+
+    [Fact]
     public async Task UpdateFilterUsesTheExistingTargetKeyWithoutAddingAnUpstreamRead()
     {
         CreateSchema(("Incoming", ["EntryId", "NewAmount"]), ("CurrentRows", ["RecordId", "Amount"]));

@@ -798,26 +798,17 @@ public sealed partial class TransformScriptNavigator
     public TransformScript? TryResolveScalarFunctionTransformScript(FunctionCall functionCall) =>
         TryResolveScalarFunction(functionCall)?.TransformScript;
 
-    public ScriptObjectScalarFunction? TryResolveScalarFunction(FunctionCall call, bool allowUniqueUnqualifiedName = false)
+    public ScriptObjectScalarFunction? TryResolveScalarFunction(FunctionCall call)
     {
-        if (TryGetFunctionCallName(call) is not { Length: > 0 } name || !scalarFunctionsByName.Contains(name))
-            return null;
-
-        // A supplied qualifier is a constraint, even if only one local function has this name.
-        string? schema = null;
-        if (HasFunctionCallCallTarget(call))
-        {
-            if (!TryGetFunctionCallTargetParts(call, out var parts) || parts is not [var qualifier])
-                return null;
-            schema = qualifier;
-        }
-        else if (!allowUniqueUnqualifiedName)
+        // SQL Server scalar UDFs require a schema. A bare call can name a built-in instead.
+        if (!TryGetFunctionCallTargetParts(call, out var parts) || parts is not [var schema] ||
+            TryGetFunctionCallName(call) is not { Length: > 0 } name)
             return null;
 
         ScriptObjectScalarFunction? match = null;
         foreach (var declaration in scalarFunctionsByName[name])
         {
-            if (schema is not null && !string.Equals(schema, declaration.Schema, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(schema, declaration.Schema, StringComparison.OrdinalIgnoreCase))
                 continue;
             if (match is not null) return null;
             match = declaration.Function;

@@ -331,6 +331,36 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     }
 
     [Fact]
+    public async Task ExplicitCollationKeepsItsOwnComparisonAndMatchCounts()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            await ExecuteAsync(connection, """
+                DELETE dbo.SourceRows;
+                INSERT dbo.SourceRows VALUES (1, 'a', 1), (2, 'A', 1);
+                """);
+            const string plain = "SELECT a.RowId FROM dbo.SourceRows a JOIN dbo.SourceRows b ON a.Code = b.Code";
+            const string binary = "SELECT a.RowId FROM dbo.SourceRows a JOIN dbo.SourceRows b ON a.Code COLLATE Latin1_General_100_BIN2 = b.Code";
+            Assert.Equal(new[] { 1, 1, 2, 2 }, await ReadIntsAsync(connection, plain));
+            Assert.Equal(new[] { 1, 2 }, await ReadIntsAsync(connection, binary));
+
+            var model = await DiscoverAsync(root, $"{plain} UNION ALL {binary};");
+            Assert.Equal(2, model.JoinPatternList.Count);
+            Assert.Single(model.PhysicalJoinComparisonList);
+            var comparison = Assert.Single(model.RowsetJoinComparisonList);
+            Assert.Contains("Latin1_General_100_BIN2", comparison.JoinConditionSql);
+            var checks = model.DataQualityCandidateJoinPatternLinkList
+                .Where(link => link.JoinPattern == comparison.JoinPatternOccurrence.JoinPattern)
+                .Select(link => link.DataQualityCandidate).ToHashSet();
+            var fanout = Assert.Single(model.JoinMultiplicityExplosionList, row => checks.Contains(row.DataQualityCandidate));
+            CheckScope.Only(model, fanout.DataQualityCandidate);
+            var check = await RegisterSingleCheckAsync(Materialize(model, root), connection);
+            Assert.Contains("Latin1_General_100_BIN2", check.Detail);
+            Assert.Empty(await ReadDetailsAsync(connection, check));
+        }, caseSensitive: false);
+    }
+
+    [Fact]
     public async Task AggregateOutputWithThePhysicalColumnNameHasItsOwnPopulation()
     {
         await WithSqlServerAsync(async (connection, root) =>

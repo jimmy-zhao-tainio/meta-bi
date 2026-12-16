@@ -132,14 +132,14 @@ internal sealed partial class TransformBindingSession
         RuntimeColumnDataType? ResolveBranch(ScalarExpression result, IReadOnlySet<string> nonNullable)
         {
             if (nonNullable.Count == 0) return TryResolveExpressionDataType(result);
-            nonNullableColumnScopeStack.Push(nonNullable);
+            scriptScope.NonNullableColumns.Push(nonNullable);
             try
             {
                 return TryResolveExpressionDataType(result);
             }
             finally
             {
-                nonNullableColumnScopeStack.Pop();
+                scriptScope.NonNullableColumns.Pop();
             }
         }
     }
@@ -317,6 +317,9 @@ internal sealed partial class TransformBindingSession
 
     private bool? TryResolveKnownFunctionNullability(FunctionCall functionCall)
     {
+        if (navigator.HasFunctionCallCallTarget(functionCall))
+            return null;
+
         var functionName = navigator.TryGetFunctionCallName(functionCall)?.Trim();
         var parameters = navigator.GetFunctionCallParameters(functionCall);
 
@@ -370,11 +373,11 @@ internal sealed partial class TransformBindingSession
         }
 
         var identity = GetColumnReferenceIdentity(boundColumnReference.ResolvedColumn, boundColumnReference.ResolvedTableSource);
-        var isSubtotalKey = projectionGroupingContext is { MayNullExtendKeys: true } grouping &&
+        var isSubtotalKey = scriptScope.ProjectionGrouping is { MayNullExtendKeys: true } grouping &&
             grouping.GroupingKeyColumnIdentities.Contains(identity);
         return dataType with
         {
-            IsNullable = isSubtotalKey ? true : nonNullableColumnScopeStack.Any(scope => scope.Contains(identity)) ? false : dataType.IsNullable,
+            IsNullable = isSubtotalKey ? true : scriptScope.NonNullableColumns.Any(scope => scope.Contains(identity)) ? false : dataType.IsNullable,
             IntegerLiteralPrecision = null,
             IsUntypedNull = false
         };

@@ -98,7 +98,7 @@ internal sealed partial class TransformBindingSession
         string commonTableExpressionName,
         int visibleCommonTableExpressionOrdinal)
     {
-        if (!commonTableExpressionDefinitionsByName.TryGetValue(commonTableExpressionName, out var definition))
+        if (!scriptScope.Ctes.TryGetValue(commonTableExpressionName, out var definition))
         {
             return CommonTableExpressionReferenceBindingResult.Unresolved;
         }
@@ -132,20 +132,16 @@ internal sealed partial class TransformBindingSession
 
     private RuntimeRowset? BindCommonTableExpression(RuntimeCommonTableExpressionDefinition definition)
     {
-        if (commonTableExpressionBindingStateByName.TryGetValue(definition.Name, out var bindingState))
+        switch (definition.State)
         {
-            switch (bindingState)
-            {
-                case RuntimeCommonTableExpressionBindingState.Resolved:
-                    return commonTableExpressionRowsetByName.GetValueOrDefault(definition.Name);
-                case RuntimeCommonTableExpressionBindingState.Binding:
-                    return commonTableExpressionRowsetByName.GetValueOrDefault(definition.Name);
-                case RuntimeCommonTableExpressionBindingState.Failed:
-                    return null;
-            }
+            case RuntimeCommonTableExpressionBindingState.Resolved:
+            case RuntimeCommonTableExpressionBindingState.Binding:
+                return definition.Rowset;
+            case RuntimeCommonTableExpressionBindingState.Failed:
+                return null;
         }
 
-        commonTableExpressionBindingStateByName[definition.Name] = RuntimeCommonTableExpressionBindingState.Binding;
+        definition.State = RuntimeCommonTableExpressionBindingState.Binding;
         var expectedOutputColumnNames =
             definition.ColumnAliases.Count > 0
                 ? definition.ColumnAliases
@@ -154,7 +150,7 @@ internal sealed partial class TransformBindingSession
         {
             var placeholder = CreateCommonTableExpressionPlaceholder(definition, expectedOutputColumnNames);
             TrackRowset(placeholder);
-            commonTableExpressionRowsetByName[definition.Name] = placeholder;
+            definition.Rowset = placeholder;
         }
 
         var innerBinding = BindQueryExpression(
@@ -169,8 +165,8 @@ internal sealed partial class TransformBindingSession
 
         if (innerBinding is null)
         {
-            commonTableExpressionBindingStateByName[definition.Name] = RuntimeCommonTableExpressionBindingState.Failed;
-            commonTableExpressionRowsetByName[definition.Name] = null;
+            definition.State = RuntimeCommonTableExpressionBindingState.Failed;
+            definition.Rowset = null;
             return null;
         }
 
@@ -180,8 +176,8 @@ internal sealed partial class TransformBindingSession
                 "CommonTableExpressionColumnAliasCountMismatch",
                 $"CommonTableExpression '{definition.Name}' exposes {expectedOutputColumnNames.Count} expected output columns but its query produces {innerBinding.OutputRowset.Columns.Count} columns.",
                 definition.Id));
-            commonTableExpressionBindingStateByName[definition.Name] = RuntimeCommonTableExpressionBindingState.Failed;
-            commonTableExpressionRowsetByName[definition.Name] = null;
+            definition.State = RuntimeCommonTableExpressionBindingState.Failed;
+            definition.Rowset = null;
             return null;
         }
 
@@ -204,8 +200,8 @@ internal sealed partial class TransformBindingSession
             [new RuntimeRowsetInput(0, "Input", innerBinding.OutputRowset)]);
 
         TrackRowset(rowset);
-        commonTableExpressionBindingStateByName[definition.Name] = RuntimeCommonTableExpressionBindingState.Resolved;
-        commonTableExpressionRowsetByName[definition.Name] = rowset;
+        definition.State = RuntimeCommonTableExpressionBindingState.Resolved;
+        definition.Rowset = rowset;
         return rowset;
     }
 

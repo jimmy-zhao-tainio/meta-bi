@@ -16,15 +16,8 @@ internal sealed partial class TransformBindingSession
     private readonly List<RuntimeRowset> boundRowsets = [];
     private readonly List<RuntimeMutationEffect> mutationEffects = [];
     private readonly List<RuntimeStoredProcedureOperationBinding> storedProcedureOperationBindings = [];
-    private readonly Stack<IReadOnlySet<string>> orderByOutputAliasScopeStack = [];
-    private readonly Stack<IReadOnlySet<string>> nonNullableColumnScopeStack = [];
-    private RuntimeGroupingContext? projectionGroupingContext;
-    private readonly HashSet<string> activeTransformFunctionParameterNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> boundScalarFunctionBodyScriptIds = new(StringComparer.Ordinal);
-    private bool isInlineTableValuedFunction;
-    private readonly Dictionary<string, RuntimeCommonTableExpressionDefinition> commonTableExpressionDefinitionsByName = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, RuntimeCommonTableExpressionBindingState> commonTableExpressionBindingStateByName = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, RuntimeRowset?> commonTableExpressionRowsetByName = new(StringComparer.OrdinalIgnoreCase);
+    private ScriptScope scriptScope = new();
     private readonly MetaSchemaTableResolver? sourceSchemaResolver;
     private readonly MetaSchemaTableResolver? targetSchemaResolver;
     private readonly string executeSystemName;
@@ -99,12 +92,8 @@ internal sealed partial class TransformBindingSession
         }
 
         var statementKind = navigator.GetTransformScriptStatementKind(transformScript);
-        isInlineTableValuedFunction = string.Equals(scriptObjectKind, "InlineTableValuedFunction", StringComparison.OrdinalIgnoreCase);
-        activeTransformFunctionParameterNames.Clear();
-        foreach (var functionParameterName in navigator.GetTransformScriptFunctionParameterNames(transformScript))
-        {
-            activeTransformFunctionParameterNames.Add(functionParameterName);
-        }
+        if (string.Equals(scriptObjectKind, "InlineTableValuedFunction", StringComparison.OrdinalIgnoreCase))
+            scriptScope = new ScriptScope(navigator.GetTransformScriptFunctionParameterNames(transformScript));
 
         if (statementKind is not TransformScriptStatementKind.Select)
         {
@@ -661,9 +650,7 @@ internal sealed partial class TransformBindingSession
 
     private void InitializeCommonTableExpressions(IReadOnlyList<CommonTableExpression> commonTableExpressions)
     {
-        commonTableExpressionDefinitionsByName.Clear();
-        commonTableExpressionBindingStateByName.Clear();
-        commonTableExpressionRowsetByName.Clear();
+        scriptScope.Ctes.Clear();
 
         foreach (var item in commonTableExpressions.Select((cte, ordinal) => (Cte: cte, Ordinal: ordinal)))
         {
@@ -685,9 +672,7 @@ internal sealed partial class TransformBindingSession
                 navigator.GetCommonTableExpressionColumnAliases(item.Cte),
                 item.Ordinal);
 
-            commonTableExpressionDefinitionsByName[name] = definition;
-            commonTableExpressionBindingStateByName[name] = RuntimeCommonTableExpressionBindingState.NotResolved;
-            commonTableExpressionRowsetByName[name] = null;
+            scriptScope.Ctes[name] = definition;
         }
     }
 
@@ -723,12 +708,7 @@ internal sealed partial class TransformBindingSession
 
     private bool IsOrderByOutputAliasReference(string identifier)
     {
-        if (orderByOutputAliasScopeStack.Count == 0)
-        {
-            return false;
-        }
-
-        return orderByOutputAliasScopeStack.Peek().Contains(identifier);
+        return scriptScope.OrderByAliases.TryPeek(out var aliases) && aliases.Contains(identifier);
     }
 
     private SchemaTableResolutionResult ResolveSourceSchemaIdentifier(string sqlIdentifier)
@@ -796,12 +776,27 @@ internal sealed partial class TransformBindingSession
             new(true, binding);
     }
 
-    private sealed record RuntimeCommonTableExpressionDefinition(
-        string Id,
-        string Name,
-        string QueryExpressionId,
-        IReadOnlyList<string> ColumnAliases,
-        int Ordinal);
+    // A scalar function contributes reads to its caller but has its own SQL name and query scopes.
+    private sealed class ScriptScope(IReadOnlyList<string>? functionParameters = null)
+    {
+        public IReadOnlySet<string>? FunctionParameters { get; } = functionParameters?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, RuntimeCommonTableExpressionDefinition> Ctes { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Stack<IReadOnlySet<string>> OrderByAliases { get; } = [];
+        public Stack<IReadOnlySet<string>> NonNullableColumns { get; } = [];
+        public RuntimeGroupingContext? ProjectionGrouping { get; set; }
+    }
+
+    private sealed class RuntimeCommonTableExpressionDefinition(
+        string id, string name, string queryExpressionId, IReadOnlyList<string> columnAliases, int ordinal)
+    {
+        public string Id { get; } = id;
+        public string Name { get; } = name;
+        public string QueryExpressionId { get; } = queryExpressionId;
+        public IReadOnlyList<string> ColumnAliases { get; } = columnAliases;
+        public int Ordinal { get; } = ordinal;
+        public RuntimeCommonTableExpressionBindingState State { get; set; }
+        public RuntimeRowset? Rowset { get; set; }
+    }
 
     private sealed record RuntimeGroupingContext(
         RuntimeRowset GroupedRowset,

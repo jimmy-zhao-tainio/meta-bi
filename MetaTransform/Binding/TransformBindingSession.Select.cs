@@ -513,9 +513,9 @@ internal sealed partial class TransformBindingSession
             return false;
         }
 
-        if (isInlineTableValuedFunction || activeTransformFunctionParameterNames.Count > 0)
+        if (scriptScope.FunctionParameters is { } parameters)
         {
-            if (!activeTransformFunctionParameterNames.Contains(name))
+            if (!parameters.Contains(name))
             {
                 issues.Add(new TransformBindingIssue(
                     "FunctionParameterReferenceNotFound",
