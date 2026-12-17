@@ -106,6 +106,46 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
     }
 
     [Fact]
+    public async Task RuleAlarmIsPublishedOnceUntilACompletedRefreshClearsIt()
+    {
+        var alert = await File.ReadAllTextAsync(Path.Combine(CliTestRunner.FindRepositoryRoot(),
+            "MetaDataQuality", "Grafana", "rule-alarms.sql"));
+        await Execute("CREATE TABLE dbo.Events (Code int); INSERT dbo.Events VALUES (NULL);");
+        var rule = new TableRule("code", "Missing code", new Population("dbo", "Events"),
+            new RequiredValue("Code"), Critical: new RowCount(1));
+        await Deploy(rule);
+        await Measure();
+        await Execute("UPDATE dbo.Events SET Code=1;");
+        Task StartCleanRefresh() => Execute($"""
+            DECLARE @run bigint;
+            EXEC dbo.StartCheckRun @SourceDatabaseName=N'{database}',@RunId=@run OUTPUT,@EmitPlan=0;
+            EXEC dbo.ExecuteCheck @RunId=@run,@CandidateId=N'BusinessRule.code';
+            """);
+        await StartCleanRefresh();
+        await AssertAlarm(2);
+        await Execute("EXEC dbo.FinishCheckRun @RunId=2,@Interrupted=1,@EmitResults=0;");
+        await AssertAlarm(2);
+        await StartCleanRefresh();
+        await Deploy(rule with { Critical = new RowCount(2) });
+        // A worker finishing the old plan late must not change the retained alarm.
+        await Execute("EXEC dbo.FinishCheckRun @RunId=3,@EmitResults=0;");
+        await AssertAlarm(2);
+        await Execute($"EXEC dbo.[Check] @SourceDatabaseName=N'{database}',@CandidateId=N'BusinessRule.code';");
+        Assert.Equal("No suspect rows", (await Query("SELECT Outcome FROM dbo.DashboardChecks")).Tables[0].Rows[0][0]);
+        await AssertAlarm(2);
+        await Measure();
+        await AssertAlarm(0);
+
+        async Task AssertAlarm(int severity)
+        {
+            Assert.Equal(severity, Assert.Single((await Query(alert)).Tables[0].AsEnumerable())["severity"]);
+            long alarms = severity == 0 ? 0 : 1;
+            Assert.Equal(alarms, (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0]["CriticalAlarms"]);
+            Assert.Equal(alarms, (await Query("EXEC dbo.Dashboard")).Tables[0].Rows[0]["Critical alarms"]);
+        }
+    }
+
+    [Fact]
     public async Task RuleHistoryManualRetryAfterFailedRefreshUsesLastSuccessfulCount()
     {
         await Execute("CREATE TABLE dbo.Events (Id int); INSERT dbo.Events VALUES (1),(2),(3);");
@@ -119,6 +159,7 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
 
         var row = Assert.Single((await Query("EXEC dbo.Dashboard")).Tables[1].AsEnumerable());
         Assert.Equal("Execution error", row["Latest attempt"]);
+        Assert.Equal("Warning", row["Alarm"]);
         var notes = await CheckNotes((string)row["Check SQL"]);
         Assert.Equal("Warning", notes["Saved alarm"]);
         await Execute("CREATE TABLE dbo.Events (Id int); INSERT dbo.Events VALUES (1),(2),(3),(4);");

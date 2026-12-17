@@ -5,7 +5,7 @@
 ## Installation
 
 1. Deploy a current DataQualityToSql pack, or apply [MetaDQ.Operational.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Operational.sql), [MetaDQ.Explain.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Explain.sql), then [MetaDQ.Reporting.sql](../../MetaConvert/DataQualityToSql/MetaDQ.Reporting.sql) to an existing MetaDQ installation.
-   To pick up changes to discovery rules, regenerate the MetaDataQuality workspace from the transforms and their binding analysis, then generate and deploy its SQL pack. Grafana reads the active assessment. Importing dashboard JSON or updating reporting views alone leaves that assessment in place.
+   Apply the SQL before importing the updated Overview. To pick up changes to discovery rules, regenerate the MetaDataQuality workspace from the transforms and their binding analysis, then generate, deploy and run its SQL pack.
 2. Use Grafana 13.3 or later with its built-in data-driven Text visualization. In Grafana 13.3 this is a public preview. Enable both feature toggles in the server configuration and restart Grafana. Keep HTML sanitization enabled. [Grafana’s Text visualization release notes](https://grafana.com/whats-new/2026-09-30-build-data-driven-dashboards-with-the-updated-text-visualization/)
 
    ```ini
@@ -46,7 +46,9 @@ Every refresh remains in `dbo.TableCountHistory`. Row-count alarms still use the
 
 **Open findings** adds confirmed **target contract violations** to **findings awaiting review**, just like `MetaDQ.dbo.Dashboard`. If one join check flags Orders and Invoices, it runs once and produces two findings. Mark Orders **no issue** and only Invoices remains open. Each transformation keeps its own decision and reason.
 
-**Findings by check** includes both **awaiting review** and **marked no issue**. The category total matches the rows in the findings table, including reviewed findings. A database with only reviewed findings shows zero open findings. Databases without current findings or alarms are omitted. Bars share a scale across databases within each section.
+**Findings by check** includes both **awaiting review** and **marked no issue**. The category total matches the rows in the findings table, including reviewed findings. A database with only reviewed findings shows zero open findings. Databases without findings or alarms appear only if they have a refresh notice. Bars share a scale across databases within each section.
+
+Each database refreshes independently. On the first deployment, contract violations appear immediately and runtime checks show as pending. On subsequent deployments the previous results stay visible until the replacement finishes successfully. Progress counts checks, so a shared check advances the count once. A failed refresh leaves the previous results in place. An incomplete refresh can update successful checks within the same assessment. It cannot replace a different assessment.
 
 The findings table puts critical and warning alarms first and reviewed findings last. Expand a row for the saved observation, explanation, review decision and reason. Copy **Check SQL** into SSMS to inspect the saved result, **Show SQL**, **Investigate**, or **Dismiss finding**. **Original review evidence** opens the observation that the reviewer assessed.
 
@@ -56,7 +58,7 @@ Each transformation shows the last valid result from a finished run for the curr
 
 [Application rules](../../scripts/DataQuality/README.md#add-business-rules) appear under their table, view or query file. Expand a finding for the expectation, thresholds and counts. One violation is critical by default. A query counts each returned row as a violation and has no percentage.
 
-**Rule alarms** show the highest threshold reached on the latest attempt for each rule awaiting review. Marking a finding **no issue** clears its active alarm immediately. The measured severity remains in **Saved alarm** and in the history. Changing thresholds alone keeps the review. An execution error suppresses the alarm and leaves the earlier finding visible.
+**Rule alarms** show the highest threshold reached on the last valid published result for each rule awaiting review. A failed attempt leaves that alarm in place. Marking a finding **no issue** clears its active alarm immediately. The measured severity remains in **Saved alarm** and in the history. Changing thresholds alone keeps the review.
 
 **Table changed** shows the reference run and observed count. A fixed-table review covers the same deviation until another edit. Dismissing a row-count change also covers retries with the same reference run and observed count. A different count or reference starts a new comparison. Use `SELECT * FROM MetaDQ.dbo.TableChanges ORDER BY RunId DESC;` for the full history.
 
@@ -72,7 +74,7 @@ ORDER BY RunId DESC, RuleName;
 
 ### All checks and diagnostics
 
-Run `EXEC MetaDQ.dbo.Dashboard;` in SSMS for all registered checks and their transformations, including pending and clean checks, baselines, failed attempts and timeouts. Filter with `@SourceDatabaseName` or `@Transform`. Use **Check SQL** to run a pending check or **Run again** to retry a paused check.
+Run `EXEC MetaDQ.dbo.Dashboard;` in SSMS for all checks in the displayed assessment, including pending and clean checks, baselines, failed attempts and timeouts. Filter with `@SourceDatabaseName` or `@Transform`. During a replacement, use `EXEC MetaDQ.dbo.Diagnostics;` for the newly registered checks and their retry commands.
 
 Run `EXEC MetaDQ.dbo.Diagnostics;` for binding, validation, generation and execution details. See [application status and logs](../../scripts/DataQuality/README.md#inspect-or-repeat-an-operation) for CLI troubleshooting. After a source is unregistered, its history remains in `dbo.AssessmentHistory`, `dbo.MeasurementRuns` and `dbo.MeasurementEvidence`.
 

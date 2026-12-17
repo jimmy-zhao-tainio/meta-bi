@@ -477,6 +477,23 @@ IF COL_LENGTH(N''dbo.CheckSource'',N''AssessmentId'') IS NULL
     ALTER TABLE dbo.CheckSource ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
 IF COL_LENGTH(N''dbo.RunLog'',N''AssessmentId'') IS NULL
     ALTER TABLE dbo.RunLog ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
+IF COL_LENGTH(N''dbo.RunLog'',N''SupersededAtFinish'') IS NULL
+    ALTER TABLE dbo.RunLog ADD SupersededAtFinish bit NOT NULL DEFAULT(0);
+-- Registration selects the next plan. Only a finished whole-source run can
+-- replace the report. Seed an existing installation before registering a new pack.
+IF COL_LENGTH(N''dbo.CheckSource'',N''PublishedRunId'') IS NULL
+BEGIN
+    ALTER TABLE dbo.CheckSource ADD PublishedRunId bigint NULL REFERENCES dbo.RunLog;
+    EXEC sys.sp_executesql N''
+        UPDATE s SET PublishedRunId=lastRun.RunId
+        FROM dbo.CheckSource s CROSS APPLY (
+            SELECT TOP (1) r.RunId FROM dbo.RunLog r
+            WHERE r.SourceDatabaseName=s.SourceDatabaseName AND r.AssessmentId=s.AssessmentId
+                AND r.TransformScriptId IS NULL AND r.TransformName IS NULL AND r.RequestedCandidateId IS NULL
+                AND r.CompletedAtUtc IS NOT NULL AND r.Status IN (N''''Completed'''',N''''CompletedWithErrors'''')
+            ORDER BY r.RunId DESC
+        ) lastRun;'';
+END;
 IF COL_LENGTH(N''dbo.RunCheck'',N''CheckedRows'') IS NULL
     ALTER TABLE dbo.RunCheck ADD CheckedRows bigint NULL;
 IF OBJECT_ID(N''dbo.AssessmentRule'', N''U'') IS NULL
@@ -1205,16 +1222,34 @@ CREATE OR ALTER PROCEDURE dbo.FinishCheckRun @RunId bigint, @Interrupted bit=0, 
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @planned int,@finished int,@errors int,@timedOut int,@tables int,@counted int;
     SELECT @tables=COUNT(*),@counted=COUNT(EstimatedRows) FROM dbo.TableRowCount WHERE RunId=@RunId;
     SELECT @planned=COUNT(*),@finished=COUNT(CompletedAtUtc),@timedOut=COUNT(TimeoutSeconds),
            @errors=COUNT(CASE WHEN TimeoutSeconds IS NULL THEN ErrorMessage END)
     FROM dbo.RunCheck WHERE RunId=@RunId;
 
+    -- Lock in registration order. A delayed worker cannot publish over a
+    -- replacement registration or a newer completed refresh of this source.
+    DECLARE @runSource sysname, @registered bigint;
+    SELECT @runSource=SourceDatabaseName FROM dbo.RunLog WHERE RunId=@RunId;
+    BEGIN TRANSACTION;
+    SELECT @registered=AssessmentId FROM dbo.CheckSource WITH (XLOCK,HOLDLOCK)
+        WHERE SourceDatabaseName=@runSource;
     UPDATE dbo.RunLog SET CompletedAtUtc=SYSUTCDATETIME(),
+        SupersededAtFinish=CASE WHEN AssessmentId IS NOT NULL AND (@registered IS NULL OR AssessmentId<>@registered) THEN 1 ELSE 0 END,
         Status=CASE WHEN @Interrupted=1 OR @finished<>@planned THEN N''Failed''
                     WHEN @errors+@timedOut>0 OR @tables<>@counted THEN N''CompletedWithErrors'' ELSE N''Completed'' END
     WHERE RunId=@RunId AND Status=N''Running'';
+    IF @@ROWCOUNT=1
+        UPDATE s SET PublishedRunId=r.RunId
+        FROM dbo.CheckSource s JOIN dbo.RunLog r ON r.SourceDatabaseName=s.SourceDatabaseName
+        WHERE r.RunId=@RunId AND r.AssessmentId=@registered
+            AND r.TransformScriptId IS NULL AND r.TransformName IS NULL AND r.RequestedCandidateId IS NULL
+            AND (s.PublishedRunId IS NULL OR r.RunId>s.PublishedRunId)
+            AND ((r.Status=N''Completed'' AND r.SkippedChecks=0)
+                OR (s.PublishedRunId IS NULL AND r.Status=N''CompletedWithErrors'' AND @finished>@errors+@timedOut));
+    COMMIT TRANSACTION;
     IF @EmitResults=1
         SELECT Status,@finished AS Finished,@errors AS Errors,@timedOut AS TimedOut,SkippedChecks AS Skipped,
             alarms.CriticalAlarms,alarms.Warnings,@counted AS TablesCounted,@tables-@counted AS TablesUnavailable
@@ -2018,25 +2053,70 @@ GO
 EXEC [MetaDQ].sys.sp_executesql N'DROP PROCEDURE IF EXISTS [dbo].[Explain];';
 GO
 
+-- One row per registered source. Scoped checks can update evidence within
+-- the displayed assessment, but only a whole-source refresh can replace it.
+EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER VIEW dbo.AssessmentPublication AS
+SELECT s.SourceDatabaseName,s.AssessmentId AS RegisteredAssessmentId,
+    s.PublishedRunId,p.AssessmentId AS PublishedAssessmentId,
+    COALESCE(p.AssessmentId,s.AssessmentId) AS AssessmentId,
+    CONVERT(bit,CASE WHEN p.RunId IS NOT NULL THEN 1 ELSE 0 END) AS HasPublishedResults,
+    latest.RunId AS RefreshRunId,
+    CASE WHEN latest.Status=N''Running'' THEN latest.AssessmentId END AS ExecutingAssessmentId,
+    CASE WHEN latest.Status=N''Running'' THEN N''Running''
+         WHEN latest.Status=N''Failed'' THEN N''Failed''
+         WHEN latest.Status=N''CompletedWithErrors'' OR latest.SkippedChecks>0 THEN N''Incomplete''
+         WHEN latest.RunId IS NULL AND (p.RunId IS NOT NULL OR EXISTS (
+              SELECT 1 FROM dbo.CheckCatalog c WHERE c.SourceDatabaseName=s.SourceDatabaseName)) THEN N''Pending''
+         ELSE N''Current'' END AS PublicationStatus,
+    progress.FinishedChecks,progress.PlannedChecks
+FROM dbo.CheckSource s WITH (HOLDLOCK)
+LEFT JOIN dbo.RunLog p ON p.RunId=s.PublishedRunId AND p.SourceDatabaseName=s.SourceDatabaseName
+OUTER APPLY (
+    SELECT TOP (1) r.RunId,r.AssessmentId,r.Status,r.SkippedChecks FROM dbo.RunLog r
+    WHERE r.SourceDatabaseName=s.SourceDatabaseName
+      AND (r.AssessmentId=s.AssessmentId OR (r.AssessmentId IS NULL AND s.AssessmentId IS NULL))
+      AND r.TransformScriptId IS NULL AND r.TransformName IS NULL AND r.RequestedCandidateId IS NULL
+      AND r.SupersededAtFinish=0 AND r.RunId>=ISNULL(s.PublishedRunId,0)
+    ORDER BY r.RunId DESC
+) latest
+CROSS APPLY (
+    SELECT COUNT(k.CompletedAtUtc) AS FinishedChecks,COUNT(*) AS PlannedChecks
+    FROM dbo.RunCheck k WHERE k.RunId=latest.RunId
+) progress;
+';
+GO
+
 EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER FUNCTION dbo.CurrentCheckResults(@FinishedOnly bit)
 RETURNS TABLE AS RETURN (
-WITH eligible AS (
+WITH placements AS (
+    -- Execution and diagnostics follow registration. For publication the
+    -- catalog is usable only while it describes the displayed assessment.
+    SELECT c.SourceDatabaseName,s.RegisteredAssessmentId AS AssessmentId,c.CandidateId,CONVERT(nvarchar(max),t.TransformScriptId) AS TransformScriptId,
+        t.[Transform],c.CheckName,c.CheckHint,1 AS Registered
+    FROM dbo.CheckCatalog c
+    JOIN dbo.AssessmentPublication s ON s.SourceDatabaseName=c.SourceDatabaseName
+    LEFT JOIN dbo.CheckTransform t ON t.SourceDatabaseName=c.SourceDatabaseName AND t.CandidateId=c.CandidateId
+    WHERE @FinishedOnly=0 OR s.PublishedAssessmentId IS NULL OR s.PublishedAssessmentId=s.RegisteredAssessmentId
+    UNION ALL
+    -- Candidate and transform numbers can both be reassigned on import.
+    SELECT s.SourceDatabaseName,s.AssessmentId,c.CandidateId,c.TransformScriptId,c.[Transform],c.CheckName,NULL,0
+    FROM dbo.AssessmentPublication s JOIN dbo.CandidateCoverage c ON c.AssessmentId=s.AssessmentId
+    WHERE @FinishedOnly=1 AND s.PublishedAssessmentId<>s.RegisteredAssessmentId
+      AND c.GenerationOutcome IN (N''Generated measurement'',N''Generated pattern review'')
+), eligible AS (
     SELECT r.SourceDatabaseName,r.AssessmentId,r.CandidateId COLLATE Latin1_General_100_BIN2 AS CandidateId,
         r.RunId,r.Outcome,r.CheckNo,l.TransformScriptId COLLATE Latin1_General_100_BIN2 AS TransformScriptId,
         l.TransformName COLLATE Latin1_General_100_BIN2 AS TransformName
     FROM dbo.RunLog l JOIN dbo.CheckReview r ON r.RunId=l.RunId
-    WHERE @FinishedOnly=0 OR (l.CompletedAtUtc IS NOT NULL AND l.Status IN (N''Completed'',N''CompletedWithErrors'',N''Failed''))
+    WHERE @FinishedOnly=0 OR (l.SupersededAtFinish=0 AND l.CompletedAtUtc IS NOT NULL AND l.Status IN (N''Completed'',N''CompletedWithErrors''))
 ), attempts AS (
-    SELECT c.SourceDatabaseName,s.AssessmentId,c.CandidateId,CONVERT(nvarchar(max),t.TransformScriptId) AS TransformScriptId,
-        t.[Transform],c.CheckName,c.CheckHint,
-        a.RunId,a.Outcome,a.CheckNo,a.TransformScriptId AS AttemptTransformId
-    FROM dbo.CheckCatalog c
-    JOIN dbo.CheckSource s ON s.SourceDatabaseName=c.SourceDatabaseName
-    LEFT JOIN dbo.CheckTransform t ON t.SourceDatabaseName=c.SourceDatabaseName AND t.CandidateId=c.CandidateId
+    SELECT c.*,a.RunId,a.Outcome,a.CheckNo,a.TransformScriptId AS AttemptTransformId
+    FROM placements c
     LEFT JOIN eligible a ON a.SourceDatabaseName=c.SourceDatabaseName AND a.CandidateId=c.CandidateId
-        AND (a.AssessmentId=s.AssessmentId OR (a.AssessmentId IS NULL AND s.AssessmentId IS NULL))
-        AND (a.TransformScriptId=t.TransformScriptId OR (a.TransformScriptId IS NULL AND a.TransformName IS NULL))
+        AND (a.AssessmentId=c.AssessmentId OR (a.AssessmentId IS NULL AND c.AssessmentId IS NULL))
+        AND (a.TransformScriptId=c.TransformScriptId OR (a.TransformScriptId IS NULL AND a.TransformName IS NULL))
 ), results AS (
     SELECT a.*,ROW_NUMBER() OVER (
             PARTITION BY SourceDatabaseName,AssessmentId,CandidateId,TransformScriptId
@@ -2062,22 +2142,22 @@ SELECT a.SourceDatabaseName,a.TransformScriptId,
            r.[Why look],CASE WHEN a.RunId IS NOT NULL THEN N''No valid result has been saved.''
                                  ELSE CONCAT_WS(N'' '',N''Not yet checked.'',a.CheckHint) END) AS [Why look],r.CheckedAtUtc,
        COALESCE(commands.ResultSql,commands.AttemptSql,
-                CONCAT(N''EXEC [MetaDQ].dbo.[Check] @SourceDatabaseName = N'',QUOTENAME(a.SourceDatabaseName,CHAR(39)),
+                CASE WHEN a.Registered=1 THEN CONCAT(N''EXEC [MetaDQ].dbo.[Check] @SourceDatabaseName = N'',QUOTENAME(a.SourceDatabaseName,CHAR(39)),
                     N'', @Transform = N''+placement.QuotedId,
                     N'', @CandidateId = N'',CHAR(39),REPLACE(a.CandidateId COLLATE DATABASE_DEFAULT,CHAR(39),CHAR(39)+CHAR(39)),CHAR(39),
-                    N'';'')) AS [Next step],
+                    N'';'') END) AS [Next step],
        a.Outcome AS LatestAttemptOutcome,a.RunId AS LatestAttemptRunId,
        commands.AttemptSql AS LatestAttemptSql,r.[Saved observation] AS Evidence,
        CONVERT(nvarchar(66),NULL) AS PlacementNote,
        CASE WHEN review.RunId IS NULL THEN r.ReviewReason ELSE review.Reason END AS ReviewReason,
-       CASE WHEN paused.RunId IS NULL THEN 0 ELSE 1 END AS IsTimedOut,
+       CASE WHEN paused.RunId IS NOT NULL OR a.Outcome=N''Timed out'' THEN 1 ELSE 0 END AS IsTimedOut,
        NULLIF(CONCAT_WS(N'' '',
            CASE WHEN a.RunId<>r.RunId THEN CONCAT(N''Latest attempt: '',a.Outcome,N'' (run '',a.RunId,
                 N''). Showing the saved result from run '',r.RunId,N''.'') END,
            CASE WHEN paused.RunId IS NOT NULL THEN N''Automatic runs skip this check after a timeout. Open Check SQL and use Run again to retry.'' END
        ),N'''') AS AttemptNote,
        b.ObjectName AS RuleObject, b.Expectation, r.Thresholds,
-       CASE WHEN a.RunId=a.ResultRunId AND COALESCE(review.Disposition,r.ReviewDisposition)=N''Awaiting review''
+       CASE WHEN COALESCE(review.Disposition,r.ReviewDisposition)=N''Awaiting review''
             THEN r.AlarmLevel END AS AlarmLevel
 FROM results a
 OUTER APPLY (SELECT TOP (1) p.Kind FROM dbo.AssessmentCandidate p
@@ -2086,7 +2166,7 @@ LEFT JOIN dbo.AssessmentRule b ON b.AssessmentId=a.AssessmentId AND b.CandidateI
 LEFT JOIN dbo.ReviewDetails r ON r.RunId=a.ResultRunId AND r.CandidateId COLLATE Latin1_General_100_BIN2=a.CandidateId
 LEFT JOIN dbo.RunCheck latest ON latest.RunId=a.RunId AND latest.CandidateId COLLATE Latin1_General_100_BIN2=a.CandidateId
 -- Scheduling follows the unchanged definition. Never use a previous assessment as placement evidence.
-LEFT JOIN dbo.TimedOutChecks paused ON paused.SourceDatabaseName=a.SourceDatabaseName
+LEFT JOIN dbo.TimedOutChecks paused ON a.Registered=1 AND paused.SourceDatabaseName=a.SourceDatabaseName
     AND paused.CandidateId COLLATE Latin1_General_100_BIN2=a.CandidateId
 OUTER APPLY (
     SELECT d.* FROM dbo.ApplicableFindingReview(r.RunId, a.CandidateId, a.TransformScriptId, a.[Transform]) d
@@ -2152,19 +2232,19 @@ JOIN dbo.RunCheck c ON c.RunId=r.RunId AND c.CandidateId=r.CandidateId;
 ';
 GO
 
--- Monitoring uses aggregate results from each active pack and matching whole-source runs.
+-- Whole-source statistics for the same assessment as the displayed findings.
 EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.MonitoringScope AS
-SELECT s.SourceDatabaseName,s.AssessmentId,recent.RunId,
+SELECT s.SourceDatabaseName,s.AssessmentId,recent.RunId,s.PublicationStatus,
     CASE WHEN a.BindingAnalysisId IS NULL THEN 0 ELSE 1 END AS HasAssessment
-FROM dbo.CheckSource s LEFT JOIN dbo.Assessment a ON a.AssessmentId=s.AssessmentId
+FROM dbo.AssessmentPublication s LEFT JOIN dbo.Assessment a ON a.AssessmentId=s.AssessmentId
 OUTER APPLY (
     SELECT TOP (1) r.RunId FROM dbo.RunLog r
     WHERE r.SourceDatabaseName=s.SourceDatabaseName
       AND (r.AssessmentId=s.AssessmentId OR (r.AssessmentId IS NULL AND s.AssessmentId IS NULL))
       AND r.TransformScriptId IS NULL AND r.TransformName IS NULL AND r.RequestedCandidateId IS NULL
-      AND r.CompletedAtUtc IS NOT NULL AND r.Status IN (''Completed'',''CompletedWithErrors'',''Failed'')
-    ORDER BY r.CompletedAtUtc DESC, r.RunId DESC
+      AND r.SupersededAtFinish=0 AND r.CompletedAtUtc IS NOT NULL AND r.Status IN (''Completed'',''CompletedWithErrors'')
+    ORDER BY r.RunId DESC
 ) recent;
 ';
 GO
@@ -2241,7 +2321,16 @@ WHERE r.TransformScriptId IS NULL AND r.TransformName IS NULL AND r.RequestedCan
 GO
 
 EXEC [MetaDQ].sys.sp_executesql N'
+CREATE OR ALTER VIEW dbo.CurrentCheckFindings AS
+SELECT * FROM dbo.CurrentCheckResults(1)
+WHERE Outcome IN (N''Suspect rows found'',N''Transform pattern identified'',N''Table changed'');
+';
+GO
+
+EXEC [MetaDQ].sys.sp_executesql N'
 CREATE OR ALTER VIEW dbo.MonitoringOverview AS
+-- Execution totals describe the latest whole run. Findings include successful
+-- manual checks and retained results from earlier attempts in this assessment.
 SELECT MAX(a.RegisteredAtUtc) AS LatestAssessmentUtc, MAX(r.CompletedAtUtc) AS LatestMeasurementUtc,
     COUNT_BIG(*) AS Sources, COUNT_BIG(a.Assessed) AS AssessedSources, COUNT_BIG(r.RunId) AS MeasuredSources,
     SUM(a.Assessed) AS Assessed, 100.0*SUM(a.Validated)/NULLIF(SUM(a.Assessed),0) AS ValidatedPercent,
@@ -2249,21 +2338,21 @@ SELECT MAX(a.RegisteredAtUtc) AS LatestAssessmentUtc, MAX(r.CompletedAtUtc) AS L
     SUM(a.BindingLimits) AS BindingLimits, SUM(a.ValidationLimits) AS ValidationLimits,
     SUM(a.JoinLimits) AS JoinLimits,
     SUM(a.Generated) AS Generated, SUM(a.CannotGenerate) AS CannotGenerate,
-    SUM(r.Executed) AS Executed, SUM(r.ClearResults) AS ClearResults, SUM(r.Suspect) AS Suspect,
+    SUM(r.Executed) AS Executed, SUM(r.ClearResults) AS ClearResults, SUM(f.Suspect) AS Suspect,
     SUM(r.Errors) AS Errors, SUM(r.Unavailable) AS Unavailable, SUM(r.TimedOut) AS TimedOut,
-    SUM(r.AwaitingReview) AS AwaitingReview, SUM(r.Dismissed) AS Dismissed,
-    COUNT_BIG(CASE WHEN r.Status=''Failed'' THEN 1 END) AS FailedRuns,
+    SUM(f.AwaitingReview) AS AwaitingReview, SUM(f.Dismissed) AS Dismissed,
+    COUNT_BIG(CASE WHEN s.PublicationStatus=''Failed'' THEN 1 END) AS FailedRuns,
     SUM(a.Validated) AS Validated
 FROM dbo.MonitoringScope s
 LEFT JOIN dbo.MonitoringAssessment a ON a.AssessmentId=s.AssessmentId
-LEFT JOIN dbo.MonitoringRun r ON r.RunId=s.RunId;
-';
-GO
-
-EXEC [MetaDQ].sys.sp_executesql N'
-CREATE OR ALTER VIEW dbo.CurrentCheckFindings AS
-SELECT * FROM dbo.CurrentCheckResults(1)
-WHERE Outcome IN (N''Suspect rows found'',N''Transform pattern identified'',N''Table changed'');
+LEFT JOIN dbo.MonitoringRun r ON r.RunId=s.RunId
+CROSS APPLY (
+    SELECT COUNT_BIG(*) AS Suspect,
+           COUNT_BIG(CASE WHEN c.ReviewDisposition=N''Awaiting review'' THEN 1 END) AS AwaitingReview,
+           COUNT_BIG(CASE WHEN c.ReviewDisposition=N''Dismissed by reviewer'' THEN 1 END) AS Dismissed
+    FROM dbo.CurrentCheckFindings c
+    WHERE c.SourceDatabaseName=s.SourceDatabaseName AND c.Outcome IN (N''Suspect rows found'',N''Table changed'')
+) f;
 ';
 GO
 
@@ -2300,10 +2389,10 @@ CREATE OR ALTER VIEW dbo.MonitoringDistribution AS
 SELECT Population,Category,SUM(Findings) AS Findings,FindingClass FROM dbo.SourceFindingDistribution
 GROUP BY Population,Category,FindingClass
 UNION ALL
-SELECT ''Suspect'', COALESCE(c.FindingTitle,N''Other suspect measurements''), SUM(c.AwaitingReview+c.Dismissed), NULL
-FROM dbo.MonitoringScope s JOIN dbo.MonitoringMeasurement c ON c.RunId=s.RunId
+SELECT ''Suspect'', c.[Check], COUNT_BIG(*), NULL
+FROM dbo.CurrentCheckFindings c
 WHERE c.Outcome IN (''Suspect rows found'',''Table changed'')
-GROUP BY COALESCE(c.FindingTitle,N''Other suspect measurements'')
+GROUP BY c.[Check]
 UNION ALL
 -- Count a candidate once, irrespective of how many transformations use it.
 SELECT gap.Population, gap.Category, COUNT_BIG(*), NULL
@@ -2358,7 +2447,7 @@ CREATE OR ALTER VIEW dbo.CurrentFindings AS
     SELECT f.[Transform], f.SourceDatabaseName, f.Category, f.FindingClass, NULL, NULL,
         f.Explanation, f.TransformScriptId, f.ObservationId COLLATE Latin1_General_100_BIN2,
         f.AssessmentId,NULL,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL
-    FROM dbo.ConformanceFindings f JOIN dbo.CheckSource s
+    FROM dbo.ConformanceFindings f JOIN dbo.AssessmentPublication s
         ON s.SourceDatabaseName=f.SourceDatabaseName AND s.AssessmentId=f.AssessmentId
     WHERE f.FindingClass=N''Target contract violation'';
 ';
@@ -2373,7 +2462,7 @@ SELECT c.[Transform],c.SourceDatabaseName,c.[Check],
     CASE WHEN c.Outcome=N''Unknown'' THEN c.LatestAttemptOutcome ELSE c.Outcome END,NULL,c.[Next step],c.Evidence,
     c.TransformScriptId,c.CandidateId,c.AssessmentId,c.RunId,NULL,NULL,c.AttemptNote,c.IsTimedOut,
     c.RuleObject,c.Expectation,c.Thresholds,c.AlarmLevel,c.LatestAttemptOutcome,c.[Why look]
-FROM dbo.DashboardChecks c
+FROM dbo.CurrentCheckResults(1) c
 WHERE c.Outcome=N''Not run'' OR
     (c.Outcome IN (N''Unknown'',N''No suspect rows'',N''No rows to check'',N''Baseline recorded'',N''Within limits'',N''Unchanged'')
      AND (c.RuleObject IS NOT NULL OR c.IsTimedOut=1 OR c.LatestAttemptOutcome IN
@@ -2513,8 +2602,9 @@ SELECT c.TotalFindings, COALESCE(c.ContractFindings,0) AS ContractFindings,
        COALESCE(c.TotalChecks,0) AS TotalChecks,c.CheckCount,COALESCE(c.MeasuredChecks,0) AS MeasuredChecks,c.MeasuredCount,
        c.TotalOpenFindings,c.OpenFindingCount,COALESCE(c.TimedOutChecks,0) AS TimedOutChecks,c.TimeoutCount,
        COALESCE(c.CriticalAlarms,0) AS CriticalAlarms,COALESCE(c.WarningAlarms,0) AS WarningAlarms,
-       c.CriticalCount,c.WarningCount
+       c.CriticalCount,c.WarningCount,p.PublicationStatus,p.FinishedChecks,p.PlannedChecks,p.HasPublishedResults
 FROM (VALUES(1)) emptyScope(n) LEFT JOIN counts c ON 1=1
+LEFT JOIN dbo.AssessmentPublication p ON p.SourceDatabaseName=c.SourceDatabaseName AND c.Population=N''Sources''
 LEFT JOIN dbo.FindingTypeHelp h ON h.Label=c.Label AND c.Population<>''Sources''
 );
 ';
@@ -2647,41 +2737,31 @@ BEGIN
     WHERE (@SourceDatabaseName IS NULL OR [Source]=@SourceDatabaseName)
         AND (@Transform IS NULL OR TransformScriptId=@Transform OR ([Transform]=@Transform AND PlacementNote IS NULL));
 
-    -- Add each registered placement that has no published finding, including pending and clean checks.
+    -- Add pending and clean checks from the same assessment as the findings.
     INSERT #worklist ([Source],[Transform],Finding,Outcome,[Check SQL],Evidence,TransformScriptId,
         FindingId,AssessmentId,RunId,AttemptNote,IsTimedOut,RuleObject,Expectation,Thresholds,AlarmLevel,LatestAttemptOutcome,DisplayOrder)
     SELECT c.SourceDatabaseName,c.[Transform],c.[Check],
-        CASE WHEN c.Outcome=N''Unknown'' THEN COALESCE(c.LatestAttemptOutcome,c.Outcome)
-             -- A flagged check in an unfinished run becomes a finding when its run completes.
-             WHEN c.Outcome IN (N''Suspect rows found'',N''Transform pattern identified'',N''Table changed'') THEN N''Running''
-             ELSE c.Outcome END,
+        CASE WHEN c.Outcome=N''Unknown'' THEN COALESCE(c.LatestAttemptOutcome,c.Outcome) ELSE c.Outcome END,
         c.[Next step],
         CASE WHEN c.LatestAttemptRunId IS NOT NULL THEN COALESCE(c.Evidence,attempt.ErrorMessage,c.[Why look]) END,c.TransformScriptId,
         c.CandidateId,c.AssessmentId,COALESCE(c.RunId,c.LatestAttemptRunId),
         c.AttemptNote,c.IsTimedOut,c.RuleObject,c.Expectation,c.Thresholds,c.AlarmLevel,c.LatestAttemptOutcome,
         CASE WHEN c.IsTimedOut=1 THEN 1 WHEN c.Outcome=N''Not run'' THEN 2
              WHEN c.Outcome IN (N''No suspect rows'',N''No rows to check'',N''Baseline recorded'',N''Within limits'',N''Unchanged'') THEN 3 ELSE 1 END
-    FROM dbo.DashboardChecks c
-    JOIN dbo.CheckSource s ON s.SourceDatabaseName=c.SourceDatabaseName
+    FROM dbo.CurrentCheckResults(1) c
     LEFT JOIN dbo.RunCheck attempt ON attempt.RunId=c.LatestAttemptRunId
         AND attempt.CandidateId COLLATE Latin1_General_100_BIN2=c.CandidateId
     WHERE (@SourceDatabaseName IS NULL OR c.SourceDatabaseName=@SourceDatabaseName)
         AND (@Transform IS NULL OR c.TransformScriptId=@Transform OR c.[Transform]=@Transform)
-        AND NOT EXISTS (
-            SELECT 1 FROM #worklist w
-            WHERE w.[Source]=c.SourceDatabaseName AND w.FindingId=c.CandidateId
-                AND (w.TransformScriptId=c.TransformScriptId OR (w.TransformScriptId IS NULL AND c.TransformScriptId IS NULL))
-                AND w.Outcome IN (N''Suspect rows found'',N''Transform pattern identified'',N''Table changed''));
+        AND c.Outcome NOT IN (N''Suspect rows found'',N''Transform pattern identified'',N''Table changed'');
 
     IF @Transform IS NULL
         SELECT * INTO #summary FROM dbo.DashboardSummary(@SourceDatabaseName);
     ELSE
-        SELECT s.SourceDatabaseName AS [Source],COUNT_BIG(DISTINCT t.CandidateId) AS Checks
-        INTO #transformChecks FROM dbo.CheckSource s
-        LEFT JOIN dbo.CheckTransform t ON t.SourceDatabaseName=s.SourceDatabaseName
-            AND (t.TransformScriptId=@Transform OR t.[Transform]=@Transform)
-        WHERE s.SourceDatabaseName=@SourceDatabaseName OR (@SourceDatabaseName IS NULL AND t.CandidateId IS NOT NULL)
-        GROUP BY s.SourceDatabaseName;
+        SELECT p.SourceDatabaseName AS [Source],p.PublicationStatus,p.FinishedChecks,p.PlannedChecks
+        INTO #transformChecks FROM dbo.AssessmentPublication p
+        WHERE p.SourceDatabaseName=@SourceDatabaseName OR (@SourceDatabaseName IS NULL AND EXISTS (
+            SELECT 1 FROM #worklist w WHERE w.[Source]=p.SourceDatabaseName));
     COMMIT TRANSACTION;
 
     IF @Transform IS NULL
@@ -2697,13 +2777,15 @@ BEGIN
                 OtherLimits AS [Other analysis limits],DismissedChecks AS [Marked no issue],
                 ExecutionErrors AS [Checks with execution errors],
                 UnavailableChecks AS [Checks with unavailable results],TimedOutChecks AS [Timed out checks],
-                CriticalAlarms AS [Critical alarms],WarningAlarms AS [Warnings]
+                CriticalAlarms AS [Critical alarms],WarningAlarms AS [Warnings],
+                NULL AS [Refresh],NULL AS [Finished],NULL AS [Planned]
             FROM #summary WHERE SourceCount<>1 AND (@SourceDatabaseName IS NULL OR SourceCount>0)
             UNION ALL
             SELECT 1,N''Database'',SourceDatabaseName,CheckCount,MeasuredCount,OpenFindingCount,AssessedTransforms,
                 CONVERT(bigint,CASE WHEN AssessedTransforms IS NULL THEN 1 ELSE 0 END),
                 OpenCount,ContractCount,BindingCount,
-                OtherLimitCount,DismissedCount,ErrorCount,UnavailableCount,TimeoutCount,CriticalCount,WarningCount
+                OtherLimitCount,DismissedCount,ErrorCount,UnavailableCount,TimeoutCount,CriticalCount,WarningCount,
+                PublicationStatus,FinishedChecks,PlannedChecks
             FROM #summary WHERE Population=N''Sources''
         ) status;
 
@@ -2712,14 +2794,14 @@ BEGIN
                 [Awaiting review],[Marked no issue],[Contract violations],
                 [Critical alarms],[Warnings],[Checks with execution errors] AS [Errors],[Timed out checks] AS [Timed out],
                 [Checks with unavailable results] AS [Unavailable],[Binding diagnostics]+[Other analysis limits] AS [Coverage limits],
-                [Transformations assessed] AS [Transforms]
+                [Transformations assessed] AS [Transforms],[Refresh],[Finished],[Planned]
             FROM #status ORDER BY sortOrder,[Source];
         ELSE
         BEGIN
             SELECT Scope,[Source],[Checks],[Checks with results],[Open findings],[Awaiting review],
                 [Critical alarms],[Warnings],[Checks with execution errors],[Timed out checks],[Checks with unavailable results],
                 [Marked no issue],[Transformations assessed],[Sources with unknown transform total],
-                [Contract violations],[Binding diagnostics],[Other analysis limits]
+                [Contract violations],[Binding diagnostics],[Other analysis limits],[Refresh],[Finished],[Planned]
             FROM #status ORDER BY sortOrder,[Source];
 
         SELECT SourceDatabaseName AS [Source],CASE Population WHEN N''Structural'' THEN N''Target contract violations''
@@ -2734,10 +2816,10 @@ BEGIN
     ELSE
     BEGIN
         WITH scoped AS (
-            SELECT [Source],Checks,0 AS Violations,0 AS AwaitingReview,0 AS Dismissed,0 AS Pending,
-                   0 AS Timeouts,0 AS Errors,0 AS Measured FROM #transformChecks
+            SELECT [Source],0 AS Checks,0 AS Violations,0 AS AwaitingReview,0 AS Dismissed,0 AS Pending,
+                   0 AS Timeouts,0 AS Errors,0 AS Measured,PublicationStatus,FinishedChecks,PlannedChecks FROM #transformChecks
             UNION ALL
-            SELECT [Source],NULL,
+            SELECT [Source],COUNT_BIG(DISTINCT CASE WHEN Outcome<>N''Target contract violation'' THEN FindingId END),
                 COUNT_BIG(CASE WHEN Outcome=N''Target contract violation'' THEN 1 END),
                 COUNT_BIG(CASE WHEN [Review decision]=N''Awaiting review'' THEN 1 END),
                 COUNT_BIG(CASE WHEN [Review decision]=N''Dismissed by reviewer'' THEN 1 END),
@@ -2745,7 +2827,7 @@ BEGIN
                 COUNT_BIG(DISTINCT CASE WHEN IsTimedOut=1 THEN FindingId END),
                 COUNT_BIG(DISTINCT CASE WHEN LatestAttemptOutcome IN (N''Execution error'',N''Run interrupted'') THEN FindingId END),
                 COUNT_BIG(DISTINCT CASE WHEN Outcome IN (N''No suspect rows'',N''Suspect rows found'',N''Transform pattern identified'')
-                    THEN FindingId END)
+                    THEN FindingId END),NULL,NULL,NULL
             FROM #worklist GROUP BY [Source],AssessmentId
         )
         SELECT @Transform AS [Transformation filter],[Source],
@@ -2754,7 +2836,8 @@ BEGIN
             COALESCE(SUM(AwaitingReview),0) AS [Awaiting review],COALESCE(SUM(Dismissed),0) AS [Marked no issue],
             COALESCE(SUM(Violations),0) AS [Contract violations],
             COALESCE(SUM(Violations+AwaitingReview+Dismissed),0) AS [Findings],COALESCE(SUM(Pending),0) AS [Not run],
-            COALESCE(SUM(Errors),0) AS [Errors],COALESCE(SUM(Timeouts),0) AS [Timed out]
+            COALESCE(SUM(Errors),0) AS [Errors],COALESCE(SUM(Timeouts),0) AS [Timed out],
+            MAX(PublicationStatus) AS [Refresh],MAX(FinishedChecks) AS [Finished],MAX(PlannedChecks) AS [Planned]
         FROM scoped
         GROUP BY GROUPING SETS (([Source]),())
         HAVING GROUPING([Source])=0 OR (@SourceDatabaseName IS NULL AND COUNT_BIG(*)=0)

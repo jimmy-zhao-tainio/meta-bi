@@ -252,6 +252,8 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
         Assert.Equal("Awaiting review", changed["ReviewStatus"]);
         Assert.Equal("Warning", changed["AlarmLevel"]);
         await Deploy();
+        Assert.Equal("Warning", Assert.Single((await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable())["AlarmLevel"]);
+        await Measure();
         Assert.Empty((await Query(GrafanaPanel(1).Sql)).Tables[0].Rows.Cast<DataRow>());
         Assert.Equal(7L, (await Query("SELECT COUNT_BIG(*) FROM dbo.RuleMeasurements")).Tables[0].Rows[0][0]);
     }
@@ -482,17 +484,29 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
         await Measure();
         await AssertDashboardTotals(0L, 0L, 0L);
 
+        await SaveAssessmentPlacements();
         await Execute($"""
             INSERT dbo.Assessment(SourceDatabaseName,PackHash) VALUES (N'{database}',0x02);
             UPDATE dbo.CheckSource SET AssessmentId=2;
             UPDATE dbo.CheckCatalog SET SummaryBody=N'SELECT * FROM dbo.MissingMeasurement';
             """);
         await Measure();
-        await AssertDashboardTotals(null, 3L, 3L);
+        var refresh = (await Query("EXEC dbo.Dashboard")).Tables[0].Rows[0];
+        Assert.Equal("Incomplete", refresh["Refresh"]);
+        Assert.Equal(3L, refresh["Checks with results"]);
+        await AssertDashboardTotals(0L, 0L, 0L);
+        var registered = (await Query("SELECT * FROM dbo.DashboardChecks")).Tables[0];
+        Assert.Equal(3, registered.Rows.Count);
+        Assert.All(registered.AsEnumerable(), check =>
+        {
+            Assert.Equal("Execution error", check["LatestAttemptOutcome"]);
+            Assert.Equal("Unknown", check["Outcome"]);
+            Assert.True(check.IsNull("RunId"));
+        });
     }
 
     [Fact]
-    public async Task TimeoutPausesTheCheckButOnlyCurrentPlacementEvidenceContributesToFindings()
+    public async Task TimeoutPausesTheRegisteredCheckAndKeepsPublishedEvidenceSeparate()
     {
         await Register("shared", "t1", "Orders", 5);
         await Register("clean", "t3", "Invoices", 0);
@@ -558,18 +572,26 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
         Assert.Equal("Timed out", saved["Latest attempt"]);
         Assert.Contains("@Run = 1", saved["Run again"]);
 
+        await SaveAssessmentPlacements();
         await Execute($"""
             INSERT dbo.Assessment(SourceDatabaseName,PackHash,BindingAnalysisId) VALUES (N'{database}',0x02,N'new');
             UPDATE dbo.CheckSource SET AssessmentId=2;
             """);
-        var redeployed = await ReadWorklist(0, 0);
+        var published = (await Query("EXEC dbo.Dashboard")).Tables[0].Rows[0];
+        Assert.Equal(2L, published["Open findings"]);
+        Assert.Equal(2L, published["Checks with results"]);
+        var redeployed = (await Query("SELECT * FROM dbo.DashboardChecks")).Tables[0].AsEnumerable()
+            .ToDictionary(row => (string)row["Transform"]);
+        Assert.Equal(4, redeployed.Count);
         Assert.All(redeployed.Values, row =>
         {
             Assert.Equal("Not run", row["Outcome"]);
             Assert.True(row.IsNull("Evidence"));
-            Assert.DoesNotContain("Latest attempt:", (string)row["Latest attempt note"]);
+            Assert.Equal(1, row["IsTimedOut"]);
+            Assert.Contains("Automatic runs skip", (string)row["AttemptNote"]);
+            Assert.DoesNotContain("Latest attempt:", (string)row["AttemptNote"]);
         });
-        await Execute((string)redeployed["Orders"]["Check SQL"]);
+        await Execute((string)redeployed["Orders"]["Next step"]);
         Assert.Equal(2L, (await Query("SELECT COUNT_BIG(*) FROM dbo.RunLog")).Tables[0].Rows[0][0]);
     }
 
@@ -748,7 +770,7 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
         }
         await Execute($"""
             INSERT dbo.Assessment(SourceDatabaseName,PackHash) VALUES (N'{database}',0x01);
-            INSERT dbo.CheckSource VALUES (N'{database}',1);
+            INSERT dbo.CheckSource(SourceDatabaseName,AssessmentId) VALUES (N'{database}',1);
             SELECT TOP (0) * INTO dbo.TestMeasurement FROM dbo.FindingLog;
             """);
     }
@@ -774,6 +796,18 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
 
     private Task Measure(string? transform = null) => Execute($"EXEC dbo.Run @SourceDatabaseName=N'{database}', @EmitResults=0" +
         (transform is null ? ";" : $", @Transform=N'{transform}';"));
+
+    // The synthetic catalog above bypasses the pack's normal assessment registration.
+    private Task SaveAssessmentPlacements() => Execute("""
+        INSERT dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,GenerationOutcome)
+        SELECT 1,ROW_NUMBER() OVER (ORDER BY CandidateId),CandidateId,CheckName,N'Generated measurement' FROM dbo.CheckCatalog;
+        INSERT dbo.AssessmentTransform(AssessmentId,TransformNo,TransformScriptId,[Transform])
+        SELECT 1,ROW_NUMBER() OVER (ORDER BY TransformScriptId),TransformScriptId,[Transform] FROM dbo.CheckTransform;
+        INSERT dbo.AssessmentPlacement
+        SELECT 1,c.CandidateNo,t.TransformNo FROM dbo.CheckTransform x
+        JOIN dbo.AssessmentCandidate c ON c.CandidateId=x.CandidateId
+        JOIN dbo.AssessmentTransform t ON t.TransformScriptId=x.TransformScriptId;
+        """);
 
     private async Task AssertDashboardTotals(long? findings, long errors, long unknown)
     {

@@ -199,7 +199,7 @@ Review `DataQualityViews-SalesDb.sql` before the first deployment.
 meta-data-quality deploy
 if ($LASTEXITCODE) { throw 'Deployment failed.' }
 meta-data-quality run
-if ($LASTEXITCODE) { throw 'Review the run in MetaDQ.dbo.Dashboard.' }
+if ($LASTEXITCODE) { throw 'Review the run in MetaDQ.dbo.Diagnostics.' }
 ```
 
 Sources run in sequence. By default, up to four checks run concurrently per source. Each has 1,800 seconds from the start of execution. A timeout saves **Timed out** and lets other checks continue. New failures produce a nonzero exit code. Later runs skip a timed-out check until a manual retry succeeds.
@@ -281,7 +281,7 @@ EXEC MetaDQ.dbo.Dashboard @SourceDatabaseName=N'SalesDb', @Transform=N'dbo.Order
 EXEC MetaDQ.dbo.Diagnostics;
 ```
 
-**Checks** counts each registered check once per source. **Checks with results** includes successful clean results. **Open findings** adds target contract violations to findings awaiting review. When one check flags two transformations, a source-wide run executes it once and reports two findings. Each has its own decision and reason. Analysis limitations, execution errors and timeouts are separate. Diagnostics includes the binding, validation, generation and execution details.
+**Checks** counts each displayed check once per source. **Checks with results** includes successful clean results. **Open findings** adds target contract violations to findings awaiting review. When one check flags two transformations, a source-wide run executes it once and reports two findings. Each has its own decision and reason. Analysis limitations, execution errors and timeouts are separate. Diagnostics includes the binding, validation, generation and execution details.
 
 For example, if eight transformations use a left join and one uses an inner join, only the exception needs review when this pattern is flagged. A missing-filter finding likewise appears only on transformations that omit the filter.
 
@@ -299,7 +299,21 @@ In SSMS, the first `dbo.Dashboard` grid summarizes the selected scope. The secon
 
 The last valid result and review decision stay visible if a later attempt fails. Without a valid result the outcome is unknown. A later clean result clears the finding. A source-wide run applies to every transformation that uses the check. A scoped run applies only to its selected transformation.
 
-Current reporting uses registrations in `dbo.CheckSource`. `dbo.DashboardChecks` shows the last valid result and the latest attempt for each check and object. After unregistering a source, use `dbo.AssessmentHistory`, `dbo.MeasurementRuns` and `dbo.MeasurementEvidence` to read saved history. Use `dbo.TransformationCoverage`, `dbo.ConformanceFindings` and `dbo.CandidateCoverage` to inspect a particular assessment.
+### Refresh status
+
+Each source publishes independently. `dbo.Dashboard` and Grafana display the same assessment. On first deployment, contract violations are visible immediately. After a later deployment, the previous findings, decisions and alarms stay visible until a successful whole-source run publishes the replacement.
+
+| Refresh | What the dashboard shows |
+|---|---|
+| Pending | Waiting for the first whole-source run of the registered checks. |
+| Running | Previous results and the number of checks finished out of those planned. |
+| Failed | Results from before the interrupted run. |
+| Incomplete | A run had errors, timeouts, skipped checks or missing table counts. Successful checks can update an already displayed assessment. A replacement waits for a successful whole-source run. |
+| Current | The refresh completed successfully. |
+
+`EXEC MetaDQ.dbo.Diagnostics;` and `dbo.DashboardChecks` follow the **registered** checks. Use their commands to inspect failures or retry a timed-out check, then run `meta-data-quality run` to publish the replacement. Manual checks update the displayed assessment only when it matches the registration. `dbo.AssessmentPublication` shows the registered, executing and published IDs and progress.
+
+After unregistering a source, use `dbo.AssessmentHistory`, `dbo.MeasurementRuns` and `dbo.MeasurementEvidence` to read saved history. Use `dbo.TransformationCoverage`, `dbo.ConformanceFindings` and `dbo.CandidateCoverage` to inspect a particular assessment.
 
 ## Interpreting repeated rows
 

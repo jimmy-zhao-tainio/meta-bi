@@ -31,7 +31,7 @@ public sealed class ParallelRunTests
 
             await Execute($"""
                 INSERT dbo.Assessment(SourceDatabaseName, PackHash) VALUES (N'{database}', 0x01);
-                INSERT dbo.CheckSource VALUES (N'{database}', 1);
+                INSERT dbo.CheckSource(SourceDatabaseName,AssessmentId) VALUES (N'{database}', 1);
                 CREATE TABLE dbo.Delay (Enabled bit);
                 INSERT dbo.Delay VALUES (1);
                 SELECT TOP (0) * INTO dbo.TestMeasurement FROM dbo.FindingLog;

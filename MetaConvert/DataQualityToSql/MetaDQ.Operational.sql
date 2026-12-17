@@ -476,6 +476,23 @@ IF COL_LENGTH(N''dbo.CheckSource'',N''AssessmentId'') IS NULL
     ALTER TABLE dbo.CheckSource ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
 IF COL_LENGTH(N''dbo.RunLog'',N''AssessmentId'') IS NULL
     ALTER TABLE dbo.RunLog ADD AssessmentId bigint NULL, FOREIGN KEY(SourceDatabaseName,AssessmentId) REFERENCES dbo.Assessment(SourceDatabaseName,AssessmentId);
+IF COL_LENGTH(N''dbo.RunLog'',N''SupersededAtFinish'') IS NULL
+    ALTER TABLE dbo.RunLog ADD SupersededAtFinish bit NOT NULL DEFAULT(0);
+-- Registration selects the next plan. Only a finished whole-source run can
+-- replace the report. Seed an existing installation before registering a new pack.
+IF COL_LENGTH(N''dbo.CheckSource'',N''PublishedRunId'') IS NULL
+BEGIN
+    ALTER TABLE dbo.CheckSource ADD PublishedRunId bigint NULL REFERENCES dbo.RunLog;
+    EXEC sys.sp_executesql N''
+        UPDATE s SET PublishedRunId=lastRun.RunId
+        FROM dbo.CheckSource s CROSS APPLY (
+            SELECT TOP (1) r.RunId FROM dbo.RunLog r
+            WHERE r.SourceDatabaseName=s.SourceDatabaseName AND r.AssessmentId=s.AssessmentId
+                AND r.TransformScriptId IS NULL AND r.TransformName IS NULL AND r.RequestedCandidateId IS NULL
+                AND r.CompletedAtUtc IS NOT NULL AND r.Status IN (N''''Completed'''',N''''CompletedWithErrors'''')
+            ORDER BY r.RunId DESC
+        ) lastRun;'';
+END;
 IF COL_LENGTH(N''dbo.RunCheck'',N''CheckedRows'') IS NULL
     ALTER TABLE dbo.RunCheck ADD CheckedRows bigint NULL;
 IF OBJECT_ID(N''dbo.AssessmentRule'', N''U'') IS NULL
@@ -1204,16 +1221,34 @@ CREATE OR ALTER PROCEDURE dbo.FinishCheckRun @RunId bigint, @Interrupted bit=0, 
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
     DECLARE @planned int,@finished int,@errors int,@timedOut int,@tables int,@counted int;
     SELECT @tables=COUNT(*),@counted=COUNT(EstimatedRows) FROM dbo.TableRowCount WHERE RunId=@RunId;
     SELECT @planned=COUNT(*),@finished=COUNT(CompletedAtUtc),@timedOut=COUNT(TimeoutSeconds),
            @errors=COUNT(CASE WHEN TimeoutSeconds IS NULL THEN ErrorMessage END)
     FROM dbo.RunCheck WHERE RunId=@RunId;
 
+    -- Lock in registration order. A delayed worker cannot publish over a
+    -- replacement registration or a newer completed refresh of this source.
+    DECLARE @runSource sysname, @registered bigint;
+    SELECT @runSource=SourceDatabaseName FROM dbo.RunLog WHERE RunId=@RunId;
+    BEGIN TRANSACTION;
+    SELECT @registered=AssessmentId FROM dbo.CheckSource WITH (XLOCK,HOLDLOCK)
+        WHERE SourceDatabaseName=@runSource;
     UPDATE dbo.RunLog SET CompletedAtUtc=SYSUTCDATETIME(),
+        SupersededAtFinish=CASE WHEN AssessmentId IS NOT NULL AND (@registered IS NULL OR AssessmentId<>@registered) THEN 1 ELSE 0 END,
         Status=CASE WHEN @Interrupted=1 OR @finished<>@planned THEN N''Failed''
                     WHEN @errors+@timedOut>0 OR @tables<>@counted THEN N''CompletedWithErrors'' ELSE N''Completed'' END
     WHERE RunId=@RunId AND Status=N''Running'';
+    IF @@ROWCOUNT=1
+        UPDATE s SET PublishedRunId=r.RunId
+        FROM dbo.CheckSource s JOIN dbo.RunLog r ON r.SourceDatabaseName=s.SourceDatabaseName
+        WHERE r.RunId=@RunId AND r.AssessmentId=@registered
+            AND r.TransformScriptId IS NULL AND r.TransformName IS NULL AND r.RequestedCandidateId IS NULL
+            AND (s.PublishedRunId IS NULL OR r.RunId>s.PublishedRunId)
+            AND ((r.Status=N''Completed'' AND r.SkippedChecks=0)
+                OR (s.PublishedRunId IS NULL AND r.Status=N''CompletedWithErrors'' AND @finished>@errors+@timedOut));
+    COMMIT TRANSACTION;
     IF @EmitResults=1
         SELECT Status,@finished AS Finished,@errors AS Errors,@timedOut AS TimedOut,SkippedChecks AS Skipped,
             alarms.CriticalAlarms,alarms.Warnings,@counted AS TablesCounted,@tables-@counted AS TablesUnavailable

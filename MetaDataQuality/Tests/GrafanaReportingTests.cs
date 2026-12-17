@@ -71,6 +71,13 @@ public sealed class GrafanaReportingTests
             Assert.Contains("{{OpenChecks}}", summaryTemplate);
             Assert.Contains("{{CriticalAlarms}}", summaryTemplate);
             Assert.Contains("{{WarningAlarms}}", summaryTemplate);
+            Assert.Contains("{{#if PublicationStatus}}", summaryTemplate);
+            Assert.Contains("Measurements pending", summaryTemplate);
+            Assert.Contains("{{FinishedChecks}} of {{PlannedChecks}} complete", summaryTemplate);
+            Assert.Contains("Refresh failed", summaryTemplate);
+            Assert.Contains("Showing previous results", summaryTemplate);
+            Assert.Contains("Refresh incomplete", summaryTemplate);
+            Assert.Contains("Some measurements are missing or out of date", summaryTemplate);
             Assert.Contains("Findings by check", summaryTemplate);
             Assert.Contains("{{DismissedChecks}}", summaryTemplate);
             Assert.Contains("Target contract violations", summaryTemplate);
@@ -105,7 +112,7 @@ public sealed class GrafanaReportingTests
             await Exec("""
                 INSERT dbo.Assessment(SourceDatabaseName, PackHash, BindingAnalysisId, RegisteredAtUtc)
                 VALUES ('Example',0x01,'original','20260101'),('Example',0x02,NULL,'20260202'),('Other',0x03,'other','20260203');
-                INSERT dbo.CheckSource VALUES('Example',1),('Other',3);
+                INSERT dbo.CheckSource(SourceDatabaseName,AssessmentId) VALUES('Example',1),('Other',3);
                 INSERT dbo.AssessmentTransform VALUES
                     (1,1,'t1','Transform one','Validation failed'),(1,2,'t2','Transform two','Validated'),
                     (1,3,'t3','Unresolved transform','Binding failed'),
@@ -124,12 +131,13 @@ public sealed class GrafanaReportingTests
                     (1,5,'skip2','Also skipped','Cannot generate',N'Row key <Månad> is unspecified.'),
                     (1,6,'unknown','Unknown','Cannot generate',' '),(1,7,'noquery','Missing definition','No SQL produced',NULL),
                     (1,8,'excluded','Excluded','Outside generation scope',NULL);
-                INSERT dbo.AssessmentPlacement VALUES(1,1,1),(1,1,2),(1,2,1),(1,2,2);
+                INSERT dbo.AssessmentPlacement VALUES(1,1,1),(1,1,2),(1,2,1),(1,2,2),(1,4,1);
                 INSERT dbo.RunLog(SourceDatabaseName,AssessmentId,Status,StartedAtUtc,CompletedAtUtc,TransformScriptId) VALUES
                     ('Example',1,'Completed','20260101','20260101',NULL),
                     ('Example',1,'CompletedWithErrors','20260103','20260103',NULL),
                     ('Example',1,'Completed','20260104','20260104','t1'),
                     ('Example',1,'Running','20260105',NULL,NULL);
+                UPDATE dbo.CheckSource SET PublishedRunId=1 WHERE SourceDatabaseName='Example';
                 INSERT dbo.RunCheck(RunId,CandidateId,SummaryView,StartedAtUtc,CompletedAtUtc,MeasurementSql,ErrorMessage)
                 VALUES (1,'check','r','20260101','20260101',N'  SELECT N''Månad'';  ',NULL),
                        (2,'check','r','20260103','20260103',N'SELECT 99;',NULL),
@@ -202,8 +210,8 @@ public sealed class GrafanaReportingTests
             Assert.Equal(1L, overview["Errors"]);
             Assert.Equal(0L, overview["ClearResults"]);
             Assert.Equal(2L, overview["Suspect"]);
-            Assert.Equal(0L, overview["Dismissed"]);
-            Assert.Equal(2L, overview["AwaitingReview"]);
+            Assert.Equal(1L, overview["Dismissed"]);
+            Assert.Equal(1L, overview["AwaitingReview"]);
             var locations = await Query(locationsSql);
             Assert.Equal(5, locations.Rows.Count);
             Assert.Equal(2, locations.AsEnumerable().Count(r => Equals(r["Outcome"], "Target contract violation")));
@@ -219,6 +227,11 @@ public sealed class GrafanaReportingTests
             Assert.All(display, row => Assert.Equal("Example", row["SourceDatabaseName"]));
             var sourceRow = Assert.Single(display, row => Equals(row["Population"], "Sources"));
             Assert.Equal("Example", sourceRow["Label"]);
+            Assert.Equal("Running", sourceRow["PublicationStatus"]);
+            Assert.True((bool)sourceRow["HasPublishedResults"]);
+            Assert.Equal(0, Convert.ToInt32(sourceRow["FinishedChecks"]));
+            Assert.Equal(1, Convert.ToInt32(sourceRow["PlannedChecks"]));
+            Assert.All(display.Where(row => row != sourceRow), row => Assert.True(row.IsNull("PublicationStatus")));
             Assert.Equal(4L, metrics["TotalOpenFindings"]);
             Assert.Equal(2L, metrics["ContractFindings"]);
             var diagnostics = (await Query("SELECT * FROM dbo.DashboardSummary(NULL)")).Rows[0];
@@ -239,6 +252,7 @@ public sealed class GrafanaReportingTests
 
             await Exec("""
                 REVERT;
+                EXEC dbo.FinishCheckRun @RunId=4, @Interrupted=1, @EmitResults=0;
                 INSERT dbo.RunLog(SourceDatabaseName,AssessmentId,Status,StartedAtUtc,CompletedAtUtc,TransformScriptId,TransformName)
                     VALUES ('Example',1,'Completed','20260106','20260106','t2','Transform two');
                 INSERT dbo.RunCheck(RunId,CandidateId,SummaryView,CompletedAtUtc) VALUES (5,'check','r','20260106');
@@ -249,18 +263,33 @@ public sealed class GrafanaReportingTests
                 EXEC dbo.MarkNoIssue @RunId=5,@CheckNo=1,@Reason=N'Expected in transform two';
                 """);
             var reviewed = Assert.Single((await Query(monitorSql)).AsEnumerable(), row => Equals(row["Population"], "Sources"));
+            Assert.Equal("Failed", reviewed["PublicationStatus"]);
             Assert.Equal(3L, reviewed["TotalOpenFindings"]); // Two contract violations and one pattern awaiting review.
             Assert.Equal(5L, (await Query("SELECT TOP (1) TotalFindings FROM dbo.DashboardSummary(NULL)")).Rows[0][0]);
             Assert.Equal(3L, ReadDashboard("Example").Tables[0].Rows[0]["Open findings"]);
             Assert.Equal(1L, reviewed["OpenChecks"]);
             Assert.Equal(2L, reviewed["DismissedCount"]);
-            await Exec("UPDATE dbo.CheckSource SET AssessmentId=2 WHERE SourceDatabaseName='Example';");
-            var awaiting = Assert.Single((await Query("SELECT * FROM dbo.MonitoringOverview")).AsEnumerable());
-            Assert.Equal(1L, awaiting["AssessedSources"]);
-            Assert.Equal(0L, awaiting["MeasuredSources"]);
-            Assert.True(awaiting.IsNull("Executed"));
-            Assert.True(awaiting.IsNull("LatestMeasurementUtc"));
-            Assert.Equal(0L, awaiting["Affected"]);
+            await Exec("""
+                DELETE dbo.CheckTransform WHERE SourceDatabaseName='Example';
+                DELETE dbo.CheckCatalog WHERE SourceDatabaseName='Example';
+                UPDATE dbo.CheckSource SET AssessmentId=2 WHERE SourceDatabaseName='Example';
+                """);
+            var pending = Assert.Single((await Query(monitorSql)).AsEnumerable(), row => Equals(row["Population"], "Sources"));
+            Assert.Equal("Pending", pending["PublicationStatus"]);
+            Assert.Equal(3L, pending["TotalOpenFindings"]);
+            Assert.Equal(2L, pending["DismissedCount"]);
+            Assert.Equal(5, (await Query(locationsSql)).Rows.Count);
+            await Exec("""
+                INSERT dbo.RunLog(SourceDatabaseName,AssessmentId,Status,StartedAtUtc,CompletedAtUtc)
+                    VALUES ('Example',2,'Completed','20260107','20260107');
+                UPDATE dbo.CheckSource SET PublishedRunId=SCOPE_IDENTITY() WHERE SourceDatabaseName='Example';
+                """);
+            var refreshed = Assert.Single((await Query("SELECT * FROM dbo.MonitoringOverview")).AsEnumerable());
+            Assert.Equal(1L, refreshed["AssessedSources"]);
+            Assert.Equal(1L, refreshed["MeasuredSources"]);
+            Assert.Equal(0L, refreshed["Executed"]);
+            Assert.Equal(new DateTime(2026,1,7), refreshed["LatestMeasurementUtc"]);
+            Assert.Equal(0L, refreshed["Affected"]);
             async Task AssertNoVisibleSources()
             {
                 var row = Assert.Single((await Query(monitorSql)).AsEnumerable());
@@ -268,6 +297,7 @@ public sealed class GrafanaReportingTests
                 Assert.Equal(0L, row["SourceCount"]);
                 Assert.True(row.IsNull("SourceDatabaseName"));
                 Assert.True(row.IsNull("Label"));
+                Assert.True(row.IsNull("PublicationStatus"));
                 Assert.Empty((await Query(locationsSql)).Rows);
             }
             await AssertNoVisibleSources();
@@ -277,9 +307,21 @@ public sealed class GrafanaReportingTests
             var unmeasured = (await Query("SELECT * FROM dbo.DashboardSummary(NULL)")).Rows[0];
             Assert.Equal(1L, unmeasured["TotalAssessedTransforms"]);
             Assert.Equal(1L, unmeasured["SourcesWithoutTransformCount"]);
-            Assert.Equal(2L, unmeasured["SourcesWithoutMeasurement"]);
+            Assert.Equal(1L, unmeasured["SourcesWithoutMeasurement"]);
             await Exec("INSERT dbo.AssessmentCandidate(AssessmentId,CandidateNo,CandidateId,CheckName,GenerationOutcome) VALUES (3,1,'c','C','Generated measurement')");
             await AssertNoVisibleSources();
+            await Exec("""
+                INSERT dbo.CheckCatalog(SourceDatabaseName,CandidateId,CheckName,SummaryView,WithClause,SummaryBody,DetailSql,PerInputRow)
+                    VALUES ('Other','c','C','r','','','',0);
+                """);
+            var firstRefresh = Assert.Single((await Query(monitorSql)).AsEnumerable());
+            Assert.Equal("Other", firstRefresh["SourceDatabaseName"]);
+            Assert.Equal("Pending", firstRefresh["PublicationStatus"]);
+            Assert.False((bool)firstRefresh["HasPublishedResults"]);
+            Assert.Equal(0L, firstRefresh["SourceCount"]);
+            Assert.Equal(0L, firstRefresh["TotalOpenFindings"]);
+            Assert.Empty((await Query(locationsSql)).Rows);
+            await Exec("DELETE dbo.CheckCatalog WHERE SourceDatabaseName='Other';");
             await Exec("""
                 INSERT dbo.AssessmentFinding(AssessmentId,FindingNo,TransformNo,ObservationId,FindingClass,Category,SiteId,Explanation)
                     VALUES (3,1,1,'binding','Binding limitation','ColumnQualifierAmbiguous','site','Unresolved qualifier');
@@ -291,7 +333,7 @@ public sealed class GrafanaReportingTests
             Assert.Equal(1L, bindingOnly["CoverageCount"]);
             Assert.Equal(1L, bindingOnly["BindingFindings"]);
             Assert.Equal(0L, bindingOnly["FlaggedChecks"]);
-            Assert.Equal(2L, bindingOnly["SourcesWithoutMeasurement"]);
+            Assert.Equal(1L, bindingOnly["SourcesWithoutMeasurement"]);
 
             await Exec("""
                 INSERT dbo.CheckSource(SourceDatabaseName,AssessmentId) VALUES ('Earlier pack',NULL);
@@ -307,11 +349,10 @@ public sealed class GrafanaReportingTests
                     FROM dbo.RunLog WHERE SourceDatabaseName IN ('Earlier pack','Saved only');
                 """);
             var totals = ReadDashboard();
-            var workItems = totals.Tables[2].AsEnumerable().ToArray();
-            Assert.Equal(4, workItems.Count(r => Equals(r["Outcome"], "Not run")));
-            var findings = workItems.Where(r => !Equals(r["Outcome"], "Not run")).ToArray();
-            Assert.Equal("Earlier pack", Assert.Single(findings)["Source"]);
-            Assert.All(findings, r => Assert.StartsWith($"EXEC [{db}].dbo.[Check] @CheckNo = 1, @RunId = ", (string)r["Check SQL"]));
+            var finding = Assert.Single(totals.Tables[2].AsEnumerable());
+            Assert.Equal("Earlier pack", finding["Source"]);
+            Assert.Equal("Suspect rows found", finding["Outcome"]);
+            Assert.StartsWith($"EXEC [{db}].dbo.[Check] @CheckNo = 1, @RunId = ", (string)finding["Check SQL"]);
             var headline = totals.Tables[0].Rows[0];
             Assert.Equal("All sources", headline["Scope"]);
             Assert.True(headline.IsNull("Source"));
@@ -330,7 +371,7 @@ public sealed class GrafanaReportingTests
                     row["FindingCount"]);
             var statuses = totals.Tables[0].AsEnumerable().Skip(1).ToDictionary(r => (string)r["Source"]);
             Assert.Equal(3, statuses.Count);
-            Assert.True(statuses["Example"].IsNull("Open findings"));
+            Assert.Equal(0L, statuses["Example"]["Open findings"]);
             Assert.Equal(1L, statuses["Other"]["Binding diagnostics"]);
             Assert.Equal(0L, statuses["Other"]["Awaiting review"]);
             var sharedTransform = await Query("EXEC dbo.Dashboard @Transform=N't';");
@@ -339,7 +380,7 @@ public sealed class GrafanaReportingTests
             Assert.Equal(1L, identified["Findings"]);
             var bySource = (await Query("EXEC dbo.Dashboard;")).AsEnumerable().Skip(1).ToDictionary(r => (string)r["Source"]);
             Assert.Equal(3, bySource.Count);
-            Assert.True(bySource["Example"].IsNull("Open findings"));
+            Assert.Equal(0L, bySource["Example"]["Open findings"]);
             foreach (var row in chart.Where(r => (string)r["Population"] == "Sources"))
                 Assert.Equal(row["OpenFindingCount"], bySource[(string)row["Label"]]["Open findings"]);
             var scoped = Assert.Single(ReadDashboard("Earlier pack").Tables[0].AsEnumerable());

@@ -303,14 +303,14 @@ internal sealed partial class MetaDataQualityCommandHandlers
                 failed |= result.Errors > 0 || result.TimedOut > 0 || result.Status == "Failed";
             }
             if (failed)
-                throw new MetaCliExitException(4, "Review unsuccessful checks with EXEC MetaDQ.dbo.Dashboard;");
+                throw new MetaCliExitException(4, "Review unsuccessful checks with EXEC MetaDQ.dbo.Diagnostics;");
             if (missingCounts)
                 throw new MetaCliExitException(4, "Some table counts are unavailable. Check table access and refresh the schema.");
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
         {
             if (stop.IsCancellationRequested)
-                Fail("Check run interrupted.", "review the saved results in dbo.Dashboard.", 130);
+                Fail("Check run interrupted.", "review the interrupted run with EXEC MetaDQ.dbo.Diagnostics;", 130);
             if (ex is ArgumentException or FormatException)
                 Fail("Invalid check store connection string.", $"check the value of {variable}.");
             Fail("Cannot run registered checks.", "check the store connection and deployment.", 4, [ex.Message]);

@@ -290,7 +290,13 @@ public sealed class StoredReviewSqlServerIntegrationTests
                 Assert.DoesNotContain(findings.Rows, row => Equals(row[Array.IndexOf(findings.Columns, "Check")], finding.Check));
             }
 
-            await AssertRetiredReviewAbsent();
+            // Registration removes the check from execution immediately. Its
+            // published observations retire together with the old assessment.
+            await using (var pending = new SqlCommand($"""
+                SELECT COUNT_BIG(*) FROM [{logDatabase}].dbo.MonitoringFindingLocations
+                WHERE Finding=N'Missing references';
+                """, master))
+                Assert.Equal(2L, await pending.ExecuteScalarAsync());
             Assert.Equal(3, (await RunReview(source, measure)).Count);
             await AssertRetiredReviewAbsent();
             var retiredReview = await Explain(master, scoped);
