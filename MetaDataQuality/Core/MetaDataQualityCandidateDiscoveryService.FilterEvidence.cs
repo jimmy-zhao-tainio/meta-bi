@@ -10,8 +10,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     {
         private QueryFilterEvidence CollectQueryFilterPredicates(
             QuerySpecification? query,
-            JoinSyntax join,
-            ScriptScanResult scan)
+            JoinSyntax join)
         {
             if (query is null || FromTables(query) is not [var table] ||
                 navigation.TryGetJoin(table)?.Reference != join.Reference)
@@ -19,8 +18,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return new QueryFilterEvidence([], false);
             }
 
-            var first = GetPhysicalJoinInput(join.First.Id, scan);
-            var second = GetPhysicalJoinInput(join.Second.Id, scan);
+            var first = GetPhysicalJoinInput(join.First.Id);
+            var second = GetPhysicalJoinInput(join.Second.Id);
             if (first is null || second is null || string.Equals(first.ObjectName, second.ObjectName, StringComparison.OrdinalIgnoreCase))
             {
                 return new QueryFilterEvidence([], false);
@@ -41,7 +40,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             var visited = new HashSet<string>(StringComparer.Ordinal);
             foreach (var term in navigation.GetConjuncts(condition))
             {
-                if (visited.Add(term.Id) && ResolveFilterConjunct(term, first, second, scan) is { } observation)
+                if (visited.Add(term.Id) && ResolveFilterConjunct(term, first, second) is { } observation)
                     observations.Add(observation);
                 else
                     complete = false;
@@ -52,13 +51,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private FilterPredicateEvidence? ResolveFilterConjunct(
             BooleanExpression predicate,
             PhysicalJoinInput first,
-            PhysicalJoinInput second,
-            ScriptScanResult scan)
+            PhysicalJoinInput second)
         {
             if (navigation.TryGetBooleanIsNullExpression(predicate) is { } isNull
                 && navigation.TryGetBooleanIsNullExpressionOperand(isNull) is { } value)
             {
-                var operand = ResolvePhysicalOperand(value, first, second, scan);
+                var operand = ResolvePhysicalOperand(value, first, second);
                 if (operand is not null)
                 {
                     var operation = string.Equals(isNull.IsNot, "true", StringComparison.OrdinalIgnoreCase)
@@ -80,8 +78,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return null;
             }
 
-            return ResolveColumnLiteralFilter(left, comparison.ComparisonType, right, first, second, scan)
-                ?? ResolveColumnLiteralFilter(right, ReverseComparison(comparison.ComparisonType), left, first, second, scan);
+            return ResolveColumnLiteralFilter(left, comparison.ComparisonType, right, first, second)
+                ?? ResolveColumnLiteralFilter(right, ReverseComparison(comparison.ComparisonType), left, first, second);
         }
 
         private FilterPredicateEvidence? ResolveColumnLiteralFilter(
@@ -89,8 +87,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             string? comparison,
             ScalarExpression literalExpression,
             PhysicalJoinInput first,
-            PhysicalJoinInput second,
-            ScriptScanResult scan)
+            PhysicalJoinInput second)
         {
             var operation = comparison switch
             {
@@ -109,7 +106,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return null;
             }
 
-            var operand = ResolvePhysicalOperand(columnExpression, first, second, scan);
+            var operand = ResolvePhysicalOperand(columnExpression, first, second);
             return operand is null ? null : new FilterPredicateEvidence
             {
                 BaseObjectName = operand.Input.ObjectName,

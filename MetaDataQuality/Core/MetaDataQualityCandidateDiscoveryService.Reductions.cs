@@ -57,9 +57,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
     private sealed partial class TransformScriptEvidenceExtractor
     {
-        private void ScanConsumedReductions(IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
+        private void ScanConsumedReductions()
         {
-            var dependencies = scan.CteUses.ToLookup(edge => edge.Owner, edge => edge.Referenced, StringComparer.Ordinal);
+            var dependencies = cteUses.ToLookup(edge => edge.Owner, edge => edge.Referenced, StringComparer.Ordinal);
             var reachable = new HashSet<string>(StringComparer.Ordinal) { string.Empty };
             var pending = new Queue<string>();
             pending.Enqueue(string.Empty);
@@ -67,23 +67,23 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 foreach (var next in dependencies[owner])
                     if (reachable.Add(next)) pending.Enqueue(next);
 
-            foreach (var (owner, query, consumesProjection) in scan.ReductionQueries.Values)
-                if (reachable.Contains(owner))
-                    ScanReductions(query, FromTables(query), definitions, scan, consumesProjection);
+            foreach (var (scope, query, consumesProjection) in reductionQueries)
+                if (reachable.Contains(scope.CteId))
+                    ScanReductions(query, FromTables(query), scope.Ctes, consumesProjection);
         }
 
         private void ScanReductions(QuerySpecification query, IReadOnlyList<TableReference> tables,
-            IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan, bool consumesProjection)
+            IReadOnlyDictionary<string, CteDefinition> definitions, bool consumesProjection)
         {
             if (navigation.TryGetWhereSearchCondition(query) is { } where)
-                FindRankFilter(where, null, definitions, scan);
+                FindRankFilter(where, tables, definitions);
             foreach (var table in tables) WalkJoin(table);
             if (!consumesProjection || tables.Count != 1) return;
-            FindExtrema(query, tables[0].Id, definitions, scan);
+            FindExtrema(query, tables[0].Id, definitions);
             foreach (var column in SelectBodies(query))
                 if (navigation.TryGetScalarSubquery(navigation.UnwrapParentheses(column.Body)) is { } sub &&
                     navigation.TryGetScalarSubqueryQueryExpressionId(sub) is { } nested)
-                    FindCorrelatedTop(nested, query, tables[0].Id, definitions, scan);
+                    FindCorrelatedTop(nested, query, tables[0].Id, definitions);
 
             void WalkJoin(TableReference table)
             {
@@ -92,21 +92,23 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 if (join.SearchCondition is { } condition && kind is "Inner" or "LeftOuter" or "RightOuter")
                 {
                     // In an outer join a failed ON predicate still preserves the outer input.
-                    var allowed = new HashSet<string>(StringComparer.Ordinal);
-                    if (kind != "LeftOuter") allowed.Add(join.First.Id);
-                    if (kind != "RightOuter") allowed.Add(join.Second.Id);
-                    FindRankFilter(condition, allowed, definitions, scan);
+                    FindRankFilter(condition, kind switch
+                    {
+                        "LeftOuter" => [join.Second],
+                        "RightOuter" => [join.First],
+                        _ => [join.First, join.Second]
+                    }, definitions);
                 }
                 if (kind is "CrossApply" or "OuterApply" && tables.Count == 1 && tables[0] == table &&
                     navigation.TryGetQueryDerivedTable(join.Second) is { } derived && navigation.TryGetQueryDerivedTableQueryExpressionId(derived) is { } nested)
-                    FindCorrelatedTop(nested, query, join.First.Id, definitions, scan);
+                    FindCorrelatedTop(nested, query, join.First.Id, definitions);
                 WalkJoin(join.First);
                 WalkJoin(join.Second);
             }
         }
 
-        private void FindRankFilter(BooleanExpression predicate, HashSet<string>? allowed,
-            IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
+        private void FindRankFilter(BooleanExpression predicate, IReadOnlyList<TableReference> filteredInputs,
+            IReadOnlyDictionary<string, CteDefinition> definitions)
         {
             foreach (var term in navigation.GetConjuncts(predicate))
             {
@@ -114,8 +116,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 if (comparison?.ComparisonType != "Equals" ||
                     navigation.TryGetBooleanComparisonExpressionOperands(comparison) is not { First: { } first, Second: { } second }) continue;
                 var operand = IsOne(first) ? second : IsOne(second) ? first : null;
-                if (operand is null || BoundColumn(operand, scan) is not { } col ||
-                    (allowed is not null && !allowed.Contains(col.TableSource.MetaTransformScriptTableReferenceId))) continue;
+                if (operand is null || BoundColumn(operand) is not { } col) continue;
                 var table = navigation.TryGetTableReference(col.TableSource.MetaTransformScriptTableReferenceId);
                 if (table is null || navigation.GetTableReferenceColumnAliases(table).Count != 0) continue;
                 string? queryId = null;
@@ -126,6 +127,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 else if (navigation.TryGetQueryDerivedTable(table) is { } derived)
                     queryId = navigation.TryGetQueryDerivedTableQueryExpressionId(derived);
                 if (queryId is null || navigation.TryGetQuerySpecification(queryId) is not { } producer) continue;
+                // A correlated reference can see an outer rank without filtering its source.
+                if (!filteredInputs.Any(input => ExposesSource(input, table))) continue;
                 foreach (var (select, body) in SelectBodies(producer))
                 {
                     if (!string.Equals(navigation.TryGetSelectScalarExpressionAlias(select), col.Column.Name, StringComparison.Ordinal) ||
@@ -135,24 +138,28 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         PlainInputTable(producer) is not { } tableId || navigation.TryGetGroupByClause(producer) is not null ||
                         navigation.TryGetTopRowFilter(producer) is not null ||
                         navigation.TryGetOverClauseOrderByClause(window) is not { } order) continue;
-                    AddRankedReduction(call, producer, tableId, window, order, definitions, scan);
+                    AddRankedReduction(call, producer, tableId, window, order, definitions);
                 }
             }
+
+            bool ExposesSource(TableReference input, TableReference source) =>
+                input == source || navigation.TryGetJoin(input) is { } join &&
+                    (ExposesSource(join.First, source) || ExposesSource(join.Second, source));
         }
 
         private void AddRankedReduction(FunctionCall call, QuerySpecification query, string tableId, OverClause window, OrderByClause order,
-            IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
+            IReadOnlyDictionary<string, CteDefinition> definitions)
         {
-            if (scan.Reductions.ContainsKey(call.Id)) return;
+            if (reductions.ContainsKey(call.Id)) return;
             try
             {
-                var population = CompileRowsets([tableId], definitions, scan);
+                var population = CompileRowsets([tableId], definitions);
                 var table = population.Tables[0];
                 var roles = new Dictionary<Bound.TableSource, string>();
                 foreach (var id in table.TableReferences)
                 {
-                    if (scan.BindingEvidence!.FindTableSource(scan.ScriptId, id) is not { } bound) continue;
-                    var physical = GetPhysicalJoinInput(id, scan);
+                    if (bindingEvidence!.FindTableSource(script.Id, id) is not { } bound) continue;
+                    var physical = GetPhysicalJoinInput(id);
                     roles[bound] = physical is { Alias: null }
                         ? string.Join(".", physical.IdentifierParts.Select(Quote)) : Quote(bound.ExposedName);
                 }
@@ -164,22 +171,22 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 var keys = new List<(string Name, string Sql)>();
                 foreach (var expr in navigation.GetOverClausePartitions(window))
                 {
-                    var col = BoundColumn(expr, scan);
+                    var col = BoundColumn(expr);
                     if (col is null || ColumnSql(col) is not { } sql) return;
                     keys.Add((col.Column.Name, sql));
                 }
-                var sort = Ordering(order, expr => ColumnSql(BoundColumn(expr, scan)));
+                var sort = Ordering(order, expr => ColumnSql(BoundColumn(expr)));
                 if (sort is null) return;
                 var filter = "";
                 if (navigation.TryGetWhereSearchCondition(query) is { } where &&
-                    !TryPredicate(where, scan, ColumnSql, out filter)) return;
+                    !TryPredicate(where, ColumnSql, out filter)) return;
                 var sharedNames = keys.GroupBy(k => k.Name).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
                 var labeledKeys = keys.Select(k => (sharedNames.Contains(k.Name) ? k.Sql : k.Name, k.Sql)).ToArray();
-                var inputName = GetPhysicalJoinInput(tableId, scan)?.ObjectName
-                    ?? scan.BindingEvidence!.FindTableSource(scan.ScriptId, tableId)?.Rowset.Name
+                var inputName = GetPhysicalJoinInput(tableId)?.ObjectName
+                    ?? bindingEvidence!.FindTableSource(script.Id, tableId)?.Rowset.Name
                     ?? "join (" + string.Join(", ", roles.Keys.Select(r => r.ExposedName).Distinct().Order(StringComparer.Ordinal)) + ")";
                 AddReduction(ReductionOperator.RowNumber, call.Id, query, inputName, table.Sql, labeledKeys,
-                    sort, [], filter, scan, population.WithClauseSql);
+                    sort, [], filter, population.WithClauseSql);
             }
             catch (Exception ex) when (ex is UnsupportedRowset or InvalidOperationException)
             {
@@ -187,21 +194,21 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             }
         }
 
-        private void FindExtrema(QuerySpecification query, string tableId, IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
+        private void FindExtrema(QuerySpecification query, string tableId, IReadOnlyDictionary<string, CteDefinition> definitions)
         {
             if (navigation.TryGetGroupByClause(query) is not { } group || navigation.IsGroupByAll(group) ||
                 group.GroupByOption is not (null or "" or "None") ||
                 navigation.TryGetQueryExpressionOffsetClause(query.QueryExpression.Id) is not null ||
                 navigation.TryGetHavingSearchCondition(query) is not null || navigation.TryGetTopRowFilter(query) is not null ||
-                CompileReductionInputs([tableId], definitions, scan) is not { } population) return;
+                CompileReductionInputs([tableId], definitions) is not { } population) return;
             var input = population.Inputs[0];
-            if (!TryFilter(query, input, scan, out var filter)) return;
+            if (!TryFilter(query, input, out var filter)) return;
             var keys = new List<string>();
             foreach (var part in navigation.GetGroupingSpecifications(group))
             {
                 if (navigation.TryGetExpressionGroupingSpecification(part) is not { } expression ||
                     navigation.TryGetExpressionGroupingSpecificationExpression(expression) is not { } scalar ||
-                    Column(scalar, input, scan) is not { } name) return;
+                    Column(scalar, input) is not { } name) return;
                 keys.Add(name);
             }
             if (keys.Count == 0) return;
@@ -210,28 +217,28 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             {
                 if (navigation.TryGetSelectScalarExpression(element) is not { } select ||
                     navigation.TryGetSelectScalarExpressionBody(select) is not { } body) return;
-                if (Column(body, input, scan) is { } key && keys.Contains(key)) continue;
+                if (Column(body, input) is { } key && keys.Contains(key)) continue;
                 if (navigation.TryGetFunctionCall(body) is not { } fn || !(IsFunction(fn, "MIN") || IsFunction(fn, "MAX")) ||
                     navigation.HasFunctionCallOverClause(fn) || navigation.GetFunctionCallParameters(fn) is not [var arg] ||
-                    Column(arg, input, scan) is not { } name) return;
+                    Column(arg, input) is not { } name) return;
                 values.Add(name);
             }
             if (values.Count > 0)
                 AddReduction(ReductionOperator.GroupedExtrema, group.Id, query, input.ObjectName, input.SourceSql, keys.Select(k => (k, Ref(input, k))).ToArray(),
-                    null, values.Distinct().Select(v => Ref(input, v)).ToArray(), filter, scan, population.WithClauseSql);
+                    null, values.Distinct().Select(v => Ref(input, v)).ToArray(), filter, population.WithClauseSql);
         }
 
-        private void FindCorrelatedTop(string nested, QuerySpecification parent, string driverId, IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
+        private void FindCorrelatedTop(string nested, QuerySpecification parent, string driverId, IReadOnlyDictionary<string, CteDefinition> definitions)
         {
             if (navigation.TryGetQuerySpecification(nested) is not { } inner || navigation.TryGetTopRowFilter(inner) is not { } top ||
                 navigation.IsTopRowFilterWithTies(top) || top.Percent == "true" || top.WithApproximate == "true" ||
                 navigation.TryGetTopRowFilterExpression(top) is not { } limit || !IsOne(limit) ||
                 PlainInputTable(inner) is not { } innerId || navigation.TryGetGroupByClause(inner) is not null ||
                 navigation.TryGetWhereSearchCondition(inner) is not { } where ||
-                CompileReductionInputs([innerId, driverId], definitions, scan) is not { } population) return;
+                CompileReductionInputs([innerId, driverId], definitions) is not { } population) return;
             var input = population.Inputs[0];
             var driver = population.Inputs[1];
-            if (!TryFilter(parent, driver, scan, out var outerFilter)) return;
+            if (!TryFilter(parent, driver, out var outerFilter)) return;
             var keys = new List<string>();
             var correlations = new List<string>();
             var filters = new List<string>();
@@ -243,12 +250,12 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 {
                     if (Link(l, r) || Link(r, l)) continue;
                 }
-                if (!TryPredicate(term, input, scan, out var sql)) return;
+                if (!TryPredicate(term, input, out var sql)) return;
                 filters.Add(sql);
             }
             if (keys.Count == 0) return;
             var order = navigation.TryGetQueryExpressionOrderByClause(nested);
-            var sort = order is null ? "(SELECT NULL)" : Ordering(order, expr => Column(expr, input, scan) is { } name ? Ref(input, name) : null);
+            var sort = order is null ? "(SELECT NULL)" : Ordering(order, expr => Column(expr, input) is { } name ? Ref(input, name) : null);
             if (sort is null) return;
             // Partition by the driving value. SQL equality can match several distinct inner
             // values to one driver (for example integer 1 against varchar '01' and '1').
@@ -258,11 +265,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             var source = $"{input.SourceSql} JOIN ({drivers}) AS [{driverAlias}] ON {string.Join(" AND ", correlations)}";
             var drivingKeys = keys.Select((name, i) => (name, $"[{driverAlias}].[d{i}]")).ToArray();
             AddReduction(ReductionOperator.CorrelatedTop, top.Id, inner, input.ObjectName, source, drivingKeys, sort, [],
-                string.Join(" AND ", filters.Select(f => "(" + f + ")")), scan, population.WithClauseSql);
+                string.Join(" AND ", filters.Select(f => "(" + f + ")")), population.WithClauseSql);
 
             bool Link(ScalarExpression local, ScalarExpression outer)
             {
-                if (Column(local, input, scan) is not { } key || Column(outer, driver, scan) is not { } other ||
+                if (Column(local, input) is not { } key || Column(outer, driver) is not { } other ||
                     string.Equals(input.Alias, driver.Alias, StringComparison.OrdinalIgnoreCase)) return false;
                 var index = keys.IndexOf(other);
                 if (index < 0) { index = keys.Count; keys.Add(other); }
@@ -271,11 +278,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             }
         }
 
-        private static void AddReduction(ReductionOperator operation, string site, QuerySpecification query, string inputName, string source,
+        private void AddReduction(ReductionOperator operation, string site, QuerySpecification query, string inputName, string source,
             IReadOnlyList<(string Name, string Sql)> keys, string? order, IReadOnlyList<string> values,
-            string filter, ScriptScanResult scan, string? withClauseSql)
+            string filter, string? withClauseSql)
         {
-            if (scan.Reductions.ContainsKey(site)) return;
+            if (reductions.ContainsKey(site)) return;
             var columns = keys.Select((k, i) => $"{k.Sql} AS [k{i}]").ToList();
             var group = string.Join(", ", keys.Select((_, i) => $"p.[k{i}]"));
             var keyDisplay = keys.Count == 0 ? "N'(all rows)'" : string.Join(" + N', ' + ", keys.Select((k, i) => DisplayKey(k.Name, $"p.[k{i}]")));
@@ -291,7 +298,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             var conflicts = values.Count == 0 ? "CAST(NULL AS bigint)" : $"CASE WHEN {disagree} THEN COUNT_BIG(*) ELSE CONVERT(bigint, 0) END";
             var grouping = keys.Count == 0 ? "" : " GROUP BY " + group;
             var sql = $"SELECT {keyDisplay} AS KeyValues, COUNT_BIG(*) AS InputRows, {winners} AS FirstPlaceRows, {conflicts} AS ConflictingRows FROM ({rows}) AS p{grouping}";
-            scan.Reductions.Add(site, new(site, query.Id, inputName, sql, operation, withClauseSql));
+            reductions.Add(site, new(site, query.Id, inputName, sql, operation, withClauseSql));
         }
 
         private string? PlainInputTable(QuerySpecification query)
@@ -304,16 +311,16 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private sealed record ReductionInput(string ObjectName, string Alias, string SourceSql, Bound.TableSource BoundSource);
         private sealed record ReductionInputs(ReductionInput[] Inputs, string? WithClauseSql);
 
-        private ReductionInputs? CompileReductionInputs(IReadOnlyList<string> tables, IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
+        private ReductionInputs? CompileReductionInputs(IReadOnlyList<string> tables, IReadOnlyDictionary<string, CteDefinition> definitions)
         {
             var inputs = new ReductionInput[tables.Count];
             try
             {
-                var sources = CompileRowsets(tables, definitions, scan);
+                var sources = CompileRowsets(tables, definitions);
                 for (var i = 0; i < tables.Count; i++)
                 {
-                    if (scan.BindingEvidence!.FindTableSource(scan.ScriptId, tables[i]) is not { } bound) return null;
-                    var physical = GetPhysicalJoinInput(tables[i], scan);
+                    if (bindingEvidence!.FindTableSource(script.Id, tables[i]) is not { } bound) return null;
+                    var physical = GetPhysicalJoinInput(tables[i]);
                     var alias = physical is null ? bound.ExposedName : physical.Alias ?? physical.IdentifierParts[^1];
                     inputs[i] = new(physical?.ObjectName ?? bound.Rowset.Name, alias, sources.Tables[i].Sql, bound);
                 }
@@ -325,24 +332,24 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             }
         }
 
-        private bool TryFilter(QuerySpecification query, ReductionInput input, ScriptScanResult scan, out string filter)
+        private bool TryFilter(QuerySpecification query, ReductionInput input, out string filter)
         {
             filter = "";
-            return navigation.TryGetWhereSearchCondition(query) is not { } where || TryPredicate(where, input, scan, out filter);
+            return navigation.TryGetWhereSearchCondition(query) is not { } where || TryPredicate(where, input, out filter);
         }
 
-        private bool TryPredicate(BooleanExpression term, ReductionInput input, ScriptScanResult scan, out string sql) =>
-            TryPredicate(term, scan, bound => bound is not null && bound.TableSource == input.BoundSource && bound.Column.Rowset == bound.TableSource.Rowset
+        private bool TryPredicate(BooleanExpression term, ReductionInput input, out string sql) =>
+            TryPredicate(term, bound => bound is not null && bound.TableSource == input.BoundSource && bound.Column.Rowset == bound.TableSource.Rowset
                 ? Ref(input, bound.Column.Name) : null, out sql);
 
-        private bool TryPredicate(BooleanExpression term, ScriptScanResult scan, Func<Bound.ColumnReference?, string?> columnSql, out string sql)
+        private bool TryPredicate(BooleanExpression term, Func<Bound.ColumnReference?, string?> columnSql, out string sql)
         {
             sql = "";
             try
             {
                 var fragment = fragments.Write(term, col =>
                 {
-                    var bound = scan.BindingEvidence!.FindColumnReference(scan.ScriptId, col.Id);
+                    var bound = bindingEvidence!.FindColumnReference(script.Id, col.Id);
                     return columnSql(bound) ?? throw new UnsupportedRowset("Predicate references another input.");
                 });
                 if (fragment.ContextRequirement is not null || fragment.TableReferences.Count != 0) return false;
@@ -367,15 +374,15 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private bool IsFunction(FunctionCall call, string name) => !navigation.HasFunctionCallCallTarget(call) &&
             string.Equals(navigation.TryGetFunctionCallName(call), name, StringComparison.OrdinalIgnoreCase);
 
-        private Bound.ColumnReference? BoundColumn(ScalarExpression expr, ScriptScanResult scan)
+        private Bound.ColumnReference? BoundColumn(ScalarExpression expr)
         {
             expr = navigation.UnwrapParentheses(expr);
             return !navigation.HasCollation(expr) && navigation.TryGetDirectColumnReference(expr) is { } column
-                ? scan.BindingEvidence!.FindColumnReference(scan.ScriptId, column.Id) : null;
+                ? bindingEvidence!.FindColumnReference(script.Id, column.Id) : null;
         }
 
-        private string? Column(ScalarExpression expr, ReductionInput input, ScriptScanResult scan) =>
-            BoundColumn(expr, scan) is { } bound && bound.TableSource == input.BoundSource && bound.Column.Rowset == bound.TableSource.Rowset ? bound.Column.Name : null;
+        private string? Column(ScalarExpression expr, ReductionInput input) =>
+            BoundColumn(expr) is { } bound && bound.TableSource == input.BoundSource && bound.Column.Rowset == bound.TableSource.Rowset ? bound.Column.Name : null;
 
         private string? Ordering(OrderByClause order, Func<ScalarExpression, string?> columnSql)
         {

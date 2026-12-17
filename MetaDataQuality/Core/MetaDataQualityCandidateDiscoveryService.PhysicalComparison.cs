@@ -7,13 +7,22 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 {
     private sealed class BindingEvidence
     {
+        public Bound.MetaTransformBindingModel Model { get; }
+        public IReadOnlySet<string> ValidatedScripts { get; }
+        private readonly HashSet<(string ScriptId, string Name)> referencedCtes;
         private readonly ILookup<(string ScriptId, string ReferenceId), Bound.TableSource> tableSources;
         private readonly ILookup<(string ScriptId, string ReferenceId), Bound.ColumnReference> columnReferences;
         private readonly ILookup<Bound.Rowset, Bound.ValidationSourceRowsetLink> sourceContracts;
 
         public BindingEvidence(Bound.MetaTransformBindingModel model)
         {
+            Model = model;
             var validated = model.ValidationList.Select(row => row.TransformBinding).ToHashSet();
+            ValidatedScripts = validated.Select(row => row.MetaTransformScriptTransformScriptId).ToHashSet(StringComparer.Ordinal);
+            // Binding resolves declarations on demand, including dependencies of other CTEs.
+            referencedCtes = model.RowsetList
+                .Where(row => row.DerivationKind == "CommonTableExpression" && validated.Contains(row.TransformBinding))
+                .Select(row => (row.TransformBinding.MetaTransformScriptTransformScriptId, row.Name)).ToHashSet();
             tableSources = model.TableSourceList.Where(row => validated.Contains(row.TransformBinding))
                 .ToLookup(row => (row.TransformBinding.MetaTransformScriptTransformScriptId, row.MetaTransformScriptTableReferenceId));
             columnReferences = model.ColumnReferenceList.Where(row => validated.Contains(row.TransformBinding))
@@ -22,6 +31,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 .Where(link => link.Validation.TransformBinding == link.Rowset.TransformBinding)
                 .ToLookup(link => link.Rowset);
         }
+
+        public bool UsesCte(string scriptId, string name) => referencedCtes.Contains((scriptId, name));
 
         public Bound.TableSource? FindTableSource(string scriptId, string referenceId)
             => Unique(tableSources[(scriptId, referenceId)]);
@@ -49,7 +60,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     {
         private string? TryResolvePhysicalComparison(
             JoinSyntax join,
-            ScriptScanResult scan,
             IReadOnlyList<EqualityPredicateEvidence> predicates,
             out IReadOnlyList<EqualityPredicateEvidence>? physicalPredicates)
         {
@@ -59,13 +69,13 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return "The join must refer to two distinct table occurrences.";
             }
 
-            var first = GetPhysicalJoinInput(join.First.Id, scan, out var firstReason);
+            var first = GetPhysicalJoinInput(join.First.Id, out var firstReason);
             if (first is null)
             {
                 return $"The first join input is unsupported. {firstReason}";
             }
 
-            var second = GetPhysicalJoinInput(join.Second.Id, scan, out var secondReason);
+            var second = GetPhysicalJoinInput(join.Second.Id, out var secondReason);
             if (second is null)
             {
                 return $"The second join input is unsupported. {secondReason}";
@@ -79,8 +89,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             var resolved = new List<EqualityPredicateEvidence>(predicates.Count);
             foreach (var predicate in predicates)
             {
-                var firstOperand = ResolvePhysicalOperand(predicate.FirstExpression, first, second, scan);
-                var secondOperand = ResolvePhysicalOperand(predicate.SecondExpression, first, second, scan);
+                var firstOperand = ResolvePhysicalOperand(predicate.FirstExpression, first, second);
+                var secondOperand = ResolvePhysicalOperand(predicate.SecondExpression, first, second);
                 if (firstOperand is null || secondOperand is null || firstOperand.Input == secondOperand.Input)
                 {
                     return "Each equality must compare two direct columns, one from each immediate join input.";
@@ -103,13 +113,10 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             return null;
         }
 
-        private PhysicalJoinInput? GetPhysicalJoinInput(
-            string tableReferenceId,
-            ScriptScanResult scan) => GetPhysicalJoinInput(tableReferenceId, scan, out _);
+        private PhysicalJoinInput? GetPhysicalJoinInput(string tableReferenceId) => GetPhysicalJoinInput(tableReferenceId, out _);
 
         private PhysicalJoinInput? GetPhysicalJoinInput(
             string tableReferenceId,
-            ScriptScanResult scan,
             out string? unsupportedReason)
         {
             if (navigation.TryGetTableReference(tableReferenceId) is not { } table ||
@@ -137,9 +144,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             Bound.TableSource? boundSource = null;
             var objectName = FormatObjectName(parts);
             var deployedParts = parts;
-            if (scan.BindingEvidence is not null)
+            if (bindingEvidence is not null)
             {
-                boundSource = scan.BindingEvidence.FindTableSource(scan.ScriptId, tableReferenceId);
+                boundSource = bindingEvidence.FindTableSource(script.Id, tableReferenceId);
                 if (boundSource?.Rowset.DerivationKind != "Source")
                 {
                     unsupportedReason = "Binding does not identify this occurrence as a direct source rowset.";
@@ -149,7 +156,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 if (boundSource.TransformBinding != boundSource.Rowset.TransformBinding
                     || !TransformScriptSqlIdentifier.TryParseParts(boundSource.Rowset.SqlIdentifier, out var boundParts)
                     || !parts.SequenceEqual(boundParts, StringComparer.Ordinal)
-                    || scan.BindingEvidence.FindSourceContract(boundSource.Rowset) is not { } sourceContract
+                    || bindingEvidence.FindSourceContract(boundSource.Rowset) is not { } sourceContract
                     || !TransformScriptSqlIdentifier.TryParseParts(sourceContract.ResolvedSqlIdentifier, out var identityParts)
                     || identityParts.Count is not (2 or 3)
                     || identityParts.Any(part => !IsSupportedIdentifier(part)))
@@ -177,8 +184,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         private PhysicalOperand? ResolvePhysicalOperand(
             ScalarExpression expression,
             PhysicalJoinInput first,
-            PhysicalJoinInput second,
-            ScriptScanResult scan)
+            PhysicalJoinInput second)
         {
             // Physical keys replay plain column equality. COLLATE needs the complete bound predicate.
             if (navigation.HasCollation(expression)
@@ -189,9 +195,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 return null;
             }
 
-            if (scan.BindingEvidence is not null)
+            if (bindingEvidence is not null)
             {
-                var boundColumn = scan.BindingEvidence.FindColumnReference(scan.ScriptId, columnReference.Id);
+                var boundColumn = bindingEvidence.FindColumnReference(script.Id, columnReference.Id);
                 if (boundColumn is null || boundColumn.Column.Rowset != boundColumn.TableSource.Rowset
                     || !IsSupportedIdentifier(parts[^1])
                     || !string.Equals(boundColumn.Column.Name, parts[^1], StringComparison.OrdinalIgnoreCase))

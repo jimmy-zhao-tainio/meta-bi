@@ -81,9 +81,11 @@ public sealed partial class DataQualityToSqlConverter
             throw new InvalidOperationException("Each generated Data Quality check must have exactly one result mode.");
 
         var kinds = MetaDataQualityCandidateKindMap.Resolve(source);
-        var generated = BuildChecks(source, candidateViews, summaryViews, purposes, relations);
+        var measuredJoins = ReadMeasuredJoins(source, relations["join_check_contexts"]);
+        var review = BuildJoinReviewQueries(source, measuredJoins);
+        var generated = BuildChecks(source, candidateViews, summaryViews, purposes, review, ReadWithClauses(relations));
         var checks = IncludeReviewDefinitionHashes(source, generated, kinds);
-        var scope = BuildTransformScope(source);
+        var scope = BuildTransformScope(source, measuredJoins);
         var transforms = scope.Where(t => purposes.ContainsKey(t.CandidateId)).ToArray();
         foreach (var t in transforms)
             if (t.ScriptId.Length > 512 || t.Name.Length > 512)
@@ -212,11 +214,9 @@ public sealed partial class DataQualityToSqlConverter
 
     private static RegisteredCheck[] BuildChecks(MetaDataQualityModel source, View[] views,
         IReadOnlyDictionary<string, View> summaries, IReadOnlyDictionary<string, CheckPurpose> purposes,
-        IReadOnlyDictionary<string, MetaWeaveScriptQueryOutput> relations)
+        IReadOnlyDictionary<string, JoinReviewQueries> review, IReadOnlyDictionary<string, string> clauses)
     {
         var candidates = source.DataQualityCandidateList.ToDictionary(candidate => candidate.Id, StringComparer.Ordinal);
-        var review = BuildJoinReviewQueries(source, relations["join_check_contexts"]);
-        var clauses = ReadWithClauses(relations);
 
         return views.Select(view =>
         {
@@ -360,7 +360,25 @@ public sealed partial class DataQualityToSqlConverter
     private static string SqlString(string value) => "N'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
     private static string SqlStringOrNull(string? value) => value is null ? "NULL" : SqlString(value);
 
-    private static CheckTransform[] BuildTransformScope(MetaDataQualityModel source)
+    private sealed record MeasuredJoin(string Kind, HashSet<JoinPattern> Patterns);
+
+    // Both registration and investigation must use the orientation selected by the measurement weave.
+    private static Dictionary<string, MeasuredJoin> ReadMeasuredJoins(MetaDataQualityModel source, MetaWeaveScriptQueryOutput contexts)
+    {
+        var columns = ColumnIndexes(contexts);
+        var patterns = source.JoinPatternList.ToDictionary(pattern => pattern.Id, StringComparer.Ordinal);
+        var measured = new Dictionary<string, MeasuredJoin>(StringComparer.Ordinal);
+        foreach (var row in contexts.Rows)
+        {
+            var id = row.Values[columns["CandidateId"]].ToInvariantString();
+            if (!measured.TryGetValue(id, out var join))
+                measured.Add(id, join = new MeasuredJoin(row.Values[columns["CandidateKind"]].ToInvariantString(), []));
+            join.Patterns.Add(patterns[row.Values[columns["ContextSortKey"]].ToInvariantString()]);
+        }
+        return measured;
+    }
+
+    private static CheckTransform[] BuildTransformScope(MetaDataQualityModel source, IReadOnlyDictionary<string, MeasuredJoin> measuredJoins)
     {
         var occurrences = source.JoinPatternOccurrenceList.ToLookup(row => row.JoinPattern);
         var corpus = source.CorpusRelationshipPatternOccurrenceLinkList.ToLookup(
@@ -370,8 +388,13 @@ public sealed partial class DataQualityToSqlConverter
 
         var outliers = source.JoinOutlierList.ToLookup(row => row.DataQualityCandidate, row => row.JoinPatternOccurrence);
 
-        IEnumerable<CheckTransform> Match(DataQualityCandidate candidate, IEnumerable<JoinPatternOccurrence> matches) =>
-            matches.Select(row => new CheckTransform(candidate.Id, row.TransformScriptId, row.TransformScriptName));
+        IEnumerable<CheckTransform> Match(DataQualityCandidate candidate, IEnumerable<JoinPatternOccurrence> matches)
+        {
+            // Unmeasured candidates retain their discovery scope for the assessment.
+            if (measuredJoins.TryGetValue(candidate.Id, out var measured))
+                matches = matches.Where(row => measured.Patterns.Contains(row.JoinPattern));
+            return matches.Select(row => new CheckTransform(candidate.Id, row.TransformScriptId, row.TransformScriptName));
+        }
 
         IEnumerable<CheckTransform> MatchOutliers(DataQualityCandidate candidate)
         {
@@ -416,25 +439,20 @@ public sealed partial class DataQualityToSqlConverter
 
     private sealed record CheckTransform(string CandidateId, string ScriptId, string Name);
 
-    private static Dictionary<string, JoinReviewQueries> BuildJoinReviewQueries(MetaDataQualityModel source, MetaWeaveScriptQueryOutput contexts)
+    private static Dictionary<string, JoinReviewQueries> BuildJoinReviewQueries(MetaDataQualityModel source,
+        IReadOnlyDictionary<string, MeasuredJoin> measuredJoins)
     {
-        // Use the contexts selected by the measurement weave, including its orientation for implied checks.
-        var columns = ColumnIndexes(contexts);
-        var selected = contexts.Rows.Select(row => (
-            Candidate: row.Values[columns["CandidateId"]].ToInvariantString(),
-            Kind: row.Values[columns["CandidateKind"]].ToInvariantString(),
-            Pattern: row.Values[columns["ContextSortKey"]].ToInvariantString()));
-        var proven = source.PhysicalJoinComparisonList.Select(row => row.JoinPattern.Id).ToHashSet(StringComparer.Ordinal);
-        var rowsets = source.RowsetJoinComparisonList.ToLookup(row => row.JoinPatternOccurrence.JoinPattern.Id);
-        var keysByPattern = source.JoinPatternKeyPartList.ToLookup(key => key.JoinPattern.Id);
+        var proven = source.PhysicalJoinComparisonList.Select(row => row.JoinPattern).ToHashSet();
+        var rowsets = source.RowsetJoinComparisonList.ToLookup(row => row.JoinPatternOccurrence.JoinPattern);
+        var keysByPattern = source.JoinPatternKeyPartList.ToLookup(key => key.JoinPattern);
         var identifierParts = source.JoinPatternKeyPartInputObjectIdentifierPartList
-            .ToLookup(part => (part.JoinPatternKeyPart.Id, part.InputSide));
+            .ToLookup(part => (part.JoinPatternKeyPart, part.InputSide));
         var queries = new Dictionary<string, JoinReviewQueries>(StringComparer.Ordinal);
 
-        foreach (var group in selected.GroupBy(link => link.Candidate))
+        foreach (var (candidateId, measured) in measuredJoins)
         {
-            var kind = group.First().Kind;
-            var patterns = group.Select(link => link.Pattern).Distinct().Order(StringComparer.Ordinal).ToArray();
+            var kind = measured.Kind;
+            var patterns = measured.Patterns.OrderBy(pattern => pattern.Id, StringComparer.Ordinal).ToArray();
             var fanout = kind == CandidateKinds.JoinMultiplicityExplosion;
             if (patterns.Length == 1 && !proven.Contains(patterns[0]) && rowsets[patterns[0]].ToArray() is [var comparison]
                 && kind is CandidateKinds.JoinOrphan or CandidateKinds.OuterJoinNullExpansion or CandidateKinds.JoinMultiplicityExplosion)
@@ -443,13 +461,13 @@ public sealed partial class DataQualityToSqlConverter
                 var lookup = kind == CandidateKinds.JoinOrphan ? comparison.FirstInputName : comparison.SecondInputName;
                 var hint = fanout ? $"Should one {input} row match several {lookup} rows?" : $"Should each {input} row have a match in {lookup}?";
                 var sample = $"SELECT TOP (20) [KeyValues] AS [Join inputs], [SuspectCount] AS {QuoteIdentifier(fanout ? "Matches per input row" : "Unmatched rows")} "
-                    + $"FROM [dq].{QuoteIdentifier("v_" + group.Key)} ORDER BY [SuspectCount] DESC, [KeyValues];";
+                    + $"FROM [dq].{QuoteIdentifier("v_" + candidateId)} ORDER BY [SuspectCount] DESC, [KeyValues];";
                 JoinInvestigation[] investigations = comparison is { FirstInputSourceSql: { } left, FirstKeyColumnsSql: { } leftKeys,
                     SecondInputSourceSql: { } right, SecondKeyColumnsSql: { } rightKeys, JoinConditionSql: { } condition }
                     ? [new(comparison.FirstInputName, comparison.SecondInputName, CheckedSide(kind), condition,
                         InputKeys(left, leftKeys, comparison.WithClauseSql), InputKeys(right, rightKeys, comparison.WithClauseSql))]
                     : [];
-                queries[group.Key] = new JoinReviewQueries(null, sample, hint, investigations, PerInputRow: true);
+                queries[candidateId] = new JoinReviewQueries(null, sample, hint, investigations, PerInputRow: true);
                 continue;
             }
             if (patterns.Any(pattern => !proven.Contains(pattern))) continue;
@@ -460,11 +478,11 @@ public sealed partial class DataQualityToSqlConverter
             var investigationsForCheck = joins.Select(join => join!.Investigation(kind)).ToArray();
             if (fanout && joins.Length != 1)
             {
-                queries[group.Key] = new JoinReviewQueries(null, null, null, investigationsForCheck);
+                queries[candidateId] = new JoinReviewQueries(null, null, null, investigationsForCheck);
                 continue;
             }
             var evidence = string.Join("\n\n", joins.Select(join => RenderEvidence(join!, kind)).Distinct());
-            queries[group.Key] = new JoinReviewQueries(fanout ? RenderMatchProbe(joins[0]!) : null, evidence,
+            queries[candidateId] = new JoinReviewQueries(fanout ? RenderMatchProbe(joins[0]!) : null, evidence,
                 joins.Length == 1 ? DescribeCheckQuestion(kind, joins[0]!) : kind switch
                 {
                     CandidateKinds.JoinOrphan => "Which of the unmatched keys require a match?",
@@ -477,7 +495,7 @@ public sealed partial class DataQualityToSqlConverter
     }
 
     private static ReviewJoin? DescribeJoin(IEnumerable<JoinPatternKeyPart> patternKeys,
-        ILookup<(string, string), JoinPatternKeyPartInputObjectIdentifierPart> identifierParts)
+        ILookup<(JoinPatternKeyPart, string), JoinPatternKeyPartInputObjectIdentifierPart> identifierParts)
     {
         var keys = patternKeys.OrderBy(key => ParseDeployOrdinal(key.Ordinal)).ToArray();
         if (keys.Length == 0 || !int.TryParse(keys[0].JoinPattern.EqualityPredicateCount, out var expected)
@@ -485,8 +503,8 @@ public sealed partial class DataQualityToSqlConverter
                 !IsSqlIdentifier(key.FirstJoinInputColumnName) || !IsSqlIdentifier(key.SecondJoinInputColumnName)))
             return null;
 
-        var first = keys.Select(key => ReadObjectName(identifierParts[(key.Id, "First")])).Distinct().ToArray();
-        var second = keys.Select(key => ReadObjectName(identifierParts[(key.Id, "Second")])).Distinct().ToArray();
+        var first = keys.Select(key => ReadObjectName(identifierParts[(key, "First")])).Distinct().ToArray();
+        var second = keys.Select(key => ReadObjectName(identifierParts[(key, "Second")])).Distinct().ToArray();
         if (first.Length != 1 || second.Length != 1 || first[0] is not { } left || second[0] is not { } right)
             return null;
 

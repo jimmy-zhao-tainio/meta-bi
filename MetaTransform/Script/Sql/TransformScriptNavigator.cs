@@ -72,6 +72,10 @@ public sealed partial class TransformScriptNavigator
     private readonly IReadOnlyDictionary<string, HavingClauseSearchConditionLink> havingClauseSearchConditionLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, TableReference> tableReferenceById;
     private readonly IReadOnlyDictionary<string, TableReferenceWithAlias> tableReferenceWithAliasByTableReferenceId;
+    private readonly IReadOnlyDictionary<string, PivotedTableReference> pivotByTableId;
+    private readonly IReadOnlyDictionary<string, UnpivotedTableReference> unpivotByTableId;
+    private readonly IReadOnlyDictionary<string, TableReference> inputByPivotId;
+    private readonly IReadOnlyDictionary<string, TableReference> inputByUnpivotId;
     private readonly IReadOnlyDictionary<string, TableReferenceWithAliasAliasLink> tableReferenceAliasLinkByOwnerId;
     private readonly IReadOnlyDictionary<string, TableReferenceWithAliasAndColumns> tableReferenceWithAliasAndColumnsByBaseId;
     private readonly IReadOnlyDictionary<string, List<TableReferenceWithAliasAndColumnsColumnsItem>> tableReferenceWithAliasAndColumnsColumnsByOwnerId;
@@ -291,6 +295,10 @@ public sealed partial class TransformScriptNavigator
         havingClauseSearchConditionLinkByOwnerId = model.HavingClauseSearchConditionLinkList.ToDictionary(item => item.HavingClause.Id, StringComparer.Ordinal);
         tableReferenceById = model.TableReferenceList.ToDictionary(item => item.Id, StringComparer.Ordinal);
         tableReferenceWithAliasByTableReferenceId = model.TableReferenceWithAliasList.ToDictionary(item => item.TableReference.Id, StringComparer.Ordinal);
+        pivotByTableId = model.PivotedTableReferenceList.ToDictionary(item => item.TableReferenceWithAlias.TableReference.Id, StringComparer.Ordinal);
+        unpivotByTableId = model.UnpivotedTableReferenceList.ToDictionary(item => item.TableReferenceWithAlias.TableReference.Id, StringComparer.Ordinal);
+        inputByPivotId = model.PivotedTableReferenceTableReferenceLinkList.ToDictionary(item => item.PivotedTableReference.Id, item => item.TableReference, StringComparer.Ordinal);
+        inputByUnpivotId = model.UnpivotedTableReferenceTableReferenceLinkList.ToDictionary(item => item.UnpivotedTableReference.Id, item => item.TableReference, StringComparer.Ordinal);
         tableReferenceAliasLinkByOwnerId = model.TableReferenceWithAliasAliasLinkList.ToDictionary(item => item.TableReferenceWithAlias.Id, StringComparer.Ordinal);
         tableReferenceWithAliasAndColumnsByBaseId = model.TableReferenceWithAliasAndColumnsList.ToDictionary(item => item.TableReferenceWithAlias.Id, StringComparer.Ordinal);
         tableReferenceWithAliasAndColumnsColumnsByOwnerId = GroupByOwner(model.TableReferenceWithAliasAndColumnsColumnsItemList, static item => item.TableReferenceWithAliasAndColumns?.Id ?? string.Empty);

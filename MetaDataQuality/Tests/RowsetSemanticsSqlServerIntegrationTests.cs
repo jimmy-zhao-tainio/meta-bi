@@ -47,26 +47,13 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 .Concat(Enumerable.Range(1, 6).Select(i => (filter.Id, $"dbo.Extra{i}")))
                 .Order().ToArray();
 
+            await AssertCheckScopeAsync(connection, store, "Generated pattern review", expected,
+                _ => "Transform pattern identified");
             await using var command = new SqlCommand($"""
-                USE [{store}];
-                SELECT CandidateId, [Transform] FROM dbo.CheckTransform;
-                SELECT c.CandidateId, t.[Transform] FROM dbo.AssessmentPlacement p
-                JOIN dbo.AssessmentCandidate c ON c.AssessmentId=p.AssessmentId AND c.CandidateNo=p.CandidateNo
-                JOIN dbo.AssessmentTransform t ON t.AssessmentId=p.AssessmentId AND t.TransformNo=p.TransformNo
-                WHERE c.GenerationOutcome=N'Generated pattern review';
-                SELECT CandidateId, [Transform] FROM dbo.DashboardChecks WHERE Outcome=N'Transform pattern identified';
                 SELECT CandidateId, TransformViews, OutlierOccurrenceCount, OutlierTransformCount,
-                       EvidenceOccurrenceCount, EvidenceTransformCount FROM dbo.FindingLog;
+                       EvidenceOccurrenceCount, EvidenceTransformCount FROM [{store}].dbo.FindingLog;
                 """, connection);
             await using var reader = await command.ExecuteReaderAsync();
-            for (var i = 0; i < 3; i++)
-            {
-                if (i > 0) Assert.True(await reader.NextResultAsync());
-                var actual = new List<(string, string)>();
-                while (await reader.ReadAsync()) actual.Add((reader.GetString(0), reader.GetString(1)));
-                Assert.Equal(expected, actual.Order());
-            }
-            Assert.True(await reader.NextResultAsync());
             var evidence = new Dictionary<string, (string Names, long Occurrences, long Transforms)>();
             while (await reader.ReadAsync())
             {
@@ -94,10 +81,15 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
                 """);
             var model = DataQualityToSqlWeaveWitnessTests.CreateWitnessModel();
             var check = Assert.Single(model.ImpliedForeignKeyMissingReferenceList).DataQualityCandidate;
-            CheckScope.Only(model, check);
+            var unique = Assert.Single(model.ImpliedUniqueKeyViolationList).DataQualityCandidate;
+            CheckScope.Only(model, check, unique);
 
             var store = await InstallCatalogAsync(Materialize(model, root), connection);
             await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
+            await AssertCheckScopeAsync(connection, store, "Generated measurement",
+                [(check.Id, "dbo.v_account_invoices_a"), (check.Id, "dbo.v_account_invoices_b"),
+                 (unique.Id, "dbo.v_account_invoices_a"), (unique.Id, "dbo.v_account_invoices_b")],
+                id => id == check.Id ? "Suspect rows found" : "No suspect rows");
             var notes = new Dictionary<string, string>();
             await using (var command = new SqlCommand($"EXEC [{store}].dbo.[Check] @RunId=1,@CheckNo=1,@ShowSql=1;", connection))
             await using (var reader = await command.ExecuteReaderAsync())
@@ -507,6 +499,49 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     }
 
     [Fact]
+    public async Task DiscoveryTakesJoinEvidenceOnlyFromCtesUsedByTheBoundStatement()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            const string sql = """
+                WITH Unused AS (
+                    SELECT s.RowId FROM dbo.SourceRows s JOIN dbo.IncomingCodes i ON i.RowId = s.RowId
+                ), Used AS (
+                    SELECT i.RowId FROM dbo.AllowedCodes a JOIN dbo.IncomingCodes i ON a.Code = i.Code
+                ), Projected AS (SELECT RowId FROM Used)
+                SELECT RowId FROM Projected;
+                """;
+            var model = await DiscoverAsync(root, sql);
+            Assert.Equal("Used", Assert.Single(model.JoinPatternOccurrenceList).CteName);
+            Assert.Single(model.PhysicalJoinComparisonList);
+            Assert.DoesNotContain(model.JoinPatternList, pattern => pattern.UnsupportedReason is not null);
+        });
+    }
+
+    [Theory]
+    [InlineData("PIVOT (MAX(Value) FOR Kind IN ([1], [2])) AS p", "Pivot")]
+    [InlineData("UNPIVOT (Amount FOR Label IN (Kind, Value)) AS p", "Unpivot")]
+    public async Task DiscoveryFollowsJoinsInsideReshapedInputs(string operation, string scope)
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            var sql = $"""
+                SELECT p.RowId FROM (
+                    SELECT i.RowId, a.Code AS Kind, i.Code AS Value
+                    FROM dbo.AllowedCodes a JOIN dbo.IncomingCodes i ON a.Code = i.Code
+                ) AS src {operation};
+                """;
+            var model = await DiscoverAsync(root, sql);
+            var join = Assert.Single(model.JoinPatternOccurrenceList);
+            Assert.Equal($"MainQuery > From > {scope} > DerivedQuery:src > From", join.ScopePath);
+            var orphan = Assert.Single(model.JoinOrphanList).DataQualityCandidate;
+            CheckScope.Only(model, orphan);
+            var check = await RegisterSingleCheckAsync(Materialize(model, root), connection);
+            Assert.Equal(new[] { ("Code=9", 1L) }, await ReadDetailsAsync(connection, check));
+        });
+    }
+
+    [Fact]
     public async Task PredicateSubqueryScansBothInOperandsAndSkipsUnusedExistsValues()
     {
         await WithSqlServerAsync(async (connection, root) =>
@@ -753,10 +788,11 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     }
 
     [Theory]
-    [InlineData("(SELECT NULL)", false)]
-    [InlineData("s.Population", false)]
-    [InlineData("s.Population", true)]
-    public async Task RankOneOnTheLookupSideOfAJoinCanTieAcrossTheEntirePartition(string ordering, bool parenthesized)
+    [InlineData("(SELECT NULL)", false, "")]
+    [InlineData("s.Population", false, "")]
+    [InlineData("s.Population", true, "")]
+    [InlineData("s.Population", true, "JOIN dbo.AllowedCodes b ON b.Code = a.Code")]
+    public async Task RankOneOnTheLookupSideOfAJoinCanTieAcrossTheEntirePartition(string ordering, bool parenthesized, string nextJoin)
     {
         await WithSqlServerAsync(async (connection, root) =>
         {
@@ -764,7 +800,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
             var join = $"""
                 dbo.AllowedCodes a LEFT JOIN
                 (SELECT s.Population, ROW_NUMBER() OVER (PARTITION BY s.Population ORDER BY {ordering}) AS rn
-                 FROM dbo.SourceRows s) d ON d.Population = a.Code AND d.rn = 1
+                 FROM dbo.SourceRows s) d ON d.Population = a.Code {nextJoin} AND d.rn = 1
                 """;
             if (parenthesized) join = $"({join})";
             var model = await DiscoverAsync(root, $"SELECT a.Code AS RowId FROM {join};");
@@ -832,6 +868,7 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     [InlineData("WITH r AS (SELECT s.RowId, ROW_NUMBER() OVER (PARTITION BY s.Code ORDER BY s.RowId) AS rn FROM dbo.SourceRows s) SELECT r.RowId FROM r WHERE r.rn=1 OR r.RowId>5;")]
     [InlineData("WITH r AS (SELECT s.RowId, RANK() OVER (PARTITION BY s.Code ORDER BY s.RowId) AS rn FROM dbo.SourceRows s) SELECT r.RowId FROM r WHERE r.rn=1;")]
     [InlineData("WITH r AS (SELECT s.RowId, ROW_NUMBER() OVER (PARTITION BY s.Code ORDER BY s.RowId) AS rn FROM dbo.SourceRows s) SELECT r.RowId FROM r LEFT JOIN dbo.AllowedCodes a ON r.rn=1 AND a.Code=r.RowId;")]
+    [InlineData("WITH r AS (SELECT s.RowId, ROW_NUMBER() OVER (PARTITION BY s.Code ORDER BY s.RowId) AS rn FROM dbo.SourceRows s) SELECT r.RowId FROM r WHERE NOT EXISTS (SELECT 1 FROM dbo.AllowedCodes a WHERE r.rn=1);")]
     [InlineData("SELECT (SELECT TOP (1) s.RowId FROM dbo.SourceRows s ORDER BY s.RowId) AS RowId FROM dbo.AllowedCodes a;")]
     [InlineData("SELECT (SELECT TOP (1) WITH TIES s.RowId FROM dbo.SourceRows s WHERE s.Population=a.Code ORDER BY s.RowId) AS RowId FROM dbo.AllowedCodes a;")]
     [InlineData("SELECT SUM(s.RowId) AS RowId FROM dbo.SourceRows s GROUP BY s.Code;")]
@@ -1039,6 +1076,33 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
         Assert.True(await reader.ReadAsync());
         Assert.Equal(sql, reader.GetString(1));
         return new CheckQueries(sql, reader.GetString(0));
+    }
+
+    private static async Task AssertCheckScopeAsync(SqlConnection connection, string store, string generation,
+        (string, string)[] expected, Func<string, string> expectedOutcome)
+    {
+        await using var command = new SqlCommand($"""
+            SELECT CandidateId, [Transform] FROM [{store}].dbo.CheckTransform;
+            SELECT c.CandidateId, t.[Transform] FROM [{store}].dbo.AssessmentPlacement p
+            JOIN [{store}].dbo.AssessmentCandidate c ON c.AssessmentId=p.AssessmentId AND c.CandidateNo=p.CandidateNo
+            JOIN [{store}].dbo.AssessmentTransform t ON t.AssessmentId=p.AssessmentId AND t.TransformNo=p.TransformNo
+            WHERE c.GenerationOutcome=@generation;
+            SELECT CandidateId, [Transform], Outcome FROM [{store}].dbo.DashboardChecks;
+            """, connection);
+        command.Parameters.AddWithValue("@generation", generation);
+        await using var reader = await command.ExecuteReaderAsync();
+        for (var i = 0; i < 3; i++)
+        {
+            if (i > 0) Assert.True(await reader.NextResultAsync());
+            var actual = new List<(string, string)>();
+            while (await reader.ReadAsync())
+            {
+                var id = reader.GetString(0);
+                actual.Add((id, reader.GetString(1)));
+                if (i == 2) Assert.Equal(expectedOutcome(id), reader.GetString(2));
+            }
+            Assert.Equal(expected, actual.Order());
+        }
     }
 
     private static async Task<string> InstallCatalogAsync(DataQualityToSqlResult artifact, SqlConnection connection)

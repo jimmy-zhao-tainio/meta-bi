@@ -8,14 +8,14 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     private sealed partial class TransformScriptEvidenceExtractor
     {
         private RowsetJoinComparison? CompileRowsetJoin(JoinSyntax join,
-            IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan, ref string? reason)
+            IReadOnlyDictionary<string, CteDefinition> definitions, ref string? reason)
         {
-            var binding = scan.BindingEvidence!;
+            var binding = bindingEvidence!;
             try
             {
                 if (join.SearchCondition is not { } predicate)
                     throw new UnsupportedRowset("The join condition is missing.");
-                var inputs = CompileRowsets([join.First.Id, join.Second.Id], definitions, scan);
+                var inputs = CompileRowsets([join.First.Id, join.Second.Id], definitions);
                 var left = inputs.Tables[0];
                 var right = inputs.Tables[1];
                 var leftColumns = new Dictionary<ProjectedColumn, string>();
@@ -44,7 +44,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
                 string ProjectColumn(ColumnReferenceExpression expression)
                 {
-                    var column = binding.FindColumnReference(scan.ScriptId, expression.Id);
+                    var column = binding.FindColumnReference(script.Id, expression.Id);
                     if (column is null || column.Column.Rowset != column.TableSource.Rowset)
                         throw new UnsupportedRowset("A predicate column has no unique bound source.");
                     if (expression.ColumnType != "Regular"
@@ -58,7 +58,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                         throw new UnsupportedRowset("A predicate column belongs outside the two immediate inputs.");
                     var columns = onLeft ? leftColumns : rightColumns;
                     var alias = column.TableSource.ExposedName;
-                    var physical = GetPhysicalJoinInput(id, scan);
+                    var physical = GetPhysicalJoinInput(id);
                     if (parts.Length > 1 && !(physical is null
                         ? parts.Length == 2 && string.Equals(parts[0], alias, StringComparison.OrdinalIgnoreCase)
                         : MatchesQualifier(physical, parts[..^1], StringComparer.OrdinalIgnoreCase)))
@@ -80,18 +80,18 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             }
 
             string RoleName(string id, Dictionary<ProjectedColumn, string> columns) =>
-                binding.FindTableSource(scan.ScriptId, id)?.ExposedName
+                binding.FindTableSource(script.Id, id)?.ExposedName
                 ?? "join input (" + string.Join(", ", columns.Keys.Select(k => k.Alias).Distinct(StringComparer.Ordinal)) + ")";
         }
 
         private sealed record CompiledRowsets(TransformScriptSqlFragment[] Tables, string? WithClauseSql);
 
         private CompiledRowsets CompileRowsets(IReadOnlyList<string> tableIds,
-            IReadOnlyDictionary<string, CteDefinition> definitions, ScriptScanResult scan)
+            IReadOnlyDictionary<string, CteDefinition> definitions)
         {
-            var binding = scan.BindingEvidence!;
+            var binding = bindingEvidence!;
             var neededCtes = new HashSet<string>(StringComparer.Ordinal);
-            if (scan.HasXmlNamespaces)
+            if (navigation.TryGetStatementWithCtes(script) is { } statement && navigation.HasXmlNamespaces(statement))
                 throw new UnsupportedRowset("The input requires the enclosing XML namespace scope.");
 
             var tables = tableIds.Select(id =>
@@ -104,9 +104,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
 
             // Walk dependencies from last to first, then emit the reachable CTEs in declaration order.
             var ctes = new List<string>();
-            for (var i = scan.DeclaredCtes.Count - 1; i >= 0 && neededCtes.Count != 0; i--)
+            for (var i = declaredCtes.Count - 1; i >= 0 && neededCtes.Count != 0; i--)
             {
-                var declaration = scan.DeclaredCtes[i];
+                var declaration = declaredCtes[i];
                 if (!neededCtes.Remove(declaration.Id)) continue;
                 var cte = fragments.Write(declaration, ResolveNamedSource);
                 VerifyScope(cte);
@@ -121,7 +121,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
             string? ResolveNamedSource(NamedTableReference named)
             {
                 var id = named.TableReferenceWithAlias.TableReference.Id;
-                var bound = binding.FindTableSource(scan.ScriptId, id);
+                var bound = binding.FindTableSource(script.Id, id);
                 if (navigation.HasTableSample(named) || navigation.HasTableHints(named.TableReferenceWithAlias))
                     throw new UnsupportedRowset("The source uses table sampling or hints.");
                 if (bound?.Rowset.DerivationKind == "CommonTableExpression"
@@ -132,7 +132,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                     neededCtes.Add(definition.CteId);
                     return null;
                 }
-                var physical = GetPhysicalJoinInput(id, scan, out var failure);
+                var physical = GetPhysicalJoinInput(id, out var failure);
                 if (physical is null) throw new UnsupportedRowset(failure ?? "A physical source is unresolved.");
                 return string.Join(".", physical.IdentifierParts.Select(Quote));
             }
@@ -144,7 +144,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 {
                     var table = navigation.TryGetTableReference(id) ?? throw new UnsupportedRowset("The source table reference is missing.");
                     if (navigation.TryGetJoin(table) != null) continue;
-                    var source = binding.FindTableSource(scan.ScriptId, id);
+                    var source = binding.FindTableSource(script.Id, id);
                     if (source is null || (navigation.TryGetNamedTableReference(table) is null && navigation.TryGetQueryDerivedTable(table) is null))
                         throw new UnsupportedRowset("A table expression lacks a supported independent binding.");
                     if (TryGetTableReferenceAlias(id, out var authoredAlias)
@@ -154,7 +154,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 foreach (var id in fragment.ColumnReferences)
                 {
                     if (navigation.IsUnqualifiedWildcard(id)) continue;
-                    var column = binding.FindColumnReference(scan.ScriptId, id);
+                    var column = binding.FindColumnReference(script.Id, id);
                     if (column is null || !fragment.TableReferences.Contains(column.TableSource.MetaTransformScriptTableReferenceId))
                         throw new UnsupportedRowset("An input column requires a source outside its rowset.");
                 }

@@ -7,7 +7,7 @@ namespace MetaDataQuality.Core;
 public sealed partial class MetaDataQualityCandidateDiscoveryService
 {
     private static MetaDataQualityModel MaterializeDataQualityModel(
-        IReadOnlyList<ExtractedScriptEvidence> extracted)
+        IEnumerable<ExtractedScriptEvidence> extracted)
     {
         var model = MetaDataQualityModel.CreateEmpty();
         var patterns = new Dictionary<string, JoinPatternAggregate>(StringComparer.Ordinal);
@@ -15,13 +15,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         var baseTableIds = new EvidenceIds();
         var filterIds = new EvidenceIds();
 
-        foreach (var scriptEvidence in extracted)
+        foreach (var (script, joins, reductions) in extracted)
         {
-            var script = scriptEvidence.TransformScript;
-            var scan = scriptEvidence.Scan;
-            MaterializeReductions(model, script, scan.Reductions.Values);
+            MaterializeReductions(model, script, reductions);
 
-            foreach (var join in scan.JoinLocations.OrderBy(row => row.QualifiedJoinId, StringComparer.Ordinal))
+            foreach (var join in joins.OrderBy(row => row.QualifiedJoinId, StringComparer.Ordinal))
             {
                 var signature = BuildJoinPatternSignature(script.Id, join);
                 if (!patterns.TryGetValue(signature, out var aggregate))

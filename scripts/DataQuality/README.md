@@ -285,6 +285,8 @@ EXEC MetaDQ.dbo.Diagnostics;
 
 For example, if eight transformations use a left join and one uses an inner join, only the exception needs review when this pattern is flagged. A missing-filter finding likewise appears only on transformations that omit the filter.
 
+An inferred reference or unique-key check applies only to transformations using the measured join direction. A transformation that joins the same tables in reverse can contribute evidence about the relationship without receiving that result.
+
 The [Grafana overview](../../MetaDataQuality/Grafana/README.md) shows target contract violations, findings by check, rule alarms and review decisions. Expand a finding for evidence and copy **Check SQL** into SSMS when available.
 
 In SSMS, the first `dbo.Dashboard` grid summarizes the selected scope. The second lists each check by object, including **Not run** and **No suspect rows**. Failed attempts come first. The **Object** column identifies a transform, table or query. Use `@Details=1` for category totals including reviewed findings, or for transform diagnostics. `dbo.[Check]` runs a pending check or opens saved evidence.

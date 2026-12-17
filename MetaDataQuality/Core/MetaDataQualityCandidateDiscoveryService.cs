@@ -1,6 +1,7 @@
 using MetaDataQuality;
 using MetaTransformBinding;
 using MetaTransformScript;
+using MetaTransformScript.Sql;
 
 namespace MetaDataQuality.Core;
 
@@ -26,8 +27,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                  Path.TrimEndingDirectorySeparator(analysis.TransformWorkspace), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
              || analysis.TransformFingerprint != MetaTransform.Binding.BindingInputSnapshot.Fingerprint(scriptState)))
             throw new InvalidOperationException("The selected Binding analysis belongs to a different transform workspace or revision. Bind the selected scripts again.");
-        var includedTransformScriptIds = bindingModel is null ? null : GetValidatedTransformScriptIds(bindingModel);
-        var dataQualityModel = Discover(model, includedTransformScriptIds, bindingModel, analysis);
+        var binding = bindingModel is null ? null : new BindingEvidence(bindingModel);
+        var includedTransformScriptIds = binding?.ValidatedScripts;
+        var dataQualityModel = Discover(model, includedTransformScriptIds, binding, analysis);
         if (bindingModel is not null)
             dataQualityModel.BindingAssessmentSourceList.Add(new() { Id = "binding", Workspace = Path.GetFullPath(bindingWorkspacePath!),
                 BindingAnalysisId = analysis?.Id });
@@ -52,39 +54,24 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     public MetaDataQualityModel Discover(
         MetaTransformScriptModel transformModel,
         IReadOnlySet<string>? includedTransformScriptIds)
-        => Discover(transformModel, includedTransformScriptIds, bindingModel: null);
+        => Discover(transformModel, includedTransformScriptIds, binding: null);
 
     private static MetaDataQualityModel Discover(
         MetaTransformScriptModel transformModel,
         IReadOnlySet<string>? includedTransformScriptIds,
-        MetaTransformBindingModel? bindingModel,
+        BindingEvidence? binding,
         BindingAnalysis? analysis = null)
     {
-        // Phase 1: Extract minimal, reusable DQ evidence from TransformScript instances.
         var navigation = new TransformScriptNavigator(transformModel);
-        var extracted = ExtractWorkspaceEvidence(transformModel, navigation, includedTransformScriptIds, bindingModel);
-
-        // Phase 2: Iterate extracted evidence and project sanctioned MetaDataQuality entities.
-        var model = MaterializeDataQualityModel(extracted);
-
-        // Phase 3: Build corpus-level relationship inference and candidate evidence.
+        var fragments = new TransformScriptSqlFragmentWriter(transformModel);
+        var scripts = transformModel.TransformScriptList
+            .Where(script => includedTransformScriptIds is null || includedTransformScriptIds.Contains(script.Id))
+            .OrderBy(script => script.Name, StringComparer.OrdinalIgnoreCase);
+        var model = MaterializeDataQualityModel(scripts.Select(script =>
+            new TransformScriptEvidenceExtractor(navigation, fragments, script, binding).Extract()));
         new MetaDataQualityCorpusInferenceService().Apply(model);
-        if (analysis is not null && bindingModel is not null)
-            DiscoverOutputPrimaryKeys(navigation, bindingModel, analysis, model);
+        if (analysis is not null && binding is not null)
+            DiscoverOutputPrimaryKeys(navigation, binding.Model, analysis, model);
         return model;
-    }
-
-    private static IReadOnlySet<string> GetValidatedTransformScriptIds(MetaTransformBindingModel bindingModel)
-    {
-        var validatedBindingIds = bindingModel.ValidationList
-            .Select(static item => item.TransformBinding.Id)
-            .Where(static item => !string.IsNullOrWhiteSpace(item))
-            .ToHashSet(StringComparer.Ordinal);
-
-        return bindingModel.TransformBindingList
-            .Where(item => validatedBindingIds.Contains(item.Id))
-            .Select(static item => item.MetaTransformScriptTransformScriptId)
-            .Where(static item => !string.IsNullOrWhiteSpace(item))
-            .ToHashSet(StringComparer.Ordinal);
     }
 }

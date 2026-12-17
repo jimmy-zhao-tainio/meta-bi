@@ -87,25 +87,11 @@ public sealed partial class TransformScriptNavigator
         return TryGetScalarExpressionFromValueExpressionId(link.ValueExpression.Id);
     }
 
-    public PivotedTableReference? TryGetPivotedTableReference(TableReference tableReference)
-    {
-        if (!tableReferenceWithAliasByTableReferenceId.TryGetValue(tableReference.Id, out var aliasBase))
-        {
-            return null;
-        }
+    public PivotedTableReference? TryGetPivotedTableReference(TableReference tableReference) =>
+        pivotByTableId.GetValueOrDefault(tableReference.Id);
 
-        return model.PivotedTableReferenceList
-            .FirstOrDefault(item => string.Equals(item.TableReferenceWithAlias.Id, aliasBase.Id, StringComparison.Ordinal));
-    }
-
-    public TableReference? TryGetPivotedTableReferenceSourceTableReference(PivotedTableReference pivotedTableReference)
-    {
-        var link = model.PivotedTableReferenceTableReferenceLinkList
-            .FirstOrDefault(item => string.Equals(item.PivotedTableReference.Id, pivotedTableReference.Id, StringComparison.Ordinal));
-        return link is null
-            ? null
-            : tableReferenceById.GetValueOrDefault(link.TableReference.Id);
-    }
+    public TableReference? TryGetPivotedTableReferenceSourceTableReference(PivotedTableReference pivotedTableReference) =>
+        inputByPivotId.GetValueOrDefault(pivotedTableReference.Id);
 
     public string? TryGetPivotAggregateName(PivotedTableReference pivot)
     {
@@ -147,25 +133,11 @@ public sealed partial class TransformScriptNavigator
             .ToArray();
     }
 
-    public UnpivotedTableReference? TryGetUnpivotedTableReference(TableReference tableReference)
-    {
-        if (!tableReferenceWithAliasByTableReferenceId.TryGetValue(tableReference.Id, out var aliasBase))
-        {
-            return null;
-        }
+    public UnpivotedTableReference? TryGetUnpivotedTableReference(TableReference tableReference) =>
+        unpivotByTableId.GetValueOrDefault(tableReference.Id);
 
-        return model.UnpivotedTableReferenceList
-            .FirstOrDefault(item => string.Equals(item.TableReferenceWithAlias.Id, aliasBase.Id, StringComparison.Ordinal));
-    }
-
-    public TableReference? TryGetUnpivotedTableReferenceSourceTableReference(UnpivotedTableReference unpivotedTableReference)
-    {
-        var link = model.UnpivotedTableReferenceTableReferenceLinkList
-            .FirstOrDefault(item => string.Equals(item.UnpivotedTableReference.Id, unpivotedTableReference.Id, StringComparison.Ordinal));
-        return link is null
-            ? null
-            : tableReferenceById.GetValueOrDefault(link.TableReference.Id);
-    }
+    public TableReference? TryGetUnpivotedTableReferenceSourceTableReference(UnpivotedTableReference unpivotedTableReference) =>
+        inputByUnpivotId.GetValueOrDefault(unpivotedTableReference.Id);
 
     public IReadOnlyList<ColumnReferenceExpression> GetUnpivotedTableReferenceInColumns(UnpivotedTableReference unpivotedTableReference)
     {
