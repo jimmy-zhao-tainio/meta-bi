@@ -1,20 +1,15 @@
 using MetaCli.Core;
+using MetaDataQuality.Core.Application;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Cli.Application;
 
 internal static class ApplicationSetup
 {
-    internal const string Configuration = "DataQuality.MetaDataQualityApplication";
-    internal const string Mesh = "DataQuality.MetaMesh";
-
     public static string? Create(MetaCliInvocation invocation, Action<string> info)
     {
         var templates = Path.Combine(AppContext.BaseDirectory, "DataQuality");
-        var template = Path.Combine(templates, "MetaDataQualityApplication");
-        var mesh = Path.Combine(templates, Mesh);
-        if (!File.Exists(Path.Combine(template, "workspace.meta")) || !File.Exists(Path.Combine(mesh, "workspace.meta")))
-            throw new InvalidOperationException("The installed MetaDataQuality application templates are missing.");
+        var template = DataQualityApplication.ConfigurationTemplate(templates);
 
         var destination = invocation.Optional("application");
         var configuration = invocation.Optional("configuration");
@@ -38,7 +33,7 @@ internal static class ApplicationSetup
         if (configuration is not null)
             settings = ApplicationSettings.Load(Path.GetFullPath(configuration));
         else if (databases.Count != 0)
-            settings = Configure(ApplicationSettings.Load(template), databases, references, key, variable,
+            settings = ApplicationSettings.Load(template).ForDatabases(databases, references, key, variable,
                 suffix is null ? [] : [TargetMapping.ForSuffix(suffix, replacement ?? "")], ignored);
         else
         {
@@ -53,76 +48,17 @@ internal static class ApplicationSetup
 
             info("Local SQL Server (.) with Windows authentication");
             var selection = Guided(LocalDatabases(), destination, ApplicationSettings.Load(template),
-                DestinationCatalog.Read, info, DestinationEditor.ReadConsole);
+                DestinationCatalogReader.Read, info, DestinationEditor.ReadConsole);
             if (selection is null)
                 return null;
             destination = selection.Value.Folder;
             settings = selection.Value.Settings;
         }
 
-        settings.Validate();
-        var site = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination ?? "DataQuality"));
-        if (Path.Exists(site))
-            throw new InvalidOperationException($"Choose a new folder. '{site}' already exists.");
-        var stage = site + ".setup-" + Guid.NewGuid().ToString("N");
-        Directory.CreateDirectory(stage);
-        try
-        {
-            var workspace = Path.Combine(stage, Mesh);
-            var instances = Directory.CreateDirectory(Path.Combine(workspace, "instances"));
-            foreach (var name in new[] { "workspace.meta", "model.xml" })
-                File.Copy(Path.Combine(mesh, name), Path.Combine(workspace, name));
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(mesh, "instances"), "*.xml"))
-                File.Copy(file, Path.Combine(instances.FullName, Path.GetFileName(file)));
-            File.Copy(Path.Combine(mesh, "application.gitignore"), Path.Combine(stage, ".gitignore"));
-            Directory.CreateDirectory(Path.Combine(stage, "Rules"));
-            settings.Save(template, Path.Combine(stage, Configuration));
-            Directory.Move(stage, site);
-        }
-        finally
-        {
-            if (Directory.Exists(stage))
-                Directory.Delete(stage, recursive: true);
-        }
+        var site = DataQualityApplication.Create(templates, destination ?? "DataQuality", settings);
         if ((databases.Count > 0 || configuration is not null) && settings.Systems.All(system => system.TargetMappings.Count == 0))
             info("Destination validation is inactive. Use meta-data-quality mapping edit to configure it.");
         return site;
-    }
-
-    private static ApplicationSettings Configure(ApplicationSettings defaults, IReadOnlyList<string> databases,
-        IReadOnlyList<string> references, string? key = null, string? variable = null,
-        IReadOnlyList<TargetMapping>? mappings = null, IReadOnlyList<string>? ignored = null)
-    {
-        var names = databases.Concat(references).ToArray();
-        var reserved = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
-        if (reserved.Count != names.Length)
-            throw new InvalidOperationException("Choose each database only once, either for checks or for reference.");
-        if (variable is null && reserved.Overlaps(["master", "model", "msdb", "tempdb", "MetaDQ"]))
-            throw new InvalidOperationException("Choose a user database other than the MetaDQ check store.");
-
-        // Preserve usable database names as folder keys, even when a generated key would collide.
-        var next = 1;
-        string KeyFor(string name)
-        {
-            if (key is not null)
-                return key;
-            if (ApplicationSettings.IsValidSystemKey(name))
-                return name;
-            string generated;
-            do generated = $"System{next++}"; while (!reserved.Add(generated));
-            return generated;
-        }
-
-        var keys = names.Select(KeyFor).ToArray();
-        var systems = names.Select((name, i) =>
-        {
-            var check = i < databases.Count;
-            string[] sources = check ? [keys[i], .. keys.Where(other => other != keys[i])] : [keys[i]];
-            return new QualitySystem(keys[i], name, name, variable, "dbo",
-                ImportTransforms: check, AllowEmptyTransforms: check, GenerateDataQuality: check, sources,
-                check ? mappings ?? [] : [], check ? ignored ?? [] : [], LocalWindowsAuthentication: variable is null);
-        }).ToArray();
-        return defaults with { Systems = systems };
     }
 
     private static IReadOnlyList<string> LocalDatabases()
@@ -198,7 +134,7 @@ internal static class ApplicationSetup
         if (databases is null)
             return null;
 
-        var settings = Configure(defaults, databases, []);
+        var settings = defaults.ForDatabases(databases, []);
         var editor = new DestinationEditor(catalog, info, read);
         var configured = editor.Edit(settings, settings.Systems);
         if (configured is null)

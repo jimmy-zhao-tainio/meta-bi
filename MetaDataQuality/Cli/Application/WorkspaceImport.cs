@@ -1,12 +1,9 @@
+using MetaDataQuality.Core.Application;
+
 namespace MetaDataQuality.Cli.Application;
 
 internal sealed class WorkspaceImport(string root, ApplicationTools tools)
 {
-    internal sealed record Input(QualitySystem System, SqlModule Module, string? Target)
-    {
-        public string TargetName(bool corpus) => Target is null ? "" : corpus ? $"{System.SystemName}.{Target}" : Target;
-    }
-
     public async Task ImportAsync(IEnumerable<QualitySystem> systems, CancellationToken token)
     {
         using var skipped = new StreamWriter(Path.Combine(tools.ReportDirectory, "import-skipped.tsv"));
@@ -16,26 +13,19 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
         successes.WriteLine("Timestamp\tPhase\tDatabase\tObjectKind\tPath\tTarget\tWorkspace\tLogFile");
         failures.WriteLine("Timestamp\tPhase\tDatabase\tObjectKind\tPath\tTarget\tWorkspace\tExitCode\tFailureKind\tErrorSummary\tLine\tColumn\tLogFile");
 
-        var imports = new List<Input>();
+        var imports = new List<TransformInput>();
         foreach (var system in systems)
         {
             token.ThrowIfCancellationRequested();
-            var modules = SqlModules.ReadManifest(root, system);
-            foreach (var file in modules.Where(m => !m.IsTransform))
+            var (inputs, omitted) = new ApplicationWorkspaces(root, system).PrepareImport();
+            foreach (var file in omitted)
                 skipped.WriteLine($"{DateTime.Now:s}\tFunctionSkip\t{system.Key}\t{file.Kind}\t{file.FilePath}\tOnly views and inline table-valued functions are imported.");
-            var inputs = Prepare(system, modules);
             if (inputs.Count == 0)
-            {
-                if (!system.AllowEmptyTransforms)
-                    throw new InvalidOperationException($"No views or inline table-valued functions were found for {system.Key}.");
-                if (!SqlModules.IsSchemaOnly(root, system, modules))
-                    throw new InvalidOperationException($"Cannot confirm an empty import for {system.Key}. Check the split manifest and unmatched SQL batches.");
                 tools.Info($"{system.SystemName} has no views or inline table-valued functions to import.");
-            }
             imports.AddRange(inputs);
         }
 
-        ApplicationTools.RemoveOutput(root, "TransformWS");
+        DataQualityApplication.RemoveOutput(root, "TransformWS");
         if (imports.Count == 0)
             return;
 
@@ -56,19 +46,7 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
             throw new InvalidOperationException($"Import had {rejected} failed entries. See {Path.Combine(tools.ReportDirectory, "import-failures.tsv")}.");
     }
 
-    internal static IReadOnlyList<Input> Prepare(QualitySystem system, IEnumerable<SqlModule> modules)
-    {
-        var mapper = new DestinationMapper(system.TargetMappings);
-        var inputs = new List<Input>();
-        foreach (var module in modules.Where(m => m.IsTransform))
-        {
-            var target = module.Kind == "View" ? mapper.Resolve(module.BaseName) : null;
-            inputs.Add(new Input(system, module, target));
-        }
-        return inputs;
-    }
-
-    private async Task<int> ImportBatchAsync(string key, IReadOnlyList<Input> inputs, bool multipleSources,
+    private async Task<int> ImportBatchAsync(string key, IReadOnlyList<TransformInput> inputs, bool multipleSources,
         TextWriter successes, TextWriter failures, CancellationToken token)
     {
         var workspace = Path.Combine(root, "TransformWS", key);
@@ -76,7 +54,7 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
         var source = corpus ? "Combined workspace" : inputs[0].System.SystemName;
         var phase = corpus ? "CorpusImport" : "DatabaseImport";
 
-        async Task<(int ExitCode, string Report)> RunAsync(IReadOnlyList<Input> files, string name)
+        async Task<(int ExitCode, string Report)> RunAsync(IReadOnlyList<TransformInput> files, string name)
         {
             var manifest = Path.Combine(tools.ReportDirectory, $"{name}.manifest.tsv");
             var report = Path.Combine(tools.ReportDirectory, $"{name}.report.tsv");
@@ -112,7 +90,7 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
             throw new InvalidOperationException($"The import for {key} produced no report. See {log}.");
         }
 
-        var accepted = new List<Input>();
+        var accepted = new List<TransformInput>();
         foreach (var row in ReadReport(report, inputs))
         {
             var file = row.File;
@@ -147,9 +125,9 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
         return rejected;
     }
 
-    internal sealed record ReportRow(Input File, bool Success, string FailureKind, string Error, string Line, string Column);
+    internal sealed record ReportRow(TransformInput File, bool Success, string FailureKind, string Error, string Line, string Column);
 
-    internal static IEnumerable<ReportRow> ReadReport(string path, IReadOnlyList<Input> inputs)
+    internal static IEnumerable<ReportRow> ReadReport(string path, IReadOnlyList<TransformInput> inputs)
     {
         var pending = inputs.ToDictionary(i => i.Module.FilePath, StringComparer.OrdinalIgnoreCase);
         using var reader = File.OpenText(path);

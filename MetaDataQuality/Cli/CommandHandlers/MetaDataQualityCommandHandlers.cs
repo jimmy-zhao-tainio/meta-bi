@@ -4,7 +4,9 @@ using Meta.Core.Presentation.Cli;
 using MetaCli.Core;
 using MetaDataQuality;
 using MetaDataQuality.Core;
+using MetaDataQuality.Core.Application;
 using MetaDataQuality.Cli.Application;
+using MetaDataQuality.SqlServer;
 
 internal sealed partial class MetaDataQualityCommandHandlers
 {
@@ -39,31 +41,12 @@ internal sealed partial class MetaDataQualityCommandHandlers
             var result = workspaceService.CreateFromTransformWorkspace(
                 transformWorkspacePathValue,
                 bindingWorkspacePathValue,
-                invocation.Values("candidate-kind"));
+                invocation.Values("candidate-kind"),
+                outputDirectory: invocation.IsPresent("output-xml") || invocation.IsPresent("output-csharp") ? output : null);
             CliProgress.Report("Saving checks", 0, 0);
-            if (invocation.IsPresent("output-xml") || invocation.IsPresent("output-csharp"))
-                foreach (var source in result.Model.BindingAssessmentSourceList)
-                    source.Workspace = Path.GetRelativePath(Path.GetFullPath(output), source.Workspace);
             await workspaces.CreateAsync("output", result.Model, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding()).ConfigureAwait(false);
 
-            if (CliProgress.IsForwarded)
-            {
-                presenter.WriteInfo($"{result.CheckCount} discovered {(result.CheckCount == 1 ? "check" : "checks")}");
-                if (result.NonExecutableCount > 0) presenter.WriteInfo($"{result.NonExecutableCount} skipped. See Diagnostics.");
-                if (result.BindingSkippedTransformScriptCount > 0)
-                    presenter.WriteInfo($"Transforms excluded from check discovery: {result.BindingSkippedTransformScriptCount}");
-                return;
-            }
-            presenter.WriteInfo($"Workspace: {output}");
-            presenter.WriteInfo($"Checks ready for SQL: {result.CheckCount}");
-            if (result.NonExecutableCount > 0) presenter.WriteInfo($"Checks skipped: {result.NonExecutableCount}. Run inspect for reasons.");
-            presenter.WriteInfo($"Relationships captured: {result.JoinPatternOccurrenceCount}");
-            if (result.BindingWorkspaceProvided)
-            {
-                presenter.WriteInfo($"Transform scripts scanned: {result.AnalyzedTransformScriptCount}/{result.TransformScriptCount}");
-                if (result.BindingSkippedTransformScriptCount > 0)
-                    presenter.WriteInfo($"Transforms excluded from check discovery: {result.BindingSkippedTransformScriptCount}");
-            }
+            CheckWorkspaceOutput.Discovery(result, output, CliProgress.IsForwarded, line => presenter.WriteInfo(line));
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
         {
@@ -116,8 +99,8 @@ internal sealed partial class MetaDataQualityCommandHandlers
     private string ApplicationRoot(string? folder)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder ?? Directory.GetCurrentDirectory()));
-        if (!File.Exists(Path.Combine(root, ApplicationSetup.Mesh, "workspace.meta")) ||
-            !File.Exists(Path.Combine(root, ApplicationSetup.Configuration, "workspace.meta")))
+        if (!File.Exists(Path.Combine(root, DataQualityApplication.Mesh, "workspace.meta")) ||
+            !File.Exists(Path.Combine(root, DataQualityApplication.Configuration, "workspace.meta")))
             Fail($"Missing a DataQuality application workspace in {root}.",
                 "run from the application folder or use meta-data-quality setup to create a new application.");
         return root;
@@ -128,7 +111,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
         var root = ApplicationRoot(invocation.Optional("application"));
         try
         {
-            var settings = ApplicationSettings.Load(Path.Combine(root, ApplicationSetup.Configuration));
+            var settings = DataQualityApplication.LoadSettings(root);
             new ApplicationPhase(root, settings, message => presenter.WriteInfo(message)).ShowConfiguration();
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
@@ -140,7 +123,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
     public async Task RunApplicationAsync(MetaCliInvocation invocation)
     {
         var root = ApplicationRoot(invocation.Optional("application"));
-        var mesh = Path.Combine(root, ApplicationSetup.Mesh);
+        var mesh = Path.Combine(root, DataQualityApplication.Mesh);
         using var operationLock = invocation.Command.Name == "status" ? null : LockApplication(root);
         var command = ApplicationTools.Command(root, "meta-mesh",
             ["run", "--workspace", mesh, "--operation", invocation.Command.Name]);
@@ -175,13 +158,11 @@ internal sealed partial class MetaDataQualityCommandHandlers
         var reports = Path.Combine(root, "TestRuns");
         try
         {
-            Directory.CreateDirectory(reports);
-            return new FileStream(Path.Combine(reports, "application.lock"), FileMode.OpenOrCreate,
-                FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            return DataQualityApplication.Lock(root);
         }
-        catch (IOException ex) when ((ex.HResult & 0xffff) == 32) // Windows sharing violation
+        catch (InvalidOperationException ex)
         {
-            Fail($"Another DataQuality operation is running in {root}.", "wait for it to finish and retry.", 4);
+            Fail(ex.Message, "wait for it to finish and retry.", 4);
             throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -205,13 +186,13 @@ internal sealed partial class MetaDataQualityCommandHandlers
         Console.CancelKeyPress += Cancel;
         try
         {
-            var settings = ApplicationSettings.Load(Path.Combine(root, ApplicationSetup.Configuration));
+            var settings = DataQualityApplication.LoadSettings(root);
             bool.TryParse(Environment.GetEnvironmentVariable("META_MESH_VERBOSE"), out var verbose);
             var indent = !verbose && phase is not ("status" or "inspect" or "run") ? "  " : "";
             var operation = new ApplicationPhase(root, settings, message => presenter.WriteInfo(indent + message), verbose);
             await operation.ExecuteAsync(phase, stop.Token);
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is OperationCanceledException || stop.IsCancellationRequested)
         {
             Fail($"Operation {phase} interrupted.", "review the application reports before resuming.", 130);
         }
@@ -247,9 +228,8 @@ internal sealed partial class MetaDataQualityCommandHandlers
             Fail("Invalid source database name.", "supply a name of 1 to 128 characters.");
         var parallelism = ReadPositiveInt(invocation.Required("parallelism"), "--parallelism", "run");
         var timeoutSeconds = ReadPositiveInt(invocation.Required("timeout-seconds"), "--timeout-seconds", "run");
-        // CancellationTokenSource.CancelAfter accepts a delay of at most 2^32 - 2 milliseconds.
-        if (timeoutSeconds > (uint.MaxValue - 1) / 1000)
-            Fail("The check timeout is too large.", "set --timeout-seconds to at most 4294967.");
+        if (timeoutSeconds > SqlCheckRunner.MaxTimeoutSeconds)
+            Fail("The check timeout is too large.", $"set --timeout-seconds to at most {SqlCheckRunner.MaxTimeoutSeconds}.");
 
         using var stop = new CancellationTokenSource();
         void Cancel(object? sender, ConsoleCancelEventArgs e)
@@ -262,50 +242,12 @@ internal sealed partial class MetaDataQualityCommandHandlers
         try
         {
             var runner = new SqlCheckRunner(connectionString!);
-            List<string> sources = source is null ? await runner.RegisteredSourcesAsync(stop.Token) : [source];
+            IReadOnlyList<string> sources = source is null ? await runner.RegisteredSourcesAsync(stop.Token) : [source];
             if (sources.Count == 0)
                 Fail("No sources are registered.", "deploy checks to the selected store first.", 4);
 
-            var failed = false;
-            var missingCounts = false;
-            foreach (var database in sources)
-            {
-                presenter.WriteInfo($"{database}:");
-                CheckRunSummary result;
-                using (var progress = new CommandProgress(message => presenter.WriteInfo(message)))
-                {
-                    progress.Report(new("Planning checks", 0, 0, null));
-                    result = await runner.RunAsync(database, parallelism, timeoutSeconds, stop.Token,
-                        p => progress.Report(new("Checks", p.Completed, p.Total, p.Active > 0 ? $"{p.Active} running" : null)));
-                }
-                var successful = result.Finished - result.Errors - result.TimedOut;
-                var tables = result.TablesCounted + result.TablesUnavailable;
-                if (result.Finished + result.Skipped > 0 || tables == 0)
-                {
-                    var counts = new List<string> { $"{successful} succeeded" };
-                    if (result.Errors > 0) counts.Add(result.Errors == 1 ? "1 error" : $"{result.Errors} errors");
-                    if (result.TimedOut > 0) counts.Add($"{result.TimedOut} timed out");
-                    if (result.Skipped > 0) counts.Add($"{result.Skipped} skipped");
-                    presenter.WriteInfo($"  Run {result.RunId}: {string.Join(", ", counts)}");
-                }
-                if (tables > 0)
-                    presenter.WriteInfo($"  Table counts: {result.TablesCounted}/{tables} recorded");
-                if (result.TablesUnavailable > 0)
-                {
-                    missingCounts = true;
-                    presenter.WriteInfo($"  Unavailable: {result.TablesUnavailable}");
-                    presenter.WriteInfo($"  SELECT SchemaName, TableName FROM MetaDQ.dbo.TableCountHistory WHERE RunId = {result.RunId} AND EstimatedRows IS NULL;");
-                }
-                if (result.CriticalAlarms > 0) presenter.WriteInfo($"  Critical alarms: {result.CriticalAlarms}");
-                if (result.Warnings > 0) presenter.WriteInfo($"  Warnings: {result.Warnings}");
-                if (result.TimedOut > 0 || result.Skipped > 0)
-                    presenter.WriteInfo("  Timed-out checks are skipped until a manual retry succeeds.");
-                failed |= result.Errors > 0 || result.TimedOut > 0 || result.Status == "Failed";
-            }
-            if (failed)
-                throw new MetaCliExitException(4, "Review unsuccessful checks with EXEC MetaDQ.dbo.Diagnostics;");
-            if (missingCounts)
-                throw new MetaCliExitException(4, "Some table counts are unavailable. Check table access and refresh the schema.");
+            await CheckRunCommand.ExecuteAsync(runner, sources, parallelism, timeoutSeconds,
+                message => presenter.WriteInfo(message), stop.Token);
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
         {
@@ -333,109 +275,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
         try
         {
             var result = inspectionService.Inspect(model, workspacePath);
-            presenter.WriteInfo($"Checks ready for SQL: {result.CheckCount}");
-            if (result.BindingAssessment is { } assessment)
-            {
-                presenter.WriteInfo($"Transforms assessed: {assessment.Attempted} (validated: {assessment.Validated})");
-                presenter.WriteInfo($"Target contract violations: {assessment.Violations.Count}");
-                presenter.WriteInfo($"Assessment limitations: {assessment.Limitations.Count}");
-                if (showCases)
-                {
-                    var observations = assessment.Violations.Select(v => v.AssessmentObservation).Concat(assessment.Limitations).ToArray();
-                    foreach (var item in observations.Take(topCases))
-                        presenter.WriteInfo($"  {item.TransformAssessment.TransformScriptName} [{item.DiagnosticCode}] {item.MetaSchemaFieldId ?? item.MetaSchemaSchemaObjectId ?? item.SiteId}: {item.Explanation}");
-                    if (observations.Length > topCases)
-                        presenter.WriteInfo($"  Showing {topCases} of {observations.Length} observations. Increase with --top-cases.");
-                }
-            }
-            else
-                presenter.WriteInfo("Binding assessment evidence unavailable.");
-            foreach (var group in result.NonExecutableFindings)
-            {
-                presenter.WriteInfo($"Checks skipped ({group.CandidateIds.Count}): {group.Reason}");
-                if (showCandidateIds)
-                    presenter.WriteInfo($"  Check ids: {string.Join(", ", group.CandidateIds)}");
-            }
-            foreach (var group in result.UnsupportedJoinPatterns.GroupBy(pattern => pattern.Reason, StringComparer.Ordinal)
-                         .OrderBy(group => group.Key, StringComparer.Ordinal))
-            {
-                presenter.WriteInfo($"Joins without a generated comparison ({group.Count()}): {group.Key}");
-                if (showCases)
-                    presenter.WriteInfo($"  Join pattern ids: {string.Join(", ", group.Take(topCases).Select(pattern => pattern.JoinPatternId))}");
-            }
-
-            if (result.CheckFamilies.Count > 0)
-            {
-                presenter.WriteInfo(string.Empty);
-                presenter.WriteInfo("Checks:");
-                foreach (var family in result.CheckFamilies)
-                {
-                    presenter.WriteInfo($"  {family.Label}: {family.Count}");
-                }
-            }
-
-            if (result.RelationshipSituationCount > 0)
-            {
-                presenter.WriteInfo(string.Empty);
-                presenter.WriteInfo($"Relationships captured: {result.RelationshipSituationCount}");
-            }
-
-            if (result.CorpusInference.RelationshipCount > 0)
-            {
-                presenter.WriteInfo(string.Empty);
-                presenter.WriteInfo("Corpus Inference:");
-                presenter.WriteInfo($"  Relationships observed: {result.CorpusInference.RelationshipCount}");
-                presenter.WriteInfo($"  Dominant relationship patterns: {result.CorpusInference.DominantRelationshipPatternCount}");
-                presenter.WriteInfo($"  Column equivalence edges: {result.CorpusInference.ColumnEquivalenceEdgeCount}");
-                presenter.WriteInfo($"  Minority join-pattern checks: {FormatCheckSummary(result.CorpusInference.MinorityJoinPattern)}");
-                presenter.WriteInfo($"  Incomplete-composite checks: {FormatCheckSummary(result.CorpusInference.IncompleteComposite)}");
-                presenter.WriteInfo($"  Suspicious-extra-predicate checks: {FormatCheckSummary(result.CorpusInference.SuspiciousExtraPredicate)}");
-                presenter.WriteInfo($"  Missing-common-filter checks: {FormatCheckSummary(result.CorpusInference.MissingCommonFilter)}");
-                presenter.WriteInfo($"  Minority column-equivalence checks: {FormatCheckSummary(result.CorpusInference.MinorityColumnEquivalence)}");
-                presenter.WriteInfo($"  Optionality-drift (inner vs usually optional): {FormatCheckSummary(result.CorpusInference.InnerAgainstUsuallyOptional)}");
-                presenter.WriteInfo($"  Optionality-drift (left vs usually mandatory): {FormatCheckSummary(result.CorpusInference.LeftAgainstUsuallyMandatory)}");
-                presenter.WriteInfo($"  Implied fanout-risk checks: {FormatCheckSummary(result.CorpusInference.ImpliedJoinFanout)}");
-                presenter.WriteInfo($"  Implied output-duplicate-risk checks: {FormatCheckSummary(result.CorpusInference.ImpliedOutputDuplicate)}");
-            }
-
-            if (result.OutsideScopeCount > 0)
-            {
-                presenter.WriteInfo(string.Empty);
-                presenter.WriteInfo($"Outside generation scope: {result.OutsideScopeCount}");
-            }
-
-            if (showCases && result.CheckSituations.Count > 0)
-            {
-                presenter.WriteInfo(string.Empty);
-                presenter.WriteInfo("Relationship Cases:");
-                var visible = result.CheckSituations.Take(topCases).ToArray();
-                for (var i = 0; i < visible.Length; i++)
-                {
-                    var situation = visible[i];
-                    presenter.WriteInfo($"  {i + 1}. {situation.JoinDescription}");
-                    presenter.WriteInfo($"     Keys: {situation.JoinCondition}");
-                    presenter.WriteInfo($"     SQL join: {situation.JoinType}");
-                    presenter.WriteInfo($"     Checks: {string.Join(", ", situation.ViewLabels)}");
-                    if (showCandidateIds)
-                    {
-                        presenter.WriteInfo($"     Check ids: {string.Join(", ", situation.CandidateIds)}");
-                    }
-                }
-
-                if (result.CheckSituations.Count > visible.Length)
-                {
-                    presenter.WriteInfo($"  Showing {visible.Length} of {result.CheckSituations.Count} relationships. Increase with --top-cases.");
-                }
-            }
-            if (showCases && result.RowReductions.Count > 0)
-            {
-                presenter.WriteInfo($"Row reductions ({result.RowReductions.Count}):");
-                foreach (var item in result.RowReductions.Take(topCases))
-                {
-                    presenter.WriteInfo($"  {item.Transform}: {item.Operation} over {item.Input} ({item.CandidateIds.Count} checks)");
-                    if (showCandidateIds) presenter.WriteInfo($"    Check ids: {string.Join(", ", item.CandidateIds)}");
-                }
-            }
+            CheckWorkspaceOutput.Inspection(result, line => presenter.WriteInfo(line), showCases, topCases, showCandidateIds);
         }
         catch (Exception ex) when (ex is not MetaCliExitException)
         {
@@ -476,17 +316,5 @@ internal sealed partial class MetaDataQualityCommandHandlers
 
         Fail($"{parameterName} must be a positive integer.", $"run meta-data-quality help {command} and retry.");
         throw new MetaCliExitException(2);
-    }
-
-    private static string FormatCheckSummary(MetaDataQualityCheckSummary summary)
-    {
-        if (summary.Total == 0)
-        {
-            return "0";
-        }
-
-        var nonExecutable = summary.NonExecutable > 0 ? $", skipped {summary.NonExecutable}" : string.Empty;
-        var excluded = summary.OutsideScope > 0 ? $", outside scope {summary.OutsideScope}" : string.Empty;
-        return $"{summary.CheckCount}{excluded}{nonExecutable}";
     }
 }

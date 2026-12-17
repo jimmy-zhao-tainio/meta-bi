@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using MetaBi.Tests.Common;
+using MetaDataQuality.SqlServer;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Tests;
@@ -90,8 +91,14 @@ public sealed class ParallelRunTests
             // A saved SQL error is a completed attempt. No worker may publish a stale count.
             await Execute("DELETE dbo.TestMeasurement WHERE CandidateId=N'b-fast';");
             var runner = new SqlCheckRunner(settings.ConnectionString);
+            Assert.Equal(database, Assert.Single(await runner.RegisteredSourcesAsync()));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => runner.RunAsync(database, 0, 10));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => runner.RunAsync(database, 2, SqlCheckRunner.MaxTimeoutSeconds + 1));
+            Assert.Equal(4, await Scalar("SELECT COUNT(*) FROM dbo.RunLog"));
             var updates = new List<CheckRunProgress>();
             var summary = await runner.RunAsync(database, 2, 10, CancellationToken.None, updates.Add);
+            Assert.Equal(CheckRunStatus.CompletedWithErrors, summary.Status);
+            Assert.Equal(2, summary.Succeeded);
             Assert.Equal(1, summary.Errors);
             Assert.Equal(3, summary.Finished);
             Assert.Equal(new CheckRunProgress(0, 3, 0), updates[0]);
@@ -118,6 +125,8 @@ public sealed class ParallelRunTests
             }));
             Assert.Equal(new CheckRunProgress(0, 3, 1), updates[1]);
             Assert.Equal(new CheckRunProgress(0, 3, 0), updates[^1]);
+            Assert.Equal("Failed", await Scalar("SELECT Status FROM dbo.RunLog WHERE RunId=6"));
+            Assert.Equal(4L, await Scalar("SELECT PublishedRunId FROM dbo.CheckSource"));
         }
         finally
         {

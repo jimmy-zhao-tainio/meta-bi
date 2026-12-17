@@ -1,5 +1,6 @@
 using MetaBi.Tests.Common;
 using MetaDataQuality.Cli.Application;
+using MetaDataQuality.Core.Application;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Tests;
@@ -76,6 +77,9 @@ public sealed class SqlModuleTests : IDisposable
     public void SplitRefusesToReplaceUnmanagedFoldersAndReadPathsOutsideTheSystem()
     {
         var source = SystemFor("Sales");
+        var invalid = Settings(SystemFor(".."));
+        Assert.Throws<InvalidOperationException>(() => SqlModules.Split(root, invalid));
+        Assert.Empty(Directory.GetFileSystemEntries(root));
         var folder = Directory.CreateDirectory(Path.Combine(root, source.Key, "Views"));
         var path = Path.Combine(folder.FullName, "notes.sql");
         File.WriteAllText(path, "SELECT 1;");
@@ -123,9 +127,9 @@ public sealed class SqlModuleTests : IDisposable
             var source = SystemFor("Sales") with { ExpectedDatabase = key, ConnectionEnv = key };
             var file = Path.Combine(root, "Sales-Views.txt");
             File.WriteAllText(file, "previous");
-            await Assert.ThrowsAsync<InvalidOperationException>(() => SqlModules.SyncAsync(root, Settings(source), default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SqlModuleExport.SyncAsync(root, Settings(source), default));
             Assert.Equal("previous", File.ReadAllText(file));
-            Assert.Equal(0, await SqlModules.SyncAsync(root, Settings(source with { AllowEmptyTransforms = true }), default));
+            Assert.Equal(0, await SqlModuleExport.SyncAsync(root, Settings(source with { AllowEmptyTransforms = true }), default));
             Assert.True(string.IsNullOrWhiteSpace(File.ReadAllText(file)));
 
             await Execute("CREATE SCHEMA dq");
@@ -134,16 +138,16 @@ public sealed class SqlModuleTests : IDisposable
             await Execute("CREATE VIEW dbo.Original AS SELECT N'ÅÄÖ  ' AS [note]");
             await Execute("EXEC sys.sp_rename N'dbo.Original',N'Försäljning';");
             var wrong = source with { Key = "Wrong", ExpectedDatabase = "Elsewhere" };
-            await Assert.ThrowsAsync<InvalidOperationException>(() => SqlModules.SyncAsync(root, Settings(source, wrong), default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SqlModuleExport.SyncAsync(root, Settings(source, wrong), default));
             Assert.True(string.IsNullOrWhiteSpace(File.ReadAllText(file)));
             var reference = SystemFor("Reference") with { ImportTransforms = false, GenerateDataQuality = false };
-            Assert.Equal(1, await SqlModules.SyncAsync(root, Settings(source, reference), default));
+            Assert.Equal(1, await SqlModuleExport.SyncAsync(root, Settings(source, reference), default));
             var view = Assert.Single(SqlModules.Split(root, Settings(source, reference)));
             var sql = File.ReadAllText(view.FilePath);
             Assert.Contains("SET QUOTED_IDENTIFIER OFF", sql);
             Assert.Contains("CREATE VIEW [dbo].[Försäljning] AS SELECT N'ÅÄÖ  ' AS [note]", sql);
             Assert.False(File.Exists(Path.Combine(root, "Reference-Views.txt")));
-            await SqlModules.SyncAsync(root, Settings(source), default, includeDataQualityViews: true);
+            await SqlModuleExport.SyncAsync(root, Settings(source), default, includeDataQualityViews: true);
             Assert.Equal(2, SqlModules.Split(root, Settings(source)).Count);
         }
         finally

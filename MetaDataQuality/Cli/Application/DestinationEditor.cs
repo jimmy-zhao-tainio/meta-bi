@@ -1,3 +1,5 @@
+using MetaDataQuality.Core.Application;
+
 namespace MetaDataQuality.Cli.Application;
 
 internal sealed class DestinationEditor(
@@ -59,7 +61,7 @@ internal sealed class DestinationEditor(
                 {
                     var updated = Choose(system, suggestions, others);
                     if (updated is null) return null;
-                    var candidate = settings.WithSystem(updated);
+                    var candidate = settings.WithMappings(system.Key, updated.TargetMappings, updated.IgnoreTargetColumnsIfPresent);
                     Describe(updated, info, showPatterns: updated.TargetMappings.Count > 1);
                     Preview(updated, catalog, info);
                     if (updated.TargetMappings.Count != 0 || system.TargetMappings.Count != 0)

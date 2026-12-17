@@ -255,6 +255,33 @@ Use a key starting with a letter, followed by letters, digits, underscores or hy
 
 The first matching target rule wins. Patterns use case-insensitive, culture-invariant .NET regular expressions against schema-qualified view names. Replacements can use captures such as `$1` or `${1}_Live`. Unmatched views and functions remain targetless. Run `import` after changing the mappings.
 
+## Use the application from C#
+
+Reference `MetaDataQuality.Core` for application workspaces and `MetaDataQuality.SqlServer` for running registered checks. Supply the application folder, a connection string for the check store and a cancellation token.
+
+```csharp
+using MetaDataQuality.Core;
+using MetaDataQuality.Core.Application;
+using MetaDataQuality.SqlServer;
+
+var status = ApplicationStatus.Read(folder);
+var settings = status.Settings;
+var sales = settings.FindImportSystem("Sales");
+var workspaces = new ApplicationWorkspaces(folder, sales);
+var inspection = await new MetaDataQualityInspectionService()
+    .InspectWorkspaceAsync(workspaces.Checks, cancellationToken);
+
+var runner = new SqlCheckRunner(storeConnectionString);
+var result = await runner.RunAsync("Sales", settings.DqParallelism,
+    settings.DqCheckTimeoutSeconds, cancellationToken);
+```
+
+`status.BindingBySystem` contains current source and destination counts. Inspection reads the saved check workspace and its binding evidence. The runner executes the deployed checks for one registered database. Use `RegisteredSourcesAsync()` to list database names.
+
+For fresh output, `workspaces.DiscoverAsync(cancellationToken)` creates a check workspace from saved transforms and binding. SQL generation and deployment are separate operations.
+
+To edit mappings under the application lock, use `DataQualityApplication.UpdateMappings(folder, current => current.WithMappings(sales.Key, [TargetMapping.ForSuffix("_Load")], []))`. When it returns `MappingUpdate.Saved`, reimport and deploy before running the new checks.
+
 ## Inspect or repeat an operation
 
 `import` runs `sync` → `split` → `import-transforms` → `extract-schemas` → `bind` → `generate`. Each step is also a MetaMesh operation. For example, to repeat binding and generation after correcting the binding settings, run

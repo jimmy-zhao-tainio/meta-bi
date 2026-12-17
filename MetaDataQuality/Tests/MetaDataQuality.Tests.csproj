@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\Tests\Common\MetaBi.Tests.Common.csproj" />
     <ProjectReference Include="..\Cli\MetaDataQuality.Cli.csproj" />
     <ProjectReference Include="..\Core\MetaDataQuality.Core.csproj" />
+    <ProjectReference Include="..\SqlServer\MetaDataQuality.SqlServer.csproj" />
     <ProjectReference Include="..\..\MetaConvert\DataQualityToSql\MetaConvert.DataQualityToSql.csproj" />
     <ProjectReference Include="..\..\MetaSql\CSharp\MetaSql.CSharp.csproj" />
     <ProjectReference Include="..\..\MetaTransform\Script\Sql\MetaTransformScript.Sql.csproj" />

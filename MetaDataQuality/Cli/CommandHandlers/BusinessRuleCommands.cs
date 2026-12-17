@@ -1,6 +1,7 @@
 using System.Globalization;
 using MetaCli.Core;
 using MetaDataQuality.Cli.Application;
+using MetaDataQuality.Core.Application;
 using MetaDataQuality.Core.Rules;
 
 internal sealed partial class MetaDataQualityCommandHandlers
@@ -12,7 +13,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
             var root = ApplicationRoot(invocation.Optional("application"));
             var listing = invocation.Command.Name == "rule-list";
             using var operationLock = listing ? null : LockApplication(root);
-            var settings = ApplicationSettings.Load(Path.Combine(root, ApplicationSetup.Configuration));
+            var settings = DataQualityApplication.LoadSettings(root);
             var selected = invocation.Optional("database");
             var systems = settings.Systems.Where(s => s.GenerateDataQuality)
                 .Select(s => (System: s, Database: ApplicationTools.DatabaseName(s)))

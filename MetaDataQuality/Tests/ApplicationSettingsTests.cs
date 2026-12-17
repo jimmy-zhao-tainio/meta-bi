@@ -1,6 +1,7 @@
 using Meta.Integration;
 using MetaBi.Tests.Common;
 using MetaDataQuality.Cli.Application;
+using MetaDataQuality.Core.Application;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Tests;
@@ -27,6 +28,40 @@ public sealed class ApplicationSettingsTests
         Assert.Equal("DQ_SALES_SQL", sales.ConnectionEnv);
         Assert.Equal(new TargetMapping(@"^(dbo\.Summary.+)_LoadView$", "$1"), sales.TargetMappings[0]);
         Assert.Equal(new TargetMapping(@"^(.+)_LoadView$", "${1}_Live"), sales.TargetMappings[1]);
+    }
+
+    [Fact]
+    public void DatabaseSelectionAndMappingEditsRoundTripThroughTheApplicationWorkspace()
+    {
+        var root = Directory.CreateTempSubdirectory("quality-settings-");
+        try
+        {
+            var settings = ApplicationSettings.Load(Template).ForDatabases(["Sales feed", "System1"], ["Lookup"]);
+            var path = DataQualityApplication.Create(Path.Combine(AppContext.BaseDirectory, "DataQuality"),
+                Path.Combine(root.FullName, "Site"), settings);
+            var sales = settings.FindImportSystem("Sales feed");
+            Assert.Equal("System2", sales.Key);
+            Assert.Equal(new[] { "System2", "System1", "Lookup" }, sales.SourceSystems);
+            Assert.Throws<InvalidOperationException>(() => settings.FindImportSystem("Lookup"));
+            var mapping = TargetMapping.ForSuffix("_Load", "_Current");
+            ApplicationSettings Edit(ApplicationSettings current) => current.WithMappings(sales.Key, [mapping], ["ProcessedAt"]);
+            using (DataQualityApplication.Lock(path))
+                Assert.Throws<InvalidOperationException>(() => DataQualityApplication.UpdateMappings(path, Edit));
+            Assert.Equal(MappingUpdate.Cancelled, DataQualityApplication.UpdateMappings(path, _ => null));
+            Assert.Equal(MappingUpdate.Saved, DataQualityApplication.UpdateMappings(path, s => Edit(s) with { DqParallelism = 1 }));
+            Assert.Equal(MappingUpdate.Unchanged, DataQualityApplication.UpdateMappings(path, Edit));
+            Assert.Single(Directory.GetDirectories(Path.Combine(path, "TestRuns"), "*_mapping"));
+            Assert.Empty(sales.TargetMappings);
+
+            var saved = DataQualityApplication.LoadSettings(path);
+            Assert.Equal(settings.DqParallelism, saved.DqParallelism);
+            Assert.Same(saved, saved.WithMappings(sales.Key, [mapping], ["ProcessedAt"]));
+            Assert.Equal("ProcessedAt", Assert.Single(saved.FindImportSystem(sales.Key).IgnoreTargetColumnsIfPresent));
+            var catalog = new DestinationCatalog(["dbo.Orders_Load"], ["dbo.Orders_Current"]);
+            var preview = catalog.Preview(saved.FindImportSystem("Sales feed").TargetMappings);
+            Assert.Equal(new DestinationMatch("dbo.Orders_Load", "dbo.Orders_Current", true, 0), Assert.Single(preview.Matches));
+        }
+        finally { root.Delete(recursive: true); }
     }
 
     [Fact]
@@ -123,6 +158,8 @@ public sealed class ApplicationSettingsTests
     public void InvalidConfigurationFailsBeforeWriting()
     {
         var settings = ApplicationSettings.Load(Template);
+        Assert.Throws<InvalidOperationException>(() => settings.ForDatabases(["Sales", "Other"], [], connectionEnv: "SALES_SQL"));
+        Assert.Throws<InvalidOperationException>(() => settings.WithMappings("Sales", [], ["ProcessedAt"]));
         var sales = settings.Systems[1] with { SourceSystems = ["Sales"] };
         void Reject(QualitySystem system) =>
             Assert.Throws<InvalidOperationException>(() => (settings with { Systems = [system] }).Validate());

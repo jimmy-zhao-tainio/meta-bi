@@ -2,7 +2,7 @@ using System.Globalization;
 using Meta.Operations.Domain;
 using Meta.TypedModels;
 
-namespace MetaDataQuality.Cli.Application;
+namespace MetaDataQuality.Core.Application;
 
 internal sealed class ApplicationSettingsBinding : ITypedWorkspaceBinding<ApplicationSettings>
 {

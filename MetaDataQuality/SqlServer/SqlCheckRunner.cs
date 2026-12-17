@@ -2,16 +2,28 @@ using System.Data;
 using System.Data.Common;
 using Microsoft.Data.SqlClient;
 
-internal sealed record CheckRunSummary(long RunId, string Status, int Finished, int Errors, int TimedOut, int Skipped,
-    int CriticalAlarms, int Warnings, int TablesCounted, int TablesUnavailable);
-internal readonly record struct CheckRunProgress(int Completed, int Total, int Active);
+namespace MetaDataQuality.SqlServer;
 
-internal sealed class SqlCheckRunner
+public enum CheckRunStatus { Completed, CompletedWithErrors, Failed }
+
+public sealed record CheckRunSummary(long RunId, CheckRunStatus Status, int Finished, int Errors, int TimedOut, int Skipped,
+    int CriticalAlarms, int Warnings, int TablesCounted, int TablesUnavailable)
 {
+    public int Succeeded => Finished - Errors - TimedOut;
+}
+
+public readonly record struct CheckRunProgress(int Completed, int Total, int Active);
+
+/// <summary>Executes registered checks in a SQL Server check store, one source per run.</summary>
+public sealed class SqlCheckRunner
+{
+    // CancelAfter accepts at most 2^32 - 2 milliseconds.
+    public const int MaxTimeoutSeconds = (int)((uint.MaxValue - 1) / 1000);
     private readonly string connectionString;
 
     public SqlCheckRunner(string connectionString)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         var settings = new SqlConnectionStringBuilder(connectionString)
         {
             // A cancelled session must be discarded before recording its timeout.
@@ -23,7 +35,7 @@ internal sealed class SqlCheckRunner
         this.connectionString = settings.ConnectionString;
     }
 
-    public async Task<List<string>> RegisteredSourcesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> RegisteredSourcesAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
@@ -35,9 +47,16 @@ internal sealed class SqlCheckRunner
         return sources;
     }
 
+    /// <summary>Runs a whole-source plan. The timeout applies to each check after its worker starts.</summary>
     public async Task<CheckRunSummary> RunAsync(string source, int parallelism, int timeoutSeconds,
-        CancellationToken cancellationToken, Action<CheckRunProgress>? reportProgress = null)
+        CancellationToken cancellationToken = default, Action<CheckRunProgress>? reportProgress = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(source.Length, 128, nameof(source));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(parallelism);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeoutSeconds);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(timeoutSeconds, MaxTimeoutSeconds);
+
         var (runId, candidates) = await StartAsync(source, cancellationToken);
         var interrupted = true;
         CheckRunSummary summary;
@@ -146,7 +165,14 @@ internal sealed class SqlCheckRunner
         await using var result = await command.ExecuteReaderAsync();
         if (!await result.ReadAsync())
             throw new InvalidOperationException($"Missing summary for run {runId}.");
-        return new CheckRunSummary(runId, result.GetString("Status"), result.GetInt32("Finished"),
+        var status = result.GetString("Status") switch
+        {
+            "Completed" => CheckRunStatus.Completed,
+            "CompletedWithErrors" => CheckRunStatus.CompletedWithErrors,
+            "Failed" => CheckRunStatus.Failed,
+            var value => throw new InvalidOperationException($"Unexpected status '{value}' for run {runId}.")
+        };
+        return new CheckRunSummary(runId, status, result.GetInt32("Finished"),
             result.GetInt32("Errors"), result.GetInt32("TimedOut"), result.GetInt32("Skipped"),
             result.GetInt32("CriticalAlarms"), result.GetInt32("Warnings"),
             result.GetInt32("TablesCounted"), result.GetInt32("TablesUnavailable"));

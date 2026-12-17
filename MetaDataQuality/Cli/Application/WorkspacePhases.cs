@@ -1,3 +1,5 @@
+using MetaDataQuality.Core;
+using MetaDataQuality.Core.Application;
 using MetaDataQuality.Core.Rules;
 
 namespace MetaDataQuality.Cli.Application;
@@ -5,7 +7,8 @@ namespace MetaDataQuality.Cli.Application;
 internal sealed class WorkspacePhases(string root, ApplicationSettings settings, ApplicationTools tools)
 {
     private IEnumerable<QualitySystem> TransformSystems => settings.Systems.Where(s => s.ImportTransforms);
-    private IEnumerable<QualitySystem> CheckSystems => settings.Systems.Where(s => s.GenerateDataQuality);
+    private IEnumerable<ApplicationWorkspaces> CheckSystems => settings.Systems
+        .Where(s => s.GenerateDataQuality).Select(s => new ApplicationWorkspaces(root, s));
 
     public Task ExecuteAsync(string phase, CancellationToken token) => phase switch
     {
@@ -22,7 +25,7 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
         // Check the entire configuration before replacing an existing set of schemas.
         var inputs = settings.Systems.Select(system => (system, connection: ApplicationTools.Connection(system))).ToArray();
 
-        ApplicationTools.RemoveOutput(root, "SchemaWS");
+        DataQualityApplication.RemoveOutput(root, "SchemaWS");
         var failures = new List<string>();
         const string variable = "META_DQ_SQL_SOURCE";
         foreach (var (system, connection) in inputs)
@@ -30,7 +33,7 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
             if (tools.Verbose || inputs.Length > 1) tools.Info(system.SystemName);
             var arguments = new List<string>
             {
-                "extract", "sqlserver", "--output-xml", Workspace("SchemaWS", system),
+                "extract", "sqlserver", "--output-xml", new ApplicationWorkspaces(root, system).Schema,
                 "--connection-env", variable, "--system", system.SystemName, "--all-schemas", "--all-tables"
             };
             if (system.GenerateDataQuality && system.AllowEmptyTransforms)
@@ -45,8 +48,9 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
 
     private async Task BindAsync(CancellationToken token)
     {
-        var systems = WithInputs(TransformSystems, "TransformWS").ToList();
-        ApplicationTools.RemoveOutput(root, "BindingWS");
+        var systems = TransformSystems.Select(system => new ApplicationWorkspaces(root, system))
+            .Where(workspaces => workspaces.RequiresBinding()).Select(workspaces => workspaces.Database).ToList();
+        DataQualityApplication.RemoveOutput(root, "BindingWS");
         var failures = new List<string>();
         foreach (var system in systems)
         {
@@ -61,11 +65,12 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
 
     internal static IEnumerable<string> BindingArguments(string root, string reportDirectory, QualitySystem system)
     {
-        var arguments = new List<string> { "bind", "--transform-workspace", Path.Combine(root, "TransformWS", system.Key) };
+        var workspaces = new ApplicationWorkspaces(root, system);
+        var arguments = new List<string> { "bind", "--transform-workspace", workspaces.Transforms };
         foreach (var source in system.SourceSystems)
             arguments.AddRange(["--source-schema", Path.Combine(root, "SchemaWS", source)]);
-        arguments.AddRange(["--target-schema", Path.Combine(root, "SchemaWS", system.Key),
-            "--execute-system", system.SystemName, "--output-xml", Path.Combine(root, "BindingWS", system.Key)]);
+        arguments.AddRange(["--target-schema", workspaces.Schema,
+            "--execute-system", system.SystemName, "--output-xml", workspaces.Binding]);
         if (system.IgnoreTargetColumnsIfPresent.Count != 0)
             arguments.AddRange(["--ignore-target-columns-if-present", string.Join(",", system.IgnoreTargetColumnsIfPresent)]);
         arguments.AddRange(["--allow-partial", "--partial-report", Path.Combine(reportDirectory, $"binding-{system.Key}-partial.tsv")]);
@@ -76,42 +81,39 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
 
     private async Task GenerateAsync(CancellationToken token)
     {
-        var systems = CheckSystems.ToList();
+        var systems = CheckSystems.Select(ws => (Workspace: ws, Discover: ws.RequiresDiscovery())).ToList();
         if (systems.Count == 0)
         {
             tools.Info("No databases selected for checks.");
             return;
         }
 
-        var discovered = WithInputs(systems, "TransformWS", "BindingWS").ToHashSet();
-        ApplicationTools.RemoveOutput(root, "DataQualityWS");
-        foreach (var system in systems)
-            File.Delete(PackPath(system));
+        DataQualityApplication.RemoveOutput(root, "DataQualityWS");
+        foreach (var (workspace, _) in systems)
+            File.Delete(workspace.DeploymentSql);
 
         var failures = new List<string>();
-        foreach (var system in systems)
+        foreach (var (workspace, discover) in systems)
         {
-            var schema = Workspace("SchemaWS", system);
+            token.ThrowIfCancellationRequested();
+            var system = workspace.Database;
+            var schema = workspace.Schema;
             if (!File.Exists(Path.Combine(schema, "workspace.meta")))
                 throw new InvalidOperationException($"Missing schema for {system.Key}. Run meta-data-quality import to create {schema}.");
-            var rules = Workspace("Rules", system);
+            var rules = workspace.Rules;
             var hasRules = Directory.Exists(rules);
             if (tools.Verbose || systems.Count > 1) tools.Info(system.SystemName);
-            var quality = Workspace("DataQualityWS", system);
             var convert = new List<string>
             {
-                "data-quality-to-sql", "--out", PackPath(system),
+                "data-quality-to-sql", "--out", workspace.DeploymentSql,
                 "--source-database", ApplicationTools.DatabaseName(system), "--monitor-schema", schema
             };
             if (hasRules)
                 convert.AddRange(["--rules", rules]);
-            if (discovered.Contains(system))
+            if (discover)
             {
-                convert.AddRange(["--workspace", quality]);
-                if (await tools.DoAsync("meta-data-quality",
-                    ["from-transform-workspace", "--transform-workspace", Workspace("TransformWS", system),
-                        "--binding-workspace", Workspace("BindingWS", system), "--output-xml", quality], token, activity: "Generating checks") != 0 ||
-                    await tools.DoAsync("meta-data-quality", ["inspect", "--workspace", quality], token, diagnosticsOnly: true, activity: "Inspecting checks") != 0)
+                convert.AddRange(["--workspace", workspace.Checks]);
+                if (!await DiscoverAsync(workspace, token) || !await InspectAsync(workspace, false, token))
                 {
                     failures.Add(system.Key);
                     continue;
@@ -127,36 +129,63 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
                 var count = RuleSet.Load(rules).Rules.Count;
                 tools.Info($"{count} business {(count == 1 ? "rule" : "rules")}");
             }
-            tools.Info($"Created {Path.GetFileName(PackPath(system))}");
+            tools.Info($"Created {Path.GetFileName(workspace.DeploymentSql)}");
         }
         RequireSuccess("Check generation", failures);
     }
 
     private async Task InspectAsync(CancellationToken token)
     {
-        foreach (var system in WithInputs(CheckSystems, "DataQualityWS"))
-        {
-            var quality = Workspace("DataQualityWS", system);
-            if (await tools.DoAsync("meta-data-quality", ["inspect", "--workspace", quality, "--show-cases"], token) != 0)
-                throw new InvalidOperationException($"Inspection failed for {system.Key}. See {tools.LastLogFile}.");
-        }
+        foreach (var workspace in CheckSystems.Where(ws => ws.RequiresInspection()))
+            if (!await InspectAsync(workspace, true, token))
+                throw new InvalidOperationException($"Inspection failed for {workspace.Database.Key}. See {tools.LastLogFile}.");
     }
 
-    private IEnumerable<QualitySystem> WithInputs(IEnumerable<QualitySystem> systems, params string[] folders)
+    private Task<bool> DiscoverAsync(ApplicationWorkspaces workspace, CancellationToken token) =>
+        RunLoggedAsync("Generating checks", workspace.Transforms, () => workspace.DiscoverAsync(token),
+            (result, write) => CheckWorkspaceOutput.Discovery(result, workspace.Checks, !tools.Verbose, write),
+            true, token);
+
+    private Task<bool> InspectAsync(ApplicationWorkspaces workspace, bool showCases, CancellationToken token) =>
+        RunLoggedAsync("Inspecting checks", workspace.Checks,
+            () => new MetaDataQualityInspectionService().InspectWorkspaceAsync(workspace.Checks, token),
+            (result, write) => CheckWorkspaceOutput.Inspection(result, write, showCases),
+            showCases, token);
+
+    private async Task<bool> RunLoggedAsync<T>(string activity, string input, Func<Task<T>> execute,
+        Action<T, Action<string>> present, bool showOutput, CancellationToken token)
     {
-        foreach (var system in systems)
-        {
-            var missing = folders.Select(folder => Workspace(folder, system))
-                .FirstOrDefault(path => !File.Exists(Path.Combine(path, "workspace.meta")));
-            if (missing is null)
-                yield return system;
-            else if (!SqlModules.IsSchemaOnly(root, system))
-                throw new InvalidOperationException($"Missing workspace for {system.Key}. Expected {missing}.");
-        }
-    }
+        token.ThrowIfCancellationRequested();
+        using var log = tools.OpenLog("meta-data-quality");
+        using var progress = new CommandProgress(tools.Info);
+        if (!tools.Verbose)
+            progress.Report(new(activity, 0, 0, null));
 
-    private string Workspace(string folder, QualitySystem system) => Path.Combine(root, folder, system.Key);
-    private string PackPath(QualitySystem system) => Path.Combine(root, $"DataQualityViews-{system.Key}.sql");
+        void Write(string line)
+        {
+            log.WriteLine(line);
+            if (showOutput || tools.Verbose)
+                tools.Info(line);
+        }
+
+        T result;
+        try
+        {
+            result = await execute();
+            token.ThrowIfCancellationRequested();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && !token.IsCancellationRequested)
+        {
+            progress.Clear();
+            var diagnostic = $"{activity} failed for {input}. {ex.Message}";
+            log.WriteLine(diagnostic);
+            tools.Info(diagnostic);
+            return false;
+        }
+        progress.Clear();
+        present(result, Write);
+        return true;
+    }
 
     private void RequireSuccess(string operation, List<string> failures)
     {

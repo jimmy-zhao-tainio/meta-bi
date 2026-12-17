@@ -1,4 +1,11 @@
+using Meta.Integration;
+using MetaBi.Tests.Common;
 using MetaDataQuality.Cli.Application;
+using MetaDataQuality.Core.Application;
+using MetaSchema;
+using MetaSchema.Core;
+using MetaTransform.Binding;
+using MetaTransformScript.Sql;
 
 namespace MetaDataQuality.Tests;
 
@@ -13,7 +20,7 @@ public sealed class WorkspacePhasesTests
     [Fact]
     public void ImportMapsViewsWithTheFirstMatchingRuleBeforeAddingTheCorpusPrefix()
     {
-        var files = WorkspaceImport.Prepare(Sales,
+        var files = SqlModules.PrepareTransforms(Sales,
         [
             new SqlModule("View", "dw.SummaryÅr_LoadView", "summary.sql"),
             new SqlModule("View", "dw.Customer_loadview", "customer.sql"),
@@ -26,7 +33,7 @@ public sealed class WorkspacePhasesTests
             files.Select(f => f.TargetName(true)));
 
         var invalid = Sales with { TargetMappings = [new TargetMapping("^.*$", "")] };
-        Assert.Throws<InvalidOperationException>(() => WorkspaceImport.Prepare(invalid, [files[0].Module]));
+        Assert.Throws<InvalidOperationException>(() => SqlModules.PrepareTransforms(invalid, [files[0].Module]));
     }
 
     [Fact]
@@ -81,6 +88,84 @@ public sealed class WorkspacePhasesTests
         {
             root.Delete(recursive: true);
         }
+    }
+
+    [Fact, Trait("Category", "Integration")]
+    public async Task GenerateAndInspectKeepTheBoundChecksAndReportStaleInputs()
+    {
+        var root = Directory.CreateTempSubdirectory("quality-join-");
+        try
+        {
+            string Workspace(string folder) => Path.Combine(root.FullName, folder, Sales.Key);
+            var schemaPath = Workspace("SchemaWS");
+            var scripts = Workspace("TransformWS");
+            var binding = Workspace("BindingWS");
+            var quality = Workspace("DataQualityWS");
+            var source = new MetaSchema.System { Id = "db", Name = Sales.SystemName };
+            var dw = new Schema { Id = "schema", System = source, Name = "dw" };
+            var schema = new MetaSchemaModel { SystemList = [source], SchemaList = [dw] };
+            foreach (var name in new[] { "Orders", "Accounts", "Destination" })
+            {
+                var table = new SchemaObject { Id = name, Name = name, Schema = dw };
+                schema.SchemaObjectList.Add(table);
+                schema.TableList.Add(new Table { Id = name, SchemaObject = table });
+                schema.FieldList.Add(new Field { Id = name + ".AccountId", SchemaObject = table,
+                    Name = "AccountId", Ordinal = "1", MetaDataTypeId = "sqlserver:type:int", IsNullable = "false" });
+            }
+            TypedWorkspaceModelMapper.Create(schema, MetaSchemaModels.CreateMetaSchemaModel(),
+                new MetaSchemaWorkspaceBinding(), schemaPath, "xml");
+            var importer = new MetaTransformScriptSqlService();
+            await importer.ImportFromSqlCodeToXmlWorkspaceAsync(
+                "SELECT o.AccountId FROM dw.Orders o LEFT JOIN dw.Accounts a ON o.AccountId = a.AccountId",
+                "dw.Destination", scripts, "dw.OrderAccounts");
+            var bound = new TransformBindingWorkspaceService().BindValidatedToXmlWorkspace(
+                scripts, [schemaPath], schemaPath, Sales.SystemName, Sales.DefaultSchema, binding);
+
+            var messages = new List<string>();
+            var tools = new ApplicationTools(root.FullName, root.FullName, messages.Add);
+            var settings = new ApplicationSettings(4, 1800, 120, [Sales with { SourceSystems = ["Sales"] }]);
+            var phases = new WorkspacePhases(root.FullName, settings, tools);
+            await phases.ExecuteAsync("generate", default);
+            Assert.Contains("3 discovered checks", messages);
+            Assert.DoesNotContain("Checks ready for SQL: 3", messages);
+            Assert.Contains("Checks ready for SQL: 3", File.ReadAllLines(Path.Combine(root.FullName, "002-meta-data-quality.log")));
+            var saved = TypedWorkspaceModelMapper.Load(quality, new MetaDataQualityWorkspaceBinding());
+            var evidence = Assert.Single(saved.BindingAssessmentSourceList);
+            Assert.Equal(Path.GetRelativePath(quality, binding), evidence.Workspace);
+            Assert.Equal(Assert.Single(bound.Model.BindingAnalysisList).Id, evidence.BindingAnalysisId);
+            var pack = Path.Combine(root.FullName, "DataQualityViews-Sales.sql");
+            var sql = File.ReadAllText(pack);
+            Assert.Equal(3, saved.DataQualityCandidateList.Count);
+            Assert.All(saved.DataQualityCandidateList, check => Assert.Contains(check.Id, sql));
+
+            var other = Workspace("Direct");
+            var created = CliTestRunner.RunStandardCli("meta-data-quality",
+                $"from-transform-workspace --transform-workspace \"{scripts}\" --binding-workspace \"{binding}\" --output-xml \"{other}\"");
+            Assert.True(created.ExitCode == 0, created.Output);
+            static string[] Files(string path) => Directory.GetFiles(path, "*", SearchOption.AllDirectories)
+                .Select(file => Path.GetRelativePath(path, file)).Order(StringComparer.Ordinal).ToArray();
+            Assert.Equal(Files(other), Files(quality));
+            foreach (var file in Files(other))
+                Assert.Equal(File.ReadAllBytes(Path.Combine(other, file)), File.ReadAllBytes(Path.Combine(quality, file)));
+
+            var direct = CliTestRunner.RunStandardCli("meta-data-quality", $"inspect --workspace \"{quality}\" --show-cases");
+            Assert.True(direct.ExitCode == 0, direct.Output);
+            messages.Clear();
+            await phases.ExecuteAsync("inspect", default);
+            Assert.Contains("Transforms assessed: 1 (validated: 1)", messages);
+            Assert.Contains("Relationship Cases:", messages);
+            Assert.Equal(direct.Output, File.ReadAllText(tools.LastLogFile!));
+
+            await importer.AddSqlCodeToWorkspaceAsync("SELECT 1 AS AccountId", "dw.Destination", scripts, "dw.Later");
+            messages.Clear();
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => phases.ExecuteAsync("generate", default));
+            Assert.Contains(Sales.Key, failure.Message);
+            const string diagnostic = "different transform workspace or revision";
+            Assert.Contains(messages, line => line.Contains(diagnostic));
+            Assert.Contains(diagnostic, File.ReadAllText(tools.LastLogFile!));
+            Assert.False(File.Exists(pack));
+        }
+        finally { root.Delete(recursive: true); }
     }
 
     [Theory]
@@ -145,7 +230,7 @@ public sealed class WorkspacePhasesTests
     [Fact]
     public void ImportReportKeepsRejectedFilesAndRequiresOneOutcomeForEveryInput()
     {
-        var inputs = WorkspaceImport.Prepare(Sales,
+        var inputs = SqlModules.PrepareTransforms(Sales,
         [
             new SqlModule("View", "dw.Missing", "missing.sql"),
             new SqlModule("InlineTvf", "dw.Valid", "valid.sql")

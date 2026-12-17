@@ -17,6 +17,7 @@
     <PackageReference Include="MetaCli.Core" Version="$(MetaFoundationPackageVersion)" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="$(MetaSqlClientVersion)" />
     <ProjectReference Include="..\Core\MetaDataQuality.Core.csproj" />
+    <ProjectReference Include="..\SqlServer\MetaDataQuality.SqlServer.csproj" />
   </ItemGroup>
 
   <ItemGroup>

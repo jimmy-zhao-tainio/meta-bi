@@ -4,6 +4,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Xml.Linq;
 using Meta.Integration;
+using MetaDataQuality.Core.Application;
 
 namespace MetaDataQuality.Cli.Application;
 
@@ -22,11 +23,11 @@ internal sealed record ApplicationSchedule(string Folder, string Executable, Tim
         var executable = Path.Combine(AppContext.BaseDirectory, "meta-data-quality.exe");
         if (!File.Exists(executable))
             throw new InvalidOperationException("Run setup-schedule from the installed meta-data-quality.exe.");
-        var settings = ApplicationSettings.Load(Path.Combine(root, ApplicationSetup.Configuration));
+        var settings = DataQualityApplication.LoadSettings(root);
         if (settings.Systems.Any(system => !system.LocalWindowsAuthentication) || IsNetworkPath(root) || IsNetworkPath(executable))
             throw new InvalidOperationException("Password-free scheduling requires a local installation, application and SQL Server with Windows authentication. For network access, schedule nightly under a suitable account in Windows Task Scheduler.");
 
-        var mesh = await TypedWorkspaceModelMapper.LoadStateAsync(Path.Combine(root, ApplicationSetup.Mesh));
+        var mesh = await TypedWorkspaceModelMapper.LoadStateAsync(Path.Combine(root, DataQualityApplication.Mesh));
         var nightly = mesh.Instance.RecordsByEntity["Operation"].SingleOrDefault(op => op.Values["Name"] == "nightly");
         if (nightly is null || !mesh.Instance.RecordsByEntity["OperationStep"].Any(step => step.RelationshipIds["OperationId"] == nightly.Id))
             throw new InvalidOperationException("This application has no nightly operation. Use setup --configuration to reuse the settings with the current template.");

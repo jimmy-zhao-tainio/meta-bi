@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MetaDataQuality.Core.Application;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Cli.Application;
@@ -12,6 +13,12 @@ internal sealed class ApplicationTools(string root, string reportDirectory, Acti
     public string? LastLogFile { get; private set; }
 
     public void Info(string message) => info(message);
+
+    public StreamWriter OpenLog(string executable)
+    {
+        LastLogFile = Path.Combine(ReportDirectory, $"{++logIndex:D3}-{executable}.log");
+        return new StreamWriter(LastLogFile);
+    }
 
     public static string LocalConnection(string database) => new SqlConnectionStringBuilder
     {
@@ -84,8 +91,7 @@ internal sealed class ApplicationTools(string root, string reportDirectory, Acti
             progress.Report(new(activity, 0, 0, null));
         }
 
-        LastLogFile = Path.Combine(ReportDirectory, $"{++logIndex:D3}-{executable}.log");
-        using var log = new StreamWriter(LastLogFile);
+        using var log = OpenLog(executable);
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"Cannot start {executable}.");
         using var registration = token.Register(() =>
         {
@@ -120,46 +126,9 @@ internal sealed class ApplicationTools(string root, string reportDirectory, Acti
         if (diagnosticsOnly && !Verbose && process.ExitCode != 0)
         {
             log.Close();
-            foreach (var line in File.ReadLines(LastLogFile))
+            foreach (var line in File.ReadLines(LastLogFile!))
                 Info(line);
         }
         return process.ExitCode;
-    }
-
-    public static void RemoveOutput(string root, string path)
-    {
-        var basePath = Path.GetFullPath(root);
-        var target = Path.GetFullPath(path, basePath);
-        var relative = Path.GetRelativePath(basePath, target);
-        if (Path.IsPathRooted(relative) || relative == "." || relative == ".." ||
-            relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            throw new InvalidOperationException($"Output directory must be inside {basePath}.");
-        if (!Directory.Exists(target))
-            return;
-
-        for (var directory = new DirectoryInfo(target); directory is not null; directory = directory.Parent)
-        {
-            RejectLink(directory);
-            if (Path.GetRelativePath(basePath, directory.FullName) == ".")
-                break;
-        }
-        CheckChildren(new DirectoryInfo(target));
-        Directory.Delete(target, recursive: true);
-
-        static void RejectLink(FileSystemInfo entry)
-        {
-            if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidOperationException($"Cannot replace output through a link at {entry.FullName}.");
-        }
-
-        static void CheckChildren(DirectoryInfo directory)
-        {
-            foreach (var entry in directory.EnumerateFileSystemInfos())
-            {
-                RejectLink(entry);
-                if (entry is DirectoryInfo child)
-                    CheckChildren(child);
-            }
-        }
     }
 }

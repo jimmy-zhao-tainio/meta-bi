@@ -1,4 +1,4 @@
-using MetaDataQuality.Cli.Application;
+using MetaDataQuality.Core.Application;
 
 namespace MetaDataQuality.Tests;
 

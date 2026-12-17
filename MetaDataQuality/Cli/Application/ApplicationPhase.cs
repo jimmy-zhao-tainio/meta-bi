@@ -1,23 +1,10 @@
-using System.Data;
-using MetaCli.Core;
-using MetaTransform.Binding;
-using Microsoft.Data.SqlClient;
+using MetaDataQuality.SqlServer;
+using MetaDataQuality.Core.Application;
 
 namespace MetaDataQuality.Cli.Application;
 
 internal sealed class ApplicationPhase(string root, ApplicationSettings settings, Action<string> info, bool verbose = false)
 {
-    private string Reports => Path.Combine(root, "TestRuns");
-
-    private static DirectoryInfo NewReport(string root, string operation) =>
-        Directory.CreateDirectory(Path.Combine(root, "TestRuns", $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}_{operation}"));
-
-    internal static void RecordMappingsChanged(string root)
-    {
-        var report = NewReport(root, "mapping");
-        File.WriteAllText(Path.Combine(report.FullName, "import-summary.txt"), $"Final status: mapping PASSED{Environment.NewLine}");
-    }
-
     public async Task ExecuteAsync(string phase, CancellationToken token)
     {
         if (phase == "status")
@@ -30,9 +17,8 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             "inspect" or "verify-targets" or "deploy" or "run"))
             throw new InvalidOperationException($"Unknown DataQuality operation '{phase}'.");
 
-        var directory = NewReport(root, phase);
-        var tools = new ApplicationTools(root, directory.FullName, info, verbose);
-        var summary = Path.Combine(directory.FullName, "import-summary.txt");
+        var report = ApplicationReport.Start(root, phase);
+        var tools = new ApplicationTools(root, report.DirectoryPath, info, verbose);
         var passed = false;
         try
         {
@@ -42,7 +28,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
                     using (var reading = new CommandProgress(info))
                     {
                         reading.Report(new("Reading definitions", 0, 0, null));
-                        var count = await SqlModules.SyncAsync(root, settings, token);
+                        var count = await SqlModuleExport.SyncAsync(root, settings, token);
                         reading.Clear();
                         info($"{count} SQL {(count == 1 ? "definition" : "definitions")}");
                     }
@@ -69,30 +55,18 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         }
         finally
         {
-            File.WriteAllText(summary, $"Final status: {phase} {(passed ? "PASSED" : "FAILED")}{Environment.NewLine}");
+            report.Finish(passed);
             if (verbose || !passed)
-                info($"Report: {directory.FullName}");
+                info($"Report: {report.DirectoryPath}");
         }
-    }
-
-    private string? LatestReport(string pattern) => Directory.Exists(Reports)
-        ? Directory.EnumerateDirectories(Reports, pattern).OrderDescending(StringComparer.Ordinal).FirstOrDefault()
-        : null;
-
-    private static bool Passed(string directory, string operation)
-    {
-        var summary = Path.Combine(directory, "import-summary.txt");
-        return File.Exists(summary) && File.ReadAllText(summary).TrimEnd() == $"Final status: {operation} PASSED";
     }
 
     private void RequireCleanImport()
     {
-        var latest = LatestReport("*_import-transforms")
+        var latest = ApplicationReport.LatestTransformImport(root)
             ?? throw new InvalidOperationException("Run meta-data-quality import before generating checks.");
-        var failures = Path.Combine(latest, "import-failures.tsv");
-        if (!Passed(latest, "import-transforms") ||
-            !File.Exists(failures) || File.ReadLines(failures).Take(2).Count() != 1)
-            throw new InvalidOperationException($"The latest transform import did not complete cleanly. See {latest}.");
+        if (!latest.IsCleanTransformImport())
+            throw new InvalidOperationException($"The latest transform import did not complete cleanly. See {latest.DirectoryPath}.");
     }
 
     private void ShowStatus()
@@ -107,7 +81,8 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         }
 
         var targets = settings.Systems.Where(system => system.GenerateDataQuality).ToArray();
-        var missing = targets.Where(system => !File.Exists(Pack(system))).ToHashSet();
+        var status = ApplicationStatus.Read(root, settings);
+        var missing = status.MissingCheckFiles;
         var sources = settings.Systems.Where(system => system.ImportTransforms).ToArray();
         var configured = sources.Count(system => system.TargetMappings.Count != 0);
         info("Databases:");
@@ -117,7 +92,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             {
                 { ImportTransforms: false } => " (reference only)",
                 { GenerateDataQuality: false } => " (import only)",
-                _ when missing.Count < targets.Length && missing.Contains(system) => " (checks not generated)",
+                _ when missing.Count < targets.Length && missing.Contains(system.Key) => " (checks not generated)",
                 _ => ""
             };
             if (configured > 0 && system.ImportTransforms && system.TargetMappings.Count == 0)
@@ -125,13 +100,11 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             info($"  {system.ExpectedDatabase ?? system.SystemName}{note}");
         }
 
-        var imported = LatestReport("*_import-transforms");
-        var reimport = string.CompareOrdinal(LatestReport("*_mapping"), imported) > 0 ||
-            (imported != null && !Passed(imported, "import-transforms"));
+        var reimport = status.BindingState == BindingReportState.ReimportRequired;
         if (sources.Length > 0)
         {
             info("");
-            ShowBinding(sources, configured, imported, reimport);
+            ShowBinding(sources, configured, status);
         }
         info("");
         if (targets.Length == 0)
@@ -146,19 +119,17 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             info($"Checks generated for {targets.Length - missing.Count} of {targets.Length} databases.");
 
         if (verbose) ShowConfiguration();
-        var next = ShowLatestOperation(missing.Count == 0 && !reimport);
+        var next = ShowLatestOperation(status.LatestOperation, missing.Count == 0 && !reimport);
         if (targets.Length == 0 && !reimport) return;
         info("");
         info($"Next: {next}");
     }
 
-    private void ShowBinding(QualitySystem[] sources, int configured, string? imported, bool reimport)
+    private void ShowBinding(QualitySystem[] sources, int configured, ApplicationStatus status)
     {
         static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
 
-        var binding = LatestReport("*_bind");
-        var current = !reimport && string.CompareOrdinal(binding, imported) > 0;
-        var reports = current && binding != null ? ReadBindingReports(binding, sources) : null;
+        var reports = status.BindingState == BindingReportState.Available ? status.BindingBySystem.Values : null;
         if (reports != null)
         {
             var transforms = reports.Sum(r => r.Transforms);
@@ -167,7 +138,12 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         }
         else
         {
-            var state = reimport ? "reimport required" : current ? "results unavailable" : "not run";
+            var state = status.BindingState switch
+            {
+                BindingReportState.ReimportRequired => "reimport required",
+                BindingReportState.Unavailable => "results unavailable",
+                _ => "not run"
+            };
             info($"Source binding: {state}");
         }
 
@@ -181,7 +157,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             info(sources.Length == 1
                 ? $"Destination mapping: {Count(sources[0].TargetMappings.Count, "rule")} configured"
                 : $"Destination mapping: configured for {configured} of {sources.Length} databases");
-            info(current ? "Destination validation: results unavailable" : "Destination validation: pending import");
+            info(status.BindingState == BindingReportState.Unavailable ? "Destination validation: results unavailable" : "Destination validation: pending import");
         }
         else
         {
@@ -192,24 +168,6 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             info(mapped == 0 ? "Destination validation: inactive (no mapped views)" :
                 $"Destination validation: {reports.Sum(r => r.ValidatedViews)} of {Count(mapped, "mapped view")} passed");
         }
-    }
-
-    private List<TransformBindingSummary>? ReadBindingReports(string directory, QualitySystem[] sources)
-    {
-        if (!Passed(directory, "bind"))
-            return null;
-
-        var reports = new List<TransformBindingSummary>();
-        foreach (var system in sources)
-        {
-            var report = Path.Combine(directory, $"binding-{system.Key}-partial.tsv");
-            if (TransformBindingPartialReportService.ReadSummary(report) is { } counts)
-                reports.Add(counts);
-            else if (File.Exists(report) || Directory.Exists(Path.Combine(root, "TransformWS", system.Key)) ||
-                !SqlModules.IsSchemaOnly(root, system))
-                return null;
-        }
-        return reports;
     }
 
     public void ShowConfiguration()
@@ -247,15 +205,13 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         }
     }
 
-    private string ShowLatestOperation(bool generated)
+    private string ShowLatestOperation(ApplicationReport? latest, bool generated)
     {
         const string import = "meta-data-quality import";
-        if (LatestReport("*_*") is not { } latest) return import;
+        if (latest is null) return import;
 
-        var step = Path.GetFileName(latest).Split('_', 2)[1];
-        var summary = Path.Combine(latest, "import-summary.txt");
-        var status = File.Exists(summary) ? File.ReadAllText(summary).TrimEnd() : null;
-        var passed = status == $"Final status: {step} PASSED";
+        var step = latest.Operation;
+        var passed = latest.Outcome == OperationOutcome.Passed;
         var action = step switch
         {
             "generate" => "Check generation",
@@ -265,10 +221,10 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             _ => "Import"
         };
         if (!passed)
-            info(status == $"Final status: {step} FAILED" ? $"{action} failed." : $"{action} incomplete.");
+            info(latest.Outcome == OperationOutcome.Failed ? $"{action} failed." : $"{action} incomplete.");
         else if (step is "deploy" or "run")
             info($"{action} completed.");
-        if (!passed || verbose) info($"Report: {latest}");
+        if (!passed || verbose) info($"Report: {latest.DirectoryPath}");
 
         if (!generated) return import;
         return step switch
@@ -281,7 +237,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         };
     }
 
-    private string Pack(QualitySystem system) => Path.Combine(root, $"DataQualityViews-{system.Key}.sql");
+    private string Pack(QualitySystem system) => ApplicationWorkspaces.DeploymentPath(root, system.Key);
 
     private async Task ExecuteStoreOperationAsync(string phase, ApplicationTools tools, CancellationToken token)
     {
@@ -292,96 +248,45 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
             return;
         }
 
-        // Resolve every source before any deployment write. The check store is
-        // shared by sources on one SQL Server and uses the first connection.
-        SqlConnectionStringBuilder? store = null;
-        string? server = null;
-        var targetKeys = new Dictionary<int, string>();
-        var eligible = new List<(string Source, string Pack)>();
-        foreach (var system in targets)
+        SqlCheckSource Source(QualitySystem system)
         {
-            var pack = Pack(system);
-            if (!File.Exists(pack))
+            if (!File.Exists(Pack(system)))
                 throw new InvalidOperationException($"Checks have not been generated for {system.SystemName}. Run meta-data-quality import.");
-            var builder = new SqlConnectionStringBuilder(ApplicationTools.Connection(system));
-            var source = system.ExpectedDatabase ?? builder.InitialCatalog;
-            await using var connection = new SqlConnection(builder.ConnectionString);
-            await connection.OpenAsync(token);
-            await using var command = connection.CreateCommand();
-            command.CommandText = """
-                SELECT CONVERT(nvarchar(128),SERVERPROPERTY('ServerName')), CONVERT(int, DB_ID())
-                WHERE DB_ID()>4 AND DB_ID()<>ISNULL(DB_ID(N'MetaDQ'),0) AND DB_ID(@expected)=DB_ID();
-                """;
-            command.Parameters.Add("@expected", SqlDbType.NVarChar, 128).Value = source;
-            await using var reader = await command.ExecuteReaderAsync(token);
-            if (!await reader.ReadAsync(token) || reader.IsDBNull(0))
-                throw new InvalidOperationException($"Check the configured source database for {system.Key}.");
-            var instance = reader.GetString(0);
-            if (server is not null && !string.Equals(server, instance, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Check sources must be on the same SQL Server instance.");
-            server = instance;
-            var databaseId = reader.GetInt32(1);
-            if (!targetKeys.TryAdd(databaseId, system.Key))
-                throw new InvalidOperationException($"{targetKeys[databaseId]} and {system.Key} both target {source}. Enable check generation for only one of them.");
-            store ??= builder;
-            if (phase == "deploy")
-                ValidatePack(pack, source);
-            eligible.Add((source, pack));
+            return new SqlCheckSource(system.Key, ApplicationTools.Connection(system), system.ExpectedDatabase);
         }
+
+        var store = await SqlCheckStore.ResolveAsync(targets.Select(Source), token);
         if (phase == "verify-targets")
             return;
 
-        if (phase == "deploy")
+        var connectionString = store.GetConnectionString();
+        if (phase == "run")
         {
-            store!.InitialCatalog = "master";
-            await using var master = new SqlConnection(store.ConnectionString);
-            await master.OpenAsync(token);
-            await using var bootstrap = master.CreateCommand();
-            bootstrap.CommandText = "IF DB_ID(N'MetaDQ') IS NULL EXEC(N'CREATE DATABASE [MetaDQ]');";
-            await bootstrap.ExecuteNonQueryAsync(token);
+            await CheckRunCommand.ExecuteAsync(new SqlCheckRunner(connectionString),
+                store.Sources.Select(source => source.Database), settings.DqParallelism, settings.DqCheckTimeoutSeconds,
+                info, token, tools);
+            info("Next: EXEC MetaDQ.dbo.Dashboard;");
+            return;
         }
-        store!.InitialCatalog = "MetaDQ";
-        var environment = new Dictionary<string, string> { ["META_DQ_STORE"] = store.ConnectionString };
+
+        // Validate every pack before the first deployment write.
+        foreach (var source in store.Sources)
+            SqlCheckStore.ValidateDeploymentSql(ApplicationWorkspaces.DeploymentPath(root, source.Key), source.Database);
+        await store.EnsureDatabaseAsync(token);
+        var environment = new Dictionary<string, string> { ["META_DQ_STORE"] = connectionString };
         var failed = false;
-        foreach (var (source, pack) in eligible)
+        foreach (var source in store.Sources)
         {
-            if (phase == "deploy")
-                info($"Deploying checks for {source}");
-            var code = phase == "deploy"
-                ? await tools.DoAsync("meta-sql", ["execute", "--file", pack, "--connection-env", "META_DQ_STORE",
-                    "--timeout-seconds", settings.DqDeployTimeoutSeconds.ToString(), "--quiet"], token, environment, activity: "Deploying checks")
-                : await tools.DoAsync("meta-data-quality", ["run", "--connection-env", "META_DQ_STORE", "--source-database",
-                    source, "--parallelism", settings.DqParallelism.ToString(), "--timeout-seconds", settings.DqCheckTimeoutSeconds.ToString()],
-                    token, environment, activity: "Planning checks");
+            info($"Deploying checks for {source.Database}");
+            var path = ApplicationWorkspaces.DeploymentPath(root, source.Key);
+            var code = await tools.DoAsync("meta-sql", ["execute", "--file", path, "--connection-env", "META_DQ_STORE",
+                "--timeout-seconds", settings.DqDeployTimeoutSeconds.ToString(), "--quiet"], token, environment, activity: "Deploying checks");
             token.ThrowIfCancellationRequested();
             if (code == 130)
                 throw new OperationCanceledException();
             failed |= code != 0;
         }
         if (failed)
-        {
-            // The child command has already shown its diagnostics. Keep the
-            // failed-step report without adding a second configuration error.
-            if (phase == "run")
-                throw new MetaCliExitException(4);
             throw new InvalidOperationException($"Operation {phase} reported failures. See {tools.ReportDirectory}.");
-        }
-        if (phase == "run")
-            info("Next: EXEC MetaDQ.dbo.Dashboard;");
-    }
-
-    internal static void ValidatePack(string path, string source)
-    {
-        if (!File.Exists(path))
-            throw new InvalidOperationException($"Generate {path} before deploying.");
-        using var lines = File.ReadLines(path).GetEnumerator();
-        if (lines.MoveNext() && lines.Current == "/* MetaDQ central deployment v2 */")
-        {
-            var declaration = $"DECLARE @source sysname = DB_NAME(DB_ID(N'{source.Replace("'", "''")}'));";
-            while (lines.MoveNext())
-                if (lines.Current == declaration)
-                    return;
-        }
-        throw new InvalidOperationException($"Regenerate {path} for the configured source {source} before deploying.");
     }
 }

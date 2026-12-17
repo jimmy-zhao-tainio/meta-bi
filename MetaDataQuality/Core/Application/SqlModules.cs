@@ -1,14 +1,19 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace MetaDataQuality.Cli.Application;
+namespace MetaDataQuality.Core.Application;
 
-internal sealed record SqlModule(string Kind, string BaseName, string FilePath)
+public sealed record SqlModule(string Kind, string BaseName, string FilePath)
 {
     public bool IsTransform => Kind is "View" or "InlineTvf";
 }
 
-internal static partial class SqlModules
+public sealed record TransformInput(QualitySystem System, SqlModule Module, string? Target)
+{
+    public string TargetName(bool corpus) => Target is null ? "" : corpus ? $"{System.SystemName}.{Target}" : Target;
+}
+
+public static class SqlModules
 {
     private const string Manifest = "split-manifest.tsv";
     private const string Columns = "ObjectKind\tSchema\tName\tFilePath\tSourceBatchStart\tSourceBatchEnd";
@@ -31,8 +36,23 @@ internal static partial class SqlModules
     private static Regex Pattern(string expression) =>
         new(expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
+    public static string NormalizeDefinition(string sql, string schema, string name, string objectType)
+    {
+        // sp_rename leaves the old name in sys.sql_modules. Rewrite only the declaration.
+        static string Quote(string part) => "[" + part.Replace("]", "]]") + "]";
+        var identifier = $"{Quote(schema)}.{Quote(name)}";
+        var kind = objectType == "V" ? "VIEW" : "FUNCTION";
+        var header = Header.Match(sql);
+        if (!header.Success || !header.Groups["kind"].Value.Equals(kind, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Cannot recognize SQL module header for {identifier}.");
+        if (Separator.IsMatch(sql))
+            throw new InvalidOperationException($"Standalone GO inside module {identifier}. The export cannot be split safely.");
+        return $"{header.Groups["prefix"].Value}CREATE {kind} {identifier}{sql[header.Length..]}";
+    }
+
     public static IReadOnlyList<SqlModule> Split(string root, ApplicationSettings settings)
     {
+        settings.Validate();
         root = Path.GetFullPath(root);
         var stage = Directory.CreateDirectory(Path.Combine(root, ".split-" + Guid.NewGuid().ToString("N")));
         var modules = new List<SqlModule>();
@@ -58,7 +78,7 @@ internal static partial class SqlModules
         }
         finally
         {
-            ApplicationTools.RemoveOutput(root, stage.FullName);
+            DataQualityApplication.RemoveOutput(root, stage.FullName);
         }
     }
 
@@ -197,7 +217,7 @@ internal static partial class SqlModules
                 throw new InvalidOperationException($"Cannot replace existing folders in '{folder}' without a split manifest.");
 
             foreach (var name in GeneratedFolders)
-                ApplicationTools.RemoveOutput(root, Path.Combine(folder, name));
+                DataQualityApplication.RemoveOutput(root, Path.Combine(folder, name));
             File.Delete(manifest);
         }
 
@@ -210,12 +230,20 @@ internal static partial class SqlModules
     }
 
     // A missing workspace alone cannot distinguish an empty database from a failed import.
-    internal static bool IsSchemaOnly(string root, QualitySystem system, IReadOnlyList<SqlModule>? modules = null)
+    public static bool IsSchemaOnly(string root, QualitySystem system, IReadOnlyList<SqlModule>? modules = null)
     {
         var folder = Path.Combine(root, system.Key);
         return system.AllowEmptyTransforms && File.Exists(Path.Combine(folder, Manifest)) &&
             !Directory.Exists(Path.Combine(folder, "_Unmatched")) &&
             !(modules ?? ReadManifest(root, system)).Any(module => module.IsTransform);
+    }
+
+    public static IReadOnlyList<TransformInput> PrepareTransforms(QualitySystem system, IEnumerable<SqlModule> modules)
+    {
+        var mapper = new DestinationMapper(system.TargetMappings);
+        return modules.Where(m => m.IsTransform)
+            .Select(m => new TransformInput(system, m, m.Kind == "View" ? mapper.Resolve(m.BaseName) : null))
+            .ToArray();
     }
 
     public static IReadOnlyList<SqlModule> ReadManifest(string root, QualitySystem system)

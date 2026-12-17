@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Meta.Integration;
 
-namespace MetaDataQuality.Cli.Application;
+namespace MetaDataQuality.Core.Application;
 
 public sealed record TargetMapping(string Pattern, string Replacement)
 {
@@ -41,7 +41,7 @@ public sealed record ApplicationSettings(
         "Corpus", "TransformWS", "SchemaWS", "BindingWS", "DataQualityWS", "TestRuns", "Tests", "Rules"
     };
 
-    internal static bool IsValidSystemKey(string key) =>
+    private static bool IsValidSystemKey(string key) =>
         Regex.IsMatch(key, @"\A[A-Za-z][A-Za-z0-9_-]*\z") &&
         !Regex.IsMatch(key, @"\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) &&
         !ReservedKeys.Contains(key);
@@ -52,9 +52,74 @@ public sealed record ApplicationSettings(
     internal void Save(string workspacePath)
         => TypedWorkspaceModelMapper.Save(this, workspacePath, new ApplicationSettingsBinding());
 
-    internal ApplicationSettings WithSystem(QualitySystem updated)
+    public ApplicationSettings ForDatabases(IReadOnlyList<string> databases,
+        IReadOnlyList<string> references, string? systemKey = null, string? connectionEnv = null,
+        IReadOnlyList<TargetMapping>? mappings = null, IReadOnlyList<string>? ignoredColumns = null)
     {
-        var result = this with { Systems = Systems.Select(s => s.Key == updated.Key ? updated : s).ToArray() };
+        var names = databases.Concat(references).ToArray();
+        if (names.Length > 1 && (connectionEnv is not null || systemKey is not null))
+            throw new InvalidOperationException("A custom system key or connection variable requires a single database.");
+        if (ignoredColumns is { Count: > 0 } && mappings is not { Count: > 0 })
+            throw new InvalidOperationException("Configure a destination mapping before ignoring columns.");
+        var reserved = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+        if (reserved.Count != names.Length)
+            throw new InvalidOperationException("Choose each database only once, either for checks or for reference.");
+        if (connectionEnv is null && reserved.Overlaps(["master", "model", "msdb", "tempdb", "MetaDQ"]))
+            throw new InvalidOperationException("Choose a user database other than the MetaDQ check store.");
+
+        // Preserve usable database names as folder keys, even when a generated key would collide.
+        var next = 1;
+        string KeyFor(string name)
+        {
+            if (systemKey is not null)
+                return systemKey;
+            if (IsValidSystemKey(name))
+                return name;
+            string generated;
+            do generated = $"System{next++}"; while (!reserved.Add(generated));
+            return generated;
+        }
+
+        var keys = names.Select(KeyFor).ToArray();
+        var systems = names.Select((name, i) =>
+        {
+            var check = i < databases.Count;
+            string[] sources = check ? [keys[i], .. keys.Where(other => other != keys[i])] : [keys[i]];
+            return new QualitySystem(keys[i], name, name, connectionEnv, "dbo",
+                ImportTransforms: check, AllowEmptyTransforms: check, GenerateDataQuality: check, sources,
+                check ? mappings ?? [] : [], check ? ignoredColumns ?? [] : [], LocalWindowsAuthentication: connectionEnv is null);
+        }).ToArray();
+        var settings = this with { Systems = systems };
+        settings.Validate();
+        return settings;
+    }
+
+    public QualitySystem FindImportSystem(string name)
+    {
+        bool Matches(string? value) => name.Equals(value, StringComparison.OrdinalIgnoreCase);
+        var matches = Systems.Where(s => s.ImportTransforms &&
+            (Matches(s.Key) || Matches(s.SystemName) || Matches(s.ExpectedDatabase))).ToArray();
+        return matches.Length switch
+        {
+            1 => matches[0],
+            0 => throw new InvalidOperationException($"'{name}' is not configured to import views."),
+            _ => throw new InvalidOperationException($"'{name}' is ambiguous. Use a unique system key.")
+        };
+    }
+
+    /// <summary>Returns the original settings if the ordered mappings and ignored columns are unchanged.</summary>
+    public ApplicationSettings WithMappings(string systemKey, IReadOnlyList<TargetMapping> mappings,
+        IReadOnlyList<string> ignoredColumns)
+    {
+        var system = Systems.SingleOrDefault(s => s.ImportTransforms && s.Key.Equals(systemKey, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException($"'{systemKey}' is not configured to import views.");
+        if (mappings.Count == 0 && ignoredColumns.Count != 0)
+            throw new InvalidOperationException("Configure a destination mapping before ignoring columns.");
+        if (system.TargetMappings.SequenceEqual(mappings) && system.IgnoreTargetColumnsIfPresent.SequenceEqual(ignoredColumns))
+            return this;
+
+        var updated = system with { TargetMappings = mappings, IgnoreTargetColumnsIfPresent = ignoredColumns };
+        var result = this with { Systems = Systems.Select(s => s.Key == system.Key ? updated : s).ToArray() };
         result.Validate();
         return result;
     }

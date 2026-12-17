@@ -1,3 +1,4 @@
+using Meta.Integration;
 using MetaDataQuality;
 
 namespace MetaDataQuality.Core;
@@ -6,6 +7,16 @@ public sealed record RowReductionSituation(string Transform, string Input, strin
 
 public sealed class MetaDataQualityInspectionService
 {
+    public async Task<MetaDataQualityInspectionResult> InspectWorkspaceAsync(
+        string workspaceDirectory, CancellationToken cancellationToken = default)
+    {
+        var path = Path.GetFullPath(workspaceDirectory);
+        var model = await TypedWorkspaceModelMapper.LoadAsync(path, new MetaDataQualityWorkspaceBinding(),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Inspect(model, path);
+    }
+
     public MetaDataQualityInspectionResult Inspect(MetaDataQualityModel model)
         => Inspect(model, Directory.GetCurrentDirectory());
 

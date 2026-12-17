@@ -2,13 +2,15 @@ using System.Diagnostics;
 using Meta.Integration;
 using MetaBi.Tests.Common;
 using MetaDataQuality.Cli.Application;
+using MetaDataQuality.Core.Application;
 using MetaDataQuality.Core.Rules;
+using MetaDataQuality.SqlServer;
 
 namespace MetaDataQuality.Tests;
 
 public sealed class DataQualityMeshTests : IDisposable
 {
-    private static string Starter => Path.Combine(AppContext.BaseDirectory, "DataQuality", ApplicationSetup.Mesh);
+    private static string Starter => Path.Combine(AppContext.BaseDirectory, "DataQuality", DataQualityApplication.Mesh);
     private static string Template => Path.Combine(AppContext.BaseDirectory, "DataQuality", "MetaDataQualityApplication");
     private readonly string root = Directory.CreateTempSubdirectory("DataQuality-").FullName;
 
@@ -53,12 +55,12 @@ public sealed class DataQualityMeshTests : IDisposable
         var path = Path.Combine(root, "pack.sql");
         const string declaration = "DECLARE @source sysname = DB_NAME(DB_ID(N'Sales''2026'));";
         File.WriteAllLines(path, ["/* MetaDQ central deployment v2 */", declaration]);
-        ApplicationPhase.ValidatePack(path, "Sales'2026");
-        Assert.Throws<InvalidOperationException>(() => ApplicationPhase.ValidatePack(path, "AnotherSource"));
+        SqlCheckStore.ValidateDeploymentSql(path, "Sales'2026");
+        Assert.Throws<InvalidOperationException>(() => SqlCheckStore.ValidateDeploymentSql(path, "AnotherSource"));
         foreach (var header in new[] { "CREATE SCHEMA [dq];", "/* MetaDQ central deployment v1 */" })
         {
             File.WriteAllLines(path, [header, declaration]);
-            Assert.Throws<InvalidOperationException>(() => ApplicationPhase.ValidatePack(path, "Sales'2026"));
+            Assert.Throws<InvalidOperationException>(() => SqlCheckStore.ValidateDeploymentSql(path, "Sales'2026"));
         }
     }
 
@@ -344,7 +346,7 @@ public sealed class DataQualityMeshTests : IDisposable
                 }
             }
         }
-        var config = Path.Combine(site, ApplicationSetup.Configuration);
+        var config = Path.Combine(site, DataQualityApplication.Configuration);
         var loaded = ApplicationSettings.Load(config);
         var system = Assert.Single(loaded.Systems);
         Assert.Equal("Sales Månad's", system.SystemName);
@@ -352,7 +354,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.Equal(variable, system.ConnectionEnv);
         Assert.True(system.AllowEmptyTransforms);
         Assert.Equal(new TargetMapping("^(.+)_Load$", "$1"), Assert.Single(system.TargetMappings));
-        Assert.Equal(new[] { ".gitignore", ApplicationSetup.Configuration, ApplicationSetup.Mesh, "Rules" },
+        Assert.Equal(new[] { ".gitignore", DataQualityApplication.Configuration, DataQualityApplication.Mesh, "Rules" },
             Directory.GetFileSystemEntries(site).Select(Path.GetFileName).Order(StringComparer.Ordinal));
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(site, "Rules")));
         Assert.DoesNotContain(Directory.GetFiles(site, "*", SearchOption.AllDirectories),
@@ -364,7 +366,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.True(second.ExitCode == 0, second.Output);
         var source = Path.Combine(config, "instances", "DatabaseSystem.xml");
         var original = File.ReadAllBytes(source);
-        Assert.Equal(original, File.ReadAllBytes(Path.Combine(copy, ApplicationSetup.Configuration, "instances", "DatabaseSystem.xml")));
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(copy, DataQualityApplication.Configuration, "instances", "DatabaseSystem.xml")));
         Assert.NotEqual(0, Run(args).ExitCode);
         Assert.Equal(original, File.ReadAllBytes(source));
         Assert.NotEqual(0, Run("setup --interactive").ExitCode); // No terminal in this host.
@@ -376,19 +378,30 @@ public sealed class DataQualityMeshTests : IDisposable
         var source = new QualitySystem("Sales", "Sales", "Sales", null, "dbo", true, false, true,
             ["Sales"], [TargetMapping.ForSuffix("_Load")], [], LocalWindowsAuthentication: true);
         var output = new List<string>();
-        var runner = new ApplicationPhase(root, new ApplicationSettings(4, 1800, 120, [source]), output.Add);
-        var report = Directory.CreateDirectory(Path.Combine(root, "TestRuns", "20260101_bind")).FullName;
+        var site = DataQualityApplication.Create(Path.Combine(AppContext.BaseDirectory, "DataQuality"),
+            Path.Combine(root, "Site"), new ApplicationSettings(4, 1800, 120, [source]));
+        Task Status() => new ApplicationPhase(site, DataQualityApplication.LoadSettings(site), output.Add).ExecuteAsync("status", default);
+        var report = Directory.CreateDirectory(Path.Combine(site, "TestRuns", "20260101_bind")).FullName;
         File.WriteAllText(Path.Combine(report, "import-summary.txt"), "Final status: bind PASSED");
         File.WriteAllLines(Path.Combine(report, "binding-Sales-partial.summary.tsv"),
             ["Transforms\tSourceBound\tViews\tMappedViews\tValidatedViews\tAccepted", "6\t6\t5\t4\t2\t4"]);
-        await runner.ExecuteAsync("status", default);
+        var status = ApplicationStatus.Read(site);
+        Assert.Equal(BindingReportState.Available, status.BindingState);
+        Assert.Equal(OperationOutcome.Passed, status.LatestOperation!.Outcome);
+        Assert.Equal(new MetaTransform.Binding.TransformBindingSummary(6, 6, 5, 4, 2, 4), status.BindingBySystem["Sales"]);
+        Assert.Contains("Sales", status.MissingCheckFiles);
+        await Status();
         Assert.Contains("Source binding: 6 of 6 transforms bound", output);
         Assert.Contains("Destination mapping: 4 of 5 views mapped", output);
         Assert.Contains("Destination validation: 2 of 4 mapped views passed", output);
 
         output.Clear();
-        ApplicationPhase.RecordMappingsChanged(root);
-        await runner.ExecuteAsync("status", default);
+        Assert.Equal(MappingUpdate.Saved, DataQualityApplication.UpdateMappings(site,
+            settings => settings.WithMappings("Sales", [TargetMapping.ForSuffix("_Import")], [])));
+        var changed = ApplicationStatus.Read(site);
+        Assert.Equal(BindingReportState.ReimportRequired, changed.BindingState);
+        Assert.Empty(changed.BindingBySystem);
+        await Status();
         Assert.Contains("Destination validation: pending import", output);
         Assert.DoesNotContain(output, line => line.Contains("mapped views passed"));
         Assert.Contains("Next: meta-data-quality import", output);
@@ -417,7 +430,7 @@ public sealed class DataQualityMeshTests : IDisposable
         var invalid = Run("mapping set --database Warehouse --pattern ^(.+)$", site);
         Assert.NotEqual(0, invalid.ExitCode);
         Assert.NotEqual(0, Run("mapping set --database Lookup --suffix _View", site).ExitCode);
-        var settings = ApplicationSettings.Load(Path.Combine(site, ApplicationSetup.Configuration));
+        var settings = DataQualityApplication.LoadSettings(site);
         var systems = settings.Systems.ToDictionary(system => system.Key);
         var remove = new TargetMapping("^(.+)_TargetView$", "$1");
         var replace = new TargetMapping("^(.+)_TargetView$", "${1}_Current");
@@ -432,7 +445,7 @@ public sealed class DataQualityMeshTests : IDisposable
             Assert.Equal(new[] { "UpdateAudit_ID", "Audit_ID" }, system.IgnoreTargetColumnsIfPresent);
             Assert.Contains("UpdateAudit_ID,Audit_ID", WorkspacePhases.BindingArguments(site, root, system));
         }
-        var inputs = WorkspaceImport.Prepare(warehouse, [
+        var inputs = SqlModules.PrepareTransforms(warehouse, [
             new("View", "dbo.DimCustomer_TargetView", "a"), new("View", "dbo.FactSales_TargetView", "b"),
             new("View", "other.DimCustomer_TargetView", "c"), new("InlineTvf", "dbo.Fn_TargetView", "d")]);
         Assert.Equal(new[] { "dbo.DimCustomer", "dbo.FactSales_Current", "other.DimCustomer_Current", "" },
@@ -443,7 +456,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.Contains("UpdateAudit_ID, Audit_ID", list.Output);
         Assert.Contains("reimport required", Run("status", site).Output);
         Assert.Equal(0, Run("mapping set --database Warehouse --none", site).ExitCode);
-        var cleared = ApplicationSettings.Load(Path.Combine(site, ApplicationSetup.Configuration)).Systems.Single(s => s.Key == "Warehouse");
+        var cleared = DataQualityApplication.LoadSettings(site).Systems.Single(s => s.Key == "Warehouse");
         Assert.Empty(cleared.TargetMappings);
         Assert.Empty(cleared.IgnoreTargetColumnsIfPresent);
     }
@@ -483,7 +496,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.Contains("  dbo.Absent_TargetView -> dbo.Absent_Current (missing)", output);
         Assert.True(output.IndexOf("Unmapped views: 1") < output.IndexOf("Create this application? [Y/n]"));
 
-        var workspace = Path.Combine(root, ApplicationSetup.Configuration);
+        var workspace = Path.Combine(root, DataQualityApplication.Configuration);
         plan.Value.Settings.Save(Template, workspace);
         var saved = ApplicationSettings.Load(workspace);
         Assert.All(saved.Systems, system => Assert.Equal(new[] { "UpdateAudit_ID", "Audit_ID" }, system.IgnoreTargetColumnsIfPresent));
@@ -589,7 +602,7 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.True(setup.ExitCode == 0, setup.Output);
 
         // A saved schema and an empty transform import are sufficient for rule-only checks.
-        var settings = ApplicationSettings.Load(Path.Combine(site, ApplicationSetup.Configuration));
+        var settings = DataQualityApplication.LoadSettings(site);
         File.WriteAllText(Path.Combine(site, "Sales-Views.txt"), "");
         SqlModules.Split(site, settings);
         await new ApplicationPhase(site, settings, _ => { }).ExecuteAsync("import-transforms", default);
@@ -661,7 +674,7 @@ public sealed class DataQualityMeshTests : IDisposable
         var site = Path.Combine(root, "Team's DQ & checks");
         var setup = Run($"setup --application \"{site}\" --database Sales");
         Assert.True(setup.ExitCode == 0, setup.Output);
-        var guidance = CliTestRunner.RunMeshOperation(Path.Combine(site, ApplicationSetup.Mesh), "setup-schedule",
+        var guidance = CliTestRunner.RunMeshOperation(Path.Combine(site, DataQualityApplication.Mesh), "setup-schedule",
             pathPrefix: AppContext.BaseDirectory);
         Assert.True(guidance.ExitCode == 0, guidance.Output);
         Assert.Contains("meta-data-quality setup-schedule --at <HH:mm>", guidance.Output);
@@ -717,7 +730,7 @@ public sealed class DataQualityMeshTests : IDisposable
         var setup = Run("setup --database Source --database Warehouse --database Reporting");
         Assert.True(setup.ExitCode == 0, setup.Output);
         var site = Path.Combine(root, "DataQuality");
-        var settings = ApplicationSettings.Load(Path.Combine(site, ApplicationSetup.Configuration));
+        var settings = DataQualityApplication.LoadSettings(site);
         string[] names = ["Source", "Warehouse", "Reporting"];
         Assert.Equal(names, settings.Systems.Select(s => s.Key));
         foreach (var system in settings.Systems)
@@ -734,7 +747,7 @@ public sealed class DataQualityMeshTests : IDisposable
         var setup = Run("setup --database \"Sales Månad's\" --database System1 --reference Tests");
         Assert.True(setup.ExitCode == 0, setup.Output);
         var site = Path.Combine(root, "DataQuality");
-        var saved = ApplicationSettings.Load(Path.Combine(site, ApplicationSetup.Configuration));
+        var saved = DataQualityApplication.LoadSettings(site);
         Assert.Equal(new[] { "Sales Månad's", "System1", "Tests" }, saved.Systems.Select(s => s.ExpectedDatabase));
         Assert.All(saved.Systems, system =>
         {
@@ -785,7 +798,7 @@ public sealed class DataQualityMeshTests : IDisposable
     {
         var sample = Run($"setup --configuration \"{Template}\"");
         Assert.True(sample.ExitCode == 0, sample.Output);
-        var defaults = ApplicationSettings.Load(Path.Combine(root, "DataQuality", ApplicationSetup.Configuration));
+        var defaults = ApplicationSettings.Load(Path.Combine(root, "DataQuality", DataQualityApplication.Configuration));
         var settings = defaults with { Systems = defaults.Systems.Select(s => s with { GenerateDataQuality = false }).ToList() };
         settings.Save(Template, Path.Combine(root, "Settings"));
         var site = Path.Combine(root, "Site");
@@ -814,7 +827,7 @@ public sealed class DataQualityMeshTests : IDisposable
         var site = Path.Combine(root, "Test application");
         var setup = Run($"setup --application \"{site}\" --database Sales --connection-env MESH_DQ_TEST_{Guid.NewGuid():N}");
         Assert.True(setup.ExitCode == 0, setup.Output);
-        var mesh = Path.Combine(site, ApplicationSetup.Mesh);
+        var mesh = Path.Combine(site, DataQualityApplication.Mesh);
         var failed = Run($"{operation} --application \"{site}\"");
         Assert.Equal(4, failed.ExitCode);
         Assert.Contains("[1/6]  Read SQL definitions", failed.Output);

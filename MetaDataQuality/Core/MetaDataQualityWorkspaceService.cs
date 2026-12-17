@@ -5,7 +5,9 @@ public sealed class MetaDataQualityWorkspaceService
     public MetaDataQualityWorkspaceCreationResult CreateFromTransformWorkspace(
         string transformWorkspacePath,
         string? bindingWorkspacePath,
-        IReadOnlyList<string>? candidateKinds = null)
+        IReadOnlyList<string>? candidateKinds = null,
+        string? outputDirectory = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(transformWorkspacePath);
         var families = candidateKinds?.ToHashSet(StringComparer.Ordinal);
@@ -19,8 +21,11 @@ public sealed class MetaDataQualityWorkspaceService
             ? null
             : Path.GetFullPath(bindingWorkspacePath);
         var discovery = new MetaDataQualityCandidateDiscoveryService()
-            .DiscoverFromTransformWorkspace(transformFullPath, bindingFullPath);
+            .DiscoverFromTransformWorkspace(transformFullPath, bindingFullPath, cancellationToken);
         var model = discovery.Model;
+        if (outputDirectory is not null)
+            foreach (var source in model.BindingAssessmentSourceList)
+                source.Workspace = Path.GetRelativePath(Path.GetFullPath(outputDirectory), source.Workspace);
         // Infer from the complete corpus. Only an explicit family filter limits SQL output.
         if (families is { Count: > 0 })
         {

@@ -1,10 +1,10 @@
 using MetaTransformScript;
 
-namespace MetaDataQuality.Cli.Application;
+namespace MetaDataQuality.Core.Application;
 
-internal sealed record SuffixSuggestion(string Suffix, string Replacement, int Found);
+public sealed record SuffixSuggestion(string Suffix, string Replacement, int Found);
 
-internal static class DestinationSuggestions
+public static class DestinationSuggestions
 {
     public static IReadOnlyList<SuffixSuggestion> Propose(DestinationCatalog catalog)
     {

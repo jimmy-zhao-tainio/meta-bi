@@ -1,5 +1,6 @@
 using MetaCli.Core;
 using MetaDataQuality.Cli.Application;
+using MetaDataQuality.Core.Application;
 
 internal sealed partial class MetaDataQualityCommandHandlers
 {
@@ -9,66 +10,65 @@ internal sealed partial class MetaDataQualityCommandHandlers
         {
             void Write(string line) => presenter.WriteInfo(line);
             var root = ApplicationRoot(invocation.Optional("application"));
-            var workspace = Path.Combine(root, ApplicationSetup.Configuration);
             var command = invocation.Command.Token;
             var preview = command == "preview" || command == "set" && invocation.Flag("preview");
-            using var operationLock = command == "list" || preview ? null : LockApplication(root);
-            var settings = ApplicationSettings.Load(workspace);
-            var imports = settings.Systems.Where(system => system.ImportTransforms).ToArray();
-            var selected = invocation.Optional("database") is { } name ? [FindDatabase(imports, name)] : imports;
+
+            QualitySystem[] Selected(ApplicationSettings settings) => invocation.Optional("database") is { } name
+                ? [settings.FindImportSystem(name)]
+                : settings.Systems.Where(system => system.ImportTransforms).ToArray();
+
             if (command is "list" or "preview")
             {
-                foreach (var system in selected)
+                foreach (var system in Selected(DataQualityApplication.LoadSettings(root)))
                 {
                     Write(system.ExpectedDatabase ?? system.SystemName);
                     DestinationEditor.Describe(system, Write);
                     if (preview)
-                        DestinationEditor.Preview(system, DestinationCatalog.Read(system), Write);
+                        DestinationEditor.Preview(system, DestinationCatalogReader.Read(system), Write);
                 }
                 return;
             }
 
-            ApplicationSettings updated;
-            if (command == "edit")
+            ApplicationSettings? Edit(ApplicationSettings settings)
             {
-                if (Console.IsInputRedirected || Console.IsOutputRedirected)
-                    throw new InvalidOperationException("For interactive editing use a terminal. For scripts use meta-data-quality mapping set.");
-                Write("Type q to cancel without saving.");
-                var editor = new DestinationEditor(DestinationCatalog.Read, Write, DestinationEditor.ReadConsole);
-                var result = editor.Edit(settings, selected);
-                if (result is null)
+                var selected = Selected(settings);
+                if (command == "edit")
                 {
-                    Write("Cancelled. No changes saved.");
-                    return;
+                    if (Console.IsInputRedirected || Console.IsOutputRedirected)
+                        throw new InvalidOperationException("For interactive editing use a terminal. For scripts use meta-data-quality mapping set.");
+                    Write("Type q to cancel without saving.");
+                    var editor = new DestinationEditor(DestinationCatalogReader.Read, Write, DestinationEditor.ReadConsole);
+                    return editor.Edit(settings, selected);
                 }
-                updated = result;
-            }
-            else
-            {
+
                 if (selected.Length != 1)
-                    throw new InvalidOperationException("Choose --database from " + string.Join(", ", imports.Select(s => s.ExpectedDatabase ?? s.SystemName)) + ".");
-                var change = SetMappings(invocation, selected[0], imports);
-                updated = settings.WithSystem(change);
+                    throw new InvalidOperationException("Choose --database from " + string.Join(", ", selected.Select(s => s.ExpectedDatabase ?? s.SystemName)) + ".");
+                var change = SetMappings(invocation, selected[0], settings);
+                var updated = settings.WithMappings(change.Key, change.TargetMappings, change.IgnoreTargetColumnsIfPresent);
                 Write(change.ExpectedDatabase ?? change.SystemName);
                 DestinationEditor.Describe(change, Write);
                 if (preview)
-                {
-                    DestinationEditor.Preview(change, DestinationCatalog.Read(change), Write);
-                    Write("Preview only. No changes saved.");
-                    return;
-                }
+                    DestinationEditor.Preview(change, DestinationCatalogReader.Read(change), Write);
+                return updated;
             }
 
-            if (settings.Systems.Zip(updated.Systems).All(pair =>
-                pair.First.TargetMappings.SequenceEqual(pair.Second.TargetMappings) &&
-                pair.First.IgnoreTargetColumnsIfPresent.SequenceEqual(pair.Second.IgnoreTargetColumnsIfPresent)))
+            if (preview)
             {
-                Write("Mappings unchanged.");
+                Edit(DataQualityApplication.LoadSettings(root));
+                Write("Preview only. No changes saved.");
                 return;
             }
 
-            updated.Save(workspace);
-            ApplicationPhase.RecordMappingsChanged(root);
+            switch (DataQualityApplication.UpdateMappings(root, Edit))
+            {
+                case MappingUpdate.Cancelled:
+                    Write("Cancelled. No changes saved.");
+                    return;
+                case MappingUpdate.Unchanged:
+                    Write("Mappings unchanged.");
+                    return;
+            }
+
             Write("Saved. Reimport to apply these changes.");
             var location = invocation.IsPresent("application") ? $" --application '{root.Replace("'", "''")}'" : "";
             presenter.WriteNext($"meta-data-quality import{location}");
@@ -79,20 +79,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
         }
     }
 
-    private static QualitySystem FindDatabase(IEnumerable<QualitySystem> systems, string name)
-    {
-        bool Matches(string? value) => name.Equals(value, StringComparison.OrdinalIgnoreCase);
-        var matches = systems.Where(system => Matches(system.Key) || Matches(system.SystemName) ||
-            Matches(system.ExpectedDatabase)).ToArray();
-        return matches.Length switch
-        {
-            1 => matches[0],
-            0 => throw new InvalidOperationException($"'{name}' is not configured to import views."),
-            _ => throw new InvalidOperationException($"'{name}' is ambiguous. Use a unique system key.")
-        };
-    }
-
-    private static QualitySystem SetMappings(MetaCliInvocation command, QualitySystem system, QualitySystem[] imports)
+    private static QualitySystem SetMappings(MetaCliInvocation command, QualitySystem system, ApplicationSettings settings)
     {
         var suffix = command.Optional("suffix");
         var replacement = command.Optional("replace-with");
@@ -123,14 +110,12 @@ internal sealed partial class MetaDataQualityCommandHandlers
             mappings = patterns.Zip(replacements, (pattern, target) => new TargetMapping(pattern, target)).ToArray();
         else if (copy is not null)
         {
-            var source = FindDatabase(imports, copy);
+            var source = settings.FindImportSystem(copy);
             if (source.TargetMappings.Count == 0)
                 throw new InvalidOperationException($"No destination mappings to copy from '{copy}'.");
             mappings = source.TargetMappings;
             ignored = source.IgnoreTargetColumnsIfPresent;
         }
-        if (columns.Count != 0 && mappings.Count == 0)
-            throw new InvalidOperationException("Configure a destination mapping before ignoring columns.");
         return system with
         {
             TargetMappings = mappings,
