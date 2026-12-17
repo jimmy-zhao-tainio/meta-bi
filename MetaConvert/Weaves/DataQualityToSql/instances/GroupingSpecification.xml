@@ -35,6 +35,10 @@
     <GroupingSpecification Id="GroupingSpecification:170" />
     <GroupingSpecification Id="GroupingSpecification:171" />
     <GroupingSpecification Id="GroupingSpecification:172" />
+    <GroupingSpecification Id="GroupingSpecification:175" />
+    <GroupingSpecification Id="GroupingSpecification:176" />
+    <GroupingSpecification Id="GroupingSpecification:177" />
+    <GroupingSpecification Id="GroupingSpecification:178" />
     <GroupingSpecification Id="GroupingSpecification:18" />
     <GroupingSpecification Id="GroupingSpecification:2" />
     <GroupingSpecification Id="GroupingSpecification:27" />
@@ -49,7 +53,6 @@
     <GroupingSpecification Id="GroupingSpecification:74" />
     <GroupingSpecification Id="GroupingSpecification:75" />
     <GroupingSpecification Id="GroupingSpecification:76" />
-    <GroupingSpecification Id="GroupingSpecification:77" />
     <GroupingSpecification Id="GroupingSpecification:98" />
     <GroupingSpecification Id="GroupingSpecification:99" />
   </GroupingSpecificationList>

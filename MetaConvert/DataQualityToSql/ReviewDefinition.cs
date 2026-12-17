@@ -2,31 +2,29 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using MetaDataQuality;
-using MetaDataQuality.Core;
 
 namespace MetaConvert.DataQualityToSql;
 
 public sealed partial class DataQualityToSqlConverter
 {
-    private static RegisteredCheck[] IncludeReviewDefinitionHashes(MetaDataQualityModel model, RegisteredCheck[] checks)
+    private static RegisteredCheck[] IncludeReviewDefinitionHashes(MetaDataQualityModel model, RegisteredCheck[] checks,
+        IReadOnlyDictionary<string, string> kinds)
     {
-        var kinds = MetaDataQualityCandidateKindMap.Resolve(model);
         var patternDefinitions = PatternReviewDefinitions(model);
         return checks.Select(check =>
         {
             if (!kinds.TryGetValue(check.Id, out var kind))
                 return check;
 
-            var purpose = GeneratedPurpose(check);
             // The executable detail query defines the measured population and suspect rows.
             // Pattern-review SQL is a presentation of modeled evidence, including run-local IDs
             // and corpus counts. Use the actual comparison for that family of checks.
-            string[]? definition = purpose == "Generated measurement"
+            string[]? definition = check.Purpose == CheckPurpose.Measurement
                 ? [check.DetailSql, check.PerInputRow ? "per input row" : "grouped"]
                 : patternDefinitions.GetValueOrDefault(check.Id);
             return definition is null ? check : check with
             {
-                ReviewDefinitionHash = HashReviewDefinition(["MetaDQ review definition v1", kind, purpose, .. definition]),
+                ReviewDefinitionHash = HashReviewDefinition(["MetaDQ review definition v1", kind, check.GenerationOutcome, .. definition]),
             };
         }).ToArray();
     }

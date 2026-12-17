@@ -34,7 +34,7 @@ public sealed partial class DataQualityToSqlConverter
                 ? HashReviewDefinition([kind, id, sql.Source])
                 : HashReviewDefinition(["Business rule", id, sql.Measurement]);
             checks.Add(new RegisteredCheck(id, rule.Name, id, "", sql.Measurement, sql.Detail,
-                null, sql.Sample, sql.Expectation, false, [], hash));
+                null, sql.Sample, sql.Expectation, false, [], CheckPurpose.Measurement, hash));
 
             number++;
             assessment.Append("INSERT [MetaDQ].dbo.AssessmentCandidate" +

@@ -277,6 +277,12 @@
     <SearchedCaseExpressionWhenClausesItem Id="SearchedCaseExpressionWhenClausesItem:277" SearchedCaseExpressionId="SearchedCaseExpression:132" SearchedWhenClauseId="SearchedWhenClause:277">
       <Ordinal>0</Ordinal>
     </SearchedCaseExpressionWhenClausesItem>
+    <SearchedCaseExpressionWhenClausesItem Id="SearchedCaseExpressionWhenClausesItem:278" SearchedCaseExpressionId="SearchedCaseExpression:133" SearchedWhenClauseId="SearchedWhenClause:278">
+      <Ordinal>0</Ordinal>
+    </SearchedCaseExpressionWhenClausesItem>
+    <SearchedCaseExpressionWhenClausesItem Id="SearchedCaseExpressionWhenClausesItem:279" SearchedCaseExpressionId="SearchedCaseExpression:134" SearchedWhenClauseId="SearchedWhenClause:279">
+      <Ordinal>0</Ordinal>
+    </SearchedCaseExpressionWhenClausesItem>
     <SearchedCaseExpressionWhenClausesItem Id="SearchedCaseExpressionWhenClausesItem:87" SearchedCaseExpressionId="SearchedCaseExpression:55" SearchedWhenClauseId="SearchedWhenClause:87">
       <Ordinal>0</Ordinal>
     </SearchedCaseExpressionWhenClausesItem>

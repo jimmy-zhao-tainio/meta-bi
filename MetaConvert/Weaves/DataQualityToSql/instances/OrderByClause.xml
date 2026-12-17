@@ -7,7 +7,6 @@
     <OrderByClause Id="OrderByClause:31" />
     <OrderByClause Id="OrderByClause:32" />
     <OrderByClause Id="OrderByClause:33" />
-    <OrderByClause Id="OrderByClause:46" />
     <OrderByClause Id="OrderByClause:59" />
     <OrderByClause Id="OrderByClause:60" />
     <OrderByClause Id="OrderByClause:61" />
@@ -22,6 +21,8 @@
     <OrderByClause Id="OrderByClause:78" />
     <OrderByClause Id="OrderByClause:79" />
     <OrderByClause Id="OrderByClause:80" />
+    <OrderByClause Id="OrderByClause:83" />
+    <OrderByClause Id="OrderByClause:84" />
     <OrderByClause Id="OrderByClause:9" />
   </OrderByClauseList>
 </MetaWeave>

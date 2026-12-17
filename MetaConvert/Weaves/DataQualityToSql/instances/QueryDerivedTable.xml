@@ -3,5 +3,7 @@
   <QueryDerivedTableList>
     <QueryDerivedTable Id="QueryDerivedTable:3" TableReferenceWithAliasAndColumnsId="TableReferenceWithAliasAndColumns:3" />
     <QueryDerivedTable Id="QueryDerivedTable:4" TableReferenceWithAliasAndColumnsId="TableReferenceWithAliasAndColumns:4" />
+    <QueryDerivedTable Id="QueryDerivedTable:6" TableReferenceWithAliasAndColumnsId="TableReferenceWithAliasAndColumns:6" />
+    <QueryDerivedTable Id="QueryDerivedTable:7" TableReferenceWithAliasAndColumnsId="TableReferenceWithAliasAndColumns:7" />
   </QueryDerivedTableList>
 </MetaWeave>

@@ -2,90 +2,60 @@ using MetaDataQuality;
 
 namespace MetaDataQuality.Core;
 
-internal sealed class RelationshipAggregate
+internal sealed class RelationshipAggregate(string signature, string sideA, string sideB)
 {
-    public RelationshipAggregate(
-        string relationshipSignature,
-        string canonicalSideAObjectName,
-        string canonicalSideBObjectName)
-    {
-        RelationshipSignature = relationshipSignature;
-        CanonicalSideAObjectName = canonicalSideAObjectName;
-        CanonicalSideBObjectName = canonicalSideBObjectName;
-    }
-
-    public string RelationshipSignature { get; }
-
-    public string CanonicalSideAObjectName { get; }
-
-    public string CanonicalSideBObjectName { get; }
-
+    public string RelationshipSignature { get; } = signature;
+    public string CanonicalSideAObjectName { get; } = sideA;
+    public string CanonicalSideBObjectName { get; } = sideB;
     public Dictionary<string, PatternAggregate> Patterns { get; } = new(StringComparer.Ordinal);
-
-    public HashSet<string> OccurrenceIds { get; } = new(StringComparer.Ordinal);
-
     public HashSet<string> TransformScriptIds { get; } = new(StringComparer.Ordinal);
+    public int OccurrenceCount { get; private set; }
 
-    public void Register(OccurrenceObservation observation)
+    public void Register(JoinPatternOccurrence occurrence)
     {
-        OccurrenceIds.Add(observation.OccurrenceId);
-        TransformScriptIds.Add(observation.TransformScriptId);
-        if (!Patterns.TryGetValue(observation.CanonicalPatternSignature, out var pattern))
-        {
-            pattern = new PatternAggregate(observation.CanonicalPatternSignature, observation.CanonicalKeyParts);
-            Patterns.Add(observation.CanonicalPatternSignature, pattern);
-        }
-
-        pattern.Register(observation);
+        OccurrenceCount++;
+        TransformScriptIds.Add(occurrence.TransformScriptId);
     }
 }
 
-internal sealed class PatternAggregate
+internal enum JoinDirection
 {
-    public PatternAggregate(
-        string canonicalPatternSignature,
-        IReadOnlySet<string> canonicalKeyParts)
-    {
-        CanonicalPatternSignature = canonicalPatternSignature;
-        KeyParts = canonicalKeyParts.ToHashSet(StringComparer.Ordinal);
-        KeyPartCount = KeyParts.Count;
-    }
+    SideAToSideB,
+    SideBToSideA,
+    Self,
+}
 
-    public string CanonicalPatternSignature { get; }
+internal sealed record ObservedJoin(JoinPatternOccurrence Occurrence, JoinDirection Direction, string RelationshipSignature);
 
-    public IReadOnlySet<string> KeyParts { get; }
-
-    public int KeyPartCount { get; }
-
-    public List<OccurrenceObservation> Observations { get; } = [];
-
-    public HashSet<string> OccurrenceIds { get; } = new(StringComparer.Ordinal);
-
+internal sealed class PatternAggregate(string signature, IEnumerable<string> keyParts, string representative)
+{
+    public string CanonicalPatternSignature { get; } = signature;
+    public IReadOnlySet<string> KeyParts { get; } = keyParts.ToHashSet(StringComparer.Ordinal);
+    public string RepresentativeDirectionalSignature { get; } = representative;
+    public List<ObservedJoin> Observations { get; } = [];
     public HashSet<string> TransformScriptIds { get; } = new(StringComparer.Ordinal);
 
-    public void Register(OccurrenceObservation observation)
+    public void Register(ObservedJoin observation)
     {
         Observations.Add(observation);
-        OccurrenceIds.Add(observation.OccurrenceId);
-        TransformScriptIds.Add(observation.TransformScriptId);
+        TransformScriptIds.Add(observation.Occurrence.TransformScriptId);
     }
 }
 
-internal sealed record OccurrenceObservation(
-    string OccurrenceId,
-    string TransformScriptId,
-    string TransformScriptName,
-    string JoinPatternId,
-    string QualifiedJoinType,
-    string LeftObjectName,
-    string RightObjectName,
-    string CanonicalSideAObjectName,
-    string CanonicalSideBObjectName,
-    string RelationshipSignature,
-    string CanonicalPatternSignature,
-    string DirectionalSignature,
-    IReadOnlySet<string> CanonicalKeyParts,
-    IReadOnlyList<(string Left, string Right)> DirectionalPairs);
+internal sealed class ColumnEquivalenceAggregate(string signature, string sideA, string sideB)
+{
+    public string CanonicalUndirectedSignature { get; } = signature;
+    public string CanonicalSideAColumnName { get; } = sideA;
+    public string CanonicalSideBColumnName { get; } = sideB;
+    public List<ObservedJoin> Observations { get; } = [];
+    public HashSet<string> TransformScriptIds { get; } = new(StringComparer.Ordinal);
+
+    public void Register(ObservedJoin observation)
+    {
+        Observations.Add(observation);
+        TransformScriptIds.Add(observation.Occurrence.TransformScriptId);
+    }
+}
 
 internal sealed record MaterializedRelationship(
     CorpusRelationship Row,
@@ -94,53 +64,16 @@ internal sealed record MaterializedRelationship(
 
 internal sealed record MaterializedPattern(
     CorpusRelationshipPattern Row,
-    PatternAggregate Aggregate);
-
-internal sealed class ColumnEquivalenceAggregate
+    PatternAggregate Aggregate)
 {
-    public ColumnEquivalenceAggregate(
-        string canonicalUndirectedSignature,
-        string canonicalSideAColumnName,
-        string canonicalSideBColumnName)
-    {
-        CanonicalUndirectedSignature = canonicalUndirectedSignature;
-        CanonicalSideAColumnName = canonicalSideAColumnName;
-        CanonicalSideBColumnName = canonicalSideBColumnName;
-    }
-
-    public string CanonicalUndirectedSignature { get; }
-
-    public string CanonicalSideAColumnName { get; }
-
-    public string CanonicalSideBColumnName { get; }
-
-    public List<ColumnEquivalenceObservation> Observations { get; } = [];
-
-    public HashSet<string> OccurrenceIds { get; } = new(StringComparer.Ordinal);
-
-    public HashSet<string> TransformScriptIds { get; } = new(StringComparer.Ordinal);
-
-    public void Register(ColumnEquivalenceObservation observation)
-    {
-        Observations.Add(observation);
-        OccurrenceIds.Add(observation.OccurrenceId);
-        TransformScriptIds.Add(observation.TransformScriptId);
-    }
+    public int OccurrenceCount => Aggregate.Observations.Count;
+    public int TransformCount => Aggregate.TransformScriptIds.Count;
 }
-
-internal sealed record ColumnEquivalenceObservation(
-    string OccurrenceId,
-    string TransformScriptId,
-    string TransformScriptName,
-    string RelationshipSignature);
 
 internal sealed record MaterializedColumnEquivalence(
     CorpusColumnEquivalence Row,
-    ColumnEquivalenceAggregate Aggregate);
-
-internal readonly record struct DirectionCounts(
-    int SideAToSideBCount,
-    int SideBToSideACount)
+    ColumnEquivalenceAggregate Aggregate)
 {
-    public int TotalCount => SideAToSideBCount + SideBToSideACount;
+    public int OccurrenceCount => Aggregate.Observations.Count;
+    public int TransformCount => Aggregate.TransformScriptIds.Count;
 }

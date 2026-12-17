@@ -3,5 +3,7 @@
   <TableReferenceWithAliasAndColumnsList>
     <TableReferenceWithAliasAndColumns Id="TableReferenceWithAliasAndColumns:3" TableReferenceWithAliasId="TableReferenceWithAlias:390" />
     <TableReferenceWithAliasAndColumns Id="TableReferenceWithAliasAndColumns:4" TableReferenceWithAliasId="TableReferenceWithAlias:577" />
+    <TableReferenceWithAliasAndColumns Id="TableReferenceWithAliasAndColumns:6" TableReferenceWithAliasId="TableReferenceWithAlias:646" />
+    <TableReferenceWithAliasAndColumns Id="TableReferenceWithAliasAndColumns:7" TableReferenceWithAliasId="TableReferenceWithAlias:648" />
   </TableReferenceWithAliasAndColumnsList>
 </MetaWeave>

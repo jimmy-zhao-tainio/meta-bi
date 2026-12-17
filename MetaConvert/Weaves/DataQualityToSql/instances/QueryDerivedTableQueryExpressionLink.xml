@@ -3,5 +3,7 @@
   <QueryDerivedTableQueryExpressionLinkList>
     <QueryDerivedTableQueryExpressionLink Id="QueryDerivedTableQueryExpressionLink:3" QueryDerivedTableId="QueryDerivedTable:3" QueryExpressionId="QueryExpression:269" />
     <QueryDerivedTableQueryExpressionLink Id="QueryDerivedTableQueryExpressionLink:4" QueryDerivedTableId="QueryDerivedTable:4" QueryExpressionId="QueryExpression:442" />
+    <QueryDerivedTableQueryExpressionLink Id="QueryDerivedTableQueryExpressionLink:6" QueryDerivedTableId="QueryDerivedTable:6" QueryExpressionId="QueryExpression:487" />
+    <QueryDerivedTableQueryExpressionLink Id="QueryDerivedTableQueryExpressionLink:7" QueryDerivedTableId="QueryDerivedTable:7" QueryExpressionId="QueryExpression:488" />
   </QueryDerivedTableQueryExpressionLinkList>
 </MetaWeave>

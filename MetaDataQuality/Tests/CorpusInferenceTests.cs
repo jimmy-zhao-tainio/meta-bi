@@ -60,6 +60,7 @@ public sealed class CorpusInferenceTests
             keyPairs:
             [
                 ("o.CustomerId", "c.CustomerId"),
+                ("o.CustomerId", "c.CustomerId"),
             ]);
         AddJoinPattern(
             model,
@@ -91,14 +92,12 @@ public sealed class CorpusInferenceTests
         Assert.Equal("sales.Order", relationship.CanonicalSideBObjectName);
 
         var pattern = Assert.Single(model.CorpusRelationshipPatternList);
-        Assert.Equal(2, model.CorpusRelationshipPatternOccurrenceLinkList.Count);
-        Assert.Contains(
-            model.CorpusRelationshipPatternOccurrenceLinkList,
-            row => string.Equals(row.JoinPatternOccurrence.Id, "Occ.1", StringComparison.Ordinal));
-        Assert.Contains(
-            model.CorpusRelationshipPatternOccurrenceLinkList,
-            row => string.Equals(row.JoinPatternOccurrence.Id, "Occ.2", StringComparison.Ordinal));
-        Assert.Contains("->", pattern.RepresentativeDirectionalSignature, StringComparison.Ordinal);
+        Assert.Equal("sales.Customer->sales.Order|CustomerId=CustomerId", pattern.RepresentativeDirectionalSignature);
+        Assert.Equal("1", pattern.KeyPartCount);
+        Assert.Equal("2", Assert.Single(model.CorpusColumnEquivalenceList).OccurrenceCount);
+        var occurrences = model.CorpusRelationshipPatternOccurrenceLinkList.Select(link => link.JoinPatternOccurrence).ToArray();
+        Assert.Equal(new[] { "Occ.2", "Occ.1" }, occurrences.Select(row => row.Id));
+        Assert.Equal(occurrences, model.CorpusColumnEquivalenceOccurrenceLinkList.Select(link => link.JoinPatternOccurrence));
     }
 
     [Fact]
@@ -1268,6 +1267,7 @@ public sealed class CorpusInferenceTests
                     "sales.Customer",
                     "isdeleted equals 0",
                     "c.IsDeleted = 0");
+                AddFilterPredicateObservation(model, occurrenceId, "sales.Customer", "active equals 1", "c.Active = 1");
             }
 
             for (var i = 1; i <= 2; i++)
@@ -1282,8 +1282,8 @@ public sealed class CorpusInferenceTests
             }
 
             new MetaDataQualityCorpusInferenceService().Apply(model, BuildCommonFilterOnlyThresholds());
-            var missingCommonFilter = Assert.Single(model.MissingCommonFilterList);
-            Assert.Contains(missingCommonFilter.DataQualityCandidate, model.DataQualityCandidateList);
+            Assert.Equal(2, model.MissingCommonFilterList.Count);
+            Assert.All(model.MissingCommonFilterList, row => Assert.Contains(row.DataQualityCandidate, model.DataQualityCandidateList));
 
             Meta.Surfaces.Xml.TypedWorkspaceXmlSerializer.Save(model, workspacePath, global::MetaDataQuality.Core.MetaDataQualityModels.LoadContract(), new global::MetaDataQuality.MetaDataQualityWorkspaceBinding());
 
@@ -1292,6 +1292,14 @@ public sealed class CorpusInferenceTests
             Assert.Equal(model.DataQualityCandidateList.Count, result.CandidateViewCount);
             Assert.Contains("Missing common filter (semantic review)", sql, StringComparison.Ordinal);
             Assert.Contains("SemanticReviewFinding", sql, StringComparison.Ordinal);
+
+            var directory = Path.Combine(rootPath, "split");
+            new DataQualityToSqlConverter().Convert(workspacePath, directory);
+            var details = Directory.GetFiles(directory, "*.sql")
+                .Where(path => !Path.GetFileName(path).StartsWith("MetaDQ.", StringComparison.Ordinal))
+                .Select(File.ReadAllText).ToArray();
+            Assert.Single(details, query => query.Contains("c.IsDeleted = 0", StringComparison.Ordinal));
+            Assert.Single(details, query => query.Contains("c.Active = 1", StringComparison.Ordinal));
         }
         finally
         {
@@ -1702,9 +1710,6 @@ public sealed class CorpusInferenceTests
             MinFanoutSignalOccurrenceCount = 1,
             MinFanoutSignalTransformCount = 1,
             MinFanoutSignalRatio = 0.5,
-            MinOutputDuplicateSignalOccurrenceCount = 1,
-            MinOutputDuplicateSignalTransformCount = 1,
-            MinOutputDuplicateSignalRatio = 0.5,
         };
     }
 
@@ -1734,9 +1739,6 @@ public sealed class CorpusInferenceTests
             MinFanoutSignalOccurrenceCount = int.MaxValue,
             MinFanoutSignalTransformCount = int.MaxValue,
             MinFanoutSignalRatio = 1d,
-            MinOutputDuplicateSignalOccurrenceCount = int.MaxValue,
-            MinOutputDuplicateSignalTransformCount = int.MaxValue,
-            MinOutputDuplicateSignalRatio = 1d,
         };
     }
 
@@ -1766,9 +1768,6 @@ public sealed class CorpusInferenceTests
             MinFanoutSignalOccurrenceCount = 8,
             MinFanoutSignalTransformCount = 4,
             MinFanoutSignalRatio = 0.7,
-            MinOutputDuplicateSignalOccurrenceCount = 8,
-            MinOutputDuplicateSignalTransformCount = 4,
-            MinOutputDuplicateSignalRatio = 0.7,
         };
     }
 
@@ -1807,9 +1806,6 @@ public sealed class CorpusInferenceTests
             MinFanoutSignalOccurrenceCount = int.MaxValue,
             MinFanoutSignalTransformCount = int.MaxValue,
             MinFanoutSignalRatio = 1d,
-            MinOutputDuplicateSignalOccurrenceCount = int.MaxValue,
-            MinOutputDuplicateSignalTransformCount = int.MaxValue,
-            MinOutputDuplicateSignalRatio = 1d,
         };
     }
 
@@ -1844,9 +1840,6 @@ public sealed class CorpusInferenceTests
             MinFanoutSignalOccurrenceCount = int.MaxValue,
             MinFanoutSignalTransformCount = int.MaxValue,
             MinFanoutSignalRatio = 1d,
-            MinOutputDuplicateSignalOccurrenceCount = int.MaxValue,
-            MinOutputDuplicateSignalTransformCount = int.MaxValue,
-            MinOutputDuplicateSignalRatio = 1d,
         };
     }
 

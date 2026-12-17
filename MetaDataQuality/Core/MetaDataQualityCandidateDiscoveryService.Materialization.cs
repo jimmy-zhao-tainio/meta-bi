@@ -10,403 +10,180 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         IReadOnlyList<ExtractedScriptEvidence> extracted)
     {
         var model = MetaDataQualityModel.CreateEmpty();
-        var joinPatternIds = new HashSet<string>(StringComparer.Ordinal);
-        var occurrenceIds = new HashSet<string>(StringComparer.Ordinal);
-        var occurrenceBaseTableIds = new HashSet<string>(StringComparer.Ordinal);
-        var occurrenceSignalIds = new HashSet<string>(StringComparer.Ordinal);
-        var filterPredicateObservationIds = new HashSet<string>(StringComparer.Ordinal);
-        var keyPartIds = new HashSet<string>(StringComparer.Ordinal);
-        var joinPatternBySignature = new Dictionary<string, JoinPatternAggregate>(StringComparer.Ordinal);
-
-        var joinPatternCounter = 0;
-        var occurrenceCounter = 0;
-        var occurrenceBaseTableCounter = 0;
-        var occurrenceSignalCounter = 0;
-        var filterPredicateObservationCounter = 0;
-        var keyPartCounter = 0;
+        var patterns = new Dictionary<string, JoinPatternAggregate>(StringComparer.Ordinal);
+        var occurrenceIds = new EvidenceIds();
+        var baseTableIds = new EvidenceIds();
+        var filterIds = new EvidenceIds();
 
         foreach (var scriptEvidence in extracted)
         {
-            MaterializeReductions(model, scriptEvidence.TransformScript, scriptEvidence.Scan.Reductions.Values);
-            MaterializeJoinPatternsForScript(
-                model,
-                scriptEvidence,
-                joinPatternBySignature,
-                joinPatternIds,
-                occurrenceIds,
-                occurrenceBaseTableIds,
-                occurrenceSignalIds,
-                filterPredicateObservationIds,
-                keyPartIds,
-                ref joinPatternCounter,
-                ref occurrenceCounter,
-                ref occurrenceBaseTableCounter,
-                ref occurrenceSignalCounter,
-                ref filterPredicateObservationCounter,
-                ref keyPartCounter);
+            var script = scriptEvidence.TransformScript;
+            var scan = scriptEvidence.Scan;
+            MaterializeReductions(model, script, scan.Reductions.Values);
+
+            foreach (var join in scan.JoinLocations.OrderBy(row => row.QualifiedJoinId, StringComparer.Ordinal))
+            {
+                var signature = BuildJoinPatternSignature(script.Id, join);
+                if (!patterns.TryGetValue(signature, out var aggregate))
+                {
+                    aggregate = new JoinPatternAggregate(AddJoinPattern(model, signature, join));
+                    patterns.Add(signature, aggregate);
+                }
+
+                var id = occurrenceIds.Allocate($"{script.Id}.JoinPatternOccurrence.{join.QualifiedJoinId}");
+                var occurrence = AddJoinOccurrence(model, aggregate.Pattern, script, join, id);
+                AddJoinPatternOccurrenceBaseTables(model, occurrence, join.BaseTables, baseTableIds);
+                AddFilterPredicateObservations(model, occurrence, join.FilterPredicates, filterIds);
+                aggregate.RegisterOccurrence(join);
+            }
         }
 
-        var candidateIds = new HashSet<string>(StringComparer.Ordinal);
-        var candidateJoinPatternLinkIds = new HashSet<string>(StringComparer.Ordinal);
-        var candidateByFingerprint = new Dictionary<string, string>(StringComparer.Ordinal);
-        var candidateById = new Dictionary<string, DataQualityCandidate>(StringComparer.Ordinal);
-        var candidateCounter = 0;
-
-        foreach (var aggregate in joinPatternBySignature.Values
-                     .OrderBy(static item => item.Pattern.CanonicalSignature, StringComparer.Ordinal))
-        {
-            AddCandidatesForPattern(
-                model,
-                aggregate,
-                candidateIds,
-                candidateJoinPatternLinkIds,
-                candidateByFingerprint,
-                candidateById,
-                ref candidateCounter);
-        }
-
+        AddJoinCandidates(model, patterns.Values);
         return model;
     }
 
-    private static void MaterializeJoinPatternsForScript(
-        MetaDataQualityModel model,
-        ExtractedScriptEvidence scriptEvidence,
-        IDictionary<string, JoinPatternAggregate> joinPatternBySignature,
-        ISet<string> seenJoinPatternIds,
-        ISet<string> seenOccurrenceIds,
-        ISet<string> seenOccurrenceBaseTableIds,
-        ISet<string> seenOccurrenceSignalIds,
-        ISet<string> seenFilterPredicateObservationIds,
-        ISet<string> seenKeyPartIds,
-        ref int joinPatternCounter,
-        ref int occurrenceCounter,
-        ref int occurrenceBaseTableCounter,
-        ref int occurrenceSignalCounter,
-        ref int filterPredicateObservationCounter,
-        ref int keyPartCounter)
+    private static JoinPattern AddJoinPattern(MetaDataQualityModel model, string signature, JoinLocationEvidence join)
     {
-        var script = scriptEvidence.TransformScript;
-        var scan = scriptEvidence.Scan;
-        if (scan.JoinLocations.Count == 0)
+        var index = model.JoinPatternList.Count;
+        var pattern = new JoinPattern
         {
-            return;
-        }
-
-        foreach (var joinEvidence in scan.JoinLocations.OrderBy(static row => row.QualifiedJoinId, StringComparer.Ordinal))
-        {
-            if (string.IsNullOrWhiteSpace(joinEvidence.QualifiedJoinId))
-            {
-                continue;
-            }
-
-            var canonicalSignature = BuildJoinPatternSignature(script.Id, joinEvidence);
-            if (!joinPatternBySignature.TryGetValue(canonicalSignature, out var aggregate))
-            {
-                var joinPatternId = BuildUniqueId(
-                    seenJoinPatternIds,
-                    "JoinPattern",
-                    ref joinPatternCounter);
-                var joinPattern = new JoinPattern
-                {
-                    Id = joinPatternId,
-                    CanonicalSignature = canonicalSignature,
-                    QualifiedJoinType = joinEvidence.QualifiedJoinType,
-                    ContainsEqualityPredicate = joinEvidence.ContainsEqualityPredicate ? "true" : "false",
-                    EqualityPredicateCount = joinEvidence.EqualityPredicateCount.ToString(),
-                    UnsupportedReason = joinEvidence.UnsupportedReason,
-                };
-                model.JoinPatternList.Add(joinPattern);
-                if (joinEvidence.IsPhysicalComparison)
-                {
-                    model.PhysicalJoinComparisonList.Add(new PhysicalJoinComparison
-                    {
-                        Id = $"{joinPattern.Id}.PhysicalJoinComparison",
-                        JoinPattern = joinPattern,
-                    });
-                }
-                aggregate = new JoinPatternAggregate(joinPattern);
-                joinPatternBySignature.Add(canonicalSignature, aggregate);
-
-                AddJoinPatternKeyParts(
-                    model,
-                    joinPattern,
-                    joinEvidence.EqualityPredicates,
-                    joinEvidence.IsPhysicalComparison,
-                    seenKeyPartIds,
-                    ref keyPartCounter);
-            }
-
-            var occurrenceId = BuildUniqueId(
-                seenOccurrenceIds,
-                $"{script.Id}.JoinPatternOccurrence.{joinEvidence.QualifiedJoinId}",
-                ref occurrenceCounter);
-            var occurrence = new JoinPatternOccurrence
-            {
-                Id = occurrenceId,
-                JoinPattern = aggregate.Pattern,
-                TransformScriptId = script.Id,
-                TransformScriptName = script.Name,
-                QueryExpressionId = joinEvidence.QueryExpressionId,
-                QuerySpecificationId = joinEvidence.QuerySpecificationId,
-                JoinTableReferenceId = joinEvidence.JoinTableReferenceId,
-                QualifiedJoinId = joinEvidence.QualifiedJoinId,
-                SearchConditionBooleanExpressionId = joinEvidence.SearchConditionBooleanExpressionId,
-                FirstTableReferenceId = joinEvidence.FirstTableReferenceId,
-                SecondTableReferenceId = joinEvidence.SecondTableReferenceId,
-                ScopePath = joinEvidence.ScopePath,
-                CteId = joinEvidence.CteId,
-                CteName = joinEvidence.CteName,
-            };
-            model.JoinPatternOccurrenceList.Add(occurrence);
-            if (joinEvidence.Rowset is { } rowset)
-            {
-                rowset.Id = occurrence.Id;
-                rowset.JoinPatternOccurrence = occurrence;
-                model.RowsetJoinComparisonList.Add(rowset);
-            }
-            if (joinEvidence.HasCompleteFilterEvidence)
-            {
-                model.CompleteOccurrenceFilterScopeList.Add(new CompleteOccurrenceFilterScope
-                {
-                    Id = occurrence.Id,
-                    JoinPatternOccurrence = occurrence,
-                });
-            }
-
-            AddJoinPatternOccurrenceBaseTables(
-                model,
-                occurrence,
-                joinEvidence.BaseTables,
-                seenOccurrenceBaseTableIds,
-                ref occurrenceBaseTableCounter);
-
-            AddJoinPatternOccurrenceSignals(
-                model,
-                occurrence,
-                joinEvidence,
-                seenOccurrenceSignalIds,
-                ref occurrenceSignalCounter);
-            AddFilterPredicateObservations(
-                model,
-                occurrence,
-                joinEvidence.FilterPredicates,
-                seenFilterPredicateObservationIds,
-                ref filterPredicateObservationCounter);
-
-            aggregate.RegisterOccurrence(joinEvidence);
-        }
-    }
-
-    private static void AddCandidatesForPattern(
-        MetaDataQualityModel model,
-        JoinPatternAggregate aggregate,
-        ISet<string> seenCandidateIds,
-        ISet<string> seenCandidateJoinPatternLinkIds,
-        IDictionary<string, string> candidateByFingerprint,
-        IDictionary<string, DataQualityCandidate> candidateById,
-        ref int candidateCounter)
-    {
-        if (!aggregate.HasReplayableComparison)
-        {
-            return;
-        }
-
-        var joinPatternIds = new[] { aggregate.Pattern.Id };
-        AddJoinOrphanCandidate(
-            model,
-            aggregate,
-            joinPatternIds,
-            seenCandidateIds,
-            seenCandidateJoinPatternLinkIds,
-            candidateByFingerprint,
-            candidateById,
-            ref candidateCounter);
-
-        AddJoinMultiplicityExplosionCandidate(
-            model,
-            aggregate,
-            joinPatternIds,
-            seenCandidateIds,
-            seenCandidateJoinPatternLinkIds,
-            candidateByFingerprint,
-            candidateById,
-            ref candidateCounter);
-
-        if (aggregate.OuterJoinOccurrenceCount > 0)
-        {
-            AddOuterJoinNullExpansionCandidate(
-                model,
-                aggregate,
-                joinPatternIds,
-                seenCandidateIds,
-                seenCandidateJoinPatternLinkIds,
-                candidateByFingerprint,
-                candidateById,
-                ref candidateCounter);
-        }
-    }
-
-    private static void AddJoinOrphanCandidate(
-        MetaDataQualityModel model,
-        JoinPatternAggregate aggregate,
-        IReadOnlyList<string> joinPatternIds,
-        ISet<string> seenCandidateIds,
-        ISet<string> seenCandidateJoinPatternLinkIds,
-        IDictionary<string, string> candidateByFingerprint,
-        IDictionary<string, DataQualityCandidate> candidateById,
-        ref int candidateCounter)
-    {
-        var upsert = AddCandidate(
-            model,
-            aggregate,
-            CandidateKinds.JoinOrphan,
-            "Find rows in the right input that have no matching left input at this join.",
-            "A required reference in this direction needs confirmation. Later query filters can change the output population.",
-            joinPatternIds,
-            seenCandidateIds,
-            seenCandidateJoinPatternLinkIds,
-            candidateByFingerprint,
-            candidateById,
-            ref candidateCounter);
-        if (!upsert.IsNew)
-        {
-            return;
-        }
-
-        model.JoinOrphanList.Add(new JoinOrphan
-        {
-            Id = $"{upsert.Candidate.Id}.JoinOrphan",
-            DataQualityCandidate = upsert.Candidate,
-            EqualityPredicateCount = aggregate.MaxEqualityPredicateCount.ToString(),
-        });
-    }
-
-    private static void AddOuterJoinNullExpansionCandidate(
-        MetaDataQualityModel model,
-        JoinPatternAggregate aggregate,
-        IReadOnlyList<string> joinPatternIds,
-        ISet<string> seenCandidateIds,
-        ISet<string> seenCandidateJoinPatternLinkIds,
-        IDictionary<string, string> candidateByFingerprint,
-        IDictionary<string, DataQualityCandidate> candidateById,
-        ref int candidateCounter)
-    {
-        var upsert = AddCandidate(
-            model,
-            aggregate,
-            CandidateKinds.OuterJoinNullExpansion,
-            "Find preserved rows for which this outer join supplies NULLs on the other side.",
-            "Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.",
-            joinPatternIds,
-            seenCandidateIds,
-            seenCandidateJoinPatternLinkIds,
-            candidateByFingerprint,
-            candidateById,
-            ref candidateCounter);
-        if (!upsert.IsNew)
-        {
-            return;
-        }
-
-        model.OuterJoinNullExpansionList.Add(new OuterJoinNullExpansion
-        {
-            Id = $"{upsert.Candidate.Id}.OuterJoinNullExpansion",
-            DataQualityCandidate = upsert.Candidate,
-            OuterJoinCount = aggregate.OuterJoinOccurrenceCount.ToString(),
-        });
-    }
-
-    private static void AddJoinMultiplicityExplosionCandidate(
-        MetaDataQualityModel model,
-        JoinPatternAggregate aggregate,
-        IReadOnlyList<string> joinPatternIds,
-        ISet<string> seenCandidateIds,
-        ISet<string> seenCandidateJoinPatternLinkIds,
-        IDictionary<string, string> candidateByFingerprint,
-        IDictionary<string, DataQualityCandidate> candidateById,
-        ref int candidateCounter)
-    {
-        var upsert = AddCandidate(
-            model,
-            aggregate,
-            CandidateKinds.JoinMultiplicityExplosion,
-            "Find left input rows with more than one matching right input row at this join.",
-            "Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.",
-            joinPatternIds,
-            seenCandidateIds,
-            seenCandidateJoinPatternLinkIds,
-            candidateByFingerprint,
-            candidateById,
-            ref candidateCounter);
-        if (!upsert.IsNew)
-        {
-            return;
-        }
-
-        model.JoinMultiplicityExplosionList.Add(new JoinMultiplicityExplosion
-        {
-            Id = $"{upsert.Candidate.Id}.JoinMultiplicityExplosion",
-            DataQualityCandidate = upsert.Candidate,
-            EqualityPredicateCount = aggregate.MaxEqualityPredicateCount.ToString(),
-        });
-    }
-
-    private static CandidateUpsertResult AddCandidate(
-        MetaDataQualityModel model,
-        JoinPatternAggregate aggregate,
-        string kind,
-        string rationale,
-        string assumptions,
-        IReadOnlyList<string> joinPatternIds,
-        ISet<string> seenCandidateIds,
-        ISet<string> seenCandidateJoinPatternLinkIds,
-        IDictionary<string, string> candidateByFingerprint,
-        IDictionary<string, DataQualityCandidate> candidateById,
-        ref int candidateCounter)
-    {
-        var fingerprint = BuildCandidateFingerprint(kind, joinPatternIds);
-        if (candidateByFingerprint.TryGetValue(fingerprint, out var existingCandidateId)
-            && candidateById.TryGetValue(existingCandidateId, out var existingCandidate))
-        {
-            AddCandidateJoinPatternLinks(
-                model,
-                existingCandidate,
-                joinPatternIds,
-                seenCandidateJoinPatternLinkIds);
-            return new CandidateUpsertResult(existingCandidate, IsNew: false);
-        }
-
-        candidateCounter++;
-        var candidateId = BuildUniqueId(
-            seenCandidateIds,
-            $"{kind}.{aggregate.Pattern.Id}.{candidateCounter}",
-            ref candidateCounter);
-        var candidate = new DataQualityCandidate
-        {
-            Id = candidateId,
-            Name = $"{kind}:{aggregate.Pattern.Id}",
-            Rationale = rationale,
-            Assumptions = assumptions,
+            Id = index == 0 ? "JoinPattern" : $"JoinPattern.{index}",
+            CanonicalSignature = signature,
+            QualifiedJoinType = join.QualifiedJoinType,
+            ContainsEqualityPredicate = join.EqualityPredicates.Count > 0 ? "true" : "false",
+            EqualityPredicateCount = join.EqualityPredicates.Count.ToString(CultureInfo.InvariantCulture),
+            UnsupportedReason = join.UnsupportedReason,
         };
-        model.DataQualityCandidateList.Add(candidate);
-        candidateByFingerprint[fingerprint] = candidate.Id;
-        candidateById[candidate.Id] = candidate;
-        AddCandidateJoinPatternLinks(
-            model,
-            candidate,
-            joinPatternIds,
-            seenCandidateJoinPatternLinkIds);
+        model.JoinPatternList.Add(pattern);
+        if (join.IsPhysicalComparison)
+        {
+            model.PhysicalJoinComparisonList.Add(new PhysicalJoinComparison
+            {
+                Id = $"{pattern.Id}.PhysicalJoinComparison",
+                JoinPattern = pattern,
+            });
+        }
+        AddJoinPatternKeyParts(model, pattern, join.EqualityPredicates, join.IsPhysicalComparison);
+        return pattern;
+    }
 
-        return new CandidateUpsertResult(candidate, IsNew: true);
+    private static JoinPatternOccurrence AddJoinOccurrence(
+        MetaDataQualityModel model, JoinPattern pattern, TransformScript script, JoinLocationEvidence join, string id)
+    {
+        var occurrence = new JoinPatternOccurrence
+        {
+            Id = id,
+            JoinPattern = pattern,
+            TransformScriptId = script.Id,
+            TransformScriptName = script.Name,
+            QueryExpressionId = join.QueryExpressionId,
+            QuerySpecificationId = join.QuerySpecificationId,
+            JoinTableReferenceId = join.JoinTableReferenceId,
+            QualifiedJoinId = join.QualifiedJoinId,
+            SearchConditionBooleanExpressionId = join.SearchConditionBooleanExpressionId,
+            FirstTableReferenceId = join.FirstTableReferenceId,
+            SecondTableReferenceId = join.SecondTableReferenceId,
+            ScopePath = join.ScopePath,
+            CteId = join.CteId,
+            CteName = join.CteName,
+        };
+        model.JoinPatternOccurrenceList.Add(occurrence);
+        if (join.Rowset is { } rowset)
+        {
+            rowset.Id = occurrence.Id;
+            rowset.JoinPatternOccurrence = occurrence;
+            model.RowsetJoinComparisonList.Add(rowset);
+        }
+        if (join.HasCompleteFilterEvidence)
+        {
+            model.CompleteOccurrenceFilterScopeList.Add(new CompleteOccurrenceFilterScope
+            {
+                Id = occurrence.Id,
+                JoinPatternOccurrence = occurrence,
+            });
+        }
+        if (join.HasReplayableComparison)
+        {
+            const string kind = CandidateKinds.JoinMultiplicityExplosion;
+            model.JoinPatternOccurrenceSignalList.Add(new JoinPatternOccurrenceSignal
+            {
+                Id = $"{occurrence.Id}.Signal.{kind}",
+                JoinPatternOccurrence = occurrence,
+                SignalKind = kind,
+                SourceCandidateKind = kind,
+                Explanation = "The join comparison can measure matches per left input row.",
+            });
+        }
+        return occurrence;
+    }
+
+    private static void AddJoinCandidates(MetaDataQualityModel model, IEnumerable<JoinPatternAggregate> patterns)
+    {
+        // Join checks have their own sequence, independent of any row reductions already in the model.
+        var sequence = 0;
+        foreach (var aggregate in patterns.OrderBy(item => item.Pattern.CanonicalSignature, StringComparer.Ordinal))
+        {
+            if (!aggregate.HasReplayableComparison) continue;
+
+            var pattern = aggregate.Pattern;
+            var orphan = AddCandidate(pattern, CandidateKinds.JoinOrphan,
+                "Find rows in the right input that have no matching left input at this join.",
+                "A required reference in this direction needs confirmation. Later query filters can change the output population.");
+            model.JoinOrphanList.Add(new JoinOrphan
+            {
+                Id = $"{orphan.Id}.JoinOrphan",
+                DataQualityCandidate = orphan,
+                EqualityPredicateCount = pattern.EqualityPredicateCount,
+            });
+
+            var multiplicity = AddCandidate(pattern, CandidateKinds.JoinMultiplicityExplosion,
+                "Find left input rows with more than one matching right input row at this join.",
+                "Whether multiple matches are valid depends on the intended cardinality. The final output can have a different grain.");
+            model.JoinMultiplicityExplosionList.Add(new JoinMultiplicityExplosion
+            {
+                Id = $"{multiplicity.Id}.JoinMultiplicityExplosion",
+                DataQualityCandidate = multiplicity,
+                EqualityPredicateCount = pattern.EqualityPredicateCount,
+            });
+
+            if (aggregate.OuterJoinOccurrenceCount == 0) continue;
+
+            var outer = AddCandidate(pattern, CandidateKinds.OuterJoinNullExpansion,
+                "Find preserved rows for which this outer join supplies NULLs on the other side.",
+                "Whether the missing match is allowed depends on the relationship. Later query filters can remove these rows.");
+            model.OuterJoinNullExpansionList.Add(new OuterJoinNullExpansion
+            {
+                Id = $"{outer.Id}.OuterJoinNullExpansion",
+                DataQualityCandidate = outer,
+                OuterJoinCount = aggregate.OuterJoinOccurrenceCount.ToString(CultureInfo.InvariantCulture),
+            });
+        }
+
+        DataQualityCandidate AddCandidate(JoinPattern pattern, string kind, string rationale, string assumptions)
+        {
+            var candidate = new DataQualityCandidate
+            {
+                Id = $"{kind}.{pattern.Id}.{++sequence}",
+                Name = $"{kind}:{pattern.Id}",
+                Rationale = rationale,
+                Assumptions = assumptions,
+            };
+            model.DataQualityCandidateList.Add(candidate);
+            model.DataQualityCandidateJoinPatternLinkList.Add(new DataQualityCandidateJoinPatternLink
+            {
+                Id = $"{candidate.Id}.JoinPatternLink.{pattern.Id}",
+                DataQualityCandidate = candidate,
+                JoinPattern = pattern,
+            });
+            return candidate;
+        }
     }
 
     private static void AddJoinPatternKeyParts(
         MetaDataQualityModel model,
         JoinPattern joinPattern,
         IReadOnlyList<EqualityPredicateEvidence> equalityPredicates,
-        bool isPhysicalComparison,
-        ISet<string> seenKeyPartIds,
-        ref int keyPartCounter)
+        bool isPhysicalComparison)
     {
         for (var i = 0; i < equalityPredicates.Count; i++)
         {
@@ -418,13 +195,9 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 continue;
             }
 
-            var keyPartId = BuildUniqueId(
-                seenKeyPartIds,
-                $"{joinPattern.Id}.KeyPart.{i + 1}",
-                ref keyPartCounter);
             var keyPart = new JoinPatternKeyPart
             {
-                Id = keyPartId,
+                Id = $"{joinPattern.Id}.KeyPart.{i + 1}",
                 JoinPattern = joinPattern,
                 Ordinal = (i + 1).ToString(),
                 BooleanComparisonExpressionId = predicate.BooleanComparisonExpressionId,
@@ -475,8 +248,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         MetaDataQualityModel model,
         JoinPatternOccurrence occurrence,
         IReadOnlyList<BaseTableEvidence> baseTables,
-        ISet<string> seenOccurrenceBaseTableIds,
-        ref int occurrenceBaseTableCounter)
+        EvidenceIds baseTableIds)
     {
         var dedupe = new HashSet<string>(StringComparer.Ordinal);
         foreach (var baseTable in baseTables)
@@ -494,10 +266,8 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 continue;
             }
 
-            var baseTableId = BuildUniqueId(
-                seenOccurrenceBaseTableIds,
-                $"{occurrence.Id}.BaseTable.{baseTable.JoinInputTableReferenceId}.{baseTable.BaseTableReferenceId}",
-                ref occurrenceBaseTableCounter);
+            var baseTableId = baseTableIds.Allocate(
+                $"{occurrence.Id}.BaseTable.{baseTable.JoinInputTableReferenceId}.{baseTable.BaseTableReferenceId}");
             model.JoinPatternOccurrenceBaseTableList.Add(new JoinPatternOccurrenceBaseTable
             {
                 Id = baseTableId,
@@ -515,53 +285,11 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         }
     }
 
-    private static void AddJoinPatternOccurrenceSignals(
-        MetaDataQualityModel model,
-        JoinPatternOccurrence occurrence,
-        JoinLocationEvidence joinEvidence,
-        ISet<string> seenOccurrenceSignalIds,
-        ref int occurrenceSignalCounter)
-    {
-        if (joinEvidence.HasReplayableComparison)
-        {
-            AddJoinPatternOccurrenceSignal(
-                model,
-                occurrence,
-                CandidateKinds.JoinMultiplicityExplosion,
-                "The join comparison can measure matches per left input row.",
-                seenOccurrenceSignalIds,
-                ref occurrenceSignalCounter);
-        }
-    }
-
-    private static void AddJoinPatternOccurrenceSignal(
-        MetaDataQualityModel model,
-        JoinPatternOccurrence occurrence,
-        string signalKind,
-        string explanation,
-        ISet<string> seenOccurrenceSignalIds,
-        ref int occurrenceSignalCounter)
-    {
-        var signalId = BuildUniqueId(
-            seenOccurrenceSignalIds,
-            $"{occurrence.Id}.Signal.{signalKind}",
-            ref occurrenceSignalCounter);
-        model.JoinPatternOccurrenceSignalList.Add(new JoinPatternOccurrenceSignal
-        {
-            Id = signalId,
-            JoinPatternOccurrence = occurrence,
-            SignalKind = signalKind,
-            SourceCandidateKind = signalKind,
-            Explanation = explanation,
-        });
-    }
-
     private static void AddFilterPredicateObservations(
         MetaDataQualityModel model,
         JoinPatternOccurrence occurrence,
         IReadOnlyList<FilterPredicateEvidence> filterPredicates,
-        ISet<string> seenFilterPredicateObservationIds,
-        ref int filterPredicateObservationCounter)
+        EvidenceIds filterIds)
     {
         if (filterPredicates.Count == 0)
         {
@@ -581,10 +309,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 continue;
             }
 
-            var rowId = BuildUniqueId(
-                seenFilterPredicateObservationIds,
-                $"{occurrence.Id}.Filter",
-                ref filterPredicateObservationCounter);
+            var rowId = filterIds.Allocate($"{occurrence.Id}.Filter");
             model.FilterPredicateObservationList.Add(new FilterPredicateObservation
             {
                 Id = rowId,
@@ -594,58 +319,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 PredicateDisplay = predicate.PredicateDisplay,
             });
         }
-    }
-
-    private static void AddCandidateJoinPatternLinks(
-        MetaDataQualityModel model,
-        DataQualityCandidate candidate,
-        IReadOnlyList<string> joinPatternIds,
-        ISet<string> seenCandidateJoinPatternLinkIds)
-    {
-        var existingPairs = model.DataQualityCandidateJoinPatternLinkList
-            .Select(static row => $"{row.DataQualityCandidate.Id}|{row.JoinPattern.Id}")
-            .ToHashSet(StringComparer.Ordinal);
-
-        var linkCounter = 0;
-        foreach (var joinPatternId in joinPatternIds
-                     .Where(static value => !string.IsNullOrWhiteSpace(value))
-                     .Distinct(StringComparer.Ordinal))
-        {
-            var pairKey = $"{candidate.Id}|{joinPatternId}";
-            if (existingPairs.Contains(pairKey))
-            {
-                continue;
-            }
-
-            var joinPattern = model.JoinPatternList.FirstOrDefault(row => string.Equals(row.Id, joinPatternId, StringComparison.Ordinal))
-                ?? throw new InvalidOperationException($"Join pattern '{joinPatternId}' was not found while creating candidate links.");
-            var linkId = BuildUniqueId(
-                seenCandidateJoinPatternLinkIds,
-                $"{candidate.Id}.JoinPatternLink.{joinPatternId}",
-                ref linkCounter);
-            model.DataQualityCandidateJoinPatternLinkList.Add(new DataQualityCandidateJoinPatternLink
-            {
-                Id = linkId,
-                DataQualityCandidate = candidate,
-                JoinPattern = joinPattern,
-            });
-            existingPairs.Add(pairKey);
-        }
-    }
-
-    private static string BuildCandidateFingerprint(
-        string kind,
-        IReadOnlyList<string> joinPatternIds)
-    {
-        var patternPart = joinPatternIds
-            .Where(static value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(static value => value, StringComparer.Ordinal)
-            .ToArray();
-        var anchors = patternPart.Length == 0
-            ? "(none)"
-            : string.Join("||", patternPart);
-        return $"{kind}|{anchors}";
     }
 
     private static string BuildJoinPatternSignature(string scriptId, JoinLocationEvidence evidence)
@@ -670,32 +343,18 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
     private static string SignaturePart(string value) =>
         value.Length.ToString(CultureInfo.InvariantCulture) + ":" + value;
 
-    private static string BuildUniqueId(
-        ISet<string> seenIds,
-        string baseId,
-        ref int counter)
+    private sealed class EvidenceIds
     {
-        if (seenIds.Add(baseId))
-        {
-            return baseId;
-        }
+        private readonly HashSet<string> used = new(StringComparer.Ordinal);
+        private int suffix;
 
-        while (true)
+        public string Allocate(string baseId)
         {
-            counter++;
-            var withSuffix = $"{baseId}.{counter}";
-            if (seenIds.Add(withSuffix))
-            {
-                return withSuffix;
-            }
+            var id = baseId;
+            while (!used.Add(id))
+                id = $"{baseId}.{++suffix}";
+            return id;
         }
-    }
-
-    private static bool IsOuterJoin(string qualifiedJoinType)
-    {
-        return string.Equals(qualifiedJoinType, "LeftOuter", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(qualifiedJoinType, "RightOuter", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(qualifiedJoinType, "FullOuter", StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class JoinPatternAggregate(JoinPattern pattern)
@@ -703,8 +362,6 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
         public JoinPattern Pattern { get; } = pattern;
 
         public int OuterJoinOccurrenceCount { get; private set; }
-
-        public int MaxEqualityPredicateCount { get; private set; }
 
         public bool HasReplayableComparison { get; private set; }
 
@@ -715,12 +372,7 @@ public sealed partial class MetaDataQualityCandidateDiscoveryService
                 OuterJoinOccurrenceCount++;
             }
 
-            MaxEqualityPredicateCount = Math.Max(MaxEqualityPredicateCount, evidence.EqualityPredicateCount);
             HasReplayableComparison |= evidence.HasReplayableComparison;
         }
     }
-
-    private readonly record struct CandidateUpsertResult(
-        DataQualityCandidate Candidate,
-        bool IsNew);
 }

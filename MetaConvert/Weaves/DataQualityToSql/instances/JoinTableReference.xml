@@ -60,6 +60,9 @@
     <JoinTableReference Id="JoinTableReference:242" TableReferenceId="TableReference:876" />
     <JoinTableReference Id="JoinTableReference:243" TableReferenceId="TableReference:878" />
     <JoinTableReference Id="JoinTableReference:244" TableReferenceId="TableReference:880" />
+    <JoinTableReference Id="JoinTableReference:246" TableReferenceId="TableReference:891" />
+    <JoinTableReference Id="JoinTableReference:247" TableReferenceId="TableReference:895" />
+    <JoinTableReference Id="JoinTableReference:248" TableReferenceId="TableReference:898" />
     <JoinTableReference Id="JoinTableReference:77" TableReferenceId="TableReference:265" />
     <JoinTableReference Id="JoinTableReference:78" TableReferenceId="TableReference:267" />
     <JoinTableReference Id="JoinTableReference:79" TableReferenceId="TableReference:269" />

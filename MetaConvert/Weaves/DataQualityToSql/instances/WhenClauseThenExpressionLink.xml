@@ -93,6 +93,8 @@
     <WhenClauseThenExpressionLink Id="WhenClauseThenExpressionLink:275" ScalarExpressionId="ScalarExpression:13060" WhenClauseId="WhenClause:275" />
     <WhenClauseThenExpressionLink Id="WhenClauseThenExpressionLink:276" ScalarExpressionId="ScalarExpression:13064" WhenClauseId="WhenClause:276" />
     <WhenClauseThenExpressionLink Id="WhenClauseThenExpressionLink:277" ScalarExpressionId="ScalarExpression:13073" WhenClauseId="WhenClause:277" />
+    <WhenClauseThenExpressionLink Id="WhenClauseThenExpressionLink:278" ScalarExpressionId="ScalarExpression:13317" WhenClauseId="WhenClause:278" />
+    <WhenClauseThenExpressionLink Id="WhenClauseThenExpressionLink:279" ScalarExpressionId="ScalarExpression:13334" WhenClauseId="WhenClause:279" />
     <WhenClauseThenExpressionLink Id="WhenClauseThenExpressionLink:87" ScalarExpressionId="ScalarExpression:5422" WhenClauseId="WhenClause:87" />
     <WhenClauseThenExpressionLink Id="WhenClauseThenExpressionLink:88" ScalarExpressionId="ScalarExpression:5425" WhenClauseId="WhenClause:88" />
     <WhenClauseThenExpressionLink Id="WhenClauseThenExpressionLink:89" ScalarExpressionId="ScalarExpression:5428" WhenClauseId="WhenClause:89" />

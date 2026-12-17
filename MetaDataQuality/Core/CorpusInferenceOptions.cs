@@ -66,12 +66,6 @@ public sealed class CorpusInferenceOptions
 
     public double MinFanoutSignalRatio { get; init; } = 0.70;
 
-    public int MinOutputDuplicateSignalOccurrenceCount { get; init; } = 8;
-
-    public int MinOutputDuplicateSignalTransformCount { get; init; } = 4;
-
-    public double MinOutputDuplicateSignalRatio { get; init; } = 0.70;
-
     public int MinMediumConfidenceDistinctTransformCount { get; init; } = 4;
 
     public double MinMediumConfidenceConsensusRatio { get; init; } = 0.70;

@@ -191,6 +191,12 @@
         <Relationship entity="DataQualityCandidate" />
       </RelationshipList>
     </Entity>
+    <Entity name="JoinOutlier">
+      <RelationshipList>
+        <Relationship entity="DataQualityCandidate" />
+        <Relationship entity="JoinPatternOccurrence" />
+      </RelationshipList>
+    </Entity>
     <Entity name="JoinPattern">
       <PropertyList>
         <Property name="CanonicalSignature" />

@@ -196,6 +196,57 @@ public sealed class CliTests
     }
 
     [Fact]
+    public void Discovery_SharesJoinChecksAndKeepsBothTransformations()
+    {
+        var scripts = new MetaTransformScriptSqlService().ImportFromSqlCode("""
+            CREATE VIEW dbo.Sales AS
+            SELECT s.Id FROM dbo.Sale s LEFT JOIN dbo.Region r ON s.RegionId = r.Id;
+            GO
+            CREATE VIEW dbo.SalesByRegion AS
+            SELECT a.Id, b.Name FROM dbo.Sale a LEFT JOIN dbo.Region b ON b.Id = a.RegionId;
+            """);
+
+        var model = new MetaDataQualityCandidateDiscoveryService().Discover(scripts);
+        var pattern = Assert.Single(model.JoinPatternList);
+        Assert.All(model.JoinPatternOccurrenceList, row => Assert.Same(pattern, row.JoinPattern));
+        Assert.Equal(new[] { "dbo.Sales", "dbo.SalesByRegion" },
+            model.JoinPatternOccurrenceList.Select(row => row.TransformScriptName).Order(StringComparer.Ordinal));
+
+        var orphan = Assert.Single(model.JoinOrphanList);
+        var multiplicity = Assert.Single(model.JoinMultiplicityExplosionList);
+        var outer = Assert.Single(model.OuterJoinNullExpansionList);
+        Assert.Equal("2", outer.OuterJoinCount);
+        var links = model.DataQualityCandidateJoinPatternLinkList;
+        Assert.All(links, link => Assert.Same(pattern, link.JoinPattern));
+        Assert.Equal(new[] { orphan.DataQualityCandidate, multiplicity.DataQualityCandidate, outer.DataQualityCandidate },
+            links.Select(link => link.DataQualityCandidate));
+    }
+
+    [Fact]
+    public void Discovery_ResolvesRepeatedCteReferencesWithinOneJoinInput()
+    {
+        var scripts = new MetaTransformScriptSqlService().ImportFromSqlCode("""
+            CREATE VIEW dbo.Pairs AS
+            WITH People AS (SELECT PersonId, ParentId, RegionId FROM dbo.Person)
+            SELECT child.PersonId
+            FROM People AS child
+            JOIN People AS parent ON child.ParentId = parent.PersonId
+            JOIN dbo.Region AS r ON parent.RegionId = r.RegionId;
+            """);
+
+        var model = new MetaDataQualityCandidateDiscoveryService().Discover(scripts);
+        var tables = model.JoinPatternOccurrenceBaseTableList;
+        var outer = Assert.Single(tables, t => t.BaseObjectName == "dbo.Region").JoinPatternOccurrence;
+        var left = tables.Where(t => t.JoinPatternOccurrence == outer && t.JoinInputTableReferenceId == outer.FirstTableReferenceId);
+        Assert.Equal(new[] { "dbo.Person" }, left.Select(t => t.BaseObjectName).Distinct());
+
+        var inner = Assert.Single(model.JoinPatternOccurrenceList, join => join != outer);
+        var people = tables.Where(t => t.JoinPatternOccurrence == inner).ToArray();
+        Assert.Equal(2, people.Select(t => t.JoinInputTableReferenceId).Distinct().Count());
+        Assert.All(people, t => Assert.Equal("dbo.Person", t.BaseObjectName));
+    }
+
+    [Fact]
     public async Task Discovery_CapturesJoinAnchorAcrossCteLayers()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "MetaDataQuality.Tests", Guid.NewGuid().ToString("N"));
@@ -685,9 +736,6 @@ LEFT OUTER JOIN dbo.[Order] o
                     MinFanoutSignalOccurrenceCount = 1,
                     MinFanoutSignalTransformCount = 1,
                     MinFanoutSignalRatio = 0.5,
-                    MinOutputDuplicateSignalOccurrenceCount = 1,
-                    MinOutputDuplicateSignalTransformCount = 1,
-                    MinOutputDuplicateSignalRatio = 0.5,
                 });
 
             Assert.Single(result.Model.JoinMultiplicityExplosionList);

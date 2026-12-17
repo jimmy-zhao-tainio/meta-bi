@@ -16,6 +16,72 @@ public sealed class RowsetSemanticsSqlServerIntegrationTests
     private const string Server = "Server=.;Integrated Security=true;TrustServerCertificate=true;Encrypt=false;Pooling=false";
 
     [Fact]
+    public async Task PatternReviewsReachOnlyTheTransformationsThatDepartFromTheUsualJoinOrFilter()
+    {
+        await WithSqlServerAsync(async (connection, root) =>
+        {
+            // Three LEFT joins in two views make the lookup optional. A fourth goes the other way.
+            var views = Enumerable.Range(1, 30).Select(i =>
+            {
+                var from = i == 30 ? "dbo.AllowedCodes a LEFT JOIN dbo.SourceRows s"
+                    : $"dbo.SourceRows s {(i <= 27 ? "INNER" : "LEFT")} JOIN dbo.AllowedCodes a";
+                var select = $"SELECT s.RowId FROM {from} ON s.Code = a.Code WHERE s.Population = 1";
+                return $"CREATE VIEW dbo.Regular{i} AS {select}{(i == 28 ? " UNION ALL " + select : "")};";
+            }).Concat(Enumerable.Range(1, 7).Select(i =>
+                $"CREATE VIEW dbo.Extra{i} AS SELECT s.RowId FROM dbo.SourceRows s INNER JOIN dbo.AllowedCodes a " +
+                $"ON s.Code = a.Code AND s.RowId = a.Code{(i == 7 ? " WHERE s.Population = 1" : "")};"))
+              .Concat(Enumerable.Range(1, 9).Select(i =>
+                $"CREATE VIEW dbo.Optional{i} AS SELECT s.RowId FROM dbo.SourceRows s " +
+                $"{(i == 9 ? "INNER" : "LEFT")} JOIN dbo.IncomingCodes r ON s.Code = r.Code;"));
+
+            var scripts = new MetaTransformScriptSqlService().ImportFromSqlCode(string.Join("\nGO\n", views));
+            var model = new MetaDataQualityCandidateDiscoveryService().Discover(scripts);
+            var inner = Assert.Single(model.InnerJoinAgainstUsuallyOptionalRelationshipList).DataQualityCandidate;
+            var left = Assert.Single(model.LeftJoinAgainstUsuallyMandatoryRelationshipList).DataQualityCandidate;
+            var filter = Assert.Single(model.MissingCommonFilterList).DataQualityCandidate;
+            CheckScope.Only(model, inner, left, filter);
+
+            var store = await InstallCatalogAsync(Materialize(model, root), connection);
+            await ExecuteAsync(connection, $"EXEC [{store}].dbo.Run @SourceDatabaseName=N'{connection.Database}', @EmitResults=0;");
+            var expected = new[] { (inner.Id, "dbo.Optional9"), (left.Id, "dbo.Regular28"), (left.Id, "dbo.Regular29") }
+                .Concat(Enumerable.Range(1, 6).Select(i => (filter.Id, $"dbo.Extra{i}")))
+                .Order().ToArray();
+
+            await using var command = new SqlCommand($"""
+                USE [{store}];
+                SELECT CandidateId, [Transform] FROM dbo.CheckTransform;
+                SELECT c.CandidateId, t.[Transform] FROM dbo.AssessmentPlacement p
+                JOIN dbo.AssessmentCandidate c ON c.AssessmentId=p.AssessmentId AND c.CandidateNo=p.CandidateNo
+                JOIN dbo.AssessmentTransform t ON t.AssessmentId=p.AssessmentId AND t.TransformNo=p.TransformNo
+                WHERE c.GenerationOutcome=N'Generated pattern review';
+                SELECT CandidateId, [Transform] FROM dbo.DashboardChecks WHERE Outcome=N'Transform pattern identified';
+                SELECT CandidateId, TransformViews, OutlierOccurrenceCount, OutlierTransformCount,
+                       EvidenceOccurrenceCount, EvidenceTransformCount FROM dbo.FindingLog;
+                """, connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            for (var i = 0; i < 3; i++)
+            {
+                if (i > 0) Assert.True(await reader.NextResultAsync());
+                var actual = new List<(string, string)>();
+                while (await reader.ReadAsync()) actual.Add((reader.GetString(0), reader.GetString(1)));
+                Assert.Equal(expected, actual.Order());
+            }
+            Assert.True(await reader.NextResultAsync());
+            var evidence = new Dictionary<string, (string Names, long Occurrences, long Transforms)>();
+            while (await reader.ReadAsync())
+            {
+                evidence.Add(reader.GetString(0), (reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3)));
+                if (reader.GetString(0) == filter.Id)
+                    Assert.Equal((1L, 7L), (reader.GetInt64(4), reader.GetInt64(5)));
+            }
+            Assert.Equal(3, evidence.Count);
+            Assert.Equal(("dbo.Optional9", 1L, 1L), evidence[inner.Id]);
+            Assert.Equal(("dbo.Regular28, dbo.Regular29", 3L, 2L), evidence[left.Id]);
+            Assert.Equal(("dbo.Extra1, dbo.Extra2, dbo.Extra3, dbo.Extra4, dbo.Extra5, dbo.Extra6", 6L, 6L), evidence[filter.Id]);
+        });
+    }
+
+    [Fact]
     public async Task ExplainDistinguishesMissingInvoiceReferencesFromUnusedAccounts()
     {
         await WithSqlServerAsync(async (connection, root) =>

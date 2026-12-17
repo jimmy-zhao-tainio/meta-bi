@@ -178,6 +178,15 @@
     <QualifiedJoin Id="QualifiedJoin:244" JoinTableReferenceId="JoinTableReference:244">
       <QualifiedJoinType>LeftOuter</QualifiedJoinType>
     </QualifiedJoin>
+    <QualifiedJoin Id="QualifiedJoin:246" JoinTableReferenceId="JoinTableReference:246">
+      <QualifiedJoinType>Inner</QualifiedJoinType>
+    </QualifiedJoin>
+    <QualifiedJoin Id="QualifiedJoin:247" JoinTableReferenceId="JoinTableReference:247">
+      <QualifiedJoinType>Inner</QualifiedJoinType>
+    </QualifiedJoin>
+    <QualifiedJoin Id="QualifiedJoin:248" JoinTableReferenceId="JoinTableReference:248">
+      <QualifiedJoinType>LeftOuter</QualifiedJoinType>
+    </QualifiedJoin>
     <QualifiedJoin Id="QualifiedJoin:77" JoinTableReferenceId="JoinTableReference:77">
       <QualifiedJoinType>Inner</QualifiedJoinType>
     </QualifiedJoin>

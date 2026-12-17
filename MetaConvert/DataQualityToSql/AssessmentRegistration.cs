@@ -1,6 +1,5 @@
 using System.Text;
 using MetaDataQuality;
-using MetaDataQuality.Core;
 using MetaTransformBinding;
 
 namespace MetaConvert.DataQualityToSql;
@@ -10,7 +9,7 @@ public sealed partial class DataQualityToSqlConverter
     private sealed record ObservationEvidence(string Category, string? Observed = null, string? Expected = null);
 
     private static string BuildAssessmentRegistration(MetaDataQualityModel quality, MetaTransformBindingModel? binding,
-        RegisteredCheck[] generated, CheckTransform[] scope)
+        RegisteredCheck[] generated, CheckTransform[] scope, IReadOnlyDictionary<string, string> kinds)
     {
         var sql = new StringBuilder();
         var assessed = binding?.TransformAssessmentList.ToDictionary(t => t.MetaTransformScriptTransformScriptId, StringComparer.Ordinal)
@@ -54,12 +53,11 @@ public sealed partial class DataQualityToSqlConverter
         var checks = generated.ToDictionary(c => c.Id, StringComparer.Ordinal);
         var excluded = quality.GenerationExclusions.Select(e => e.DataQualityCandidate).ToHashSet();
         var placement = scope.ToLookup(t => t.CandidateId, StringComparer.Ordinal);
-        var kinds = MetaDataQualityCandidateKindMap.Resolve(quality);
         var candidateNo = 0;
         foreach (var candidate in quality.DataQualityCandidateList.OrderBy(c => c.Id, StringComparer.Ordinal))
         {
             candidateNo++;
-            var status = checks.TryGetValue(candidate.Id, out var check) ? GeneratedPurpose(check)
+            var status = checks.TryGetValue(candidate.Id, out var check) ? check.GenerationOutcome
                 : candidate.NonExecutableReason is not null ? "Cannot generate"
                 : excluded.Contains(candidate) ? "Outside generation scope" : "No SQL produced";
             sql.Append(
@@ -84,21 +82,6 @@ public sealed partial class DataQualityToSqlConverter
         value is not null && value.IndexOfAny(['\r', '\n']) >= 0
             ? $"CONVERT(nvarchar(max),0x{System.Convert.ToHexString(Encoding.Unicode.GetBytes(value))})"
             : SqlStringOrNull(value);
-
-    private static string GeneratedPurpose(RegisteredCheck check)
-    {
-        // The weave declares its result mode in the summary projection, before the detail query.
-        using var projection = new StringReader(check.SummaryBody);
-        while (projection.ReadLine() is { } line)
-        {
-            switch (line.Trim())
-            {
-                case "CAST(N'RuntimeCheck' AS nvarchar(64)) AS [OutputMode],": return "Generated measurement";
-                case "CAST(N'SemanticReviewFinding' AS nvarchar(64)) AS [OutputMode],": return "Generated pattern review";
-            }
-        }
-        throw new InvalidOperationException($"Generated check '{check.Id}' has no recognized result mode.");
-    }
 
     private static void AppendObservations(StringBuilder sql, MetaTransformBindingModel binding, Dictionary<string, int> transforms)
     {

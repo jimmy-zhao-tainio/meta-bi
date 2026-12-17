@@ -28,10 +28,10 @@
     <DirectionRelation Id="forward/semantic_branches" DirectionId="forward" SelectStatementId="SelectStatement:65" />
     <DirectionRelation Id="forward/semantic_candidates" DirectionId="forward" SelectStatementId="SelectStatement:106" />
     <DirectionRelation Id="forward/semantic_candidate_types" DirectionId="forward" SelectStatementId="SelectStatement:104" />
-    <DirectionRelation Id="forward/semantic_context_patterns" DirectionId="forward" SelectStatementId="SelectStatement:61" />
-    <DirectionRelation Id="forward/semantic_dashboard_branches" DirectionId="forward" SelectStatementId="SelectStatement:35" />
+    <DirectionRelation Id="forward/semantic_context_patterns" DirectionId="forward" SelectStatementId="SelectStatement:107" />
+    <DirectionRelation Id="forward/semantic_dashboard_branches" DirectionId="forward" SelectStatementId="SelectStatement:110" />
     <DirectionRelation Id="forward/semantic_runtime_contexts" DirectionId="forward" SelectStatementId="SelectStatement:62" />
-    <DirectionRelation Id="forward/semantic_transform_views" DirectionId="forward" SelectStatementId="SelectStatement:63" />
+    <DirectionRelation Id="forward/semantic_transform_views" DirectionId="forward" SelectStatementId="SelectStatement:109" />
     <DirectionRelation Id="forward/semantic_views" DirectionId="forward" SelectStatementId="SelectStatement:27" />
   </DirectionRelationList>
 </MetaWeave>

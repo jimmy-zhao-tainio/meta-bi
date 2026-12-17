@@ -264,6 +264,8 @@ EXEC MetaDQ.dbo.Diagnostics;
 
 **Checks** counts each registered check once per source. **Checks with results** includes successful clean results. **Open findings** adds target contract violations to findings awaiting review. When one check flags two transformations, a source-wide run executes it once and reports two findings. Each has its own decision and reason. Analysis limitations, execution errors and timeouts are separate. Diagnostics includes the binding, validation, generation and execution details.
 
+For example, if eight transformations use a left join and one uses an inner join, only the exception needs review when this pattern is flagged. A missing-filter finding likewise appears only on transformations that omit the filter.
+
 The [Grafana overview](../../MetaDataQuality/Grafana/README.md) shows target contract violations, findings by check, rule alarms and review decisions. Expand a finding for evidence and copy **Check SQL** into SSMS when available.
 
 In SSMS, the first `dbo.Dashboard` grid summarizes the selected scope. The second lists each check by object, including **Not run** and **No suspect rows**. Failed attempts come first. The **Object** column identifies a transform, table or query. Use `@Details=1` for category totals including reviewed findings, or for transform diagnostics. `dbo.[Check]` runs a pending check or opens saved evidence.

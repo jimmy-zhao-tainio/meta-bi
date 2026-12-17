@@ -1,22 +1,21 @@
 namespace MetaDataQuality.Core;
 
-internal static class CorpusInferenceIdAllocator
+internal sealed class CorpusInferenceIdAllocator(MetaDataQualityModel model)
 {
-    public static string BuildUniqueId(
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix,
-        string prefix)
+    private readonly HashSet<string> used = model.DataQualityCandidateList.Select(row => row.Id)
+        .Concat(model.DataQualityCandidateJoinPatternLinkList.Select(row => row.Id))
+        .ToHashSet(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> counters = new(StringComparer.Ordinal);
+
+    public string Next(string prefix)
     {
-        countersByPrefix.TryGetValue(prefix, out var counter);
-        while (true)
+        counters.TryGetValue(prefix, out var number);
+        string id;
+        do
         {
-            counter++;
-            var candidate = $"{prefix}.{counter}";
-            if (usedIds.Add(candidate))
-            {
-                countersByPrefix[prefix] = counter;
-                return candidate;
-            }
-        }
+            id = $"{prefix}.{++number}";
+        } while (!used.Add(id));
+        counters[prefix] = number;
+        return id;
     }
 }

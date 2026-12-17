@@ -3,1308 +3,488 @@ using MetaDataQuality;
 
 namespace MetaDataQuality.Core;
 
-internal static class CorpusCandidateEmitter
+internal sealed class CorpusCandidateEmitter(
+    MetaDataQualityModel model, CorpusInferenceOptions options, CorpusInferenceIdAllocator ids)
 {
-    public static void Emit(
-        MetaDataQualityModel model,
-        IReadOnlyList<MaterializedRelationship> materializedRelationships,
-        IReadOnlyList<MaterializedColumnEquivalence> materializedColumnEquivalences,
-        CorpusInferenceOptions effectiveOptions,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
+    private readonly HashSet<JoinPatternOccurrence> fanout = model.JoinPatternOccurrenceSignalList
+        .Where(row => row.SignalKind == CandidateKinds.JoinMultiplicityExplosion)
+        .Select(row => row.JoinPatternOccurrence).ToHashSet();
+    private readonly HashSet<JoinPatternOccurrence> completeFilters = model.CompleteOccurrenceFilterScopeList
+        .Select(row => row.JoinPatternOccurrence).ToHashSet();
+    private readonly ILookup<JoinPatternOccurrence, FilterPredicateObservation> filters = model.FilterPredicateObservationList
+        .Where(row => !string.IsNullOrWhiteSpace(row.BaseObjectName) && !string.IsNullOrWhiteSpace(row.PredicateSignature))
+        .ToLookup(row => row.JoinPatternOccurrence);
+
+    public void Emit(
+        IReadOnlyList<MaterializedRelationship> relationships,
+        IReadOnlyList<MaterializedColumnEquivalence> columns)
     {
-        var joinFanoutSignalOccurrenceIds = BuildSignalOccurrenceIds(
-            model,
-            CandidateKinds.JoinMultiplicityExplosion);
-        var completeFilterScopes = model.CompleteOccurrenceFilterScopeList.Select(row => row.JoinPatternOccurrence.Id).ToHashSet(StringComparer.Ordinal);
-        var filterPredicatesByOccurrenceId = BuildFilterPredicatesByOccurrenceId(model);
-
-        foreach (var relationship in materializedRelationships)
+        foreach (var relationship in relationships)
         {
-            if (relationship.Patterns.Count == 0)
-            {
-                continue;
-            }
-
-            var dominant = relationship.Patterns
-                .OrderByDescending(static item => item.Aggregate.OccurrenceIds.Count)
-                .ThenByDescending(static item => item.Aggregate.TransformScriptIds.Count)
-                .ThenBy(static item => item.Row.CanonicalKeyPartSetSignature, StringComparer.Ordinal)
-                .First();
-
-            var relationOccurrenceCount = relationship.Aggregate.OccurrenceIds.Count;
-            var relationTransformCount = relationship.Aggregate.TransformScriptIds.Count;
-            var dominantOccurrenceCount = dominant.Aggregate.OccurrenceIds.Count;
-            var dominantRatio = relationOccurrenceCount == 0
-                ? 0d
-                : dominantOccurrenceCount / (double)relationOccurrenceCount;
-            var isDominantQualified =
-                relationOccurrenceCount >= effectiveOptions.MinTablePairOccurrenceCount
-                && relationTransformCount >= effectiveOptions.MinTablePairTransformCount
-                && dominantOccurrenceCount >= effectiveOptions.DominantPatternMinOccurrenceCount
-                && dominantRatio >= effectiveOptions.DominantPatternMinRatio;
-
-            if (isDominantQualified)
-            {
-                dominant.Row.IsDominant = "true";
-            }
-
-            if (isDominantQualified)
-            {
-                foreach (var outlier in relationship.Patterns
-                             .Where(item => !ReferenceEquals(item, dominant))
-                             .OrderBy(static item => item.Row.CanonicalKeyPartSetSignature, StringComparer.Ordinal))
-                {
-                    var outlierOccurrenceCount = outlier.Aggregate.OccurrenceIds.Count;
-                    var outlierRatio = relationOccurrenceCount == 0
-                        ? 0d
-                        : outlierOccurrenceCount / (double)relationOccurrenceCount;
-                    if (outlierOccurrenceCount == 0
-                        || outlierRatio > effectiveOptions.MinorityPatternMaxRatio)
-                    {
-                        continue;
-                    }
-
-                    AddMinorityCandidate(
-                        model,
-                        relationship.Row,
-                        dominant,
-                        outlier,
-                        dominantRatio,
-                        outlierRatio,
-                        effectiveOptions,
-                        usedIds,
-                        countersByPrefix);
-
-                    if (dominant.Aggregate.KeyParts.Count >= 2
-                        && CorpusInferenceNormalization.IsStrictSubset(outlier.Aggregate.KeyParts, dominant.Aggregate.KeyParts))
-                    {
-                        AddIncompleteCompositeCandidate(
-                            model,
-                            relationship.Row,
-                            dominant,
-                            outlier,
-                            dominantRatio,
-                            outlierRatio,
-                            effectiveOptions,
-                            usedIds,
-                            countersByPrefix);
-                    }
-
-                    if (CorpusInferenceNormalization.IsStrictSubset(dominant.Aggregate.KeyParts, outlier.Aggregate.KeyParts))
-                    {
-                        AddSuspiciousExtraCandidate(
-                            model,
-                            relationship.Row,
-                            dominant,
-                            outlier,
-                            dominantRatio,
-                            outlierRatio,
-                            effectiveOptions,
-                            usedIds,
-                            countersByPrefix);
-                    }
-
-                    if (dominant.Aggregate.OccurrenceIds.IsSubsetOf(completeFilterScopes)
-                        && outlier.Aggregate.OccurrenceIds.IsSubsetOf(completeFilterScopes))
-                    {
-                        AddMissingCommonFilterCandidates(
-                            model,
-                            relationship.Row,
-                            dominant,
-                            outlier,
-                            filterPredicatesByOccurrenceId,
-                            effectiveOptions,
-                            usedIds,
-                            countersByPrefix);
-                    }
-                }
-
-                var canInferImpliedRelationship =
-                    relationOccurrenceCount >= effectiveOptions.MinRelationshipOccurrenceCount
-                    && relationTransformCount >= effectiveOptions.MinRelationshipTransformCount
-                    && dominantRatio >= effectiveOptions.MinConsensusRatio
-                    && dominantOccurrenceCount >= effectiveOptions.MinDominantPatternOccurrenceCount;
-                if (canInferImpliedRelationship)
-                {
-                    var directions = CountDirectionalEvidence(dominant.Aggregate.Observations);
-                    if (HasDistinctEndpoints(relationship.Row) && directions.SideAToSideBCount != directions.SideBToSideACount)
-                    {
-                        AddImpliedForeignKeyCandidate(
-                            model, relationship.Row, dominant, dominantRatio, effectiveOptions, usedIds, countersByPrefix);
-
-                        var lookupConsistencyRatio =
-                            Math.Max(directions.SideAToSideBCount, directions.SideBToSideACount) / (double)directions.TotalCount;
-                        if (dominantOccurrenceCount >= effectiveOptions.MinLookupSideOccurrenceCount
-                            && dominant.Aggregate.TransformScriptIds.Count >= effectiveOptions.MinLookupSideTransformCount
-                            && lookupConsistencyRatio >= effectiveOptions.MinLookupSideConsistencyRatio
-                            && dominantOccurrenceCount >= effectiveOptions.MinKeyPartOccurrenceCount)
-                        {
-                            AddImpliedUniqueKeyCandidate(
-                                model, relationship.Row, dominant, dominantRatio, 1d - lookupConsistencyRatio,
-                                effectiveOptions, usedIds, countersByPrefix);
-                        }
-                    }
-
-                    AddImpliedJoinFanoutRiskCandidateIfQualified(
-                        model,
-                        relationship.Row,
-                        dominant,
-                        dominantRatio,
-                        joinFanoutSignalOccurrenceIds,
-                        effectiveOptions,
-                        usedIds,
-                        countersByPrefix);
-                }
-            }
-
-            AddOptionalityDriftCandidatesForRelationship(
-                model,
-                relationship,
-                effectiveOptions,
-                usedIds,
-                countersByPrefix);
+            EmitRelationshipChecks(relationship);
+            foreach (var pattern in relationship.Patterns)
+                EmitOptionalityCheck(pattern);
         }
-
-        AddColumnEquivalenceCandidates(
-            model,
-            materializedRelationships,
-            materializedColumnEquivalences,
-            effectiveOptions,
-            usedIds,
-            countersByPrefix);
+        EmitColumnChecks(relationships, columns);
     }
 
-    private static bool HasDistinctEndpoints(CorpusRelationship relationship) =>
-        !string.Equals(relationship.CanonicalSideAObjectName.Trim(), relationship.CanonicalSideBObjectName.Trim(),
-            StringComparison.OrdinalIgnoreCase);
-
-    private static DirectionCounts CountDirectionalEvidence(IReadOnlyList<OccurrenceObservation> observations)
+    private void EmitRelationshipChecks(MaterializedRelationship relationship)
     {
-        var sideAToSideBCount = 0;
-        var sideBToSideACount = 0;
-        foreach (var observation in observations)
-        {
-            if (observation.LeftObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.Ordinal)
-                && observation.RightObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal))
-            {
-                sideAToSideBCount++;
-                continue;
-            }
-
-            if (observation.LeftObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal)
-                && observation.RightObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.Ordinal))
-            {
-                sideBToSideACount++;
-            }
-        }
-
-        return new DirectionCounts(sideAToSideBCount, sideBToSideACount);
-    }
-
-    private static HashSet<string> BuildSignalOccurrenceIds(
-        MetaDataQualityModel model,
-        string signalKind)
-    {
-        return model.JoinPatternOccurrenceSignalList
-            .Where(row => string.Equals(row.SignalKind, signalKind, StringComparison.Ordinal)
-                          && !string.IsNullOrWhiteSpace(row.JoinPatternOccurrence.Id))
-            .Select(static row => row.JoinPatternOccurrence.Id)
-            .ToHashSet(StringComparer.Ordinal);
-    }
-
-    private static IReadOnlyDictionary<string, FilterPredicateObservation[]> BuildFilterPredicatesByOccurrenceId(
-        MetaDataQualityModel model)
-    {
-        return model.FilterPredicateObservationList
-            .Where(row => !string.IsNullOrWhiteSpace(row.JoinPatternOccurrence.Id)
-                          && !string.IsNullOrWhiteSpace(row.BaseObjectName)
-                          && !string.IsNullOrWhiteSpace(row.PredicateSignature))
-            .GroupBy(static row => row.JoinPatternOccurrence.Id, StringComparer.Ordinal)
-            .ToDictionary(
-                static group => group.Key,
-                static group => group
-                    .OrderBy(static row => row.BaseObjectName, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(static row => row.PredicateSignature, StringComparer.Ordinal)
-                    .ThenBy(static row => row.Id, StringComparer.Ordinal)
-                    .ToArray(),
-                StringComparer.Ordinal);
-    }
-
-    private static SignalCounts CountSignalEvidence(
-        IReadOnlyList<OccurrenceObservation> observations,
-        IReadOnlySet<string> signaledOccurrenceIds)
-    {
-        var occurrenceIds = new HashSet<string>(StringComparer.Ordinal);
-        var transformScriptIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var observation in observations)
-        {
-            if (!signaledOccurrenceIds.Contains(observation.OccurrenceId))
-            {
-                continue;
-            }
-
-            occurrenceIds.Add(observation.OccurrenceId);
-            if (!string.IsNullOrWhiteSpace(observation.TransformScriptId))
-            {
-                transformScriptIds.Add(observation.TransformScriptId);
-            }
-        }
-
-        return new SignalCounts(
-            occurrenceIds.Count,
-            transformScriptIds.Count,
-            occurrenceIds.OrderBy(static value => value, StringComparer.Ordinal).ToArray());
-    }
-
-    private static void AddImpliedJoinFanoutRiskCandidateIfQualified(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern dominant,
-        double consensusRatio,
-        IReadOnlySet<string> joinFanoutSignalOccurrenceIds,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        if (joinFanoutSignalOccurrenceIds.Count == 0)
-        {
+        var total = relationship.Aggregate.OccurrenceCount;
+        if (total < options.MinTablePairOccurrenceCount
+            || relationship.Aggregate.TransformScriptIds.Count < options.MinTablePairTransformCount)
             return;
-        }
 
-        var signalCounts = CountSignalEvidence(dominant.Aggregate.Observations, joinFanoutSignalOccurrenceIds);
-        if (signalCounts.OccurrenceCount < options.MinFanoutSignalOccurrenceCount
-            || signalCounts.TransformCount < options.MinFanoutSignalTransformCount)
-        {
-            return;
-        }
-
-        var dominantOccurrenceCount = dominant.Aggregate.OccurrenceIds.Count;
-        var signalRatio = dominantOccurrenceCount == 0
-            ? 0d
-            : signalCounts.OccurrenceCount / (double)dominantOccurrenceCount;
-        if (signalRatio < options.MinFanoutSignalRatio)
-        {
-            return;
-        }
-
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.ImpliedJoinFanoutRisk,
-            $"ImpliedJoinFanoutRisk:{relationship.Id}:{dominant.Row.Id}",
-            "High-consensus relationship usage repeatedly carries row-multiplication risk signals.",
-            "Fanout risk can be intentional for detail-grain outputs and should be validated by data owners.",
-            usedIds,
-            countersByPrefix);
-
-        model.ImpliedJoinFanoutRiskList.Add(new ImpliedJoinFanoutRisk
-        {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "ImpliedJoinFanoutRisk"),
-            DataQualityCandidate = candidate,
-            DominantPattern = dominant.Row,
-        });
-
-        AddEvidence(
-            model,
-            candidate,
-            relationship,
-            dominant.Row,
-            "ImpliedJoinFanoutRiskConsensus",
-            signalCounts.OccurrenceCount,
-            signalCounts.TransformCount,
-            consensusRatio,
-            1d - signalRatio,
-            $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' repeatedly maps to row-multiplication risk signals in transform-level analysis. Signaled occurrences: {FormatOccurrenceIdPreview(signalCounts.OccurrenceIds)}.",
-            ResolveDistinctSourceObjectCount(relationship),
-            1,
-            options,
-            usedIds,
-            countersByPrefix);
-    }
-
-    private static void AddOptionalityDriftCandidatesForRelationship(
-        MetaDataQualityModel model,
-        MaterializedRelationship relationship,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        foreach (var pattern in relationship.Patterns
-                     .OrderBy(static item => item.Row.CanonicalKeyPartSetSignature, StringComparer.Ordinal))
-        {
-            var optionality = CountOptionalityEvidence(pattern.Aggregate.Observations);
-            if (pattern.Aggregate.OccurrenceIds.Count < options.MinPatternOccurrenceCount
-                || pattern.Aggregate.TransformScriptIds.Count < options.MinPatternTransformCount)
-            {
-                continue;
-            }
-
-            var dominant = ResolveDominantOptionality(optionality);
-            if (dominant.Kind == JoinOptionality.Other
-                || dominant.OccurrenceCount < options.DominantOptionalityMinOccurrenceCount)
-            {
-                continue;
-            }
-
-            var dominantRatio = optionality.TotalOccurrenceCount == 0
-                ? 0d
-                : dominant.OccurrenceCount / (double)optionality.TotalOccurrenceCount;
-            if (dominantRatio < options.DominantOptionalityMinRatio)
-            {
-                continue;
-            }
-
-            if (dominant.Kind is JoinOptionality.LeftOuterSideAOptional or JoinOptionality.LeftOuterSideBOptional)
-            {
-                var outlier = optionality.Inner;
-                var outlierRatio = optionality.TotalOccurrenceCount == 0
-                    ? 0d
-                    : outlier.OccurrenceCount / (double)optionality.TotalOccurrenceCount;
-                if (outlier.OccurrenceCount >= options.OutlierOptionalityMinOccurrenceCount
-                    && outlierRatio <= options.OutlierOptionalityMaxRatio)
-                {
-                    AddInnerJoinAgainstUsuallyOptionalRelationshipCandidate(
-                        model,
-                        relationship.Row,
-                        pattern,
-                        dominantRatio,
-                        outlierRatio,
-                        outlier,
-                        dominant.Kind,
-                        options,
-                        usedIds,
-                        countersByPrefix);
-                }
-
-                continue;
-            }
-
-            if (dominant.Kind == JoinOptionality.Inner)
-            {
-                var outlier = ResolveInnerDominantLeftOutlier(optionality);
-                if (outlier != null)
-                {
-                    var outlierRatio = optionality.TotalOccurrenceCount == 0
-                        ? 0d
-                        : outlier.OccurrenceCount / (double)optionality.TotalOccurrenceCount;
-                    if (outlier.OccurrenceCount >= options.OutlierOptionalityMinOccurrenceCount
-                        && outlierRatio <= options.OutlierOptionalityMaxRatio)
-                    {
-                        AddLeftJoinAgainstUsuallyMandatoryRelationshipCandidate(
-                            model,
-                            relationship.Row,
-                            pattern,
-                            dominantRatio,
-                            outlierRatio,
-                            outlier,
-                            options,
-                            usedIds,
-                            countersByPrefix);
-                    }
-                }
-            }
-        }
-    }
-
-    private static OptionalityCounts CountOptionalityEvidence(IReadOnlyList<OccurrenceObservation> observations)
-    {
-        var inner = new OptionalityBucket(JoinOptionality.Inner);
-        var leftOuterSideAOptional = new OptionalityBucket(JoinOptionality.LeftOuterSideAOptional);
-        var leftOuterSideBOptional = new OptionalityBucket(JoinOptionality.LeftOuterSideBOptional);
-        var other = new OptionalityBucket(JoinOptionality.Other);
-        foreach (var observation in observations)
-        {
-            var optionality = ClassifyOptionality(observation);
-            switch (optionality)
-            {
-                case JoinOptionality.Inner:
-                    inner.Register(observation.TransformScriptId);
-                    break;
-                case JoinOptionality.LeftOuterSideAOptional:
-                    leftOuterSideAOptional.Register(observation.TransformScriptId);
-                    break;
-                case JoinOptionality.LeftOuterSideBOptional:
-                    leftOuterSideBOptional.Register(observation.TransformScriptId);
-                    break;
-                default:
-                    other.Register(observation.TransformScriptId);
-                    break;
-            }
-        }
-
-        return new OptionalityCounts(inner, leftOuterSideAOptional, leftOuterSideBOptional, other);
-    }
-
-    private static OptionalityBucket ResolveDominantOptionality(OptionalityCounts counts)
-    {
-        return new[] { counts.Inner, counts.LeftOuterSideAOptional, counts.LeftOuterSideBOptional, counts.Other }
-            .OrderByDescending(static item => item.OccurrenceCount)
-            .ThenByDescending(static item => item.TransformCount)
-            .ThenBy(static item => item.Kind, StringComparer.Ordinal)
+        var dominant = relationship.Patterns
+            .OrderByDescending(pattern => pattern.OccurrenceCount)
+            .ThenByDescending(pattern => pattern.TransformCount)
+            .ThenBy(pattern => pattern.Row.CanonicalKeyPartSetSignature, StringComparer.Ordinal)
             .First();
-    }
-
-    private static string ClassifyOptionality(OccurrenceObservation observation)
-    {
-        var qualifiedJoinType = observation.QualifiedJoinType;
-        if (string.Equals(qualifiedJoinType, "Inner", StringComparison.OrdinalIgnoreCase))
-        {
-            return JoinOptionality.Inner;
-        }
-
-        if (string.Equals(qualifiedJoinType, "LeftOuter", StringComparison.OrdinalIgnoreCase))
-        {
-            if (observation.CanonicalSideAObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal))
-            {
-                return JoinOptionality.Other;
-            }
-
-            if (observation.LeftObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.Ordinal)
-                && observation.RightObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal))
-            {
-                return JoinOptionality.LeftOuterSideBOptional;
-            }
-
-            if (observation.LeftObjectName.Equals(observation.CanonicalSideBObjectName, StringComparison.Ordinal)
-                && observation.RightObjectName.Equals(observation.CanonicalSideAObjectName, StringComparison.Ordinal))
-            {
-                return JoinOptionality.LeftOuterSideAOptional;
-            }
-        }
-
-        return JoinOptionality.Other;
-    }
-
-    private static OptionalityBucket? ResolveInnerDominantLeftOutlier(OptionalityCounts counts)
-    {
-        var sorted = new[] { counts.LeftOuterSideAOptional, counts.LeftOuterSideBOptional }
-            .OrderByDescending(static item => item.OccurrenceCount)
-            .ThenByDescending(static item => item.TransformCount)
-            .ThenBy(static item => item.Kind, StringComparer.Ordinal)
-            .ToArray();
-
-        var top = sorted[0];
-        var second = sorted[1];
-        if (top.OccurrenceCount == 0)
-        {
-            return null;
-        }
-
-        if (second.OccurrenceCount > 0
-            && second.OccurrenceCount == top.OccurrenceCount
-            && second.TransformCount == top.TransformCount)
-        {
-            return null;
-        }
-
-        return top;
-    }
-
-    private static void AddInnerJoinAgainstUsuallyOptionalRelationshipCandidate(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern pattern,
-        double consensusRatio,
-        double outlierRatio,
-        OptionalityBucket innerOutlier,
-        string dominantOptionalityKind,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.InnerJoinAgainstUsuallyOptionalRelationship,
-            $"InnerJoinAgainstUsuallyOptionalRelationship:{relationship.Id}:{pattern.Row.Id}",
-            "A relationship pattern is usually joined as optional, but a minority inner-join usage was detected.",
-            "Join optionality can be intentional by transform purpose and should be validated by data owners.",
-            usedIds,
-            countersByPrefix);
-
-        model.InnerJoinAgainstUsuallyOptionalRelationshipList.Add(new InnerJoinAgainstUsuallyOptionalRelationship
-        {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "InnerJoinAgainstUsuallyOptionalRelationship"),
-            DataQualityCandidate = candidate,
-            CorpusRelationshipPattern = pattern.Row,
-        });
-
-        AddEvidence(
-            model,
-            candidate,
-            relationship,
-            pattern.Row,
-            "OptionalityDriftInnerAgainstUsuallyOptional",
-            innerOutlier.OccurrenceCount,
-            innerOutlier.TransformCount,
-            consensusRatio,
-            outlierRatio,
-            $"Pattern '{pattern.Row.CanonicalKeyPartSetSignature}' is usually LEFT OUTER joined ({DescribeLeftOptionality(dominantOptionalityKind, relationship)}) but has INNER outlier usage.",
-            ResolveDistinctSourceObjectCount(relationship),
-            1,
-            options,
-            usedIds,
-            countersByPrefix);
-    }
-
-    private static void AddLeftJoinAgainstUsuallyMandatoryRelationshipCandidate(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern pattern,
-        double consensusRatio,
-        double outlierRatio,
-        OptionalityBucket leftOutlier,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.LeftJoinAgainstUsuallyMandatoryRelationship,
-            $"LeftJoinAgainstUsuallyMandatoryRelationship:{relationship.Id}:{pattern.Row.Id}",
-            "A relationship pattern is usually joined as mandatory, but a minority left-join usage was detected.",
-            "Join optionality can be intentional by transform purpose and should be validated by data owners.",
-            usedIds,
-            countersByPrefix);
-
-        model.LeftJoinAgainstUsuallyMandatoryRelationshipList.Add(new LeftJoinAgainstUsuallyMandatoryRelationship
-        {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "LeftJoinAgainstUsuallyMandatoryRelationship"),
-            DataQualityCandidate = candidate,
-            CorpusRelationshipPattern = pattern.Row,
-        });
-
-        AddEvidence(
-            model,
-            candidate,
-            relationship,
-            pattern.Row,
-            "OptionalityDriftLeftAgainstUsuallyMandatory",
-            leftOutlier.OccurrenceCount,
-            leftOutlier.TransformCount,
-            consensusRatio,
-            outlierRatio,
-            $"Pattern '{pattern.Row.CanonicalKeyPartSetSignature}' is usually INNER joined but has LEFT OUTER outlier usage ({DescribeLeftOptionality(leftOutlier.Kind, relationship)}).",
-            ResolveDistinctSourceObjectCount(relationship),
-            1,
-            options,
-            usedIds,
-            countersByPrefix);
-    }
-
-    private static string DescribeLeftOptionality(string kind, CorpusRelationship relationship)
-    {
-        if (kind == JoinOptionality.LeftOuterSideAOptional)
-        {
-            return $"nullable side is '{relationship.CanonicalSideAObjectName}'";
-        }
-
-        if (kind == JoinOptionality.LeftOuterSideBOptional)
-        {
-            return $"nullable side is '{relationship.CanonicalSideBObjectName}'";
-        }
-
-        return "nullable side is mixed/unknown";
-    }
-
-    private static void AddColumnEquivalenceCandidates(
-        MetaDataQualityModel model,
-        IReadOnlyList<MaterializedRelationship> materializedRelationships,
-        IReadOnlyList<MaterializedColumnEquivalence> materializedColumnEquivalences,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        if (materializedColumnEquivalences.Count == 0)
-        {
+        var ratio = dominant.OccurrenceCount / (double)total;
+        if (dominant.OccurrenceCount < options.DominantPatternMinOccurrenceCount || ratio < options.DominantPatternMinRatio)
             return;
-        }
 
-        var relationshipBySignature = materializedRelationships
-            .Select(item => item.Row)
-            .Where(static row => !string.IsNullOrWhiteSpace(row.CanonicalUndirectedSignature))
-            .ToDictionary(
-                row => row.CanonicalUndirectedSignature,
-                row => row,
-                StringComparer.Ordinal);
-        var anchorGroups = BuildColumnAnchorGroups(materializedColumnEquivalences);
-        foreach (var anchor in anchorGroups.Values
-                     .OrderBy(static item => item.AnchorColumnName, StringComparer.Ordinal))
+        dominant.Row.IsDominant = "true";
+        CommonFilter[]? commonFilters = null;
+        foreach (var outlier in relationship.Patterns)
         {
-            var usageRows = anchor.Usages
-                .OrderByDescending(static item => item.OccurrenceCount)
-                .ThenByDescending(static item => item.TransformCount)
-                .ThenBy(static item => item.CounterpartColumnName, StringComparer.Ordinal)
-                .ToArray();
-            if (usageRows.Length == 0)
+            if (outlier == dominant) continue;
+            var outlierRatio = outlier.OccurrenceCount / (double)total;
+            if (outlierRatio > options.MinorityPatternMaxRatio) continue;
+
+            EmitPatternChecks(dominant, outlier, ratio, outlierRatio);
+            if (outlier.Aggregate.Observations.All(row => completeFilters.Contains(row.Occurrence)))
             {
-                continue;
-            }
-
-            var totalOccurrenceCount = usageRows.Sum(static item => item.OccurrenceCount);
-            var totalTransformCount = usageRows
-                .SelectMany(static item => item.CorpusColumnEquivalence.Aggregate.TransformScriptIds)
-                .Where(static value => !string.IsNullOrWhiteSpace(value))
-                .Distinct(StringComparer.Ordinal)
-                .Count();
-            var dominant = usageRows[0];
-            var dominantRatio = totalOccurrenceCount == 0
-                ? 0d
-                : dominant.OccurrenceCount / (double)totalOccurrenceCount;
-            if (totalOccurrenceCount < options.MinColumnAnchorOccurrenceCount
-                || totalTransformCount < options.MinColumnAnchorTransformCount
-                || dominant.OccurrenceCount < options.DominantColumnEquivalenceMinOccurrenceCount
-                || dominantRatio < options.DominantColumnEquivalenceMinRatio)
-            {
-                continue;
-            }
-
-            foreach (var outlier in usageRows
-                         .Skip(1)
-                         .OrderBy(static item => item.CounterpartColumnName, StringComparer.Ordinal))
-            {
-                var outlierRatio = totalOccurrenceCount == 0
-                    ? 0d
-                    : outlier.OccurrenceCount / (double)totalOccurrenceCount;
-                if (outlier.OccurrenceCount == 0
-                    || outlierRatio > options.MinorityColumnEquivalenceMaxRatio)
-                {
-                    continue;
-                }
-
-                var evidenceRelationship = TryResolveEvidenceRelationship(
-                    outlier.CorpusColumnEquivalence,
-                    relationshipBySignature);
-                if (evidenceRelationship is null)
-                {
-                    evidenceRelationship = TryResolveEvidenceRelationship(
-                        dominant.CorpusColumnEquivalence,
-                        relationshipBySignature);
-                }
-
-                if (evidenceRelationship is null)
-                {
-                    continue;
-                }
-
-                AddMinorityColumnEquivalenceCandidate(
-                    model,
-                    anchor.AnchorColumnName,
-                    dominant,
-                    outlier,
-                    evidenceRelationship,
-                    dominantRatio,
-                    outlierRatio,
-                    options,
-                    usedIds,
-                    countersByPrefix);
-            }
-        }
-    }
-
-    private static Dictionary<string, ColumnAnchorGroup> BuildColumnAnchorGroups(
-        IReadOnlyList<MaterializedColumnEquivalence> materializedColumnEquivalences)
-    {
-        var groups = new Dictionary<string, ColumnAnchorGroup>(StringComparer.Ordinal);
-        foreach (var equivalence in materializedColumnEquivalences
-                     .OrderBy(static item => item.Row.CanonicalUndirectedSignature, StringComparer.Ordinal))
-        {
-            RegisterColumnAnchorUsage(
-                groups,
-                equivalence.Row.CanonicalSideAColumnName,
-                equivalence.Row.CanonicalSideBColumnName,
-                equivalence);
-            if (!string.Equals(equivalence.Row.CanonicalSideAColumnName, equivalence.Row.CanonicalSideBColumnName, StringComparison.Ordinal))
-            {
-                RegisterColumnAnchorUsage(
-                    groups,
-                    equivalence.Row.CanonicalSideBColumnName,
-                    equivalence.Row.CanonicalSideAColumnName,
-                    equivalence);
+                commonFilters ??= CommonFilters(dominant);
+                foreach (var filter in commonFilters)
+                    EmitMissingFilter(dominant, outlier, filter);
             }
         }
 
-        return groups;
-    }
-
-    private static void RegisterColumnAnchorUsage(
-        IDictionary<string, ColumnAnchorGroup> groups,
-        string anchorColumnName,
-        string counterpartColumnName,
-        MaterializedColumnEquivalence equivalence)
-    {
-        if (string.IsNullOrWhiteSpace(anchorColumnName) || string.IsNullOrWhiteSpace(counterpartColumnName))
+        if (total >= options.MinRelationshipOccurrenceCount
+            && relationship.Aggregate.TransformScriptIds.Count >= options.MinRelationshipTransformCount
+            && ratio >= options.MinConsensusRatio
+            && dominant.OccurrenceCount >= options.MinDominantPatternOccurrenceCount)
         {
-            return;
+            EmitLookupChecks(dominant, ratio);
+            EmitFanoutCheck(dominant, ratio);
         }
-
-        if (!groups.TryGetValue(anchorColumnName, out var group))
-        {
-            group = new ColumnAnchorGroup(anchorColumnName);
-            groups.Add(anchorColumnName, group);
-        }
-
-        group.Usages.Add(new ColumnAnchorUsage(
-            counterpartColumnName,
-            equivalence,
-            equivalence.Aggregate.OccurrenceIds.Count,
-            equivalence.Aggregate.TransformScriptIds.Count));
     }
 
-    private static CorpusRelationship? TryResolveEvidenceRelationship(
-        MaterializedColumnEquivalence equivalence,
-        IReadOnlyDictionary<string, CorpusRelationship> relationshipBySignature)
+    private void EmitPatternChecks(MaterializedPattern dominant, MaterializedPattern outlier,
+        double consensusRatio, double outlierRatio)
     {
-        return equivalence.Aggregate.Observations
-            .Where(static item => !string.IsNullOrWhiteSpace(item.RelationshipSignature))
-            .GroupBy(static item => item.RelationshipSignature, StringComparer.Ordinal)
-            .Select(group => new
-            {
-                RelationshipSignature = group.Key,
-                OccurrenceCount = group
-                    .Select(static item => item.OccurrenceId)
-                    .Distinct(StringComparer.Ordinal)
-                    .Count(),
-            })
-            .OrderByDescending(static item => item.OccurrenceCount)
-            .ThenBy(static item => item.RelationshipSignature, StringComparer.Ordinal)
-            .Select(static item => item.RelationshipSignature)
-            .Where(relationshipBySignature.ContainsKey)
-            .Select(signature => relationshipBySignature[signature])
-            .FirstOrDefault();
-    }
-
-    private static void AddMinorityColumnEquivalenceCandidate(
-        MetaDataQualityModel model,
-        string anchorColumnName,
-        ColumnAnchorUsage dominant,
-        ColumnAnchorUsage outlier,
-        CorpusRelationship evidenceRelationship,
-        double consensusRatio,
-        double outlierRatio,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.MinorityColumnEquivalence,
-            $"MinorityColumnEquivalence:{anchorColumnName}:{outlier.CorpusColumnEquivalence.Row.Id}",
-            "A column is usually joined to one counterpart column, but minority equivalence usage points to a different counterpart.",
-            "Minority equivalence can be intentional when semantics differ by transform purpose and should be reviewed by domain owners.",
-            usedIds,
-            countersByPrefix);
-
-        model.MinorityColumnEquivalenceList.Add(new MinorityColumnEquivalence
-        {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "MinorityColumnEquivalence"),
-            DataQualityCandidate = candidate,
-            DominantEquivalence = dominant.CorpusColumnEquivalence.Row,
-            OutlierEquivalence = outlier.CorpusColumnEquivalence.Row,
-        });
-
-        AddEvidence(
-            model,
-            candidate,
-            evidenceRelationship,
-            null,
-            "ColumnEquivalenceConsensusMinority",
-            outlier.OccurrenceCount,
-            outlier.TransformCount,
-            consensusRatio,
-            outlierRatio,
-            $"Column '{anchorColumnName}' is usually equated with '{dominant.CounterpartColumnName}', but minority usage equates it with '{outlier.CounterpartColumnName}'.",
-            ResolveDistinctSourceObjectCount(evidenceRelationship),
-            2,
-            options,
-            usedIds,
-            countersByPrefix);
-    }
-
-    private static void AddMinorityCandidate(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern dominant,
-        MaterializedPattern outlier,
-        double consensusRatio,
-        double outlierRatio,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.MinorityJoinPattern,
-            $"MinorityJoinPattern:{relationship.Id}:{outlier.Row.Id}",
+        var target = $"{outlier.Row.CorpusRelationship.Id}:{outlier.Row.Id}";
+        var evidence = new Evidence(outlier.Row.CorpusRelationship, outlier.Row, 2,
+            outlier.OccurrenceCount, outlier.TransformCount, consensusRatio, outlierRatio);
+        var minority = AddCandidate(CandidateKinds.MinorityJoinPattern, target,
             "A minority join pattern was found for a relationship with strong corpus consensus.",
             "Consensus reflects observed transform usage and may still include intentional exceptions.",
-            usedIds,
-            countersByPrefix);
-
+            evidence, "RelationshipConsensusMinority",
+            $"Outlier pattern '{outlier.Row.CanonicalKeyPartSetSignature}' differs from dominant pattern '{dominant.Row.CanonicalKeyPartSetSignature}'.");
         model.MinorityJoinPatternList.Add(new MinorityJoinPattern
         {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "MinorityJoinPattern"),
-            DataQualityCandidate = candidate,
-            DominantPattern = dominant.Row,
-            OutlierPattern = outlier.Row,
+            Id = ids.Next(CandidateKinds.MinorityJoinPattern), DataQualityCandidate = minority,
+            DominantPattern = dominant.Row, OutlierPattern = outlier.Row,
         });
 
-        AddEvidence(
-            model,
-            candidate,
-            relationship,
-            outlier.Row,
-            "RelationshipConsensusMinority",
-            outlier.Aggregate.OccurrenceIds.Count,
-            outlier.Aggregate.TransformScriptIds.Count,
-            consensusRatio,
-            outlierRatio,
-            $"Outlier pattern '{outlier.Row.CanonicalKeyPartSetSignature}' differs from dominant pattern '{dominant.Row.CanonicalKeyPartSetSignature}'.",
-            ResolveDistinctSourceObjectCount(relationship),
-            2,
-            options,
-            usedIds,
-            countersByPrefix);
-    }
-
-    private static void AddIncompleteCompositeCandidate(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern dominant,
-        MaterializedPattern outlier,
-        double consensusRatio,
-        double outlierRatio,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.IncompleteCompositeJoin,
-            $"IncompleteCompositeJoin:{relationship.Id}:{outlier.Row.Id}",
-            "A join pattern omits key parts from the dominant composite relationship pattern.",
-            "Missing key parts can be intentional only when grain semantics differ by design.",
-            usedIds,
-            countersByPrefix);
-
-        model.IncompleteCompositeJoinList.Add(new IncompleteCompositeJoin
+        if (dominant.Aggregate.KeyParts.Count >= 2 && outlier.Aggregate.KeyParts.IsProperSubsetOf(dominant.Aggregate.KeyParts))
         {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "IncompleteCompositeJoin"),
-            DataQualityCandidate = candidate,
-            DominantPattern = dominant.Row,
-            OutlierPattern = outlier.Row,
-        });
-
-        AddEvidence(
-            model,
-            candidate,
-            relationship,
-            outlier.Row,
-            "RelationshipConsensusIncompleteComposite",
-            outlier.Aggregate.OccurrenceIds.Count,
-            outlier.Aggregate.TransformScriptIds.Count,
-            consensusRatio,
-            outlierRatio,
-            $"Outlier pattern '{outlier.Row.CanonicalKeyPartSetSignature}' is a strict subset of dominant composite pattern '{dominant.Row.CanonicalKeyPartSetSignature}'.",
-            ResolveDistinctSourceObjectCount(relationship),
-            2,
-            options,
-            usedIds,
-            countersByPrefix);
-    }
-
-    private static void AddSuspiciousExtraCandidate(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern dominant,
-        MaterializedPattern outlier,
-        double consensusRatio,
-        double outlierRatio,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.SuspiciousExtraJoinPredicate,
-            $"SuspiciousExtraJoinPredicate:{relationship.Id}:{outlier.Row.Id}",
-            "A join pattern adds predicates beyond the dominant relationship pattern.",
-            "Extra predicates can be intentional filters and should be reviewed for accidental row loss.",
-            usedIds,
-            countersByPrefix);
-
-        model.SuspiciousExtraJoinPredicateList.Add(new SuspiciousExtraJoinPredicate
-        {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "SuspiciousExtraJoinPredicate"),
-            DataQualityCandidate = candidate,
-            DominantPattern = dominant.Row,
-            OutlierPattern = outlier.Row,
-        });
-
-        AddEvidence(
-            model,
-            candidate,
-            relationship,
-            outlier.Row,
-            "RelationshipConsensusSuspiciousExtra",
-            outlier.Aggregate.OccurrenceIds.Count,
-            outlier.Aggregate.TransformScriptIds.Count,
-            consensusRatio,
-            outlierRatio,
-            $"Outlier pattern '{outlier.Row.CanonicalKeyPartSetSignature}' is a strict superset of dominant pattern '{dominant.Row.CanonicalKeyPartSetSignature}'.",
-            ResolveDistinctSourceObjectCount(relationship),
-            2,
-            options,
-            usedIds,
-            countersByPrefix);
-    }
-
-    private static void AddMissingCommonFilterCandidates(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern dominant,
-        MaterializedPattern outlier,
-        IReadOnlyDictionary<string, FilterPredicateObservation[]> filterPredicatesByOccurrenceId,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        if (dominant.Aggregate.OccurrenceIds.Count == 0
-            || outlier.Aggregate.OccurrenceIds.Count == 0)
-        {
-            return;
-        }
-
-        var dominantFilterBuckets = BuildFilterBuckets(dominant.Aggregate.Observations, filterPredicatesByOccurrenceId);
-        foreach (var bucket in dominantFilterBuckets.Values
-                     .OrderByDescending(static item => item.OccurrenceIds.Count)
-                     .ThenByDescending(static item => item.TransformScriptIds.Count)
-                     .ThenBy(static item => item.BaseObjectName, StringComparer.OrdinalIgnoreCase)
-                     .ThenBy(static item => item.PredicateSignature, StringComparer.Ordinal))
-        {
-            if (bucket.OccurrenceIds.Count < options.MinCommonFilterOccurrenceCount
-                || bucket.TransformScriptIds.Count < options.MinCommonFilterTransformCount)
+            var incomplete = AddCandidate(CandidateKinds.IncompleteCompositeJoin, target,
+                "A join pattern omits key parts from the dominant composite relationship pattern.",
+                "Missing key parts can be intentional only when grain semantics differ by design.",
+                evidence, "RelationshipConsensusIncompleteComposite",
+                $"Outlier pattern '{outlier.Row.CanonicalKeyPartSetSignature}' is a strict subset of dominant composite pattern '{dominant.Row.CanonicalKeyPartSetSignature}'.");
+            model.IncompleteCompositeJoinList.Add(new IncompleteCompositeJoin
             {
-                continue;
-            }
-
-            var dominantFilterRatio = bucket.OccurrenceIds.Count / (double)dominant.Aggregate.OccurrenceIds.Count;
-            if (dominantFilterRatio < options.MinCommonFilterConsensusRatio)
-            {
-                continue;
-            }
-
-            var outlierFilterOccurrences = CountFilterUsage(
-                outlier.Aggregate.Observations,
-                filterPredicatesByOccurrenceId,
-                bucket.BaseObjectName,
-                bucket.PredicateSignature);
-            var outlierFilterRatio = outlierFilterOccurrences / (double)outlier.Aggregate.OccurrenceIds.Count;
-            if (outlierFilterRatio > options.MissingCommonFilterOutlierMaxRatio)
-            {
-                continue;
-            }
-
-            var candidate = AddCandidate(
-                model,
-                CandidateKinds.MissingCommonFilter,
-                $"MissingCommonFilter:{relationship.Id}:{outlier.Row.Id}:{bucket.BaseObjectName}",
-                "A dominant relationship pattern consistently uses a filter predicate that an outlier pattern omits.",
-                "Common filters can be intentionally omitted for historical/full extracts and should be validated by domain owners.",
-                usedIds,
-                countersByPrefix);
-
-            model.MissingCommonFilterList.Add(new MissingCommonFilter
-            {
-                Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "MissingCommonFilter"),
-                DataQualityCandidate = candidate,
-                DominantPattern = dominant.Row,
-                OutlierPattern = outlier.Row,
-                BaseObjectName = bucket.BaseObjectName,
-                CommonPredicateSignature = bucket.PredicateSignature,
-                CommonPredicateDisplay = bucket.PredicateDisplay,
+                Id = ids.Next(CandidateKinds.IncompleteCompositeJoin), DataQualityCandidate = incomplete,
+                DominantPattern = dominant.Row, OutlierPattern = outlier.Row,
             });
-
-            AddEvidence(
-                model,
-                candidate,
-                relationship,
-                outlier.Row,
-                "CommonFilterConsensusMissing",
-                outlierFilterOccurrences,
-                outlier.Aggregate.TransformScriptIds.Count,
-                dominantFilterRatio,
-                outlierFilterRatio,
-                $"Dominant pattern '{dominant.Row.CanonicalKeyPartSetSignature}' usually applies '{bucket.PredicateDisplay}' on '{bucket.BaseObjectName}', but outlier pattern '{outlier.Row.CanonicalKeyPartSetSignature}' mostly omits it.",
-                ResolveDistinctSourceObjectCount(relationship),
-                2,
-                options,
-                usedIds,
-                countersByPrefix);
         }
-    }
-
-    private static Dictionary<string, FilterBucket> BuildFilterBuckets(
-        IReadOnlyList<OccurrenceObservation> observations,
-        IReadOnlyDictionary<string, FilterPredicateObservation[]> filterPredicatesByOccurrenceId)
-    {
-        var buckets = new Dictionary<string, FilterBucket>(StringComparer.Ordinal);
-        foreach (var observation in observations)
+        else if (dominant.Aggregate.KeyParts.IsProperSubsetOf(outlier.Aggregate.KeyParts))
         {
-            if (!filterPredicatesByOccurrenceId.TryGetValue(observation.OccurrenceId, out var predicates) || predicates.Length == 0)
+            var extra = AddCandidate(CandidateKinds.SuspiciousExtraJoinPredicate, target,
+                "A join pattern adds predicates beyond the dominant relationship pattern.",
+                "Extra predicates can be intentional filters and should be reviewed for accidental row loss.",
+                evidence, "RelationshipConsensusSuspiciousExtra",
+                $"Outlier pattern '{outlier.Row.CanonicalKeyPartSetSignature}' is a strict superset of dominant pattern '{dominant.Row.CanonicalKeyPartSetSignature}'.");
+            model.SuspiciousExtraJoinPredicateList.Add(new SuspiciousExtraJoinPredicate
             {
-                continue;
-            }
-
-            foreach (var predicate in predicates)
-            {
-                var key = $"{predicate.BaseObjectName}|{predicate.PredicateSignature}";
-                if (!buckets.TryGetValue(key, out var bucket))
-                {
-                    bucket = new FilterBucket(predicate.BaseObjectName, predicate.PredicateSignature, predicate.PredicateDisplay);
-                    buckets.Add(key, bucket);
-                }
-
-                bucket.OccurrenceIds.Add(observation.OccurrenceId);
-                if (!string.IsNullOrWhiteSpace(observation.TransformScriptId))
-                {
-                    bucket.TransformScriptIds.Add(observation.TransformScriptId);
-                }
-            }
+                Id = ids.Next(CandidateKinds.SuspiciousExtraJoinPredicate), DataQualityCandidate = extra,
+                DominantPattern = dominant.Row, OutlierPattern = outlier.Row,
+            });
         }
-
-        return buckets;
     }
 
-    private static int CountFilterUsage(
-        IReadOnlyList<OccurrenceObservation> observations,
-        IReadOnlyDictionary<string, FilterPredicateObservation[]> filterPredicatesByOccurrenceId,
-        string baseObjectName,
-        string predicateSignature)
+    private sealed record CommonFilter(FilterPredicateObservation Predicate, double Ratio);
+
+    private CommonFilter[] CommonFilters(MaterializedPattern dominant)
     {
-        var count = 0;
-        foreach (var observation in observations)
+        if (!dominant.Aggregate.Observations.All(row => completeFilters.Contains(row.Occurrence))) return [];
+
+        var common = new List<CommonFilter>();
+        var groups = dominant.Aggregate.Observations.SelectMany(row => filters[row.Occurrence]
+                .OrderBy(filter => filter.BaseObjectName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(filter => filter.PredicateSignature, StringComparer.Ordinal)
+                .ThenBy(filter => filter.Id, StringComparer.Ordinal))
+            .GroupBy(filter => (filter.BaseObjectName, filter.PredicateSignature))
+            .Select(group => new
+            {
+                Predicate = group.First(),
+                Occurrences = group.Select(row => row.JoinPatternOccurrence).Distinct().Count(),
+                Transforms = DistinctTransforms(group.Select(row => row.JoinPatternOccurrence)),
+            })
+            .OrderByDescending(group => group.Occurrences)
+            .ThenByDescending(group => group.Transforms)
+            .ThenBy(group => group.Predicate.BaseObjectName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(group => group.Predicate.PredicateSignature, StringComparer.Ordinal);
+        foreach (var group in groups)
         {
-            if (!filterPredicatesByOccurrenceId.TryGetValue(observation.OccurrenceId, out var predicates))
-            {
-                continue;
-            }
-
-            if (predicates.Any(row =>
-                    string.Equals(row.BaseObjectName, baseObjectName, StringComparison.Ordinal)
-                    && string.Equals(row.PredicateSignature, predicateSignature, StringComparison.Ordinal)))
-            {
-                count++;
-            }
+            var ratio = group.Occurrences / (double)dominant.OccurrenceCount;
+            if (group.Occurrences >= options.MinCommonFilterOccurrenceCount
+                && group.Transforms >= options.MinCommonFilterTransformCount
+                && ratio >= options.MinCommonFilterConsensusRatio)
+                common.Add(new CommonFilter(group.Predicate, ratio));
         }
-
-        return count;
+        return common.ToArray();
     }
 
-    private static void AddImpliedForeignKeyCandidate(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern dominant,
-        double consensusRatio,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
+    private void EmitMissingFilter(MaterializedPattern dominant, MaterializedPattern outlier, CommonFilter filter)
     {
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.ImpliedForeignKeyMissingReference,
-            $"ImpliedForeignKeyMissingReference:{relationship.Id}:{dominant.Row.Id}",
+        var predicate = filter.Predicate;
+        var missing = outlier.Aggregate.Observations.Select(row => row.Occurrence)
+            .Where(occurrence => !filters[occurrence].Any(item =>
+                item.BaseObjectName == predicate.BaseObjectName && item.PredicateSignature == predicate.PredicateSignature))
+            .ToArray();
+        if (missing.Length == 0) return;
+
+        // The consensus compares filter usage. The review belongs to the occurrences that omit it.
+        var present = outlier.OccurrenceCount - missing.Length;
+        var ratio = present / (double)outlier.OccurrenceCount;
+        if (ratio > options.MissingCommonFilterOutlierMaxRatio) return;
+
+        var relationship = outlier.Row.CorpusRelationship;
+        var evidence = new Evidence(relationship, outlier.Row, 2, present, outlier.TransformCount, filter.Ratio, ratio);
+        var candidate = AddCandidate(CandidateKinds.MissingCommonFilter, $"{relationship.Id}:{outlier.Row.Id}:{predicate.BaseObjectName}",
+            "A dominant relationship pattern consistently uses a filter predicate that an outlier pattern omits.",
+            "Common filters can be intentionally omitted for historical/full extracts and should be validated by domain owners.",
+            evidence, "CommonFilterConsensusMissing",
+            $"Dominant pattern '{dominant.Row.CanonicalKeyPartSetSignature}' usually applies '{predicate.PredicateDisplay}' on '{predicate.BaseObjectName}', but outlier pattern '{outlier.Row.CanonicalKeyPartSetSignature}' mostly omits it.");
+        model.MissingCommonFilterList.Add(new MissingCommonFilter
+        {
+            Id = ids.Next(CandidateKinds.MissingCommonFilter), DataQualityCandidate = candidate,
+            DominantPattern = dominant.Row, OutlierPattern = outlier.Row,
+            BaseObjectName = predicate.BaseObjectName,
+            CommonPredicateSignature = predicate.PredicateSignature,
+            CommonPredicateDisplay = predicate.PredicateDisplay,
+        });
+        AddOutliers(candidate, missing);
+    }
+
+    private void EmitLookupChecks(MaterializedPattern dominant, double consensusRatio)
+    {
+        var relationship = dominant.Row.CorpusRelationship;
+        if (string.Equals(relationship.CanonicalSideAObjectName.Trim(), relationship.CanonicalSideBObjectName.Trim(),
+                StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var forward = dominant.Aggregate.Observations.Count(row => row.Direction == JoinDirection.SideAToSideB);
+        var reverse = dominant.Aggregate.Observations.Count(row => row.Direction == JoinDirection.SideBToSideA);
+        if (forward == reverse) return;
+
+        var target = $"{relationship.Id}:{dominant.Row.Id}";
+        var evidence = new Evidence(relationship, dominant.Row, 1, dominant.OccurrenceCount, dominant.TransformCount,
+            consensusRatio, 1d - consensusRatio);
+        var reference = AddCandidate(CandidateKinds.ImpliedForeignKeyMissingReference, target,
             "High-consensus joins suggest a missing-reference check.",
             "Implied FK direction is inferred from dominant directional occurrences and should be validated by domain owners.",
-            usedIds,
-            countersByPrefix);
-
+            evidence, "ImpliedForeignKeyConsensus",
+            $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' reached consensus ratio {CorpusInferenceNormalization.FormatRatio(consensusRatio)}.");
         model.ImpliedForeignKeyMissingReferenceList.Add(new ImpliedForeignKeyMissingReference
         {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "ImpliedForeignKeyMissingReference"),
-            DataQualityCandidate = candidate,
+            Id = ids.Next(CandidateKinds.ImpliedForeignKeyMissingReference),
+            DataQualityCandidate = reference,
             DominantPattern = dominant.Row,
         });
 
-        AddEvidence(
-            model,
-            candidate,
-            relationship,
-            dominant.Row,
-            "ImpliedForeignKeyConsensus",
-            dominant.Aggregate.OccurrenceIds.Count,
-            dominant.Aggregate.TransformScriptIds.Count,
-            consensusRatio,
-            1d - consensusRatio,
-            $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' reached consensus ratio {CorpusInferenceNormalization.FormatRatio(consensusRatio)}.",
-            ResolveDistinctSourceObjectCount(relationship),
-            1,
-            options,
-            usedIds,
-            countersByPrefix);
-    }
+        var consistency = Math.Max(forward, reverse) / (double)(forward + reverse);
+        if (dominant.OccurrenceCount < options.MinLookupSideOccurrenceCount
+            || dominant.TransformCount < options.MinLookupSideTransformCount
+            || consistency < options.MinLookupSideConsistencyRatio
+            || dominant.OccurrenceCount < options.MinKeyPartOccurrenceCount)
+            return;
 
-    private static void AddImpliedUniqueKeyCandidate(
-        MetaDataQualityModel model,
-        CorpusRelationship relationship,
-        MaterializedPattern dominant,
-        double consensusRatio,
-        double outlierRatio,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        var candidate = AddCandidate(
-            model,
-            CandidateKinds.ImpliedUniqueKeyViolation,
-            $"ImpliedUniqueKeyViolation:{relationship.Id}:{dominant.Row.Id}",
+        var outlierRatio = 1d - consistency;
+        var unique = AddCandidate(CandidateKinds.ImpliedUniqueKeyViolation, target,
             "High-consensus join behavior suggests a unique-key expectation on the lookup side.",
             "Unique-side inference is based on dominant directional usage and should be validated against business constraints.",
-            usedIds,
-            countersByPrefix);
-
+            evidence with { OutlierRatio = outlierRatio }, "ImpliedUniqueKeyConsensus",
+            $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' reached consensus ratio {CorpusInferenceNormalization.FormatRatio(consensusRatio)} with directional outlier ratio {CorpusInferenceNormalization.FormatRatio(outlierRatio)}.");
         model.ImpliedUniqueKeyViolationList.Add(new ImpliedUniqueKeyViolation
         {
-            Id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "ImpliedUniqueKeyViolation"),
+            Id = ids.Next(CandidateKinds.ImpliedUniqueKeyViolation),
+            DataQualityCandidate = unique,
+            DominantPattern = dominant.Row,
+        });
+    }
+
+    private void EmitFanoutCheck(MaterializedPattern dominant, double consensusRatio)
+    {
+        if (fanout.Count == 0) return;
+        var signaled = dominant.Aggregate.Observations.Select(row => row.Occurrence).Where(fanout.Contains).ToArray();
+        var ratio = signaled.Length / (double)dominant.OccurrenceCount;
+        if (signaled.Length < options.MinFanoutSignalOccurrenceCount || ratio < options.MinFanoutSignalRatio)
+            return;
+
+        var transformCount = DistinctTransforms(signaled);
+        if (transformCount < options.MinFanoutSignalTransformCount) return;
+
+        var relationship = dominant.Row.CorpusRelationship;
+        var evidence = new Evidence(relationship, dominant.Row, 1, signaled.Length, transformCount, consensusRatio, 1d - ratio);
+        var preview = FormatOccurrenceIdPreview(signaled.Select(row => row.Id).Order(StringComparer.Ordinal).ToArray());
+        var candidate = AddCandidate(CandidateKinds.ImpliedJoinFanoutRisk, $"{relationship.Id}:{dominant.Row.Id}",
+            "High-consensus relationship usage repeatedly carries row-multiplication risk signals.",
+            "Fanout risk can be intentional for detail-grain outputs and should be validated by data owners.",
+            evidence, "ImpliedJoinFanoutRiskConsensus",
+            $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' repeatedly maps to row-multiplication risk signals in transform-level analysis. Signaled occurrences: {preview}.");
+        model.ImpliedJoinFanoutRiskList.Add(new ImpliedJoinFanoutRisk
+        {
+            Id = ids.Next(CandidateKinds.ImpliedJoinFanoutRisk),
             DataQualityCandidate = candidate,
             DominantPattern = dominant.Row,
         });
-
-        AddEvidence(
-            model,
-            candidate,
-            relationship,
-            dominant.Row,
-            "ImpliedUniqueKeyConsensus",
-            dominant.Aggregate.OccurrenceIds.Count,
-            dominant.Aggregate.TransformScriptIds.Count,
-            consensusRatio,
-            outlierRatio,
-            $"Dominant relationship pattern '{dominant.Row.CanonicalKeyPartSetSignature}' reached consensus ratio {CorpusInferenceNormalization.FormatRatio(consensusRatio)} with directional outlier ratio {CorpusInferenceNormalization.FormatRatio(outlierRatio)}.",
-            ResolveDistinctSourceObjectCount(relationship),
-            1,
-            options,
-            usedIds,
-            countersByPrefix);
     }
 
-    private static DataQualityCandidate AddCandidate(
-        MetaDataQualityModel model,
-        string kind,
-        string name,
-        string rationale,
-        string? assumptions,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
+    private static int DistinctTransforms(IEnumerable<JoinPatternOccurrence> occurrences) =>
+        occurrences.Select(row => row.TransformScriptId).Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal).Count();
+
+    private enum Optionality { Inner, LeftOuterSideAOptional, LeftOuterSideBOptional, Other }
+
+    private static Optionality Classify(ObservedJoin observation)
     {
-        var id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, $"DataQualityCandidate.{kind}");
+        var joinType = observation.Occurrence.JoinPattern.QualifiedJoinType;
+        if (string.Equals(joinType, "Inner", StringComparison.OrdinalIgnoreCase))
+            return Optionality.Inner;
+        if (!string.Equals(joinType, "LeftOuter", StringComparison.OrdinalIgnoreCase))
+            return Optionality.Other;
+
+        return observation.Direction switch
+        {
+            JoinDirection.SideAToSideB => Optionality.LeftOuterSideBOptional,
+            JoinDirection.SideBToSideA => Optionality.LeftOuterSideAOptional,
+            _ => Optionality.Other,
+        };
+    }
+
+    private void EmitOptionalityCheck(MaterializedPattern pattern)
+    {
+        if (pattern.OccurrenceCount < options.MinPatternOccurrenceCount
+            || pattern.TransformCount < options.MinPatternTransformCount)
+            return;
+
+        var groups = pattern.Aggregate.Observations.GroupBy(Classify, row => row.Occurrence)
+            .Select(group => new { Kind = group.Key, Occurrences = group.ToArray(), TransformCount = DistinctTransforms(group) })
+            .OrderByDescending(group => group.Occurrences.Length)
+            .ThenByDescending(group => group.TransformCount)
+            .ThenBy(group => group.Kind)
+            .ToArray();
+
+        var dominant = groups[0];
+        var consensus = dominant.Occurrences.Length / (double)pattern.OccurrenceCount;
+        if (dominant.Kind == Optionality.Other
+            || dominant.Occurrences.Length < options.DominantOptionalityMinOccurrenceCount
+            || consensus < options.DominantOptionalityMinRatio)
+            return;
+
+        // Opposite LEFT JOIN directions make different inputs optional. A tie selects neither.
+        var left = groups.Where(group => group.Kind is Optionality.LeftOuterSideAOptional or Optionality.LeftOuterSideBOptional).ToArray();
+        var inner = groups.FirstOrDefault(group => group.Kind == Optionality.Inner);
+        if (left.Length == 0 || inner is null) return;
+        if (dominant.Kind == Optionality.Inner && left.Length == 2
+            && left[0].Occurrences.Length == left[1].Occurrences.Length && left[0].TransformCount == left[1].TransformCount)
+            return;
+
+        var outlier = dominant.Kind == Optionality.Inner ? left[0] : inner;
+        var ratio = outlier.Occurrences.Length / (double)pattern.OccurrenceCount;
+        if (outlier.Occurrences.Length < options.OutlierOptionalityMinOccurrenceCount
+            || ratio > options.OutlierOptionalityMaxRatio)
+            return;
+
+        var relationship = pattern.Row.CorpusRelationship;
+        var nullableSide = left[0].Kind == Optionality.LeftOuterSideAOptional
+            ? relationship.CanonicalSideAObjectName : relationship.CanonicalSideBObjectName;
+        var target = $"{relationship.Id}:{pattern.Row.Id}";
+        var evidence = new Evidence(relationship, pattern.Row, 1,
+            outlier.Occurrences.Length, outlier.TransformCount, consensus, ratio);
+        DataQualityCandidate candidate;
+        if (outlier.Kind == Optionality.Inner)
+        {
+            candidate = AddCandidate(CandidateKinds.InnerJoinAgainstUsuallyOptionalRelationship, target,
+                "A relationship pattern is usually joined as optional, but a minority inner-join usage was detected.",
+                "Join optionality can be intentional by transform purpose and should be validated by data owners.",
+                evidence, "OptionalityDriftInnerAgainstUsuallyOptional",
+                $"Pattern '{pattern.Row.CanonicalKeyPartSetSignature}' is usually LEFT OUTER joined (nullable side is '{nullableSide}') but has INNER outlier usage.");
+            model.InnerJoinAgainstUsuallyOptionalRelationshipList.Add(new InnerJoinAgainstUsuallyOptionalRelationship
+            {
+                Id = ids.Next(CandidateKinds.InnerJoinAgainstUsuallyOptionalRelationship),
+                DataQualityCandidate = candidate,
+                CorpusRelationshipPattern = pattern.Row,
+            });
+        }
+        else
+        {
+            candidate = AddCandidate(CandidateKinds.LeftJoinAgainstUsuallyMandatoryRelationship, target,
+                "A relationship pattern is usually joined as mandatory, but a minority left-join usage was detected.",
+                "Join optionality can be intentional by transform purpose and should be validated by data owners.",
+                evidence, "OptionalityDriftLeftAgainstUsuallyMandatory",
+                $"Pattern '{pattern.Row.CanonicalKeyPartSetSignature}' is usually INNER joined but has LEFT OUTER outlier usage (nullable side is '{nullableSide}').");
+            model.LeftJoinAgainstUsuallyMandatoryRelationshipList.Add(new LeftJoinAgainstUsuallyMandatoryRelationship
+            {
+                Id = ids.Next(CandidateKinds.LeftJoinAgainstUsuallyMandatoryRelationship),
+                DataQualityCandidate = candidate,
+                CorpusRelationshipPattern = pattern.Row,
+            });
+        }
+        AddOutliers(candidate, outlier.Occurrences);
+    }
+
+    private void AddOutliers(DataQualityCandidate candidate, IEnumerable<JoinPatternOccurrence> occurrences)
+    {
+        foreach (var occurrence in occurrences)
+            model.JoinOutlierList.Add(new JoinOutlier
+            {
+                Id = ids.Next(nameof(JoinOutlier)),
+                DataQualityCandidate = candidate,
+                JoinPatternOccurrence = occurrence,
+            });
+    }
+
+    private readonly record struct ColumnUse(string Anchor, string Counterpart, MaterializedColumnEquivalence Equivalence)
+    {
+        public int OccurrenceCount => Equivalence.OccurrenceCount;
+        public int TransformCount => Equivalence.TransformCount;
+    }
+
+    private static IEnumerable<ColumnUse> ColumnUses(IEnumerable<MaterializedColumnEquivalence> columns)
+    {
+        foreach (var column in columns)
+        {
+            var a = column.Row.CanonicalSideAColumnName;
+            var b = column.Row.CanonicalSideBColumnName;
+            yield return new ColumnUse(a, b, column);
+            if (a != b) yield return new ColumnUse(b, a, column);
+        }
+    }
+
+    private void EmitColumnChecks(IReadOnlyList<MaterializedRelationship> relationships,
+        IReadOnlyList<MaterializedColumnEquivalence> columns)
+    {
+        var bySignature = relationships.ToDictionary(item => item.Row.CanonicalUndirectedSignature, item => item.Row,
+            StringComparer.Ordinal);
+        foreach (var group in ColumnUses(columns).GroupBy(use => use.Anchor, StringComparer.Ordinal)
+                     .OrderBy(group => group.Key, StringComparer.Ordinal))
+        {
+            if (group.Count() < 2) continue;
+            var total = group.Sum(use => use.OccurrenceCount);
+            if (total < options.MinColumnAnchorOccurrenceCount) continue;
+
+            var dominant = group.OrderByDescending(use => use.OccurrenceCount)
+                .ThenByDescending(use => use.TransformCount)
+                .ThenBy(use => use.Counterpart, StringComparer.Ordinal).First();
+            var consensus = dominant.OccurrenceCount / (double)total;
+            if (dominant.OccurrenceCount < options.DominantColumnEquivalenceMinOccurrenceCount
+                || consensus < options.DominantColumnEquivalenceMinRatio)
+                continue;
+
+            var transformCount = group.SelectMany(use => use.Equivalence.Aggregate.TransformScriptIds)
+                .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Count();
+            if (transformCount < options.MinColumnAnchorTransformCount) continue;
+
+            foreach (var outlier in group.OrderBy(use => use.Counterpart, StringComparer.Ordinal))
+            {
+                var ratio = outlier.OccurrenceCount / (double)total;
+                if (outlier == dominant || ratio > options.MinorityColumnEquivalenceMaxRatio) continue;
+
+                var signature = outlier.Equivalence.Aggregate.Observations
+                    .GroupBy(row => row.RelationshipSignature, StringComparer.Ordinal)
+                    .OrderByDescending(rows => rows.Count()).ThenBy(rows => rows.Key, StringComparer.Ordinal)
+                    .First().Key;
+                var evidence = new Evidence(bySignature[signature], null, 2, outlier.OccurrenceCount,
+                    outlier.TransformCount, consensus, ratio);
+                var candidate = AddCandidate(CandidateKinds.MinorityColumnEquivalence, $"{group.Key}:{outlier.Equivalence.Row.Id}",
+                    "A column is usually joined to one counterpart column, but minority equivalence usage points to a different counterpart.",
+                    "Minority equivalence can be intentional when semantics differ by transform purpose and should be reviewed by domain owners.",
+                    evidence, "ColumnEquivalenceConsensusMinority",
+                    $"Column '{group.Key}' is usually equated with '{dominant.Counterpart}', but minority usage equates it with '{outlier.Counterpart}'.");
+                model.MinorityColumnEquivalenceList.Add(new MinorityColumnEquivalence
+                {
+                    Id = ids.Next(CandidateKinds.MinorityColumnEquivalence),
+                    DataQualityCandidate = candidate,
+                    DominantEquivalence = dominant.Equivalence.Row,
+                    OutlierEquivalence = outlier.Equivalence.Row,
+                });
+            }
+        }
+    }
+
+    private readonly record struct Evidence(
+        CorpusRelationship Relationship, CorpusRelationshipPattern? Pattern, int PatternCount,
+        int Occurrences, int Transforms, double ConsensusRatio, double OutlierRatio);
+
+    private DataQualityCandidate AddCandidate(string kind, string target, string rationale, string assumptions,
+        Evidence evidence, string evidenceType, string explanation)
+    {
         var candidate = new DataQualityCandidate
         {
-            Id = id,
-            Name = name,
+            Id = ids.Next($"DataQualityCandidate.{kind}"),
+            Name = $"{kind}:{target}",
             Rationale = rationale,
             Assumptions = assumptions,
         };
         model.DataQualityCandidateList.Add(candidate);
+
+        var transforms = evidence.Transforms.ToString(CultureInfo.InvariantCulture);
+        var objects = evidence.Relationship.CanonicalSideAObjectName == evidence.Relationship.CanonicalSideBObjectName ? 1 : 2;
+        var consensus = CorpusInferenceNormalization.FormatRatio(evidence.ConsensusRatio);
+        var quality = evidence.Transforms >= options.MinHighConfidenceDistinctTransformCount ? "High"
+            : evidence.Transforms >= options.MinMediumConfidenceDistinctTransformCount ? "Medium" : "Low";
+        var band = ResolveConfidenceBand(evidence.Transforms, objects, evidence.ConsensusRatio);
+        var reason = band switch
+        {
+            "High" => "Strong diversity and consensus",
+            "Medium" => "Adequate corpus support but limited diversity or consensus",
+            _ => "Low diversity or borderline corpus support",
+        };
+        model.DataQualityCandidateEvidenceList.Add(new DataQualityCandidateEvidence
+        {
+            Id = ids.Next("DataQualityCandidateEvidence"),
+            DataQualityCandidate = candidate,
+            CorpusRelationship = evidence.Relationship,
+            CorpusRelationshipPattern = evidence.Pattern,
+            EvidenceType = evidenceType,
+            OccurrenceCount = evidence.Occurrences.ToString(CultureInfo.InvariantCulture),
+            TransformCount = transforms,
+            DistinctTransformCount = transforms,
+            DistinctSourceTransformCount = transforms,
+            EffectiveTransformCount = transforms,
+            DistinctSourceObjectCount = objects.ToString(CultureInfo.InvariantCulture),
+            DistinctRelationshipPatternCount = evidence.PatternCount.ToString(CultureInfo.InvariantCulture),
+            ConsensusRatio = consensus,
+            OutlierRatio = CorpusInferenceNormalization.FormatRatio(evidence.OutlierRatio),
+            EvidenceQuality = quality,
+            ConfidenceBand = band,
+            ConfidenceReason = $"{reason} ({transforms} transforms, {objects} source objects, consensus {consensus}).",
+            EvidenceDiversitySummary = $"Distinct transforms: {transforms}; source objects: {objects}; relationship patterns: {evidence.PatternCount}; effective transforms: {transforms}.",
+            Explanation = explanation,
+        });
         return candidate;
     }
 
-    private static void AddEvidence(
-        MetaDataQualityModel model,
-        DataQualityCandidate dataQualityCandidate,
-        CorpusRelationship corpusRelationship,
-        CorpusRelationshipPattern? corpusRelationshipPattern,
-        string evidenceType,
-        int occurrenceCount,
-        int transformCount,
-        double consensusRatio,
-        double outlierRatio,
-        string explanation,
-        int distinctSourceObjectCount,
-        int distinctRelationshipPatternCount,
-        CorpusInferenceOptions options,
-        ISet<string> usedIds,
-        IDictionary<string, int> countersByPrefix)
-    {
-        var calibration = BuildCalibrationMetadata(
-            transformCount,
-            distinctSourceObjectCount,
-            distinctRelationshipPatternCount,
-            consensusRatio,
-            options);
-        var id = CorpusInferenceIdAllocator.BuildUniqueId(usedIds, countersByPrefix, "DataQualityCandidateEvidence");
-        model.DataQualityCandidateEvidenceList.Add(new DataQualityCandidateEvidence
-        {
-            Id = id,
-            DataQualityCandidate = dataQualityCandidate,
-            CorpusRelationship = corpusRelationship,
-            CorpusRelationshipPattern = corpusRelationshipPattern,
-            EvidenceType = evidenceType,
-            OccurrenceCount = occurrenceCount.ToString(CultureInfo.InvariantCulture),
-            TransformCount = transformCount.ToString(CultureInfo.InvariantCulture),
-            DistinctTransformCount = calibration.DistinctTransformCount.ToString(CultureInfo.InvariantCulture),
-            DistinctSourceTransformCount = calibration.DistinctSourceTransformCount.ToString(CultureInfo.InvariantCulture),
-            DistinctSourceObjectCount = calibration.DistinctSourceObjectCount.ToString(CultureInfo.InvariantCulture),
-            DistinctRelationshipPatternCount = calibration.DistinctRelationshipPatternCount.ToString(CultureInfo.InvariantCulture),
-            EffectiveTransformCount = calibration.EffectiveTransformCount.ToString(CultureInfo.InvariantCulture),
-            ConsensusRatio = CorpusInferenceNormalization.FormatRatio(consensusRatio),
-            OutlierRatio = CorpusInferenceNormalization.FormatRatio(outlierRatio),
-            EvidenceQuality = calibration.EvidenceQuality,
-            ConfidenceBand = calibration.ConfidenceBand,
-            ConfidenceReason = calibration.ConfidenceReason,
-            EvidenceDiversitySummary = calibration.EvidenceDiversitySummary,
-            Explanation = explanation,
-        });
-    }
-
-    private static EvidenceCalibrationMetadata BuildCalibrationMetadata(
-        int evidenceTransformCount,
-        int distinctSourceObjectCount,
-        int distinctRelationshipPatternCount,
-        double consensusRatio,
-        CorpusInferenceOptions options)
-    {
-        var distinctTransformCount = Math.Max(evidenceTransformCount, 0);
-        var distinctSourceTransformCount = distinctTransformCount;
-        var effectiveTransformCount = distinctTransformCount;
-        var sourceObjectCount = Math.Max(distinctSourceObjectCount, 1);
-        var relationshipPatternCount = Math.Max(distinctRelationshipPatternCount, 1);
-
-        var evidenceQuality = distinctTransformCount >= options.MinHighConfidenceDistinctTransformCount
-            ? "High"
-            : distinctTransformCount >= options.MinMediumConfidenceDistinctTransformCount
-                ? "Medium"
-                : "Low";
-
-        var confidenceBand = ResolveConfidenceBand(
-            distinctTransformCount,
-            sourceObjectCount,
-            consensusRatio,
-            options);
-        var confidenceReason = ResolveConfidenceReason(
-            confidenceBand,
-            distinctTransformCount,
-            sourceObjectCount,
-            consensusRatio);
-        var diversitySummary =
-            $"Distinct transforms: {distinctTransformCount}; source objects: {sourceObjectCount}; relationship patterns: {relationshipPatternCount}; effective transforms: {effectiveTransformCount}.";
-
-        return new EvidenceCalibrationMetadata(
-            distinctTransformCount,
-            distinctSourceTransformCount,
-            sourceObjectCount,
-            relationshipPatternCount,
-            effectiveTransformCount,
-            evidenceQuality,
-            confidenceBand,
-            confidenceReason,
-            diversitySummary);
-    }
-
-    private static string ResolveConfidenceBand(
+    private string ResolveConfidenceBand(
         int distinctTransformCount,
         int distinctSourceObjectCount,
-        double consensusRatio,
-        CorpusInferenceOptions options)
+        double consensusRatio)
     {
         if (distinctTransformCount >= options.MinHighConfidenceDistinctTransformCount
             && consensusRatio >= options.MinHighConfidenceConsensusRatio
@@ -1322,33 +502,6 @@ internal static class CorpusCandidateEmitter
         return "Low";
     }
 
-    private static string ResolveConfidenceReason(
-        string confidenceBand,
-        int distinctTransformCount,
-        int distinctSourceObjectCount,
-        double consensusRatio)
-    {
-        return confidenceBand switch
-        {
-            "High" => $"Strong diversity and consensus ({distinctTransformCount} transforms, {distinctSourceObjectCount} source objects, consensus {CorpusInferenceNormalization.FormatRatio(consensusRatio)}).",
-            "Medium" => $"Adequate corpus support but limited diversity or consensus ({distinctTransformCount} transforms, {distinctSourceObjectCount} source objects, consensus {CorpusInferenceNormalization.FormatRatio(consensusRatio)}).",
-            _ => $"Low diversity or borderline corpus support ({distinctTransformCount} transforms, {distinctSourceObjectCount} source objects, consensus {CorpusInferenceNormalization.FormatRatio(consensusRatio)}).",
-        };
-    }
-
-    private static int ResolveDistinctSourceObjectCount(CorpusRelationship relationship)
-    {
-        if (string.Equals(
-                relationship.CanonicalSideAObjectName,
-                relationship.CanonicalSideBObjectName,
-                StringComparison.Ordinal))
-        {
-            return 1;
-        }
-
-        return 2;
-    }
-
     private static string FormatOccurrenceIdPreview(IReadOnlyList<string> occurrenceIds)
     {
         if (occurrenceIds.Count == 0)
@@ -1363,101 +516,5 @@ internal static class CorpusCandidateEmitter
         return occurrenceIds.Count <= previewLimit
             ? string.Join(", ", preview)
             : $"{string.Join(", ", preview)} (+{occurrenceIds.Count - previewLimit} more)";
-    }
-
-    private sealed class OptionalityBucket
-    {
-        private readonly HashSet<string> transformScriptIds = new(StringComparer.Ordinal);
-
-        public OptionalityBucket(string kind)
-        {
-            Kind = kind;
-        }
-
-        public string Kind { get; }
-
-        public int OccurrenceCount { get; private set; }
-
-        public int TransformCount => transformScriptIds.Count;
-
-        public void Register(string transformScriptId)
-        {
-            OccurrenceCount++;
-            if (!string.IsNullOrWhiteSpace(transformScriptId))
-            {
-                transformScriptIds.Add(transformScriptId);
-            }
-        }
-    }
-
-    private readonly record struct OptionalityCounts(
-        OptionalityBucket Inner,
-        OptionalityBucket LeftOuterSideAOptional,
-        OptionalityBucket LeftOuterSideBOptional,
-        OptionalityBucket Other)
-    {
-        public int TotalOccurrenceCount => Inner.OccurrenceCount + LeftOuterSideAOptional.OccurrenceCount + LeftOuterSideBOptional.OccurrenceCount + Other.OccurrenceCount;
-    }
-
-    private readonly record struct SignalCounts(
-        int OccurrenceCount,
-        int TransformCount,
-        string[] OccurrenceIds);
-
-    private readonly record struct EvidenceCalibrationMetadata(
-        int DistinctTransformCount,
-        int DistinctSourceTransformCount,
-        int DistinctSourceObjectCount,
-        int DistinctRelationshipPatternCount,
-        int EffectiveTransformCount,
-        string EvidenceQuality,
-        string ConfidenceBand,
-        string ConfidenceReason,
-        string EvidenceDiversitySummary);
-
-    private sealed class FilterBucket
-    {
-        public FilterBucket(string baseObjectName, string predicateSignature, string predicateDisplay)
-        {
-            BaseObjectName = baseObjectName;
-            PredicateSignature = predicateSignature;
-            PredicateDisplay = predicateDisplay;
-        }
-
-        public string BaseObjectName { get; }
-
-        public string PredicateSignature { get; }
-
-        public string PredicateDisplay { get; }
-
-        public HashSet<string> OccurrenceIds { get; } = new(StringComparer.Ordinal);
-
-        public HashSet<string> TransformScriptIds { get; } = new(StringComparer.Ordinal);
-    }
-
-    private sealed class ColumnAnchorGroup
-    {
-        public ColumnAnchorGroup(string anchorColumnName)
-        {
-            AnchorColumnName = anchorColumnName;
-        }
-
-        public string AnchorColumnName { get; }
-
-        public List<ColumnAnchorUsage> Usages { get; } = [];
-    }
-
-    private readonly record struct ColumnAnchorUsage(
-        string CounterpartColumnName,
-        MaterializedColumnEquivalence CorpusColumnEquivalence,
-        int OccurrenceCount,
-        int TransformCount);
-
-    private static class JoinOptionality
-    {
-        public const string Inner = "Inner";
-        public const string LeftOuterSideAOptional = "LeftOuterSideAOptional";
-        public const string LeftOuterSideBOptional = "LeftOuterSideBOptional";
-        public const string Other = "Other";
     }
 }

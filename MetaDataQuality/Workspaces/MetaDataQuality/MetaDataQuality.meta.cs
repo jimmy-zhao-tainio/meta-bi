@@ -229,6 +229,13 @@ public sealed partial class JoinOrphan
     public DataQualityCandidate DataQualityCandidate { get; set; } = null!;
 }
 
+public sealed partial class JoinOutlier
+{
+    public string Id { get; set; } = null!;
+    public DataQualityCandidate DataQualityCandidate { get; set; } = null!;
+    public JoinPatternOccurrence JoinPatternOccurrence { get; set; } = null!;
+}
+
 public sealed partial class JoinPattern
 {
     public string Id { get; set; } = null!;
@@ -483,6 +490,9 @@ public sealed partial class MetaDataQualityModel
 
     public List<JoinOrphan> JoinOrphanList { get; set; } = new();
     public RecordCollection<JoinOrphan> JoinOrphans => new(this, static model => model.JoinOrphanList, static record => record.Id);
+
+    public List<JoinOutlier> JoinOutlierList { get; set; } = new();
+    public RecordCollection<JoinOutlier> JoinOutliers => new(this, static model => model.JoinOutlierList, static record => record.Id);
 
     public List<JoinPattern> JoinPatternList { get; set; } = new();
     public RecordCollection<JoinPattern> JoinPatterns => new(this, static model => model.JoinPatternList, static record => record.Id);

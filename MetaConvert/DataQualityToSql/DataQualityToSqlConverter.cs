@@ -60,7 +60,7 @@ public sealed partial class DataQualityToSqlConverter
         var source = new MetaDataQualityWorkspaceBinding().Read(sourceState);
         var binding = BindingAssessmentInspection.LoadReferencedAnalysis(source.BindingAssessmentSourceList.SingleOrDefault(),
             Path.GetFullPath(workspacePath));
-        var (metaSql, joinContexts) = Materialize(sourceState, progress);
+        var (metaSql, relations) = Materialize(sourceState, progress);
         var candidateViews = metaSql.ViewList
             .Where(view => view.Name.StartsWith("v_", StringComparison.Ordinal))
             .OrderBy(static view => ParseDeployOrdinal(view.DeployOrdinal))
@@ -76,16 +76,20 @@ public sealed partial class DataQualityToSqlConverter
             throw new InvalidOperationException("Each generated Data Quality check must have exactly one review summary.");
         }
 
-        var candidateById = source.DataQualityCandidateList.ToDictionary(candidate => candidate.Id, StringComparer.Ordinal);
-        var checks = IncludeReviewDefinitionHashes(source, BuildChecks(source, candidateViews, summaryViews, candidateById, joinContexts));
-        var generated = checks.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var purposes = ReadPurposes(relations);
+        if (purposes.Count != summaryViews.Count || summaryViews.Keys.Any(id => !purposes.ContainsKey(id)))
+            throw new InvalidOperationException("Each generated Data Quality check must have exactly one result mode.");
+
+        var kinds = MetaDataQualityCandidateKindMap.Resolve(source);
+        var generated = BuildChecks(source, candidateViews, summaryViews, purposes, relations);
+        var checks = IncludeReviewDefinitionHashes(source, generated, kinds);
         var scope = BuildTransformScope(source);
-        var transforms = scope.Where(t => generated.Contains(t.CandidateId)).ToArray();
+        var transforms = scope.Where(t => purposes.ContainsKey(t.CandidateId)).ToArray();
         foreach (var t in transforms)
             if (t.ScriptId.Length > 512 || t.Name.Length > 512)
                 throw new InvalidOperationException($"Transform '{t.ScriptId}' exceeds the 512-character runtime scope identifier or name limit.");
-        var assessment = BuildAssessmentRegistration(source, binding, checks, scope);
-        return new CheckPlan(checks, transforms, assessment, binding?.BindingAnalysisList.Single().Id, candidateById.Count);
+        var assessment = BuildAssessmentRegistration(source, binding, checks, scope, kinds);
+        return new CheckPlan(checks, transforms, assessment, binding?.BindingAnalysisList.Single().Id, source.DataQualityCandidateList.Count);
     }
 
     private static DataQualityToSqlResult WriteOutput(string outputPath, RegisteredCheck[] checks, string catalog)
@@ -102,19 +106,25 @@ public sealed partial class DataQualityToSqlConverter
         var outputDirectory = Path.GetFullPath(outputPath);
         if (File.Exists(Path.Combine(outputDirectory, "v_DataQualityReview.sql")))
             throw new InvalidOperationException("This output folder contains a legacy source installer. Generate the central pack in a fresh folder.");
-        var fileNames = checks.Select(c => SanitizeFileName(c.Name) + ".sql").Append(OperationalSqlFileName).Append("MetaDQ.Catalog.sql");
+        // Distinct checks can share a label, for example two missing predicates on the same table.
+        var scripts = checks.GroupBy(check => SanitizeFileName(check.Name), StringComparer.OrdinalIgnoreCase)
+            .SelectMany(group => group.Select(check => (
+                FileName: (group.Count() == 1 ? group.Key : SanitizeFileName(check.Id)) + ".sql",
+                check.DetailSql)))
+            .ToArray();
+        var fileNames = scripts.Select(script => script.FileName).Append(OperationalSqlFileName).Append("MetaDQ.Catalog.sql");
         if (fileNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != checks.Length + 2)
             throw new InvalidOperationException("Check names collide in split SQL output. Generate a combined .sql file for this workspace.");
         Directory.CreateDirectory(outputDirectory);
-        foreach (var check in checks)
-            File.WriteAllText(Path.Combine(outputDirectory, $"{SanitizeFileName(check.Name)}.sql"), check.DetailSql);
+        foreach (var script in scripts)
+            File.WriteAllText(Path.Combine(outputDirectory, script.FileName), script.DetailSql);
         File.WriteAllText(Path.Combine(outputDirectory, "MetaDQ.Catalog.sql"), catalog);
         File.WriteAllText(Path.Combine(outputDirectory, OperationalSqlFileName), operational);
 
         return CreateResult(outputDirectory, checks.Length);
     }
 
-    private static (MetaSqlModel Model, MetaWeaveScriptQueryOutput JoinContexts) Materialize(
+    private static (MetaSqlModel Model, IReadOnlyDictionary<string, MetaWeaveScriptQueryOutput> Relations) Materialize(
         InMemoryWorkspace source,
         Action<MetaWeaveScriptExecutionProgress>? progress)
     {
@@ -144,37 +154,77 @@ public sealed partial class DataQualityToSqlConverter
                         $"{issue.Code}: {issue.Message}")));
         }
 
-        return (new MetaSqlWorkspaceBinding().Read(result.OutputWorkspace!), result.RelationOutputs["join_check_contexts"]);
+        return (new MetaSqlWorkspaceBinding().Read(result.OutputWorkspace!), result.RelationOutputs);
     }
 
     public const string DeploymentMarker = "/* MetaDQ central deployment v2 */";
 
+    private enum CheckPurpose { Measurement, PatternReview }
+
     private sealed record RegisteredCheck(string Id, string Name, string SummaryView, string WithClause,
-        string SummaryBody, string DetailSql, string? MatchProbe, string? Evidence, string? Hint, bool PerInputRow, JoinInvestigation[] Joins, string? ReviewDefinitionHash = null);
+        string SummaryBody, string DetailSql, string? MatchProbe, string? Evidence, string? Hint, bool PerInputRow,
+        JoinInvestigation[] Joins, CheckPurpose Purpose, string? ReviewDefinitionHash = null)
+    {
+        public string GenerationOutcome => Purpose == CheckPurpose.Measurement
+            ? "Generated measurement" : "Generated pattern review";
+    }
+
+    private static Dictionary<string, int> ColumnIndexes(MetaWeaveScriptQueryOutput relation) =>
+        relation.Columns.Select((column, index) => (column.Name, index))
+            .ToDictionary(c => c.Name, c => c.index, StringComparer.Ordinal);
+
+    private static Dictionary<string, CheckPurpose> ReadPurposes(IReadOnlyDictionary<string, MetaWeaveScriptQueryOutput> relations)
+    {
+        var purposes = new Dictionary<string, CheckPurpose>(StringComparer.Ordinal);
+        Add(relations["runtime_views"], CheckPurpose.Measurement);
+        Add(relations["semantic_views"], CheckPurpose.PatternReview);
+        return purposes;
+
+        void Add(MetaWeaveScriptQueryOutput views, CheckPurpose purpose)
+        {
+            var columns = ColumnIndexes(views);
+            foreach (var row in views.Rows)
+            {
+                var id = row.Values[columns["CandidateId"]].ToInvariantString();
+                if (!purposes.TryAdd(id, purpose))
+                    throw new InvalidOperationException($"Generated check '{id}' has multiple result modes.");
+            }
+        }
+    }
+
+    private static Dictionary<string, string> ReadWithClauses(IReadOnlyDictionary<string, MetaWeaveScriptQueryOutput> relations)
+    {
+        var clauses = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var relation in new[] { relations["rowset_runtime_candidates"], relations["reduction_checks"] })
+        {
+            var columns = ColumnIndexes(relation);
+            foreach (var row in relation.Rows)
+            {
+                var clause = row.Values[columns["WithClauseSql"]].StringValue?.Trim();
+                if (string.IsNullOrEmpty(clause)) continue;
+                var id = row.Values[columns["CandidateId"]].ToInvariantString();
+                if (!clauses.TryAdd(id, clause) && clauses[id] != clause)
+                    throw new InvalidOperationException($"Generated check '{id}' has conflicting modeled CTE clauses.");
+            }
+        }
+        return clauses;
+    }
 
     private static RegisteredCheck[] BuildChecks(MetaDataQualityModel source, View[] views,
-        Dictionary<string, View> summaries, Dictionary<string, DataQualityCandidate> candidates, MetaWeaveScriptQueryOutput joinContexts)
+        IReadOnlyDictionary<string, View> summaries, IReadOnlyDictionary<string, CheckPurpose> purposes,
+        IReadOnlyDictionary<string, MetaWeaveScriptQueryOutput> relations)
     {
-        var review = BuildJoinReviewQueries(source, joinContexts);
-        var clauses = source.RowsetJoinComparisonList.Select(x => x.WithClauseSql)
-            .Concat(source.RowReductionList.Select(x => x.WithClauseSql))
-            .OfType<string>().Select(s => s.Trim()).Where(s => s.Length > 0)
-            .Distinct(StringComparer.Ordinal).OrderByDescending(s => s.Length).ToArray();
+        var candidates = source.DataQualityCandidateList.ToDictionary(candidate => candidate.Id, StringComparer.Ordinal);
+        var review = BuildJoinReviewQueries(source, relations["join_check_contexts"]);
+        var clauses = ReadWithClauses(relations);
 
         return views.Select(view =>
         {
             var id = ResolveCandidateId(view);
             var candidate = candidates[id];
             var detail = ViewQuery(view);
-            var prefix = "";
-            var body = detail;
-            if (detail.StartsWith("WITH ", StringComparison.OrdinalIgnoreCase))
-            {
-                prefix = clauses.FirstOrDefault(c => detail.StartsWith(c, StringComparison.Ordinal)
-                    && detail.Length > c.Length && char.IsWhiteSpace(detail[c.Length]))
-                    ?? throw new InvalidOperationException($"Missing modeled CTE clause for '{id}'.");
-                body = detail[prefix.Length..].TrimStart();
-            }
+            var prefix = clauses.GetValueOrDefault(id, "");
+            var body = DetailBody(id, detail, prefix);
             var detailReference = $"FROM [dq].{QuoteIdentifier(view.Name)}";
             var summary = ViewQuery(summaries[id]);
             // Bind the relational input of the summary. Quoted captions and evidence text stay intact.
@@ -188,8 +238,22 @@ public sealed partial class DataQualityToSqlConverter
                 ? prefix + "\n" + query.EvidenceQuery!.Replace(detailReference, derived, StringComparison.Ordinal)
                 : query?.EvidenceQuery ?? $"{prefix}\nSELECT TOP (20) * {derived} ORDER BY [SuspectCount] DESC, [KeyValues];";
             return new RegisteredCheck(id, candidate.Name, summaries[id].Name, prefix, summary, detail,
-                query?.MatchProbe, evidence, query?.CheckHint ?? candidate.Rationale, query?.PerInputRow == true, query?.Joins ?? []);
+                query?.MatchProbe, evidence, query?.CheckHint ?? candidate.Rationale, query?.PerInputRow == true, query?.Joins ?? [], purposes[id]);
         }).ToArray();
+    }
+
+    private static string DetailBody(string id, string detail, string prefix)
+    {
+        if (prefix.Length == 0)
+        {
+            if (detail.StartsWith("WITH ", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Missing modeled CTE clause for '{id}'.");
+            return detail;
+        }
+        if (!detail.StartsWith(prefix, StringComparison.Ordinal) || detail.Length == prefix.Length ||
+            !char.IsWhiteSpace(detail[prefix.Length]))
+            throw new InvalidOperationException($"Generated query does not match the modeled CTE clause for '{id}'.");
+        return detail[prefix.Length..].TrimStart();
     }
 
     private static string ViewQuery(View view)
@@ -298,16 +362,25 @@ public sealed partial class DataQualityToSqlConverter
 
     private static CheckTransform[] BuildTransformScope(MetaDataQualityModel source)
     {
-        var occurrences = source.JoinPatternOccurrenceList.ToLookup(row => row.JoinPattern.Id);
+        var occurrences = source.JoinPatternOccurrenceList.ToLookup(row => row.JoinPattern);
         var corpus = source.CorpusRelationshipPatternOccurrenceLinkList.ToLookup(
-            row => row.CorpusRelationshipPattern.Id, row => row.JoinPatternOccurrence);
+            row => row.CorpusRelationshipPattern, row => row.JoinPatternOccurrence);
         var equivalences = source.CorpusColumnEquivalenceOccurrenceLinkList.ToLookup(
-            row => row.CorpusColumnEquivalence.Id, row => row.JoinPatternOccurrence);
+            row => row.CorpusColumnEquivalence, row => row.JoinPatternOccurrence);
+
+        var outliers = source.JoinOutlierList.ToLookup(row => row.DataQualityCandidate, row => row.JoinPatternOccurrence);
 
         IEnumerable<CheckTransform> Match(DataQualityCandidate candidate, IEnumerable<JoinPatternOccurrence> matches) =>
             matches.Select(row => new CheckTransform(candidate.Id, row.TransformScriptId, row.TransformScriptName));
 
-        var scope = source.DataQualityCandidateJoinPatternLinkList.SelectMany(row => Match(row.DataQualityCandidate, occurrences[row.JoinPattern.Id]))
+        IEnumerable<CheckTransform> MatchOutliers(DataQualityCandidate candidate)
+        {
+            if (!outliers.Contains(candidate))
+                throw new InvalidOperationException($"Check '{candidate.Id}' has no modeled join outliers.");
+            return Match(candidate, outliers[candidate]);
+        }
+
+        var scope = source.DataQualityCandidateJoinPatternLinkList.SelectMany(row => Match(row.DataQualityCandidate, occurrences[row.JoinPattern]))
             .Concat(source.ViewOutputPrimaryKeyList.Select(key => new CheckTransform(key.OutputDuplicateRisk.DataQualityCandidate.Id, key.MetaTransformScriptTransformScriptId, key.TransformScriptName)))
             .Concat(source.ForcedUniquenessList
                 .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
@@ -315,17 +388,17 @@ public sealed partial class DataQualityToSqlConverter
                 .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
             .Concat(source.ConflictingDiscardedValuesList
                 .Select(row => new CheckTransform(row.DataQualityCandidate.Id, row.RowReduction.MetaTransformScriptTransformScriptId, row.RowReduction.TransformScriptName)))
-            .Concat(source.ImpliedForeignKeyMissingReferenceList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern.Id])))
-            .Concat(source.ImpliedUniqueKeyViolationList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern.Id])))
-            .Concat(source.ImpliedJoinFanoutRiskList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern.Id])))
-            .Concat(source.ImpliedOutputDuplicateRiskList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern.Id])))
-            .Concat(source.MinorityJoinPatternList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.OutlierPattern.Id])))
-            .Concat(source.IncompleteCompositeJoinList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.OutlierPattern.Id])))
-            .Concat(source.SuspiciousExtraJoinPredicateList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.OutlierPattern.Id])))
-            .Concat(source.MissingCommonFilterList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.OutlierPattern.Id])))
-            .Concat(source.MinorityColumnEquivalenceList.SelectMany(row => Match(row.DataQualityCandidate, equivalences[row.OutlierEquivalence.Id])))
-            .Concat(source.InnerJoinAgainstUsuallyOptionalRelationshipList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.CorpusRelationshipPattern.Id])))
-            .Concat(source.LeftJoinAgainstUsuallyMandatoryRelationshipList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.CorpusRelationshipPattern.Id])))
+            .Concat(source.ImpliedForeignKeyMissingReferenceList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern])))
+            .Concat(source.ImpliedUniqueKeyViolationList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern])))
+            .Concat(source.ImpliedJoinFanoutRiskList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern])))
+            .Concat(source.ImpliedOutputDuplicateRiskList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.DominantPattern])))
+            .Concat(source.MinorityJoinPatternList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.OutlierPattern])))
+            .Concat(source.IncompleteCompositeJoinList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.OutlierPattern])))
+            .Concat(source.SuspiciousExtraJoinPredicateList.SelectMany(row => Match(row.DataQualityCandidate, corpus[row.OutlierPattern])))
+            .Concat(source.MissingCommonFilterList.SelectMany(row => MatchOutliers(row.DataQualityCandidate)))
+            .Concat(source.MinorityColumnEquivalenceList.SelectMany(row => Match(row.DataQualityCandidate, equivalences[row.OutlierEquivalence])))
+            .Concat(source.InnerJoinAgainstUsuallyOptionalRelationshipList.SelectMany(row => MatchOutliers(row.DataQualityCandidate)))
+            .Concat(source.LeftJoinAgainstUsuallyMandatoryRelationshipList.SelectMany(row => MatchOutliers(row.DataQualityCandidate)))
             .Distinct()
             .OrderBy(row => row.CandidateId, StringComparer.Ordinal)
             .ThenBy(row => row.ScriptId, StringComparer.Ordinal)
@@ -346,7 +419,7 @@ public sealed partial class DataQualityToSqlConverter
     private static Dictionary<string, JoinReviewQueries> BuildJoinReviewQueries(MetaDataQualityModel source, MetaWeaveScriptQueryOutput contexts)
     {
         // Use the contexts selected by the measurement weave, including its orientation for implied checks.
-        var columns = contexts.Columns.Select((column, index) => (column.Name, index)).ToDictionary(c => c.Name, c => c.index);
+        var columns = ColumnIndexes(contexts);
         var selected = contexts.Rows.Select(row => (
             Candidate: row.Values[columns["CandidateId"]].ToInvariantString(),
             Kind: row.Values[columns["CandidateKind"]].ToInvariantString(),

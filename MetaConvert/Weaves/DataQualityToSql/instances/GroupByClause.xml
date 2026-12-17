@@ -7,12 +7,14 @@
     <GroupByClause Id="GroupByClause:15" />
     <GroupByClause Id="GroupByClause:2" />
     <GroupByClause Id="GroupByClause:20" />
-    <GroupByClause Id="GroupByClause:21" />
     <GroupByClause Id="GroupByClause:24" />
     <GroupByClause Id="GroupByClause:28" />
     <GroupByClause Id="GroupByClause:31" />
     <GroupByClause Id="GroupByClause:32" />
     <GroupByClause Id="GroupByClause:33" />
+    <GroupByClause Id="GroupByClause:36" />
+    <GroupByClause Id="GroupByClause:37" />
+    <GroupByClause Id="GroupByClause:38" />
     <GroupByClause Id="GroupByClause:6" />
     <GroupByClause Id="GroupByClause:7" />
   </GroupByClauseList>

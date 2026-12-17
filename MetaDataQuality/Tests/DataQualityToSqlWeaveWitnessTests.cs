@@ -430,6 +430,7 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         reorderedSource.JoinPatternKeyPartList.Reverse();
         reorderedSource.JoinPatternKeyPartInputObjectIdentifierPartList.Reverse();
         reorderedSource.JoinPatternOccurrenceList.Reverse();
+        reorderedSource.JoinOutlierList.Reverse();
         reorderedSource.JoinPatternOccurrenceBaseTableList.Reverse();
         reorderedSource.DataQualityCandidateJoinPatternLinkList.Reverse();
         reorderedSource.CorpusRelationshipPatternOccurrenceLinkList.Reverse();
@@ -914,6 +915,18 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
         });
         AddSemanticEvidence(model, leftMandatoryCandidate, relationship, dominantPattern, "A usually mandatory relationship is left joined.");
 
+        void LinkOutlier(DataQualityCandidate candidate, string occurrenceId) =>
+            model.JoinOutlierList.Add(new JoinOutlier
+            {
+                Id = candidate.Id,
+                DataQualityCandidate = candidate,
+                JoinPatternOccurrence = model.JoinPatternOccurrenceList.Single(row => row.Id == occurrenceId),
+            });
+
+        LinkOutlier(missingFilterCandidate, "Occurrence.CustomerRegion.1");
+        LinkOutlier(innerOptionalCandidate, "Occurrence.CustomerOrder.1");
+        LinkOutlier(leftMandatoryCandidate, "Occurrence.CustomerOrder.1");
+
         var impliedFanoutCandidate = CreateSemanticCandidate(
             model,
             "ImpliedJoinFanoutRisk.CustomerOrder",
@@ -1331,7 +1344,7 @@ public sealed class DataQualityToSqlWeaveWitnessTests(ITestOutputHelper output)
             "Missing common filter",
             "Filter consensus outlier",
             "The minority transform omits the common open-order filter.",
-            "(unknown transform view)"),
+            "dbo.v_customer_regions"),
         new(
             "MinorityColumnEquivalence.CustomerOrder",
             "MinorityColumnEquivalence",

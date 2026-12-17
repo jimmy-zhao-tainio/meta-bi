@@ -4,763 +4,6 @@
     <Literal Id="Literal:1" ValueExpressionId="ValueExpression:1">
       <Value>[</Value>
     </Literal>
-    <Literal Id="Literal:1093" ValueExpressionId="ValueExpression:1102">
-      <Value>1|</Value>
-    </Literal>
-    <Literal Id="Literal:1094" ValueExpressionId="ValueExpression:1103">
-      <Value>SELECT</Value>
-    </Literal>
-    <Literal Id="Literal:1095" ValueExpressionId="ValueExpression:1104">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1096" ValueExpressionId="ValueExpression:1105">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1097" ValueExpressionId="ValueExpression:1106">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1098" ValueExpressionId="ValueExpression:1107">
-      <Value>    CAST([DQView] AS nvarchar(128)) AS [DQView],</Value>
-    </Literal>
-    <Literal Id="Literal:1099" ValueExpressionId="ValueExpression:1108">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1100" ValueExpressionId="ValueExpression:1109">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1101" ValueExpressionId="ValueExpression:1110">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1102" ValueExpressionId="ValueExpression:1111">
-      <Value>    CAST([Issue] AS nvarchar(128)) AS [Issue],</Value>
-    </Literal>
-    <Literal Id="Literal:1103" ValueExpressionId="ValueExpression:1112">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1104" ValueExpressionId="ValueExpression:1113">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1105" ValueExpressionId="ValueExpression:1114">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1106" ValueExpressionId="ValueExpression:1115">
-      <Value>    CAST([FindingTitle] AS nvarchar(128)) AS [FindingTitle],</Value>
-    </Literal>
-    <Literal Id="Literal:1107" ValueExpressionId="ValueExpression:1116">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1108" ValueExpressionId="ValueExpression:1117">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1109" ValueExpressionId="ValueExpression:1118">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1110" ValueExpressionId="ValueExpression:1119">
-      <Value>    CAST([FindingCategory] AS nvarchar(128)) AS [FindingCategory],</Value>
-    </Literal>
-    <Literal Id="Literal:1111" ValueExpressionId="ValueExpression:1120">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1112" ValueExpressionId="ValueExpression:1121">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1113" ValueExpressionId="ValueExpression:1122">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1114" ValueExpressionId="ValueExpression:1123">
-      <Value>    CAST([OutputMode] AS nvarchar(64)) AS [OutputMode],</Value>
-    </Literal>
-    <Literal Id="Literal:1115" ValueExpressionId="ValueExpression:1124">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1116" ValueExpressionId="ValueExpression:1125">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1117" ValueExpressionId="ValueExpression:1126">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1118" ValueExpressionId="ValueExpression:1127">
-      <Value>    CAST([CandidateId] AS nvarchar(256)) AS [CandidateId],</Value>
-    </Literal>
-    <Literal Id="Literal:1119" ValueExpressionId="ValueExpression:1128">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1120" ValueExpressionId="ValueExpression:1129">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1121" ValueExpressionId="ValueExpression:1130">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1122" ValueExpressionId="ValueExpression:1131">
-      <Value>    CAST([CandidateKind] AS nvarchar(128)) AS [CandidateKind],</Value>
-    </Literal>
-    <Literal Id="Literal:1123" ValueExpressionId="ValueExpression:1132">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1124" ValueExpressionId="ValueExpression:1133">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1125" ValueExpressionId="ValueExpression:1134">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1126" ValueExpressionId="ValueExpression:1135">
-      <Value>    CAST([Relationship] AS nvarchar(512)) AS [Relationship],</Value>
-    </Literal>
-    <Literal Id="Literal:1127" ValueExpressionId="ValueExpression:1136">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1128" ValueExpressionId="ValueExpression:1137">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1129" ValueExpressionId="ValueExpression:1138">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1130" ValueExpressionId="ValueExpression:1139">
-      <Value>    CAST([RelationshipLabel] AS nvarchar(512)) AS [RelationshipLabel],</Value>
-    </Literal>
-    <Literal Id="Literal:1131" ValueExpressionId="ValueExpression:1140">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1132" ValueExpressionId="ValueExpression:1141">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1133" ValueExpressionId="ValueExpression:1142">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1134" ValueExpressionId="ValueExpression:1143">
-      <Value>    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],</Value>
-    </Literal>
-    <Literal Id="Literal:1135" ValueExpressionId="ValueExpression:1144">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1136" ValueExpressionId="ValueExpression:1145">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1137" ValueExpressionId="ValueExpression:1146">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1138" ValueExpressionId="ValueExpression:1147">
-      <Value>    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],</Value>
-    </Literal>
-    <Literal Id="Literal:1139" ValueExpressionId="ValueExpression:1148">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1140" ValueExpressionId="ValueExpression:1149">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1141" ValueExpressionId="ValueExpression:1150">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1142" ValueExpressionId="ValueExpression:1151">
-      <Value>    CAST(NULL AS nvarchar(512)) AS [CheckedObject],</Value>
-    </Literal>
-    <Literal Id="Literal:1143" ValueExpressionId="ValueExpression:1152">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1144" ValueExpressionId="ValueExpression:1153">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1145" ValueExpressionId="ValueExpression:1154">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1146" ValueExpressionId="ValueExpression:1155">
-      <Value>    CAST(NULL AS nvarchar(512)) AS [SuspectSide],</Value>
-    </Literal>
-    <Literal Id="Literal:1147" ValueExpressionId="ValueExpression:1156">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1148" ValueExpressionId="ValueExpression:1157">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1149" ValueExpressionId="ValueExpression:1158">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1150" ValueExpressionId="ValueExpression:1159">
-      <Value>    CAST(NULL AS nvarchar(512)) AS [SuspectObject],</Value>
-    </Literal>
-    <Literal Id="Literal:1151" ValueExpressionId="ValueExpression:1160">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1152" ValueExpressionId="ValueExpression:1161">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1153" ValueExpressionId="ValueExpression:1162">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1154" ValueExpressionId="ValueExpression:1163">
-      <Value>    CAST(NULL AS nvarchar(512)) AS [LookupObject],</Value>
-    </Literal>
-    <Literal Id="Literal:1155" ValueExpressionId="ValueExpression:1164">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1156" ValueExpressionId="ValueExpression:1165">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1157" ValueExpressionId="ValueExpression:1166">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1158" ValueExpressionId="ValueExpression:1167">
-      <Value>    CAST(NULL AS nvarchar(512)) AS [RelatedObject],</Value>
-    </Literal>
-    <Literal Id="Literal:1159" ValueExpressionId="ValueExpression:1168">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1160" ValueExpressionId="ValueExpression:1169">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1161" ValueExpressionId="ValueExpression:1170">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1162" ValueExpressionId="ValueExpression:1171">
-      <Value>    CAST([CorpusRelationship] AS nvarchar(512)) AS [CorpusRelationship],</Value>
-    </Literal>
-    <Literal Id="Literal:1163" ValueExpressionId="ValueExpression:1172">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1164" ValueExpressionId="ValueExpression:1173">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1165" ValueExpressionId="ValueExpression:1174">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1166" ValueExpressionId="ValueExpression:1175">
-      <Value>    CAST([CorpusRelationshipPattern] AS nvarchar(max)) AS [CorpusRelationshipPattern],</Value>
-    </Literal>
-    <Literal Id="Literal:1167" ValueExpressionId="ValueExpression:1176">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1168" ValueExpressionId="ValueExpression:1177">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1169" ValueExpressionId="ValueExpression:1178">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1170" ValueExpressionId="ValueExpression:1179">
-      <Value>    CAST([DominantPattern] AS nvarchar(max)) AS [DominantPattern],</Value>
-    </Literal>
-    <Literal Id="Literal:1171" ValueExpressionId="ValueExpression:1180">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1172" ValueExpressionId="ValueExpression:1181">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1173" ValueExpressionId="ValueExpression:1182">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1174" ValueExpressionId="ValueExpression:1183">
-      <Value>    CAST([OutlierPattern] AS nvarchar(max)) AS [OutlierPattern],</Value>
-    </Literal>
-    <Literal Id="Literal:1175" ValueExpressionId="ValueExpression:1184">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1176" ValueExpressionId="ValueExpression:1185">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1177" ValueExpressionId="ValueExpression:1186">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1178" ValueExpressionId="ValueExpression:1187">
-      <Value>    CAST([TransformViews] AS nvarchar(max)) AS [TransformViews],</Value>
-    </Literal>
-    <Literal Id="Literal:1179" ValueExpressionId="ValueExpression:1188">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1180" ValueExpressionId="ValueExpression:1189">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1181" ValueExpressionId="ValueExpression:1190">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1182" ValueExpressionId="ValueExpression:1191">
-      <Value>    CAST(NULL AS bigint) AS [RowsReturned],</Value>
-    </Literal>
-    <Literal Id="Literal:1183" ValueExpressionId="ValueExpression:1192">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1184" ValueExpressionId="ValueExpression:1193">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1185" ValueExpressionId="ValueExpression:1194">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1186" ValueExpressionId="ValueExpression:1195">
-      <Value>    CAST(NULL AS bigint) AS [ResultRowCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1187" ValueExpressionId="ValueExpression:1196">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1188" ValueExpressionId="ValueExpression:1197">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1189" ValueExpressionId="ValueExpression:1198">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1190" ValueExpressionId="ValueExpression:1199">
-      <Value>    CAST(NULL AS bigint) AS [FindingGroupCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1191" ValueExpressionId="ValueExpression:1200">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1192" ValueExpressionId="ValueExpression:1201">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1193" ValueExpressionId="ValueExpression:1202">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1194" ValueExpressionId="ValueExpression:1203">
-      <Value>    CAST(NULL AS bigint) AS [TotalSuspectCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1195" ValueExpressionId="ValueExpression:1204">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1196" ValueExpressionId="ValueExpression:1205">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1197" ValueExpressionId="ValueExpression:1206">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1198" ValueExpressionId="ValueExpression:1207">
-      <Value>    CAST(NULL AS bigint) AS [SuspectRowCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1199" ValueExpressionId="ValueExpression:1208">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1200" ValueExpressionId="ValueExpression:1209">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1201" ValueExpressionId="ValueExpression:1210">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1202" ValueExpressionId="ValueExpression:1211">
-      <Value>    CAST([Explanation] AS nvarchar(max)) AS [Explanation],</Value>
-    </Literal>
-    <Literal Id="Literal:1203" ValueExpressionId="ValueExpression:1212">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1204" ValueExpressionId="ValueExpression:1213">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1205" ValueExpressionId="ValueExpression:1214">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1206" ValueExpressionId="ValueExpression:1215">
-      <Value>    CAST([FindingExplanation] AS nvarchar(max)) AS [FindingExplanation],</Value>
-    </Literal>
-    <Literal Id="Literal:1207" ValueExpressionId="ValueExpression:1216">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1208" ValueExpressionId="ValueExpression:1217">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1209" ValueExpressionId="ValueExpression:1218">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1210" ValueExpressionId="ValueExpression:1219">
-      <Value>    CAST([EvidenceSummary] AS nvarchar(max)) AS [EvidenceSummary],</Value>
-    </Literal>
-    <Literal Id="Literal:1211" ValueExpressionId="ValueExpression:1220">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1212" ValueExpressionId="ValueExpression:1221">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1213" ValueExpressionId="ValueExpression:1222">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1214" ValueExpressionId="ValueExpression:1223">
-      <Value>    CAST([EvidenceOccurrenceCount] AS bigint) AS [EvidenceOccurrenceCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1215" ValueExpressionId="ValueExpression:1224">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1216" ValueExpressionId="ValueExpression:1225">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1217" ValueExpressionId="ValueExpression:1226">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1218" ValueExpressionId="ValueExpression:1227">
-      <Value>    CAST([EvidenceOccurrenceCount] AS bigint) AS [OutlierOccurrenceCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1219" ValueExpressionId="ValueExpression:1228">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1220" ValueExpressionId="ValueExpression:1229">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1221" ValueExpressionId="ValueExpression:1230">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1222" ValueExpressionId="ValueExpression:1231">
-      <Value>    CAST([EvidenceTransformCount] AS bigint) AS [EvidenceTransformCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1223" ValueExpressionId="ValueExpression:1232">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1224" ValueExpressionId="ValueExpression:1233">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1225" ValueExpressionId="ValueExpression:1234">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1226" ValueExpressionId="ValueExpression:1235">
-      <Value>    CAST([EvidenceTransformCount] AS bigint) AS [OutlierTransformCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1227" ValueExpressionId="ValueExpression:1236">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1228" ValueExpressionId="ValueExpression:1237">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1229" ValueExpressionId="ValueExpression:1238">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1230" ValueExpressionId="ValueExpression:1239">
-      <Value>    CAST([EvidenceConsensusRatio] AS decimal(18,6)) AS [EvidenceConsensusRatio],</Value>
-    </Literal>
-    <Literal Id="Literal:1231" ValueExpressionId="ValueExpression:1240">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1232" ValueExpressionId="ValueExpression:1241">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1233" ValueExpressionId="ValueExpression:1242">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1234" ValueExpressionId="ValueExpression:1243">
-      <Value>    CAST([EvidenceConsensusRatio] AS decimal(18,6)) AS [DominantConsensusRatio],</Value>
-    </Literal>
-    <Literal Id="Literal:1235" ValueExpressionId="ValueExpression:1244">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1236" ValueExpressionId="ValueExpression:1245">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1237" ValueExpressionId="ValueExpression:1246">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1238" ValueExpressionId="ValueExpression:1247">
-      <Value>    CAST([EvidenceOutlierRatio] AS decimal(18,6)) AS [EvidenceOutlierRatio],</Value>
-    </Literal>
-    <Literal Id="Literal:1239" ValueExpressionId="ValueExpression:1248">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1240" ValueExpressionId="ValueExpression:1249">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1241" ValueExpressionId="ValueExpression:1250">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1242" ValueExpressionId="ValueExpression:1251">
-      <Value>    CAST([EvidenceOutlierRatio] AS decimal(18,6)) AS [OutlierRatio],</Value>
-    </Literal>
-    <Literal Id="Literal:1243" ValueExpressionId="ValueExpression:1252">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1244" ValueExpressionId="ValueExpression:1253">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1245" ValueExpressionId="ValueExpression:1254">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1246" ValueExpressionId="ValueExpression:1255">
-      <Value>    CAST([EvidenceQuality] AS nvarchar(16)) AS [EvidenceQuality],</Value>
-    </Literal>
-    <Literal Id="Literal:1247" ValueExpressionId="ValueExpression:1256">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1248" ValueExpressionId="ValueExpression:1257">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1249" ValueExpressionId="ValueExpression:1258">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1250" ValueExpressionId="ValueExpression:1259">
-      <Value>    CAST([ConfidenceBand] AS nvarchar(16)) AS [ConfidenceBand],</Value>
-    </Literal>
-    <Literal Id="Literal:1251" ValueExpressionId="ValueExpression:1260">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1252" ValueExpressionId="ValueExpression:1261">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1253" ValueExpressionId="ValueExpression:1262">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1254" ValueExpressionId="ValueExpression:1263">
-      <Value>    CAST([ConfidenceReason] AS nvarchar(max)) AS [ConfidenceReason],</Value>
-    </Literal>
-    <Literal Id="Literal:1255" ValueExpressionId="ValueExpression:1264">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1256" ValueExpressionId="ValueExpression:1265">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1257" ValueExpressionId="ValueExpression:1266">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1258" ValueExpressionId="ValueExpression:1267">
-      <Value>    CAST([EvidenceDiversitySummary] AS nvarchar(max)) AS [EvidenceDiversitySummary],</Value>
-    </Literal>
-    <Literal Id="Literal:1259" ValueExpressionId="ValueExpression:1268">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1260" ValueExpressionId="ValueExpression:1269">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1261" ValueExpressionId="ValueExpression:1270">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1262" ValueExpressionId="ValueExpression:1271">
-      <Value>    CAST([ConfidenceSummary] AS nvarchar(max)) AS [ConfidenceSummary],</Value>
-    </Literal>
-    <Literal Id="Literal:1263" ValueExpressionId="ValueExpression:1272">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1264" ValueExpressionId="ValueExpression:1273">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1265" ValueExpressionId="ValueExpression:1274">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1266" ValueExpressionId="ValueExpression:1275">
-      <Value>    CAST([DistinctTransformCount] AS bigint) AS [DistinctTransformCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1267" ValueExpressionId="ValueExpression:1276">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1268" ValueExpressionId="ValueExpression:1277">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1269" ValueExpressionId="ValueExpression:1278">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1270" ValueExpressionId="ValueExpression:1279">
-      <Value>    CAST([DistinctSourceTransformCount] AS bigint) AS [DistinctSourceTransformCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1271" ValueExpressionId="ValueExpression:1280">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1272" ValueExpressionId="ValueExpression:1281">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1273" ValueExpressionId="ValueExpression:1282">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1274" ValueExpressionId="ValueExpression:1283">
-      <Value>    CAST([DistinctSourceObjectCount] AS bigint) AS [DistinctSourceObjectCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1275" ValueExpressionId="ValueExpression:1284">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1276" ValueExpressionId="ValueExpression:1285">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1277" ValueExpressionId="ValueExpression:1286">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1278" ValueExpressionId="ValueExpression:1287">
-      <Value>    CAST([DistinctRelationshipPatternCount] AS bigint) AS [DistinctRelationshipPatternCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1279" ValueExpressionId="ValueExpression:1288">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1280" ValueExpressionId="ValueExpression:1289">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1281" ValueExpressionId="ValueExpression:1290">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1282" ValueExpressionId="ValueExpression:1291">
-      <Value>    CAST([EffectiveTransformCount] AS bigint) AS [EffectiveTransformCount],</Value>
-    </Literal>
-    <Literal Id="Literal:1283" ValueExpressionId="ValueExpression:1292">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1284" ValueExpressionId="ValueExpression:1293">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1285" ValueExpressionId="ValueExpression:1294">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1286" ValueExpressionId="ValueExpression:1295">
-      <Value>    CAST(N'Review semantic finding' AS nvarchar(128)) AS [RecommendedAction],</Value>
-    </Literal>
-    <Literal Id="Literal:1287" ValueExpressionId="ValueExpression:1296">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1288" ValueExpressionId="ValueExpression:1297">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1289" ValueExpressionId="ValueExpression:1298">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1290" ValueExpressionId="ValueExpression:1299">
-      <Value>    CAST(N'Non-runtime (semantic review)' AS nvarchar(64)) AS [RuntimeCountStatus],</Value>
-    </Literal>
-    <Literal Id="Literal:1291" ValueExpressionId="ValueExpression:1300">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1292" ValueExpressionId="ValueExpression:1301">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1293" ValueExpressionId="ValueExpression:1302">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1294" ValueExpressionId="ValueExpression:1303">
-      <Value>    CAST(N'dq.</Value>
-    </Literal>
-    <Literal Id="Literal:1295" ValueExpressionId="ValueExpression:1304">
-      <Value>'</Value>
-    </Literal>
-    <Literal Id="Literal:1296" ValueExpressionId="ValueExpression:1305">
-      <Value>''</Value>
-    </Literal>
-    <Literal Id="Literal:1297" ValueExpressionId="ValueExpression:1306">
-      <Value>' AS nvarchar(512)) AS [GeneratedView],</Value>
-    </Literal>
-    <Literal Id="Literal:1298" ValueExpressionId="ValueExpression:1307">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1299" ValueExpressionId="ValueExpression:1308">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1300" ValueExpressionId="ValueExpression:1309">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1301" ValueExpressionId="ValueExpression:1310">
-      <Value>    CAST(N'SELECT * FROM [dq].[</Value>
-    </Literal>
-    <Literal Id="Literal:1302" ValueExpressionId="ValueExpression:1311">
-      <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:1303" ValueExpressionId="ValueExpression:1312">
-      <Value>]]</Value>
-    </Literal>
-    <Literal Id="Literal:1304" ValueExpressionId="ValueExpression:1313">
-      <Value>] ORDER BY [CandidateId], [Relationship], [CorpusRelationshipPattern], [OutlierPattern];' AS nvarchar(max)) AS [ReviewQuery],</Value>
-    </Literal>
-    <Literal Id="Literal:1305" ValueExpressionId="ValueExpression:1314">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1306" ValueExpressionId="ValueExpression:1315">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1307" ValueExpressionId="ValueExpression:1316">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1308" ValueExpressionId="ValueExpression:1317">
-      <Value>    CAST(N'SELECT * FROM [dq].[</Value>
-    </Literal>
-    <Literal Id="Literal:1309" ValueExpressionId="ValueExpression:1318">
-      <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:1310" ValueExpressionId="ValueExpression:1319">
-      <Value>]]</Value>
-    </Literal>
-    <Literal Id="Literal:1311" ValueExpressionId="ValueExpression:1320">
-      <Value>] ORDER BY [CandidateId], [Relationship], [CorpusRelationshipPattern], [OutlierPattern];' AS nvarchar(max)) AS [DetailQuery],</Value>
-    </Literal>
-    <Literal Id="Literal:1312" ValueExpressionId="ValueExpression:1321">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1313" ValueExpressionId="ValueExpression:1322">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1314" ValueExpressionId="ValueExpression:1323">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1315" ValueExpressionId="ValueExpression:1324">
-      <Value>    CAST(N'' AS nvarchar(max)) AS [TransformViewQuery],</Value>
-    </Literal>
-    <Literal Id="Literal:1316" ValueExpressionId="ValueExpression:1325">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1317" ValueExpressionId="ValueExpression:1326">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1318" ValueExpressionId="ValueExpression:1327">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1319" ValueExpressionId="ValueExpression:1328">
-      <Value>    CAST(N'' AS nvarchar(max)) AS [SupportingTransformQuery]</Value>
-    </Literal>
-    <Literal Id="Literal:1320" ValueExpressionId="ValueExpression:1329">
-      <Value>x
-x</Value>
-    </Literal>
-    <Literal Id="Literal:1321" ValueExpressionId="ValueExpression:1330">
-      <Value>2</Value>
-    </Literal>
-    <Literal Id="Literal:1322" ValueExpressionId="ValueExpression:1331">
-      <Value>1</Value>
-    </Literal>
-    <Literal Id="Literal:1323" ValueExpressionId="ValueExpression:1332">
-      <Value>FROM [dq].[</Value>
-    </Literal>
-    <Literal Id="Literal:1324" ValueExpressionId="ValueExpression:1333">
-      <Value>]</Value>
-    </Literal>
-    <Literal Id="Literal:1325" ValueExpressionId="ValueExpression:1334">
-      <Value>]]</Value>
-    </Literal>
-    <Literal Id="Literal:1326" ValueExpressionId="ValueExpression:1335">
-      <Value>]</Value>
-    </Literal>
     <Literal Id="Literal:1566" ValueExpressionId="ValueExpression:1576">
       <Value>.dq.</Value>
     </Literal>
@@ -784,15 +27,6 @@ x</Value>
     </Literal>
     <Literal Id="Literal:3" ValueExpressionId="ValueExpression:3">
       <Value>]]</Value>
-    </Literal>
-    <Literal Id="Literal:3043" ValueExpressionId="ValueExpression:3054">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3044" ValueExpressionId="ValueExpression:3055">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:3045" ValueExpressionId="ValueExpression:3056">
-      <Value>, </Value>
     </Literal>
     <Literal Id="Literal:3068" ValueExpressionId="ValueExpression:3079">
       <Value>SELECT</Value>
@@ -4811,6 +4045,805 @@ x</Value>
     </Literal>
     <Literal Id="Literal:6790" ValueExpressionId="ValueExpression:6801">
       <Value>(unknown transform view)</Value>
+    </Literal>
+    <Literal Id="Literal:6791" ValueExpressionId="ValueExpression:6802">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6792" ValueExpressionId="ValueExpression:6803">
+      <Value>InnerJoinAgainstUsuallyOptionalRelationship</Value>
+    </Literal>
+    <Literal Id="Literal:6793" ValueExpressionId="ValueExpression:6804">
+      <Value>LeftJoinAgainstUsuallyMandatoryRelationship</Value>
+    </Literal>
+    <Literal Id="Literal:6794" ValueExpressionId="ValueExpression:6805">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6797" ValueExpressionId="ValueExpression:6808">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:6798" ValueExpressionId="ValueExpression:6809">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6799" ValueExpressionId="ValueExpression:6810">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6800" ValueExpressionId="ValueExpression:6811">
+      <Value>, </Value>
+    </Literal>
+    <Literal Id="Literal:6801" ValueExpressionId="ValueExpression:6812">
+      <Value>1|</Value>
+    </Literal>
+    <Literal Id="Literal:6802" ValueExpressionId="ValueExpression:6813">
+      <Value>SELECT</Value>
+    </Literal>
+    <Literal Id="Literal:6803" ValueExpressionId="ValueExpression:6814">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6804" ValueExpressionId="ValueExpression:6815">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6805" ValueExpressionId="ValueExpression:6816">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6806" ValueExpressionId="ValueExpression:6817">
+      <Value>    CAST([DQView] AS nvarchar(128)) AS [DQView],</Value>
+    </Literal>
+    <Literal Id="Literal:6807" ValueExpressionId="ValueExpression:6818">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6808" ValueExpressionId="ValueExpression:6819">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6809" ValueExpressionId="ValueExpression:6820">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6810" ValueExpressionId="ValueExpression:6821">
+      <Value>    CAST([Issue] AS nvarchar(128)) AS [Issue],</Value>
+    </Literal>
+    <Literal Id="Literal:6811" ValueExpressionId="ValueExpression:6822">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6812" ValueExpressionId="ValueExpression:6823">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6813" ValueExpressionId="ValueExpression:6824">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6814" ValueExpressionId="ValueExpression:6825">
+      <Value>    CAST([FindingTitle] AS nvarchar(128)) AS [FindingTitle],</Value>
+    </Literal>
+    <Literal Id="Literal:6815" ValueExpressionId="ValueExpression:6826">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6816" ValueExpressionId="ValueExpression:6827">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6817" ValueExpressionId="ValueExpression:6828">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6818" ValueExpressionId="ValueExpression:6829">
+      <Value>    CAST([FindingCategory] AS nvarchar(128)) AS [FindingCategory],</Value>
+    </Literal>
+    <Literal Id="Literal:6819" ValueExpressionId="ValueExpression:6830">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6820" ValueExpressionId="ValueExpression:6831">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6821" ValueExpressionId="ValueExpression:6832">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6822" ValueExpressionId="ValueExpression:6833">
+      <Value>    CAST([OutputMode] AS nvarchar(64)) AS [OutputMode],</Value>
+    </Literal>
+    <Literal Id="Literal:6823" ValueExpressionId="ValueExpression:6834">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6824" ValueExpressionId="ValueExpression:6835">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6825" ValueExpressionId="ValueExpression:6836">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6826" ValueExpressionId="ValueExpression:6837">
+      <Value>    CAST([CandidateId] AS nvarchar(256)) AS [CandidateId],</Value>
+    </Literal>
+    <Literal Id="Literal:6827" ValueExpressionId="ValueExpression:6838">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6828" ValueExpressionId="ValueExpression:6839">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6829" ValueExpressionId="ValueExpression:6840">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6830" ValueExpressionId="ValueExpression:6841">
+      <Value>    CAST([CandidateKind] AS nvarchar(128)) AS [CandidateKind],</Value>
+    </Literal>
+    <Literal Id="Literal:6831" ValueExpressionId="ValueExpression:6842">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6832" ValueExpressionId="ValueExpression:6843">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6833" ValueExpressionId="ValueExpression:6844">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6834" ValueExpressionId="ValueExpression:6845">
+      <Value>    CAST([Relationship] AS nvarchar(512)) AS [Relationship],</Value>
+    </Literal>
+    <Literal Id="Literal:6835" ValueExpressionId="ValueExpression:6846">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6836" ValueExpressionId="ValueExpression:6847">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6837" ValueExpressionId="ValueExpression:6848">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6838" ValueExpressionId="ValueExpression:6849">
+      <Value>    CAST([RelationshipLabel] AS nvarchar(512)) AS [RelationshipLabel],</Value>
+    </Literal>
+    <Literal Id="Literal:6839" ValueExpressionId="ValueExpression:6850">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6840" ValueExpressionId="ValueExpression:6851">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6841" ValueExpressionId="ValueExpression:6852">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6842" ValueExpressionId="ValueExpression:6853">
+      <Value>    CAST(NULL AS nvarchar(512)) AS [ReferencingObject],</Value>
+    </Literal>
+    <Literal Id="Literal:6843" ValueExpressionId="ValueExpression:6854">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6844" ValueExpressionId="ValueExpression:6855">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6845" ValueExpressionId="ValueExpression:6856">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6846" ValueExpressionId="ValueExpression:6857">
+      <Value>    CAST(NULL AS nvarchar(512)) AS [ReferencedObject],</Value>
+    </Literal>
+    <Literal Id="Literal:6847" ValueExpressionId="ValueExpression:6858">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6848" ValueExpressionId="ValueExpression:6859">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6849" ValueExpressionId="ValueExpression:6860">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6850" ValueExpressionId="ValueExpression:6861">
+      <Value>    CAST(NULL AS nvarchar(512)) AS [CheckedObject],</Value>
+    </Literal>
+    <Literal Id="Literal:6851" ValueExpressionId="ValueExpression:6862">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6852" ValueExpressionId="ValueExpression:6863">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6853" ValueExpressionId="ValueExpression:6864">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6854" ValueExpressionId="ValueExpression:6865">
+      <Value>    CAST(NULL AS nvarchar(512)) AS [SuspectSide],</Value>
+    </Literal>
+    <Literal Id="Literal:6855" ValueExpressionId="ValueExpression:6866">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6856" ValueExpressionId="ValueExpression:6867">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6857" ValueExpressionId="ValueExpression:6868">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6858" ValueExpressionId="ValueExpression:6869">
+      <Value>    CAST(NULL AS nvarchar(512)) AS [SuspectObject],</Value>
+    </Literal>
+    <Literal Id="Literal:6859" ValueExpressionId="ValueExpression:6870">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6860" ValueExpressionId="ValueExpression:6871">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6861" ValueExpressionId="ValueExpression:6872">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6862" ValueExpressionId="ValueExpression:6873">
+      <Value>    CAST(NULL AS nvarchar(512)) AS [LookupObject],</Value>
+    </Literal>
+    <Literal Id="Literal:6863" ValueExpressionId="ValueExpression:6874">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6864" ValueExpressionId="ValueExpression:6875">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6865" ValueExpressionId="ValueExpression:6876">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6866" ValueExpressionId="ValueExpression:6877">
+      <Value>    CAST(NULL AS nvarchar(512)) AS [RelatedObject],</Value>
+    </Literal>
+    <Literal Id="Literal:6867" ValueExpressionId="ValueExpression:6878">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6868" ValueExpressionId="ValueExpression:6879">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6869" ValueExpressionId="ValueExpression:6880">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6870" ValueExpressionId="ValueExpression:6881">
+      <Value>    CAST([CorpusRelationship] AS nvarchar(512)) AS [CorpusRelationship],</Value>
+    </Literal>
+    <Literal Id="Literal:6871" ValueExpressionId="ValueExpression:6882">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6872" ValueExpressionId="ValueExpression:6883">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6873" ValueExpressionId="ValueExpression:6884">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6874" ValueExpressionId="ValueExpression:6885">
+      <Value>    CAST([CorpusRelationshipPattern] AS nvarchar(max)) AS [CorpusRelationshipPattern],</Value>
+    </Literal>
+    <Literal Id="Literal:6875" ValueExpressionId="ValueExpression:6886">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6876" ValueExpressionId="ValueExpression:6887">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6877" ValueExpressionId="ValueExpression:6888">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6878" ValueExpressionId="ValueExpression:6889">
+      <Value>    CAST([DominantPattern] AS nvarchar(max)) AS [DominantPattern],</Value>
+    </Literal>
+    <Literal Id="Literal:6879" ValueExpressionId="ValueExpression:6890">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6880" ValueExpressionId="ValueExpression:6891">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6881" ValueExpressionId="ValueExpression:6892">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6882" ValueExpressionId="ValueExpression:6893">
+      <Value>    CAST([OutlierPattern] AS nvarchar(max)) AS [OutlierPattern],</Value>
+    </Literal>
+    <Literal Id="Literal:6883" ValueExpressionId="ValueExpression:6894">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6884" ValueExpressionId="ValueExpression:6895">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6885" ValueExpressionId="ValueExpression:6896">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6886" ValueExpressionId="ValueExpression:6897">
+      <Value>    CAST([TransformViews] AS nvarchar(max)) AS [TransformViews],</Value>
+    </Literal>
+    <Literal Id="Literal:6887" ValueExpressionId="ValueExpression:6898">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6888" ValueExpressionId="ValueExpression:6899">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6889" ValueExpressionId="ValueExpression:6900">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6890" ValueExpressionId="ValueExpression:6901">
+      <Value>    CAST(NULL AS bigint) AS [RowsReturned],</Value>
+    </Literal>
+    <Literal Id="Literal:6891" ValueExpressionId="ValueExpression:6902">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6892" ValueExpressionId="ValueExpression:6903">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6893" ValueExpressionId="ValueExpression:6904">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6894" ValueExpressionId="ValueExpression:6905">
+      <Value>    CAST(NULL AS bigint) AS [ResultRowCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6895" ValueExpressionId="ValueExpression:6906">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6896" ValueExpressionId="ValueExpression:6907">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6897" ValueExpressionId="ValueExpression:6908">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6898" ValueExpressionId="ValueExpression:6909">
+      <Value>    CAST(NULL AS bigint) AS [FindingGroupCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6899" ValueExpressionId="ValueExpression:6910">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6900" ValueExpressionId="ValueExpression:6911">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6901" ValueExpressionId="ValueExpression:6912">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6902" ValueExpressionId="ValueExpression:6913">
+      <Value>    CAST(NULL AS bigint) AS [TotalSuspectCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6903" ValueExpressionId="ValueExpression:6914">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6904" ValueExpressionId="ValueExpression:6915">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6905" ValueExpressionId="ValueExpression:6916">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6906" ValueExpressionId="ValueExpression:6917">
+      <Value>    CAST(NULL AS bigint) AS [SuspectRowCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6907" ValueExpressionId="ValueExpression:6918">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6908" ValueExpressionId="ValueExpression:6919">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6909" ValueExpressionId="ValueExpression:6920">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6910" ValueExpressionId="ValueExpression:6921">
+      <Value>    CAST([Explanation] AS nvarchar(max)) AS [Explanation],</Value>
+    </Literal>
+    <Literal Id="Literal:6911" ValueExpressionId="ValueExpression:6922">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6912" ValueExpressionId="ValueExpression:6923">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6913" ValueExpressionId="ValueExpression:6924">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6914" ValueExpressionId="ValueExpression:6925">
+      <Value>    CAST([FindingExplanation] AS nvarchar(max)) AS [FindingExplanation],</Value>
+    </Literal>
+    <Literal Id="Literal:6915" ValueExpressionId="ValueExpression:6926">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6916" ValueExpressionId="ValueExpression:6927">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6917" ValueExpressionId="ValueExpression:6928">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6918" ValueExpressionId="ValueExpression:6929">
+      <Value>    CAST([EvidenceSummary] AS nvarchar(max)) AS [EvidenceSummary],</Value>
+    </Literal>
+    <Literal Id="Literal:6919" ValueExpressionId="ValueExpression:6930">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6920" ValueExpressionId="ValueExpression:6931">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6921" ValueExpressionId="ValueExpression:6932">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6922" ValueExpressionId="ValueExpression:6933">
+      <Value>    CAST([EvidenceOccurrenceCount] AS bigint) AS [EvidenceOccurrenceCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6923" ValueExpressionId="ValueExpression:6934">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6924" ValueExpressionId="ValueExpression:6935">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6925" ValueExpressionId="ValueExpression:6936">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6926" ValueExpressionId="ValueExpression:6937">
+      <Value>    CAST(</Value>
+    </Literal>
+    <Literal Id="Literal:6927" ValueExpressionId="ValueExpression:6938">
+      <Value>[EvidenceOccurrenceCount]</Value>
+    </Literal>
+    <Literal Id="Literal:6928" ValueExpressionId="ValueExpression:6939">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6929" ValueExpressionId="ValueExpression:6940">
+      <Value> AS bigint) AS [OutlierOccurrenceCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6930" ValueExpressionId="ValueExpression:6941">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6931" ValueExpressionId="ValueExpression:6942">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6932" ValueExpressionId="ValueExpression:6943">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6933" ValueExpressionId="ValueExpression:6944">
+      <Value>    CAST([EvidenceTransformCount] AS bigint) AS [EvidenceTransformCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6934" ValueExpressionId="ValueExpression:6945">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6935" ValueExpressionId="ValueExpression:6946">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6936" ValueExpressionId="ValueExpression:6947">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6937" ValueExpressionId="ValueExpression:6948">
+      <Value>    CAST(</Value>
+    </Literal>
+    <Literal Id="Literal:6938" ValueExpressionId="ValueExpression:6949">
+      <Value>[EvidenceTransformCount]</Value>
+    </Literal>
+    <Literal Id="Literal:6939" ValueExpressionId="ValueExpression:6950">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:6940" ValueExpressionId="ValueExpression:6951">
+      <Value> AS bigint) AS [OutlierTransformCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6941" ValueExpressionId="ValueExpression:6952">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6942" ValueExpressionId="ValueExpression:6953">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6943" ValueExpressionId="ValueExpression:6954">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6944" ValueExpressionId="ValueExpression:6955">
+      <Value>    CAST([EvidenceConsensusRatio] AS decimal(18,6)) AS [EvidenceConsensusRatio],</Value>
+    </Literal>
+    <Literal Id="Literal:6945" ValueExpressionId="ValueExpression:6956">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6946" ValueExpressionId="ValueExpression:6957">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6947" ValueExpressionId="ValueExpression:6958">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6948" ValueExpressionId="ValueExpression:6959">
+      <Value>    CAST([EvidenceConsensusRatio] AS decimal(18,6)) AS [DominantConsensusRatio],</Value>
+    </Literal>
+    <Literal Id="Literal:6949" ValueExpressionId="ValueExpression:6960">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6950" ValueExpressionId="ValueExpression:6961">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6951" ValueExpressionId="ValueExpression:6962">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6952" ValueExpressionId="ValueExpression:6963">
+      <Value>    CAST([EvidenceOutlierRatio] AS decimal(18,6)) AS [EvidenceOutlierRatio],</Value>
+    </Literal>
+    <Literal Id="Literal:6953" ValueExpressionId="ValueExpression:6964">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6954" ValueExpressionId="ValueExpression:6965">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6955" ValueExpressionId="ValueExpression:6966">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6956" ValueExpressionId="ValueExpression:6967">
+      <Value>    CAST([EvidenceOutlierRatio] AS decimal(18,6)) AS [OutlierRatio],</Value>
+    </Literal>
+    <Literal Id="Literal:6957" ValueExpressionId="ValueExpression:6968">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6958" ValueExpressionId="ValueExpression:6969">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6959" ValueExpressionId="ValueExpression:6970">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6960" ValueExpressionId="ValueExpression:6971">
+      <Value>    CAST([EvidenceQuality] AS nvarchar(16)) AS [EvidenceQuality],</Value>
+    </Literal>
+    <Literal Id="Literal:6961" ValueExpressionId="ValueExpression:6972">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6962" ValueExpressionId="ValueExpression:6973">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6963" ValueExpressionId="ValueExpression:6974">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6964" ValueExpressionId="ValueExpression:6975">
+      <Value>    CAST([ConfidenceBand] AS nvarchar(16)) AS [ConfidenceBand],</Value>
+    </Literal>
+    <Literal Id="Literal:6965" ValueExpressionId="ValueExpression:6976">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6966" ValueExpressionId="ValueExpression:6977">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6967" ValueExpressionId="ValueExpression:6978">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6968" ValueExpressionId="ValueExpression:6979">
+      <Value>    CAST([ConfidenceReason] AS nvarchar(max)) AS [ConfidenceReason],</Value>
+    </Literal>
+    <Literal Id="Literal:6969" ValueExpressionId="ValueExpression:6980">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6970" ValueExpressionId="ValueExpression:6981">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6971" ValueExpressionId="ValueExpression:6982">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6972" ValueExpressionId="ValueExpression:6983">
+      <Value>    CAST([EvidenceDiversitySummary] AS nvarchar(max)) AS [EvidenceDiversitySummary],</Value>
+    </Literal>
+    <Literal Id="Literal:6973" ValueExpressionId="ValueExpression:6984">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6974" ValueExpressionId="ValueExpression:6985">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6975" ValueExpressionId="ValueExpression:6986">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6976" ValueExpressionId="ValueExpression:6987">
+      <Value>    CAST([ConfidenceSummary] AS nvarchar(max)) AS [ConfidenceSummary],</Value>
+    </Literal>
+    <Literal Id="Literal:6977" ValueExpressionId="ValueExpression:6988">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6978" ValueExpressionId="ValueExpression:6989">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6979" ValueExpressionId="ValueExpression:6990">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6980" ValueExpressionId="ValueExpression:6991">
+      <Value>    CAST([DistinctTransformCount] AS bigint) AS [DistinctTransformCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6981" ValueExpressionId="ValueExpression:6992">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6982" ValueExpressionId="ValueExpression:6993">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6983" ValueExpressionId="ValueExpression:6994">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6984" ValueExpressionId="ValueExpression:6995">
+      <Value>    CAST([DistinctSourceTransformCount] AS bigint) AS [DistinctSourceTransformCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6985" ValueExpressionId="ValueExpression:6996">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6986" ValueExpressionId="ValueExpression:6997">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6987" ValueExpressionId="ValueExpression:6998">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6988" ValueExpressionId="ValueExpression:6999">
+      <Value>    CAST([DistinctSourceObjectCount] AS bigint) AS [DistinctSourceObjectCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6989" ValueExpressionId="ValueExpression:7000">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6990" ValueExpressionId="ValueExpression:7001">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6991" ValueExpressionId="ValueExpression:7002">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6992" ValueExpressionId="ValueExpression:7003">
+      <Value>    CAST([DistinctRelationshipPatternCount] AS bigint) AS [DistinctRelationshipPatternCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6993" ValueExpressionId="ValueExpression:7004">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6994" ValueExpressionId="ValueExpression:7005">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6995" ValueExpressionId="ValueExpression:7006">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:6996" ValueExpressionId="ValueExpression:7007">
+      <Value>    CAST([EffectiveTransformCount] AS bigint) AS [EffectiveTransformCount],</Value>
+    </Literal>
+    <Literal Id="Literal:6997" ValueExpressionId="ValueExpression:7008">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:6998" ValueExpressionId="ValueExpression:7009">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:6999" ValueExpressionId="ValueExpression:7010">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:7000" ValueExpressionId="ValueExpression:7011">
+      <Value>    CAST(N'Review semantic finding' AS nvarchar(128)) AS [RecommendedAction],</Value>
+    </Literal>
+    <Literal Id="Literal:7001" ValueExpressionId="ValueExpression:7012">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:7002" ValueExpressionId="ValueExpression:7013">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:7003" ValueExpressionId="ValueExpression:7014">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:7004" ValueExpressionId="ValueExpression:7015">
+      <Value>    CAST(N'Non-runtime (semantic review)' AS nvarchar(64)) AS [RuntimeCountStatus],</Value>
+    </Literal>
+    <Literal Id="Literal:7005" ValueExpressionId="ValueExpression:7016">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:7006" ValueExpressionId="ValueExpression:7017">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:7007" ValueExpressionId="ValueExpression:7018">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:7008" ValueExpressionId="ValueExpression:7019">
+      <Value>    CAST(N'dq.</Value>
+    </Literal>
+    <Literal Id="Literal:7009" ValueExpressionId="ValueExpression:7020">
+      <Value>'</Value>
+    </Literal>
+    <Literal Id="Literal:7010" ValueExpressionId="ValueExpression:7021">
+      <Value>''</Value>
+    </Literal>
+    <Literal Id="Literal:7011" ValueExpressionId="ValueExpression:7022">
+      <Value>' AS nvarchar(512)) AS [GeneratedView],</Value>
+    </Literal>
+    <Literal Id="Literal:7012" ValueExpressionId="ValueExpression:7023">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:7013" ValueExpressionId="ValueExpression:7024">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:7014" ValueExpressionId="ValueExpression:7025">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:7015" ValueExpressionId="ValueExpression:7026">
+      <Value>    CAST(N'SELECT * FROM [dq].[</Value>
+    </Literal>
+    <Literal Id="Literal:7016" ValueExpressionId="ValueExpression:7027">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:7017" ValueExpressionId="ValueExpression:7028">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:7018" ValueExpressionId="ValueExpression:7029">
+      <Value>] ORDER BY [CandidateId], [Relationship], [CorpusRelationshipPattern], [OutlierPattern];' AS nvarchar(max)) AS [ReviewQuery],</Value>
+    </Literal>
+    <Literal Id="Literal:7019" ValueExpressionId="ValueExpression:7030">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:7020" ValueExpressionId="ValueExpression:7031">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:7021" ValueExpressionId="ValueExpression:7032">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:7022" ValueExpressionId="ValueExpression:7033">
+      <Value>    CAST(N'SELECT * FROM [dq].[</Value>
+    </Literal>
+    <Literal Id="Literal:7023" ValueExpressionId="ValueExpression:7034">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:7024" ValueExpressionId="ValueExpression:7035">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:7025" ValueExpressionId="ValueExpression:7036">
+      <Value>] ORDER BY [CandidateId], [Relationship], [CorpusRelationshipPattern], [OutlierPattern];' AS nvarchar(max)) AS [DetailQuery],</Value>
+    </Literal>
+    <Literal Id="Literal:7026" ValueExpressionId="ValueExpression:7037">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:7027" ValueExpressionId="ValueExpression:7038">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:7028" ValueExpressionId="ValueExpression:7039">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:7029" ValueExpressionId="ValueExpression:7040">
+      <Value>    CAST(N'' AS nvarchar(max)) AS [TransformViewQuery],</Value>
+    </Literal>
+    <Literal Id="Literal:7030" ValueExpressionId="ValueExpression:7041">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:7031" ValueExpressionId="ValueExpression:7042">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:7032" ValueExpressionId="ValueExpression:7043">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:7033" ValueExpressionId="ValueExpression:7044">
+      <Value>    CAST(N'' AS nvarchar(max)) AS [SupportingTransformQuery]</Value>
+    </Literal>
+    <Literal Id="Literal:7034" ValueExpressionId="ValueExpression:7045">
+      <Value>x
+x</Value>
+    </Literal>
+    <Literal Id="Literal:7035" ValueExpressionId="ValueExpression:7046">
+      <Value>2</Value>
+    </Literal>
+    <Literal Id="Literal:7036" ValueExpressionId="ValueExpression:7047">
+      <Value>1</Value>
+    </Literal>
+    <Literal Id="Literal:7037" ValueExpressionId="ValueExpression:7048">
+      <Value>FROM [dq].[</Value>
+    </Literal>
+    <Literal Id="Literal:7038" ValueExpressionId="ValueExpression:7049">
+      <Value>]</Value>
+    </Literal>
+    <Literal Id="Literal:7039" ValueExpressionId="ValueExpression:7050">
+      <Value>]]</Value>
+    </Literal>
+    <Literal Id="Literal:7040" ValueExpressionId="ValueExpression:7051">
+      <Value>]</Value>
     </Literal>
     <Literal Id="Literal:721" ValueExpressionId="ValueExpression:730">
       <Value>CREATE OR ALTER VIEW [dq].[</Value>
