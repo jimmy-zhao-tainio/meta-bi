@@ -89,12 +89,12 @@ An unavailable estimate leaves a gap. The run continues, prints a query identify
 Monitoring alone adds no DQ checks. To raise alarms, choose a rule per table. Both use the existing nightly run and require no SQL Server Change Tracking configuration.
 
 ```powershell
-meta-data-quality rule add fixed-table --database SalesDb --name "Legal provisions" --table Laws
+meta-data-quality rule add fixed-table --database SalesDb --name "Legal provisions" --table Laws --ignore-column AuditId --ignore-column LoadedAt
 meta-data-quality rule add row-count --database SalesDb --name "Event volume" --table Events --warn-at 5% --critical-at 10%
 meta-data-quality nightly
 ```
 
-- **Fixed** reads the entire table. Use it for small reference tables. The first successful scan sets the baseline. Any different content raises a critical alarm, even when the row count stays the same. Row order is irrelevant. Duplicates, NULLs, trailing spaces and column definitions matter. Unsupported types, masked or encrypted columns fail the check. MetaDQ stores a count and a SHA-256 fingerprint. It cannot show the old row values or detect edits reversed between scans.
+- **Fixed** scans every row. Use it for small reference tables. The first successful scan sets the baseline. Changes to the row count, compared values or column definitions raise a critical alarm. Row order is irrelevant. Duplicates, NULLs and trailing spaces matter. Unsupported, masked or encrypted columns must be excluded. MetaDQ stores a count and a SHA-256 fingerprint. It cannot show the old row values or detect edits reversed between scans.
 - **Row count** sums SQL Server's estimated [partition counts](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-partitions-transact-sql) without reading table rows. Use absolute limits such as `--warn-at 10000` or percentages of the reference. Growth from zero has no percentage and trips the highest configured percentage alarm when monitoring growth. Omitting limits on a new rule makes any count change critical. Equal counts cannot reveal edits.
 
 | Row-count setting | Behavior |
@@ -103,6 +103,25 @@ meta-data-quality nightly
 | `--compare-to run` | Each successful measurement advances the comparison, including manual retries. |
 | `--compare-to baseline` | Compare with the first count until you explicitly reset it. |
 | `--direction both` (default), `growth` or `shrinkage` | To set different limits in each direction, create two named rules. |
+
+Repeat `--ignore-column` for each column to exclude from a fixed table. Every name must exist and at least one column must remain. The list applies only to this rule. Destination mapping settings have no effect.
+
+For a rules workspace created before column exclusions were available, refresh its model once from the installed release. Run this from the application directory, replacing `SalesDb` with the folder name under `Rules`. The saved rule instances stay in place.
+
+```powershell
+$bin = Split-Path -Parent (Get-Command meta-data-quality.exe).Source
+Copy-Item -LiteralPath (Join-Path $bin 'DataQuality\MetaDataQualityRule\model.xml') -Destination '.\Rules\SalesDb\model.xml'
+```
+
+Update the rule and check the saved settings.
+
+```powershell
+meta-data-quality rule update --database SalesDb --name "Legal provisions" --ignore-column AuditId --ignore-column LoadedAt
+meta-data-quality rule list --database SalesDb
+meta-data-quality nightly
+```
+
+Supplying names replaces the list. Omitting them keeps it. Use `rule update --name "Legal provisions" --database SalesDb --clear-ignored-columns` to compare all columns again. Changing the set starts a new baseline on the next successful scan. Reordering it keeps the baseline.
 
 Dismissing a finding clears its active alarm and preserves the original measurement and baseline. To replace the baseline, verify the table and run the following together. The next successful scan sets a new baseline. Previous measurements remain in `MetaDQ.dbo.TableChanges`.
 

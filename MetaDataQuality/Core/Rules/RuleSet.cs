@@ -6,7 +6,15 @@ public sealed record EqualityFilter(string Column, string Value);
 public sealed record Population(string Schema, string ObjectName, EqualityFilter? Filter = null);
 
 public abstract record Expectation;
-public sealed record FixedTable : Expectation;
+public sealed record FixedTable : Expectation
+{
+    public FixedTable() : this([]) { }
+
+    public FixedTable(IEnumerable<string> ignoredColumns) =>
+        IgnoredColumns = ignoredColumns.Order(StringComparer.Ordinal).ToArray();
+
+    public IReadOnlyList<string> IgnoredColumns { get; }
+}
 public enum CountReference { PreviousRefresh, PreviousRun, InitialCount }
 public sealed record RowCountChange(CountReference Reference = CountReference.PreviousRefresh,
     bool CheckGrowth = true, bool CheckShrinkage = true) : Expectation;
@@ -107,9 +115,12 @@ public sealed record RuleSet(string DatabaseName, IReadOnlyList<BusinessRule> Ru
             }
             switch (rule.Expectation)
             {
-                case FixedTable:
+                case FixedTable fixedTable:
                     if (rule.Population.Filter is not null || rule.Warning is not null || rule.Critical is not null)
                         throw new InvalidOperationException("A fixed table covers the whole table and alerts on any change. Omit filters and thresholds.");
+                    foreach (var column in fixedTable.IgnoredColumns) Identifier(column);
+                    if (fixedTable.IgnoredColumns.Distinct(StringComparer.Ordinal).Count() != fixedTable.IgnoredColumns.Count)
+                        throw new InvalidOperationException("Specify each ignored column only once.");
                     break;
                 case RowCountChange change:
                     if (!change.CheckGrowth && !change.CheckShrinkage)

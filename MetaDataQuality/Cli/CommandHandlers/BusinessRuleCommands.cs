@@ -57,6 +57,9 @@ internal sealed partial class MetaDataQualityCommandHandlers
                     "rule-update" => UpdateRule(invocation, existing!),
                     _ => AddRule(invocation, existing, name, system.DefaultSchema, root, path)
                 };
+                var changedColumns = existing is TableRule { Expectation: FixedTable before }
+                    && edited is TableRule { Expectation: FixedTable after }
+                    && !before.IgnoredColumns.SequenceEqual(after.IgnoredColumns);
                 var rules = set.Rules.Where(r => r != existing).ToList();
                 if (edited is not null) rules.Add(edited);
                 // Keep an empty workspace so the next refresh can retire the last rule.
@@ -64,10 +67,10 @@ internal sealed partial class MetaDataQualityCommandHandlers
                 updated.Save(path, Path.Combine(AppContext.BaseDirectory, "DataQuality", "MetaDataQualityRule"));
                 if (edited is null)
                     presenter.WriteOk();
-                else if (invocation.Command.Name == "rule-reset-baseline")
-                    presenter.WriteInfo($"The next successful check sets the baseline for '{name}'.");
-                else
+                else if (invocation.Command.Name != "rule-reset-baseline")
                     presenter.WriteKeyValueBlock($"Saved '{name}' for {database}", Describe(edited));
+                if (changedColumns || invocation.Command.Name == "rule-reset-baseline")
+                    presenter.WriteInfo($"The next successful check sets the baseline for '{name}'.");
             }
             if (listing && !anyRules) presenter.WriteNext("meta-data-quality rule add");
         }
@@ -107,7 +110,9 @@ internal sealed partial class MetaDataQualityCommandHandlers
         var population = new Population(schema, command.Required("table"), filter);
         Expectation expectation = type switch
         {
-            "fixed-table" => new FixedTable(),
+            "fixed-table" => command.IsPresent("ignore-column")
+                ? new FixedTable(command.Values("ignore-column"))
+                : table?.Expectation as FixedTable ?? new FixedTable(),
             "row-count" => ReadCount(command, table?.Expectation as RowCountChange ?? new RowCountChange()),
             "missing-value" => new RequiredValue(command.Required("column")),
             "duplicate-key" => new UniqueKey(command.Values("column")),
@@ -125,8 +130,13 @@ internal sealed partial class MetaDataQualityCommandHandlers
         var filter = command.IsPresent("when") || command.IsPresent("equals");
         var clear = command.Flag("clear-filter");
         var count = command.IsPresent("direction") || command.IsPresent("compare-to");
-        if (!filter && !clear && !count && !command.IsPresent("warn-at") && !command.IsPresent("critical-at"))
-            throw new InvalidOperationException("Specify an alarm, filter or row-count setting to change.");
+        var limits = command.IsPresent("warn-at") || command.IsPresent("critical-at");
+        var ignore = command.IsPresent("ignore-column");
+        var clearIgnored = command.Flag("clear-ignored-columns");
+        if (!filter && !clear && !count && !limits && !ignore && !clearIgnored)
+            throw new InvalidOperationException("Specify an alarm, filter, ignored columns or row-count setting to change.");
+        if (ignore && clearIgnored)
+            throw new InvalidOperationException("Choose --clear-ignored-columns or supply the replacement list with --ignore-column.");
         if (filter && clear)
             throw new InvalidOperationException("Choose --clear-filter or supply a replacement filter.");
         if (filter || clear)
@@ -141,8 +151,13 @@ internal sealed partial class MetaDataQualityCommandHandlers
                 throw new InvalidOperationException("Only row-count rules support --direction and --compare-to.");
             rule = table with { Expectation = ReadCount(command, previous) };
         }
-        if (rule is TableRule { Expectation: FixedTable })
-            throw new InvalidOperationException("A fixed table always raises a critical alarm on change.");
+        if (rule is TableRule { Expectation: FixedTable } fixedRule)
+        {
+            if (limits) throw new InvalidOperationException("A fixed table always raises a critical alarm on change.");
+            return fixedRule with { Expectation = new FixedTable(command.Values("ignore-column")) };
+        }
+        if (ignore || clearIgnored)
+            throw new InvalidOperationException("Only fixed-table rules support ignored columns.");
         return WithLimits(command, rule, rule);
     }
 
@@ -232,9 +247,11 @@ internal sealed partial class MetaDataQualityCommandHandlers
             yield return ("Table", $"{population.Schema}.{population.ObjectName}");
             if (population.Filter is { } filter)
                 yield return ("Filter", $"{filter.Column} = '{filter.Value.Replace("'", "''")}'");
-            if (rule.Expectation is FixedTable)
+            if (rule.Expectation is FixedTable fixedTable)
             {
-                yield return ("Description", "Compares every row and column with the baseline.");
+                yield return ("Description", "Compares every row with the baseline.");
+                if (fixedTable.IgnoredColumns.Count > 0)
+                    yield return ("Ignored columns", string.Join(", ", fixedTable.IgnoredColumns));
                 yield return ("Critical", "Any change");
                 yield break;
             }

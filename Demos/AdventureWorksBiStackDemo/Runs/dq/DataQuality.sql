@@ -1098,13 +1098,18 @@ BEGIN
 
         IF EXISTS (SELECT 1 FROM @snapshot)
         BEGIN
-            -- Reuse successful observations across deployments of this exact
-            -- definition. Only an explicit reset starts a new fixed baseline.
+            -- A fixed table carries forward the baseline of its latest successful
+            -- scan only while the same columns are being compared. Returning to
+            -- an earlier definition starts a new baseline too.
             DECLARE @reference bigint;
             -- Repeat the latest refresh''s comparison on a manual retry.
             -- If the refresh failed for this check, its comparison would
             -- have used the last successful count itself.
-            SELECT TOP (1) @reference=CASE WHEN @referenceKind=N''PreviousRefresh''
+            SELECT TOP (1) @reference=CASE
+                WHEN @kind=N''FixedTable'' THEN
+                    CASE WHEN thisCheck.ReviewDefinitionHash=prior.ReviewDefinitionHash
+                         THEN COALESCE(s.ReferenceRunId,s.RunId) END
+                WHEN @referenceKind=N''PreviousRefresh''
                     AND thisRun.RequestedCandidateId IS NOT NULL AND previousRun.RequestedCandidateId IS NULL
                     AND NOT EXISTS (
                         SELECT 1 FROM dbo.RunLog later
@@ -1119,11 +1124,11 @@ BEGIN
             JOIN dbo.RunLog previousRun ON previousRun.RunId=s.RunId
             JOIN dbo.RunLog thisRun ON thisRun.RunId=@RunId AND thisRun.SourceDatabaseName=previousRun.SourceDatabaseName
             JOIN dbo.RunCheck thisCheck ON thisCheck.RunId=thisRun.RunId AND thisCheck.CandidateId=s.CandidateId
-                AND thisCheck.ReviewDefinitionHash=prior.ReviewDefinitionHash
+                AND (@kind=N''FixedTable'' OR thisCheck.ReviewDefinitionHash=prior.ReviewDefinitionHash)
             WHERE s.CandidateId=@CandidateId AND s.RunId<@RunId
             -- Before the first full refresh, the first successful count is
             -- the reference. Repeating a manual check never moves it.
-            ORDER BY CASE WHEN @referenceKind=N''PreviousRun'' THEN s.RunId
+            ORDER BY CASE WHEN @kind=N''FixedTable'' OR @referenceKind=N''PreviousRun'' THEN s.RunId
                           WHEN @referenceKind=N''PreviousRefresh'' AND previousRun.RequestedCandidateId IS NULL
                             AND previousRun.TransformScriptId IS NULL AND previousRun.TransformName IS NULL THEN s.RunId
                           ELSE -s.RunId END DESC;

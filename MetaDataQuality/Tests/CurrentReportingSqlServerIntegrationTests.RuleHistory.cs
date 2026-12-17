@@ -7,6 +7,70 @@ namespace MetaDataQuality.Tests;
 public sealed partial class CurrentReportingSqlServerIntegrationTests
 {
     [Fact]
+    public async Task FixedTableComparesBusinessValuesAndKeepsHistoryWithTheMeasuredColumns()
+    {
+        await Execute("""
+            CREATE TABLE dbo.Terms (Amount int, AuditId int, [Läst's date] datetime2);
+            INSERT dbo.Terms VALUES (10,1,NULL),(10,2,NULL);
+            """);
+        var all = new TableRule("terms", "Terms", new Population("dbo", "Terms"), new FixedTable());
+        await Deploy(all);
+        await Measure();
+        await Execute("UPDATE dbo.Terms SET AuditId=7;");
+        await Measure();
+        Assert.Equal("Critical", (await Query("SELECT AlarmLevel FROM dbo.TableChanges WHERE RunId=2")).Tables[0].Rows[0][0]);
+
+        await Deploy(all with { Expectation = new FixedTable(["Läst's date", "AuditId"]) });
+        await Measure();
+        Assert.Equal("Baseline recorded", (await Query("SELECT Outcome FROM dbo.CheckReview WHERE RunId=3")).Tables[0].Rows[0][0]);
+        await Execute("UPDATE dbo.Terms SET AuditId=8, [Läst's date]=SYSUTCDATETIME();");
+        await Deploy(all with { Expectation = new FixedTable(["AuditId", "Läst's date"]) });
+        await Measure();
+        await Execute("UPDATE TOP (1) dbo.Terms SET Amount=11;");
+        await Measure();
+        await Execute("INSERT dbo.Terms (Amount) VALUES (10);");
+        await Measure();
+        var notes = await CheckNotes("EXEC dbo.[Check] @RunId=6, @CheckNo=1;");
+        var history = (await Query(notes["Investigate"])).Tables[1];
+        Assert.Equal(new long[] { 6, 5, 4, 3 }, history.AsEnumerable().Select(r => (long)r["RunId"]));
+        Assert.True(history.Rows[3].IsNull("ReferenceRunId"));
+        Assert.All(history.AsEnumerable().Take(3), row => Assert.Equal(3L, row["ReferenceRunId"]));
+        Assert.Equal(false, history.Rows[2]["ContentChanged"]);
+        Assert.True(history.Rows[2].IsNull("AlarmLevel"));
+        Assert.Equal(0L, history.Rows[1]["RowDelta"]);
+        Assert.Equal("Critical", history.Rows[1]["AlarmLevel"]);
+        Assert.Equal(1L, history.Rows[0]["RowDelta"]);
+        Assert.Equal("Critical", history.Rows[0]["AlarmLevel"]);
+
+        // Restoring an earlier column set must not revive its original baseline.
+        await Deploy(all);
+        await Measure();
+        await Measure();
+        var restored = (await Query("SELECT ReferenceRunId FROM dbo.TableChanges WHERE RunId>=7 ORDER BY RunId")).Tables[0];
+        Assert.True(restored.Rows[0].IsNull("ReferenceRunId"));
+        Assert.Equal(7L, restored.Rows[1][0]);
+    }
+
+    [Fact]
+    public async Task FixedTableValidatesOnlyComparedTypesAndRejectsInvalidColumnSelections()
+    {
+        await Execute("CREATE TABLE dbo.Codes (Code int, Payload xml); INSERT dbo.Codes VALUES (1, N'<a/>');");
+        async Task<string> Check(params string[] ignored)
+        {
+            await Deploy(new TableRule("codes", "Codes", new Population("dbo", "Codes"), new FixedTable(ignored)));
+            await Measure();
+            return (string)(await Query("SELECT TOP (1) Outcome FROM dbo.CheckReview ORDER BY RunId DESC")).Tables[0].Rows[0][0];
+        }
+        Assert.Equal("Execution error", await Check());
+        Assert.Equal("Execution error", await Check("Payload", "Typo"));
+        Assert.Equal("Execution error", await Check("Payload", "Code"));
+        Assert.Equal("Baseline recorded", await Check("Payload"));
+        await Execute("ALTER TABLE dbo.Codes DROP COLUMN Payload; ALTER TABLE dbo.Codes ADD Payload nvarchar(80);");
+        Assert.Equal("Unchanged", await Check("Payload"));
+        Assert.Equal(2, (await Query("SELECT * FROM dbo.TableChanges")).Tables[0].Rows.Count);
+    }
+
+    [Fact]
     public async Task RuleHistoryDismissalClearsCurrentAlarmsUntilTheCountChangesAgain()
     {
         var alert = await File.ReadAllTextAsync(Path.Combine(CliTestRunner.FindRepositoryRoot(),

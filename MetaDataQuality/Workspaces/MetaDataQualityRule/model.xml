@@ -12,6 +12,14 @@
         <Relationship entity="TableRule" />
       </RelationshipList>
     </Entity>
+    <Entity name="IgnoredColumn">
+      <PropertyList>
+        <Property name="ColumnName" />
+      </PropertyList>
+      <RelationshipList>
+        <Relationship entity="FixedTable" />
+      </RelationshipList>
+    </Entity>
     <Entity name="InitialCount">
       <RelationshipList>
         <Relationship entity="RowCountChange" />
@@ -28,8 +36,8 @@
     </Entity>
     <Entity name="OrderedPair">
       <PropertyList>
-        <Property name="StartColumn" />
         <Property name="EndColumn" />
+        <Property name="StartColumn" />
       </PropertyList>
       <RelationshipList>
         <Relationship entity="TableRule" />
@@ -53,8 +61,8 @@
     </Entity>
     <Entity name="Population">
       <PropertyList>
-        <Property name="SchemaName" />
         <Property name="ObjectName" />
+        <Property name="SchemaName" />
       </PropertyList>
       <RelationshipList>
         <Relationship entity="EqualityFilter" isRequired="false" />
@@ -100,8 +108,8 @@
         <Property name="Name" />
       </PropertyList>
       <RelationshipList>
-        <Relationship entity="RuleSet" />
         <Relationship entity="Threshold" role="Critical" isRequired="false" />
+        <Relationship entity="RuleSet" />
         <Relationship entity="Threshold" role="Warning" isRequired="false" />
       </RelationshipList>
     </Entity>

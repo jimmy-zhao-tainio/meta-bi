@@ -30,9 +30,7 @@ public sealed partial class DataQualityToSqlConverter
             };
             // Thresholds classify an observation. Editing them never changes its identity.
             // A table baseline also survives formatting changes in the generated SQL.
-            var hash = rule is TableRule { Expectation: FixedTable or RowCountChange }
-                ? HashReviewDefinition([kind, id, sql.Source])
-                : HashReviewDefinition(["Business rule", id, sql.Measurement]);
+            var hash = sql.DefinitionHash ?? HashReviewDefinition(["Business rule", id, sql.Measurement]);
             checks.Add(new RegisteredCheck(id, rule.Name, id, "", sql.Measurement, sql.Detail,
                 null, sql.Sample, sql.Expectation, false, [], CheckPurpose.Measurement, hash));
 
@@ -60,7 +58,8 @@ public sealed partial class DataQualityToSqlConverter
         _ => throw new InvalidOperationException("Unsupported alarm threshold.")
     };
 
-    private sealed record RuleSql(string Source, string Expectation, string Measurement, string Detail, string Sample);
+    private sealed record RuleSql(string Source, string Expectation, string Measurement, string Detail, string Sample,
+        string? DefinitionHash = null);
 
     private static RuleSql Compile(ViolationQuery rule, string workspacePath)
     {

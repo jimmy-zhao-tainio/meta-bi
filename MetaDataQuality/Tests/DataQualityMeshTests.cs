@@ -251,10 +251,12 @@ public sealed class DataQualityMeshTests : IDisposable
     }
 
     [Fact, Trait("Category", "Integration")]
-    public void TableMonitoringRequiresAnExplicitResetToReplaceTheFixedBaseline()
+    public void FixedTableExclusionsAreSavedAsASetAndPreserveRuleIdentity()
     {
         var site = Path.Combine(root, "Change monitoring");
         Assert.Equal(0, Run($"setup --application \"{site}\" --database Sales").ExitCode);
+        Assert.Contains("--ignore-column", Run("help rule add fixed-table", site).Output);
+        Assert.DoesNotContain("--ignore-column", Run("help rule add row-count", site).Output);
         const string rule = "rule add fixed-table --name Laws --table Laws";
         Assert.Equal(0, Run(rule, site).ExitCode);
         BusinessRule Reload() => Assert.Single(RuleSet.Load(Path.Combine(site, "Rules", "Sales")).Rules);
@@ -264,8 +266,29 @@ public sealed class DataQualityMeshTests : IDisposable
         Assert.NotEqual(0, Run("rule add row-count --name Laws --table Laws", site).ExitCode);
         Assert.Equal(0, Run(rule, site).ExitCode);
         Assert.Equal(first.Id, Reload().Id);
+        const string update = "rule update --name Laws";
+        var saved = Run(rule + " --ignore-column LoadedAt --ignore-column AuditId", site);
+        Assert.True(saved.ExitCode == 0, saved.Output);
+        Assert.Contains("Ignored columns: AuditId, LoadedAt", saved.Output);
+        Assert.Contains("Ignored columns: AuditId, LoadedAt", Run("rule list", site).Output);
+        Assert.Contains("next successful check sets the baseline", saved.Output);
+        var reordered = Run(update + " --ignore-column AuditId --ignore-column LoadedAt", site);
+        Assert.Equal(0, reordered.ExitCode);
+        Assert.DoesNotContain("sets the baseline", reordered.Output);
+        Assert.Equal(0, Run(rule, site).ExitCode);
+        Assert.Equal(first.Id, Reload().Id);
+        Assert.NotEqual(0, Run(update + " --ignore-column A --ignore-column A", site).ExitCode);
+        Assert.NotEqual(0, Run(update + " --ignore-column A --clear-ignored-columns", site).ExitCode);
+        Assert.NotEqual(0, Run(update + " --ignore-column A --warn-at 1", site).ExitCode);
+        Assert.Contains("Ignored columns: AuditId, LoadedAt", Run("rule list", site).Output);
+        Assert.Equal(0, Run(update + " --clear-ignored-columns", site).ExitCode);
+        var cleared = Reload();
+        Assert.Equal(first.Id, cleared.Id);
+        Assert.DoesNotContain("Ignored columns", Run("rule list", site).Output);
         Assert.Equal(0, Run("rule reset-baseline --name Laws", site).ExitCode);
-        Assert.NotEqual(first.Id, Reload().Id);
+        Assert.NotEqual(cleared.Id, Reload().Id);
+        Assert.Equal(0, Run("rule add row-count --name Size --table Laws", site).ExitCode);
+        Assert.NotEqual(0, Run("rule update --name Size --ignore-column LoadedAt", site).ExitCode);
     }
 
     [Fact, Trait("Category", "Integration")]

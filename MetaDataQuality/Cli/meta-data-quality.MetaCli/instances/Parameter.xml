@@ -196,6 +196,11 @@
       <Description>Select a database when more than one generates checks.</Description>
       <Name>database</Name>
     </Parameter>
+    <Parameter Id="param-rule-add-fixed-table-ignore-column" ValueShapeId="shape-text">
+      <Description>Skip this column when comparing rows. Repeat for more columns.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>ignore-column</Name>
+    </Parameter>
     <Parameter Id="param-rule-add-fixed-table-name" ValueShapeId="shape-text">
       <Description>Rule name, unique within this database.</Description>
       <IsRequired>true</IsRequired>
@@ -507,6 +512,11 @@
       <Description>Remove the existing filter.</Description>
       <Name>clear-filter</Name>
     </Parameter>
+    <Parameter Id="param-rule-update-clear-ignored-columns" ValueShapeId="shape-flag">
+      <Description>Compare all columns on a fixed table again.</Description>
+      <IsRepeatable>false</IsRepeatable>
+      <Name>clear-ignored-columns</Name>
+    </Parameter>
     <Parameter Id="param-rule-update-compare-to" ValueShapeId="shape-count-reference">
       <Description>Compare with the last full refresh, last run or first count.</Description>
       <Name>compare-to</Name>
@@ -526,6 +536,11 @@
     <Parameter Id="param-rule-update-equals" ValueShapeId="shape-literal">
       <Description>Include only rows matching this value.</Description>
       <Name>equals</Name>
+    </Parameter>
+    <Parameter Id="param-rule-update-ignore-column" ValueShapeId="shape-text">
+      <Description>Replace the ignored columns on a fixed table. Repeat for more columns.</Description>
+      <IsRepeatable>true</IsRepeatable>
+      <Name>ignore-column</Name>
     </Parameter>
     <Parameter Id="param-rule-update-name" ValueShapeId="shape-text">
       <Description>Name of the rule to change.</Description>

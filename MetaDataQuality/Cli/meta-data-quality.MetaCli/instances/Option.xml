@@ -43,6 +43,7 @@
     <Option Id="opt-rule-add-duplicate-key-when" ParameterId="param-rule-add-duplicate-key-when" />
     <Option Id="opt-rule-add-fixed-table-application" ParameterId="param-rule-add-fixed-table-application" />
     <Option Id="opt-rule-add-fixed-table-database" ParameterId="param-rule-add-fixed-table-database" />
+    <Option Id="opt-rule-add-fixed-table-ignore-column" ParameterId="param-rule-add-fixed-table-ignore-column" />
     <Option Id="opt-rule-add-fixed-table-name" ParameterId="param-rule-add-fixed-table-name" />
     <Option Id="opt-rule-add-fixed-table-schema" ParameterId="param-rule-add-fixed-table-schema" />
     <Option Id="opt-rule-add-fixed-table-table" ParameterId="param-rule-add-fixed-table-table" />
@@ -115,11 +116,13 @@
     <Option Id="opt-rule-reset-baseline-name" ParameterId="param-rule-reset-baseline-name" />
     <Option Id="opt-rule-update-application" ParameterId="param-rule-update-application" />
     <Option Id="opt-rule-update-clear-filter" ParameterId="param-rule-update-clear-filter" />
+    <Option Id="opt-rule-update-clear-ignored-columns" ParameterId="param-rule-update-clear-ignored-columns" />
     <Option Id="opt-rule-update-compare-to" ParameterId="param-rule-update-compare-to" />
     <Option Id="opt-rule-update-critical-at" ParameterId="param-rule-update-critical-at" />
     <Option Id="opt-rule-update-database" ParameterId="param-rule-update-database" />
     <Option Id="opt-rule-update-direction" ParameterId="param-rule-update-direction" />
     <Option Id="opt-rule-update-equals" ParameterId="param-rule-update-equals" />
+    <Option Id="opt-rule-update-ignore-column" ParameterId="param-rule-update-ignore-column" />
     <Option Id="opt-rule-update-name" ParameterId="param-rule-update-name" />
     <Option Id="opt-rule-update-warn-at" ParameterId="param-rule-update-warn-at" />
     <Option Id="opt-rule-update-when" ParameterId="param-rule-update-when" />

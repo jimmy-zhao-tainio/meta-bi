@@ -87,7 +87,7 @@
       <Token>duplicate-key</Token>
     </Command>
     <Command Id="cmd-rule-add-fixed-table" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule-add">
-      <Description>Flag any change since the first scan. Reads every row and column.</Description>
+      <Description>Compare every row with the first scan. Changing the ignored columns starts a new baseline.</Description>
       <Name>rule-add-fixed-table</Name>
       <Token>fixed-table</Token>
     </Command>
@@ -137,7 +137,7 @@
       <Token>reset-baseline</Token>
     </Command>
     <Command Id="cmd-rule-update" ApplicationId="app-meta-data-quality" ParentCommandId="cmd-rule">
-      <Description>Change a rule's thresholds, filter or row count settings. Keep omitted settings.</Description>
+      <Description>Change thresholds, filters, ignored columns or row count settings. Keep omitted settings.</Description>
       <Name>rule-update</Name>
       <Token>update</Token>
     </Command>

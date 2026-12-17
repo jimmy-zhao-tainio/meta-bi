@@ -29,8 +29,9 @@ internal sealed class RuleSetBinding : ITypedWorkspaceBinding<RuleSet>
             throw new InvalidOperationException("Each threshold requires a row count or a percentage.");
 
         var expectations = new Dictionary<string, Expectation>(MetaIdentity.Comparer);
+        var ignored = Rows("IgnoredColumn").ToLookup(r => r.RelationshipIds["FixedTableId"], r => r.Values["ColumnName"], MetaIdentity.Comparer);
         foreach (var row in Rows("FixedTable"))
-            expectations.Add(row.RelationshipIds["TableRuleId"], new FixedTable());
+            expectations.Add(row.RelationshipIds["TableRuleId"], new FixedTable(ignored[row.Id]));
         var references = new Dictionary<string, CountReference>(MetaIdentity.Comparer);
         foreach (var reference in new[] { CountReference.PreviousRefresh, CountReference.PreviousRun, CountReference.InitialCount })
             foreach (var row in Rows(reference.ToString()))
@@ -150,8 +151,11 @@ internal sealed class RuleSetBinding : ITypedWorkspaceBinding<RuleSet>
             table.RelationshipIds.Add("PopulationId", population.Id);
             switch (rule.Expectation)
             {
-                case FixedTable:
-                    Add("FixedTable", rule.Id, "TableRuleId", table.Id);
+                case FixedTable fixedTable:
+                    var snapshot = Add("FixedTable", rule.Id, "TableRuleId", table.Id);
+                    for (var i = 0; i < fixedTable.IgnoredColumns.Count; i++)
+                        Add("IgnoredColumn", $"{rule.Id}:{i + 1}", "FixedTableId", snapshot.Id)
+                            .Values.Add("ColumnName", fixedTable.IgnoredColumns[i]);
                     break;
                 case RowCountChange change:
                     var comparison = Add("RowCountChange", rule.Id, "TableRuleId", table.Id);

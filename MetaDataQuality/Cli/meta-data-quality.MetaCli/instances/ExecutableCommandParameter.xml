@@ -47,6 +47,7 @@
     <ExecutableCommandParameter Id="exec-rule-add-duplicate-key:parameter:param-rule-add-duplicate-key-when" ExecutableCommandId="exec-rule-add-duplicate-key" ParameterId="param-rule-add-duplicate-key-when" />
     <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-application" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-application" />
     <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-database" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-database" />
+    <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-ignore-column" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-ignore-column" />
     <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-name" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-name" />
     <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-schema" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-schema" />
     <ExecutableCommandParameter Id="exec-rule-add-fixed-table:parameter:param-rule-add-fixed-table-table" ExecutableCommandId="exec-rule-add-fixed-table" ParameterId="param-rule-add-fixed-table-table" />
@@ -119,11 +120,13 @@
     <ExecutableCommandParameter Id="exec-rule-reset-baseline:parameter:param-rule-reset-baseline-name" ExecutableCommandId="exec-rule-reset-baseline" ParameterId="param-rule-reset-baseline-name" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-application" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-application" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-clear-filter" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-clear-filter" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-clear-ignored-columns" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-clear-ignored-columns" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-compare-to" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-compare-to" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-critical-at" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-critical-at" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-database" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-database" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-direction" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-direction" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-equals" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-equals" />
+    <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-ignore-column" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-ignore-column" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-name" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-name" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-warn-at" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-warn-at" />
     <ExecutableCommandParameter Id="exec-rule-update:parameter:param-rule-update-when" ExecutableCommandId="exec-rule-update" ParameterId="param-rule-update-when" />

@@ -139,6 +139,9 @@
     <OptionToken Id="token-rule-add-fixed-table-database" OptionId="opt-rule-add-fixed-table-database">
       <Token>--database</Token>
     </OptionToken>
+    <OptionToken Id="token-rule-add-fixed-table-ignore-column" OptionId="opt-rule-add-fixed-table-ignore-column">
+      <Token>--ignore-column</Token>
+    </OptionToken>
     <OptionToken Id="token-rule-add-fixed-table-name" OptionId="opt-rule-add-fixed-table-name">
       <Token>--name</Token>
     </OptionToken>
@@ -355,6 +358,9 @@
     <OptionToken Id="token-rule-update-clear-filter" OptionId="opt-rule-update-clear-filter">
       <Token>--clear-filter</Token>
     </OptionToken>
+    <OptionToken Id="token-rule-update-clear-ignored-columns" OptionId="opt-rule-update-clear-ignored-columns">
+      <Token>--clear-ignored-columns</Token>
+    </OptionToken>
     <OptionToken Id="token-rule-update-compare-to" OptionId="opt-rule-update-compare-to">
       <Token>--compare-to</Token>
     </OptionToken>
@@ -369,6 +375,9 @@
     </OptionToken>
     <OptionToken Id="token-rule-update-equals" OptionId="opt-rule-update-equals">
       <Token>--equals</Token>
+    </OptionToken>
+    <OptionToken Id="token-rule-update-ignore-column" OptionId="opt-rule-update-ignore-column">
+      <Token>--ignore-column</Token>
     </OptionToken>
     <OptionToken Id="token-rule-update-name" OptionId="opt-rule-update-name">
       <Token>--name</Token>
