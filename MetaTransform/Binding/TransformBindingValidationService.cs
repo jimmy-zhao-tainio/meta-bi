@@ -1,276 +1,65 @@
 using MetaSchema;
-using MetaDataType;
-using MetaDataType.Core;
 using MetaTransformBinding;
 
 namespace MetaTransform.Binding;
 
-internal sealed class TransformBindingValidationService
+// Validate a fresh binding model. Partial runs keep each script's model separate until it passes.
+internal sealed class TransformBindingValidationService(
+    MetaTransformBindingModel model,
+    MetaSchemaTableResolver sourceResolver,
+    MetaSchemaTableResolver targetResolver,
+    SqlServerSchemaTypeValidator typeValidator,
+    TransformBindingValidationOptions options,
+    TransformAssessmentRecorder? assessment = null)
 {
-    private readonly SqlServerSchemaTypeValidator typeValidator;
-    private readonly TransformAssessmentRecorder? assessment;
-    public TransformBindingValidationService(MetaDataTypeModel? dataTypes = null, TransformAssessmentRecorder? assessment = null)
-    {
-        this.assessment = assessment;
-        typeValidator = new SqlServerSchemaTypeValidator(dataTypes ?? MetaDataTypeWorkspaceProvider.GetDefaultWorkspace());
-    }
+    private readonly Dictionary<string, Rowset> rowsetsById = model.RowsetList.ToDictionary(item => item.Id, StringComparer.Ordinal);
+    private readonly Dictionary<string, Column> columnsById = model.ColumnList.ToDictionary(item => item.Id, StringComparer.Ordinal);
+    private readonly Dictionary<string, Column[]> columnsByRowsetId = model.ColumnList
+        .GroupBy(item => item.Rowset.Id, StringComparer.Ordinal)
+        .ToDictionary(group => group.Key, group => group
+            .OrderBy(item => ParseOrdinal(item.Ordinal))
+            .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray(), StringComparer.Ordinal);
 
-    internal MetaTransformBindingModel ApplyValidation(
-        MetaTransformBindingModel bindingModel,
-        MetaSchemaModel sourceSchemaModel,
-        MetaSchemaModel targetSchemaModel,
-        IReadOnlyList<TransformBindingResult> boundResults,
-        TransformBindingValidationOptions? options = null,
-        Action<TransformBindingProgress>? progress = null)
+    internal void Validate(IReadOnlyList<TransformBindingResult> boundResults, Action<TransformBindingProgress>? progress = null)
     {
-        ArgumentNullException.ThrowIfNull(bindingModel);
-        ArgumentNullException.ThrowIfNull(sourceSchemaModel);
-        ArgumentNullException.ThrowIfNull(targetSchemaModel);
-        ArgumentNullException.ThrowIfNull(boundResults);
-
-        var total = bindingModel.TransformBindingList.Count;
+        var total = model.TransformBindingList.Count;
         progress?.Invoke(new(TransformBindingStage.Validation, 0, total));
-        foreach (var binding in bindingModel.TransformBindingList)
-            if (!boundResults.Any(result => binding.MetaTransformScriptTransformScriptId == result.TransformScriptId))
+        var resultsByScript = boundResults.ToDictionary(result => result.TransformScriptId, StringComparer.Ordinal);
+        var completed = 0;
+        foreach (var binding in model.TransformBindingList)
+        {
+            if (!resultsByScript.TryGetValue(binding.MetaTransformScriptTransformScriptId, out var bound))
                 throw new TransformBindingValidationException("ExpressionEvidenceMissing",
                     $"Transform '{binding.TransformScriptName}' requires expression evidence derived from its TransformScript.");
 
-        var resolvedOptions = options ?? TransformBindingValidationOptions.Default;
-        var sourceResolver = new MetaSchemaTableResolver(sourceSchemaModel);
-        var targetResolver = new MetaSchemaTableResolver(targetSchemaModel);
-
-        var validations = new List<Validation>();
-        var sourceRowsetLinks = new List<ValidationSourceRowsetLink>();
-        var storedProcedureOperationLinks = new List<ValidationStoredProcedureOperationLink>();
-        var targetRowsetLinks = new List<ValidationTargetRowsetLink>();
-        var sourceColumnLinks = new List<ValidationSourceColumnLink>();
-        var targetColumnLinks = new List<ValidationTargetColumnLink>();
-        var targetColumnTypeExactRows = new List<ValidationTargetColumnTypeExact>();
-        var targetIgnoredColumnRows = new List<ValidationTargetIgnoredColumn>();
-        var writes = new List<Write>();
-        var writeValues = new List<WriteValue>();
-        var writeValueScalarExpressions = new List<WriteValueScalarExpression>();
-        var insertQueryWrites = new List<InsertQueryWrite>();
-        var insertValuesWrites = new List<InsertValuesWrite>();
-        var updateWrites = new List<UpdateWrite>();
-        var mergeInsertWrites = new List<MergeInsertWrite>();
-        var mergeUpdateWrites = new List<MergeUpdateWrite>();
-        var deletes = new List<Delete>();
-        var mergeDeletes = new List<MergeDelete>();
-        var truncates = new List<Truncate>();
-        var targetColumnReferences = new List<TargetColumnReference>();
-        var mutationEffectsByBindingId = boundResults
-            .GroupBy(item => $"{item.TransformScriptId}:binding", StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => group.SelectMany(item => item.MutationEffects).ToArray(),
-                StringComparer.Ordinal);
-        var rowsetsById = bindingModel.RowsetList
-            .ToDictionary(item => item.Id, StringComparer.Ordinal);
-        var columnsById = bindingModel.ColumnList
-            .ToDictionary(item => item.Id, StringComparer.Ordinal);
-        var runtimeColumnReferencesByBindingId = boundResults
-            .GroupBy(item => $"{item.TransformScriptId}:binding", StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => group.SelectMany(item => item.ColumnReferences).ToArray(),
-                StringComparer.Ordinal);
-
-        var outputColumnsByBinding = boundResults.Where(result => result.TopLevelRowset is not null)
-            .ToDictionary(result => $"{result.TransformScriptId}:binding",
-                result => (IReadOnlyDictionary<string, RuntimeColumn>)result.TopLevelRowset!.Columns.ToDictionary(column => column.Id, StringComparer.Ordinal),
-                StringComparer.Ordinal);
-
-        var completed = 0;
-        foreach (var binding in bindingModel.TransformBindingList)
-        {
-            ApplyValidation(
-                bindingModel,
-                binding,
-                sourceResolver,
-                targetResolver,
-                resolvedOptions,
-                validations,
-                sourceRowsetLinks,
-                storedProcedureOperationLinks,
-                targetRowsetLinks,
-                sourceColumnLinks,
-                targetColumnLinks,
-                targetColumnTypeExactRows,
-                outputColumnsByBinding.GetValueOrDefault(binding.Id),
-                mutationEffectsByBindingId.GetValueOrDefault(binding.Id) ?? [],
-                rowsetsById,
-                columnsById,
-                runtimeColumnReferencesByBindingId.GetValueOrDefault(binding.Id) ?? [],
-                targetIgnoredColumnRows,
-                writes,
-                writeValues,
-                writeValueScalarExpressions,
-                insertQueryWrites,
-                insertValuesWrites,
-                updateWrites,
-                mergeInsertWrites,
-                mergeUpdateWrites,
-                deletes,
-                mergeDeletes,
-                truncates,
-                targetColumnReferences);
+            ValidateBinding(binding, bound);
             completed++;
             progress?.Invoke(new(TransformBindingStage.Validation, completed, total));
         }
-
-        bindingModel.ValidationList.Clear();
-        bindingModel.ValidationList.AddRange(validations);
-        bindingModel.ValidationSourceRowsetLinkList.Clear();
-        bindingModel.ValidationSourceRowsetLinkList.AddRange(sourceRowsetLinks);
-        bindingModel.ValidationStoredProcedureOperationLinkList.Clear();
-        bindingModel.ValidationStoredProcedureOperationLinkList.AddRange(storedProcedureOperationLinks);
-        bindingModel.ValidationTargetRowsetLinkList.Clear();
-        bindingModel.ValidationTargetRowsetLinkList.AddRange(targetRowsetLinks);
-        bindingModel.ValidationSourceColumnLinkList.Clear();
-        bindingModel.ValidationSourceColumnLinkList.AddRange(sourceColumnLinks);
-        bindingModel.ValidationTargetColumnLinkList.Clear();
-        bindingModel.ValidationTargetColumnLinkList.AddRange(targetColumnLinks);
-        bindingModel.ValidationTargetColumnTypeExactList.Clear();
-        bindingModel.ValidationTargetColumnTypeExactList.AddRange(targetColumnTypeExactRows);
-        bindingModel.ValidationTargetIgnoredColumnList.Clear();
-        bindingModel.ValidationTargetIgnoredColumnList.AddRange(targetIgnoredColumnRows);
-        bindingModel.WriteList.Clear();
-        bindingModel.WriteList.AddRange(writes);
-        bindingModel.WriteValueList.Clear();
-        bindingModel.WriteValueList.AddRange(writeValues);
-        bindingModel.WriteValueScalarExpressionList.Clear();
-        bindingModel.WriteValueScalarExpressionList.AddRange(writeValueScalarExpressions);
-        bindingModel.InsertQueryWriteList.Clear();
-        bindingModel.InsertQueryWriteList.AddRange(insertQueryWrites);
-        bindingModel.InsertValuesWriteList.Clear();
-        bindingModel.InsertValuesWriteList.AddRange(insertValuesWrites);
-        bindingModel.UpdateWriteList.Clear();
-        bindingModel.UpdateWriteList.AddRange(updateWrites);
-        bindingModel.MergeInsertWriteList.Clear();
-        bindingModel.MergeInsertWriteList.AddRange(mergeInsertWrites);
-        bindingModel.MergeUpdateWriteList.Clear();
-        bindingModel.MergeUpdateWriteList.AddRange(mergeUpdateWrites);
-        bindingModel.DeleteList.Clear();
-        bindingModel.DeleteList.AddRange(deletes);
-        bindingModel.MergeDeleteList.Clear();
-        bindingModel.MergeDeleteList.AddRange(mergeDeletes);
-        bindingModel.TruncateList.Clear();
-        bindingModel.TruncateList.AddRange(truncates);
-        bindingModel.TargetColumnReferenceList.Clear();
-        bindingModel.TargetColumnReferenceList.AddRange(targetColumnReferences);
-
-        return bindingModel;
     }
 
-    private void ApplyValidation(
-        MetaTransformBindingModel model,
-        TransformBinding binding,
-        MetaSchemaTableResolver sourceResolver,
-        MetaSchemaTableResolver targetResolver,
-        TransformBindingValidationOptions options,
-        List<Validation> validations,
-        List<ValidationSourceRowsetLink> sourceRowsetLinks,
-        List<ValidationStoredProcedureOperationLink> storedProcedureOperationLinks,
-        List<ValidationTargetRowsetLink> targetRowsetLinks,
-        List<ValidationSourceColumnLink> sourceColumnLinks,
-        List<ValidationTargetColumnLink> targetColumnLinks,
-        List<ValidationTargetColumnTypeExact> targetColumnTypeExactRows,
-        IReadOnlyDictionary<string, RuntimeColumn>? runtimeOutputColumns,
-        IReadOnlyList<RuntimeMutationEffect> mutationEffects,
-        IReadOnlyDictionary<string, Rowset> rowsetsById,
-        IReadOnlyDictionary<string, Column> columnsById,
-        IReadOnlyList<RuntimeColumnReference> runtimeColumnReferences,
-        List<ValidationTargetIgnoredColumn> targetIgnoredColumnRows,
-        List<Write> writes,
-        List<WriteValue> writeValues,
-        List<WriteValueScalarExpression> writeValueScalarExpressions,
-        List<InsertQueryWrite> insertQueryWrites,
-        List<InsertValuesWrite> insertValuesWrites,
-        List<UpdateWrite> updateWrites,
-        List<MergeInsertWrite> mergeInsertWrites,
-        List<MergeUpdateWrite> mergeUpdateWrites,
-        List<Delete> deletes,
-        List<MergeDelete> mergeDeletes,
-        List<Truncate> truncates,
-        List<TargetColumnReference> targetColumnReferences)
+    private void ValidateBinding(TransformBinding binding, TransformBindingResult bound)
     {
-        var validationId = $"{binding.Id}:validation";
-        var validation = new Validation
-        {
-            Id = validationId,
-            TransformBinding = binding
-        };
-        validations.Add(validation);
-
-        AddStoredProcedureOperationValidation(
-            model,
-            binding,
-            validation,
-            sourceResolver,
-            targetResolver,
-            options,
-            storedProcedureOperationLinks);
-
-        var finalRowset = ResolveFinalRowset(model, binding.Id);
-        var rowsetColumnsByRowsetId = model.ColumnList
-            .GroupBy(item => item.Rowset.Id, StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => group
-                    .OrderBy(item => ParseOrdinal(item.Ordinal))
-                    .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-                    .ToArray(),
-                StringComparer.Ordinal);
+        var validation = new Validation { Id = $"{binding.Id}:validation", TransformBinding = binding };
+        model.ValidationList.Add(validation);
+        AddStoredProcedureOperationValidation(validation);
 
         foreach (var sourceRowset in model.RowsetList.Where(item =>
-                     string.Equals(item.TransformBinding.Id, binding.Id, StringComparison.Ordinal) &&
+                     item.TransformBinding == binding &&
                      string.Equals(item.DerivationKind, "Source", StringComparison.OrdinalIgnoreCase) &&
                      !string.IsNullOrWhiteSpace(item.SqlIdentifier)))
         {
-            AddSourceValidation(
-                validation,
-                sourceRowset,
-                sourceResolver,
-                options,
-                rowsetColumnsByRowsetId,
-                sourceRowsetLinks,
-                sourceColumnLinks);
+            AddSourceValidation(validation, sourceRowset);
         }
 
-        foreach (var target in model.TransformBindingTargetList.Where(item => string.Equals(item.TransformBinding.Id, binding.Id, StringComparison.Ordinal)))
+        var finalRowset = model.OutputRowsetList.SingleOrDefault(item => item.TransformBinding == binding)?.Rowset;
+        var outputColumns = bound.TopLevelRowset?.Columns.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        foreach (var target in model.TransformBindingTargetList.Where(item => item.TransformBinding == binding))
         {
             try
             {
-                AddTargetValidation(
-                    validation,
-                    target,
-                    targetResolver,
-                    options.IgnoredTargetColumnNames,
-                    options.IgnoredTargetColumnNamesIfPresent,
-                    finalRowset,
-                    rowsetColumnsByRowsetId,
-                    targetRowsetLinks,
-                    targetColumnLinks,
-                    targetColumnTypeExactRows,
-                    runtimeOutputColumns,
-                    mutationEffects,
-                    rowsetsById,
-                    columnsById,
-                    runtimeColumnReferences,
-                    targetIgnoredColumnRows,
-                    writes,
-                    writeValues,
-                    writeValueScalarExpressions,
-                    insertQueryWrites,
-                    insertValuesWrites,
-                    updateWrites,
-                    mergeInsertWrites,
-                    mergeUpdateWrites,
-                    deletes,
-                    mergeDeletes,
-                    truncates,
-                    targetColumnReferences);
+                AddTargetValidation(validation, target, finalRowset, bound, outputColumns);
             }
             catch (TransformBindingValidationException failure) when (assessment is not null)
             {
@@ -279,17 +68,10 @@ internal sealed class TransformBindingValidationService
         }
     }
 
-    private void AddStoredProcedureOperationValidation(
-        MetaTransformBindingModel model,
-        TransformBinding binding,
-        Validation validation,
-        MetaSchemaTableResolver sourceResolver,
-        MetaSchemaTableResolver targetResolver,
-        TransformBindingValidationOptions options,
-        List<ValidationStoredProcedureOperationLink> operationLinks)
+    private void AddStoredProcedureOperationValidation(Validation validation)
     {
         var operationBindings = model.StoredProcedureOperationBindingList
-            .Where(item => string.Equals(item.TransformBinding.Id, binding.Id, StringComparison.Ordinal))
+            .Where(item => item.TransformBinding == validation.TransformBinding)
             .OrderBy(static item => item.Id, StringComparer.Ordinal)
             .ToArray();
 
@@ -306,7 +88,7 @@ internal sealed class TransformBindingValidationService
             }
 
             var resolution = isSource
-                ? ResolveSourceSchemaIdentifier(sourceResolver, options, rowset.SqlIdentifier)
+                ? ResolveSourceSchemaIdentifier(rowset.SqlIdentifier)
                 : targetResolver.ResolveSqlIdentifier(rowset.SqlIdentifier);
             if (!resolution.IsResolved)
             {
@@ -316,9 +98,9 @@ internal sealed class TransformBindingValidationService
             if (isTarget && !EnsureWritableTargetContract(rowset.SqlIdentifier, resolution.Table!, operationBinding.Id))
                 continue;
 
-            operationLinks.Add(new ValidationStoredProcedureOperationLink
+            model.ValidationStoredProcedureOperationLinkList.Add(new ValidationStoredProcedureOperationLink
             {
-                Id = $"{validation.Id}:stored-procedure-operation:{operationLinks.Count + 1}",
+                Id = $"{validation.Id}:stored-procedure-operation:{model.ValidationStoredProcedureOperationLinkList.Count + 1}",
                 Validation = validation,
                 StoredProcedureOperationBinding = operationBinding,
                 MetaSchemaTableId = resolution.Table!.TableId,
@@ -327,23 +109,16 @@ internal sealed class TransformBindingValidationService
         }
     }
 
-    private void AddSourceValidation(
-        Validation validation,
-        Rowset sourceRowset,
-        MetaSchemaTableResolver sourceResolver,
-        TransformBindingValidationOptions options,
-        IReadOnlyDictionary<string, Column[]> rowsetColumnsByRowsetId,
-        List<ValidationSourceRowsetLink> sourceRowsetLinks,
-        List<ValidationSourceColumnLink> sourceColumnLinks)
+    private void AddSourceValidation(Validation validation, Rowset sourceRowset)
     {
         var sqlIdentifier = sourceRowset.SqlIdentifier;
-        var resolution = ResolveSourceSchemaIdentifier(sourceResolver, options, sqlIdentifier);
+        var resolution = ResolveSourceSchemaIdentifier(sqlIdentifier);
         if (!resolution.IsResolved)
         {
             ThrowResolutionFailure(isSource: true, sqlIdentifier, resolution);
         }
 
-        var sourceRowsetLinkId = $"{validation.Id}:source:{sourceRowsetLinks.Count + 1}";
+        var sourceRowsetLinkId = $"{validation.Id}:source:{model.ValidationSourceRowsetLinkList.Count + 1}";
         var sourceRowsetLink = new ValidationSourceRowsetLink
         {
             Id = sourceRowsetLinkId,
@@ -352,9 +127,9 @@ internal sealed class TransformBindingValidationService
             MetaSchemaTableId = resolution.Table!.TableId,
             ResolvedSqlIdentifier = resolution.Table.CanonicalSqlIdentifier
         };
-        sourceRowsetLinks.Add(sourceRowsetLink);
+        model.ValidationSourceRowsetLinkList.Add(sourceRowsetLink);
 
-        var actualColumns = rowsetColumnsByRowsetId.GetValueOrDefault(sourceRowset.Id) ?? [];
+        var actualColumns = columnsByRowsetId.GetValueOrDefault(sourceRowset.Id) ?? [];
         if (actualColumns.Length == 0)
         {
             return;
@@ -378,9 +153,9 @@ internal sealed class TransformBindingValidationService
                 "SourceSchemaFieldMetaDataTypeNotSanctioned",
                 $"Source schema field '{resolution.Table.CanonicalSqlIdentifier}.{matchedField.FieldName}'");
 
-            sourceColumnLinks.Add(new ValidationSourceColumnLink
+            model.ValidationSourceColumnLinkList.Add(new ValidationSourceColumnLink
             {
-                Id = $"{sourceRowsetLinkId}:column:{sourceColumnLinks.Count + 1}",
+                Id = $"{sourceRowsetLinkId}:column:{model.ValidationSourceColumnLinkList.Count + 1}",
                 ValidationSourceRowsetLink = sourceRowsetLink,
                 Column = actualColumn,
                 MetaSchemaFieldId = matchedField.FieldId
@@ -393,35 +168,12 @@ internal sealed class TransformBindingValidationService
     private void AddTargetValidation(
         Validation validation,
         TransformBindingTarget target,
-        MetaSchemaTableResolver resolver,
-        IReadOnlySet<string> ignoredTargetColumnNames,
-        IReadOnlySet<string> ignoredTargetColumnNamesIfPresent,
         Rowset? finalRowset,
-        IReadOnlyDictionary<string, Column[]> rowsetColumnsByRowsetId,
-        List<ValidationTargetRowsetLink> targetRowsetLinks,
-        List<ValidationTargetColumnLink> targetColumnLinks,
-        List<ValidationTargetColumnTypeExact> targetColumnTypeExactRows,
-        IReadOnlyDictionary<string, RuntimeColumn>? runtimeOutputColumns,
-        IReadOnlyList<RuntimeMutationEffect> mutationEffects,
-        IReadOnlyDictionary<string, Rowset> rowsetsById,
-        IReadOnlyDictionary<string, Column> columnsById,
-        IReadOnlyList<RuntimeColumnReference> runtimeColumnReferences,
-        List<ValidationTargetIgnoredColumn> targetIgnoredColumnRows,
-        List<Write> writes,
-        List<WriteValue> writeValues,
-        List<WriteValueScalarExpression> writeValueScalarExpressions,
-        List<InsertQueryWrite> insertQueryWrites,
-        List<InsertValuesWrite> insertValuesWrites,
-        List<UpdateWrite> updateWrites,
-        List<MergeInsertWrite> mergeInsertWrites,
-        List<MergeUpdateWrite> mergeUpdateWrites,
-        List<Delete> deletes,
-        List<MergeDelete> mergeDeletes,
-        List<Truncate> truncates,
-        List<TargetColumnReference> targetColumnReferences)
+        TransformBindingResult bound,
+        IReadOnlyDictionary<string, RuntimeColumn>? runtimeOutputColumns)
     {
         var targetSqlIdentifier = target.SqlIdentifier;
-        var resolution = resolver.ResolveSqlIdentifier(targetSqlIdentifier);
+        var resolution = targetResolver.ResolveSqlIdentifier(targetSqlIdentifier);
         if (!resolution.IsResolved)
         {
             ThrowResolutionFailure(isSource: false, targetSqlIdentifier, resolution);
@@ -429,18 +181,11 @@ internal sealed class TransformBindingValidationService
 
         if (!EnsureWritableTargetContract(targetSqlIdentifier, resolution.Table!, target.Id)) return;
 
-        var matchingMutationEffects = mutationEffects
+        var matchingMutationEffects = bound.MutationEffects
             .Where(item => string.Equals(item.TargetSqlIdentifier, targetSqlIdentifier, StringComparison.OrdinalIgnoreCase))
             .ToArray();
 
-        AddTargetColumnReferences(
-            target,
-            resolution.Table!,
-            matchingMutationEffects,
-            runtimeColumnReferences,
-            rowsetsById,
-            columnsById,
-            targetColumnReferences);
+        AddTargetColumnReferences(target, resolution.Table!, matchingMutationEffects, bound.ColumnReferences);
 
         if (matchingMutationEffects.Length > 0)
         {
@@ -450,45 +195,18 @@ internal sealed class TransformBindingValidationService
                 {
                     case RuntimeWriteEffect writeEffect:
                     {
-                        var writeValidation = AddStrictTargetValidation(
-                            validation,
-                            target,
-                            resolution.Table!,
-                            ignoredTargetColumnNames,
-                            ignoredTargetColumnNamesIfPresent,
-                            writeEffect,
-                            rowsetColumnsByRowsetId,
-                            targetRowsetLinks,
-                            targetColumnLinks,
-                            targetColumnTypeExactRows,
-                            rowsetsById,
-                            targetIgnoredColumnRows);
+                        var writeValidation = AddStrictTargetValidation(validation, target, resolution.Table!, writeEffect);
                         if (assessment is not null && writeValidation.ColumnLinks.Count != writeEffect.Values.Count)
                             break; // Partial assessment withheld links for rejected values.
-                        AddWriteFacts(
-                            writeEffect,
-                            writeValidation,
-                            writes,
-                            writeValues,
-                            writeValueScalarExpressions,
-                            insertQueryWrites,
-                            insertValuesWrites,
-                            updateWrites,
-                            mergeInsertWrites,
-                            mergeUpdateWrites);
+                        AddWriteFacts(writeEffect, writeValidation);
                         break;
                     }
 
                     case RuntimeDeleteEffect deleteEffect:
                     {
                         var deleteTargetRowsetLink = AddMutationTargetValidation(
-                            validation,
-                            target,
-                            resolution.Table!,
-                            deleteEffect,
-                            rowsetsById,
-                            targetRowsetLinks);
-                        deletes.Add(new Delete
+                            validation, target, resolution.Table!, deleteEffect);
+                        model.DeleteList.Add(new Delete
                         {
                             Id = $"{deleteTargetRowsetLink.Id}:delete",
                             ValidationTargetRowsetLink = deleteTargetRowsetLink,
@@ -500,13 +218,8 @@ internal sealed class TransformBindingValidationService
                     case RuntimeMergeDeleteEffect mergeDeleteEffect:
                     {
                         var mergeDeleteTargetRowsetLink = AddMutationTargetValidation(
-                            validation,
-                            target,
-                            resolution.Table!,
-                            mergeDeleteEffect,
-                            rowsetsById,
-                            targetRowsetLinks);
-                        mergeDeletes.Add(new MergeDelete
+                            validation, target, resolution.Table!, mergeDeleteEffect);
+                        model.MergeDeleteList.Add(new MergeDelete
                         {
                             Id = $"{mergeDeleteTargetRowsetLink.Id}:merge-delete",
                             ValidationTargetRowsetLink = mergeDeleteTargetRowsetLink,
@@ -518,13 +231,8 @@ internal sealed class TransformBindingValidationService
                     case RuntimeTruncateEffect truncateEffect:
                     {
                         var truncateTargetRowsetLink = AddMutationTargetValidation(
-                            validation,
-                            target,
-                            resolution.Table!,
-                            truncateEffect,
-                            rowsetsById,
-                            targetRowsetLinks);
-                        truncates.Add(new Truncate
+                            validation, target, resolution.Table!, truncateEffect);
+                        model.TruncateList.Add(new Truncate
                         {
                             Id = $"{truncateTargetRowsetLink.Id}:truncate",
                             ValidationTargetRowsetLink = truncateTargetRowsetLink,
@@ -550,36 +258,14 @@ internal sealed class TransformBindingValidationService
                 $"Transform binding declares target '{targetSqlIdentifier}', but binding did not produce a final output rowset.");
         }
 
-        var actualColumns = rowsetColumnsByRowsetId.GetValueOrDefault(finalRowset.Id) ?? [];
+        var actualColumns = columnsByRowsetId.GetValueOrDefault(finalRowset.Id) ?? [];
         var allNonIdentityExpectedColumns = resolution.Table!.Fields
             .Where(item => !item.IsIdentity)
             .OrderBy(item => item.Ordinal)
             .ToArray();
         var expectedColumnsByName = allNonIdentityExpectedColumns
             .ToDictionary(item => item.FieldName, StringComparer.OrdinalIgnoreCase);
-        var ignoredTargetFields = new List<ResolvedSchemaField>();
-
-        foreach (var ignoredColumnName in ignoredTargetColumnNames)
-        {
-            if (!expectedColumnsByName.TryGetValue(ignoredColumnName, out var ignoredField))
-            {
-                throw new TransformBindingValidationException(
-                    "TargetIgnoredColumnNotFound",
-                    $"Ignored target column '{ignoredColumnName}' was not found as a non-identity field on target table '{resolution.Table.CanonicalSqlIdentifier}'.");
-            }
-
-            ignoredTargetFields.Add(ignoredField);
-        }
-
-        foreach (var ignoredColumnName in ignoredTargetColumnNamesIfPresent)
-        {
-            if (expectedColumnsByName.TryGetValue(ignoredColumnName, out var ignoredField) &&
-                ignoredTargetFields.All(item => !string.Equals(item.FieldId, ignoredField.FieldId, StringComparison.Ordinal)))
-            {
-                ignoredTargetFields.Add(ignoredField);
-            }
-        }
-
+        var ignoredTargetFields = ResolveIgnoredTargetFields(resolution.Table, expectedColumnsByName);
         var ignoredTargetFieldIds = ignoredTargetFields
             .Select(item => item.FieldId)
             .ToHashSet(StringComparer.Ordinal);
@@ -591,7 +277,7 @@ internal sealed class TransformBindingValidationService
             .Where(item => !IsDuplicateOutputColumnName(item, actualColumns))
             .ToArray();
 
-        var targetRowsetLinkId = $"{validation.Id}:target:{targetRowsetLinks.Count + 1}";
+        var targetRowsetLinkId = $"{validation.Id}:target:{model.ValidationTargetRowsetLinkList.Count + 1}";
         var targetRowsetLink = new ValidationTargetRowsetLink
         {
             Id = targetRowsetLinkId,
@@ -601,13 +287,13 @@ internal sealed class TransformBindingValidationService
             MetaSchemaTableId = resolution.Table.TableId,
             ResolvedSqlIdentifier = resolution.Table.CanonicalSqlIdentifier
         };
-        targetRowsetLinks.Add(targetRowsetLink);
+        model.ValidationTargetRowsetLinkList.Add(targetRowsetLink);
 
         foreach (var ignoredField in ignoredTargetFields.OrderBy(item => item.Ordinal))
         {
-            targetIgnoredColumnRows.Add(new ValidationTargetIgnoredColumn
+            model.ValidationTargetIgnoredColumnList.Add(new ValidationTargetIgnoredColumn
             {
-                Id = $"{targetRowsetLinkId}:ignored:{targetIgnoredColumnRows.Count + 1}",
+                Id = $"{targetRowsetLinkId}:ignored:{model.ValidationTargetIgnoredColumnList.Count + 1}",
                 ValidationTargetRowsetLink = targetRowsetLink,
                 MetaSchemaFieldId = ignoredField.FieldId
             });
@@ -672,17 +358,16 @@ internal sealed class TransformBindingValidationService
 
                 var targetColumnLink = new ValidationTargetColumnLink
                 {
-                    Id = $"{targetRowsetLinkId}:column:{targetColumnLinks.Count + 1}",
+                    Id = $"{targetRowsetLinkId}:column:{model.ValidationTargetColumnLinkList.Count + 1}",
                     ValidationTargetRowsetLink = targetRowsetLink,
                     Column = actualWriteColumns[ordinal],
                     MetaSchemaFieldId = matchedTargetField.FieldId
                 };
-                targetColumnLinks.Add(targetColumnLink);
+                model.ValidationTargetColumnLinkList.Add(targetColumnLink);
                 AppendTargetColumnTypeAssessment(
                     targetColumnLink,
                     sourceCandidate.MetaDataTypeId,
-                    targetMetaDataTypeId,
-                    targetColumnTypeExactRows);
+                    targetMetaDataTypeId);
             }
             else
             {
@@ -704,17 +389,9 @@ internal sealed class TransformBindingValidationService
         Validation validation,
         TransformBindingTarget target,
         ResolvedSchemaTable targetTable,
-        IReadOnlySet<string> ignoredTargetColumnNames,
-        IReadOnlySet<string> ignoredTargetColumnNamesIfPresent,
-        RuntimeWriteEffect writeEffect,
-        IReadOnlyDictionary<string, Column[]> rowsetColumnsByRowsetId,
-        List<ValidationTargetRowsetLink> targetRowsetLinks,
-        List<ValidationTargetColumnLink> targetColumnLinks,
-        List<ValidationTargetColumnTypeExact> targetColumnTypeExactRows,
-        IReadOnlyDictionary<string, Rowset> rowsetsById,
-        List<ValidationTargetIgnoredColumn> targetIgnoredColumnRows)
+        RuntimeWriteEffect writeEffect)
     {
-        var writeRowsetColumns = rowsetColumnsByRowsetId.GetValueOrDefault(writeEffect.ValueRowset.Id);
+        var writeRowsetColumns = columnsByRowsetId.GetValueOrDefault(writeEffect.ValueRowset.Id);
         if (writeRowsetColumns is null)
         {
             throw new TransformBindingValidationException(
@@ -729,11 +406,7 @@ internal sealed class TransformBindingValidationService
             .ToArray();
         var targetFieldsByName = allNonIdentityTargetFields
             .ToDictionary(item => item.FieldName, StringComparer.OrdinalIgnoreCase);
-        var ignoredTargetFields = ResolveIgnoredTargetFields(
-            targetTable,
-            targetFieldsByName,
-            ignoredTargetColumnNames,
-            ignoredTargetColumnNamesIfPresent);
+        var ignoredTargetFields = ResolveIgnoredTargetFields(targetTable, targetFieldsByName);
         var ignoredTargetFieldIds = ignoredTargetFields
             .Select(item => item.FieldId)
             .ToHashSet(StringComparer.Ordinal);
@@ -755,7 +428,7 @@ internal sealed class TransformBindingValidationService
                 $"Strict target validation for '{target.SqlIdentifier}' refers to missing target rowset '{writeEffect.TargetRowset.Id}'.");
         }
 
-        var targetRowsetLinkId = $"{validation.Id}:target:{targetRowsetLinks.Count + 1}";
+        var targetRowsetLinkId = $"{validation.Id}:target:{model.ValidationTargetRowsetLinkList.Count + 1}";
         var targetRowsetLink = new ValidationTargetRowsetLink
         {
             Id = targetRowsetLinkId,
@@ -765,13 +438,13 @@ internal sealed class TransformBindingValidationService
             MetaSchemaTableId = targetTable.TableId,
             ResolvedSqlIdentifier = targetTable.CanonicalSqlIdentifier
         };
-        targetRowsetLinks.Add(targetRowsetLink);
+        model.ValidationTargetRowsetLinkList.Add(targetRowsetLink);
 
         foreach (var ignoredTargetField in ignoredTargetFields.OrderBy(item => item.Ordinal))
         {
-            targetIgnoredColumnRows.Add(new ValidationTargetIgnoredColumn
+            model.ValidationTargetIgnoredColumnList.Add(new ValidationTargetIgnoredColumn
             {
-                Id = $"{targetRowsetLinkId}:ignored:{targetIgnoredColumnRows.Count + 1}",
+                Id = $"{targetRowsetLinkId}:ignored:{model.ValidationTargetIgnoredColumnList.Count + 1}",
                 ValidationTargetRowsetLink = targetRowsetLink,
                 MetaSchemaFieldId = ignoredTargetField.FieldId
             });
@@ -853,18 +526,17 @@ internal sealed class TransformBindingValidationService
 
             var targetColumnLink = new ValidationTargetColumnLink
             {
-                Id = $"{targetRowsetLinkId}:column:{targetColumnLinks.Count + 1}",
+                Id = $"{targetRowsetLinkId}:column:{model.ValidationTargetColumnLinkList.Count + 1}",
                 ValidationTargetRowsetLink = targetRowsetLink,
                 Column = actualColumn,
                 MetaSchemaFieldId = targetField.FieldId
             };
-            targetColumnLinks.Add(targetColumnLink);
+            model.ValidationTargetColumnLinkList.Add(targetColumnLink);
             writeColumnLinks.Add(targetColumnLink);
             AppendTargetColumnTypeAssessment(
                 targetColumnLink,
                 sourceMetaDataTypeId,
-                targetMetaDataTypeId,
-                targetColumnTypeExactRows);
+                targetMetaDataTypeId);
         }
 
         if (writeEffect.RequiresRequiredFieldCoverage)
@@ -880,13 +552,11 @@ internal sealed class TransformBindingValidationService
         return new TargetWriteValidation(targetRowsetLink, writeColumnLinks);
     }
 
-    private static ValidationTargetRowsetLink AddMutationTargetValidation(
+    private ValidationTargetRowsetLink AddMutationTargetValidation(
         Validation validation,
         TransformBindingTarget target,
         ResolvedSchemaTable targetTable,
-        RuntimeMutationEffect mutationEffect,
-        IReadOnlyDictionary<string, Rowset> rowsetsById,
-        List<ValidationTargetRowsetLink> targetRowsetLinks)
+        RuntimeMutationEffect mutationEffect)
     {
         if (!rowsetsById.TryGetValue(mutationEffect.TargetRowset.Id, out var targetRowset))
         {
@@ -897,28 +567,18 @@ internal sealed class TransformBindingValidationService
 
         var targetRowsetLink = new ValidationTargetRowsetLink
         {
-            Id = $"{validation.Id}:target:{targetRowsetLinks.Count + 1}",
+            Id = $"{validation.Id}:target:{model.ValidationTargetRowsetLinkList.Count + 1}",
             Validation = validation,
             TransformBindingTarget = target,
             Rowset = targetRowset,
             MetaSchemaTableId = targetTable.TableId,
             ResolvedSqlIdentifier = targetTable.CanonicalSqlIdentifier
         };
-        targetRowsetLinks.Add(targetRowsetLink);
+        model.ValidationTargetRowsetLinkList.Add(targetRowsetLink);
         return targetRowsetLink;
     }
 
-    private static void AddWriteFacts(
-        RuntimeWriteEffect writeEffect,
-        TargetWriteValidation writeValidation,
-        List<Write> writes,
-        List<WriteValue> writeValues,
-        List<WriteValueScalarExpression> writeValueScalarExpressions,
-        List<InsertQueryWrite> insertQueryWrites,
-        List<InsertValuesWrite> insertValuesWrites,
-        List<UpdateWrite> updateWrites,
-        List<MergeInsertWrite> mergeInsertWrites,
-        List<MergeUpdateWrite> mergeUpdateWrites)
+    private void AddWriteFacts(RuntimeWriteEffect writeEffect, TargetWriteValidation writeValidation)
     {
         if (writeEffect.Values.Count != writeValidation.ColumnLinks.Count)
         {
@@ -932,7 +592,7 @@ internal sealed class TransformBindingValidationService
             Id = $"{writeValidation.TargetRowsetLink.Id}:write",
             ValidationTargetRowsetLink = writeValidation.TargetRowsetLink
         };
-        writes.Add(write);
+        model.WriteList.Add(write);
 
         for (var ordinal = 0; ordinal < writeEffect.Values.Count; ordinal++)
         {
@@ -942,12 +602,12 @@ internal sealed class TransformBindingValidationService
                 Write = write,
                 ValidationTargetColumnLink = writeValidation.ColumnLinks[ordinal]
             };
-            writeValues.Add(writeValue);
+            model.WriteValueList.Add(writeValue);
 
             var scalarExpressionId = writeEffect.Values[ordinal].MetaTransformScriptScalarExpressionId;
             if (!string.IsNullOrWhiteSpace(scalarExpressionId))
             {
-                writeValueScalarExpressions.Add(new WriteValueScalarExpression
+                model.WriteValueScalarExpressionList.Add(new WriteValueScalarExpression
                 {
                     Id = $"{writeValue.Id}:scalar-expression",
                     WriteValue = writeValue,
@@ -959,7 +619,7 @@ internal sealed class TransformBindingValidationService
         switch (writeEffect)
         {
             case RuntimeInsertQueryWriteEffect insertQueryWriteEffect:
-                insertQueryWrites.Add(new InsertQueryWrite
+                model.InsertQueryWriteList.Add(new InsertQueryWrite
                 {
                     Id = $"{write.Id}:insert-query",
                     Write = write,
@@ -968,7 +628,7 @@ internal sealed class TransformBindingValidationService
                 return;
 
             case RuntimeInsertValuesWriteEffect insertValuesWriteEffect:
-                insertValuesWrites.Add(new InsertValuesWrite
+                model.InsertValuesWriteList.Add(new InsertValuesWrite
                 {
                     Id = $"{write.Id}:insert-values",
                     Write = write,
@@ -977,7 +637,7 @@ internal sealed class TransformBindingValidationService
                 return;
 
             case RuntimeUpdateWriteEffect updateWriteEffect:
-                updateWrites.Add(new UpdateWrite
+                model.UpdateWriteList.Add(new UpdateWrite
                 {
                     Id = $"{write.Id}:update",
                     Write = write,
@@ -986,7 +646,7 @@ internal sealed class TransformBindingValidationService
                 return;
 
             case RuntimeMergeInsertWriteEffect mergeInsertWriteEffect:
-                mergeInsertWrites.Add(new MergeInsertWrite
+                model.MergeInsertWriteList.Add(new MergeInsertWrite
                 {
                     Id = $"{write.Id}:merge-insert",
                     Write = write,
@@ -995,7 +655,7 @@ internal sealed class TransformBindingValidationService
                 return;
 
             case RuntimeMergeUpdateWriteEffect mergeUpdateWriteEffect:
-                mergeUpdateWrites.Add(new MergeUpdateWrite
+                model.MergeUpdateWriteList.Add(new MergeUpdateWrite
                 {
                     Id = $"{write.Id}:merge-update",
                     Write = write,
@@ -1010,14 +670,11 @@ internal sealed class TransformBindingValidationService
         }
     }
 
-    private static void AddTargetColumnReferences(
+    private void AddTargetColumnReferences(
         TransformBindingTarget target,
         ResolvedSchemaTable targetTable,
         IReadOnlyList<RuntimeMutationEffect> mutationEffects,
-        IReadOnlyList<RuntimeColumnReference> runtimeColumnReferences,
-        IReadOnlyDictionary<string, Rowset> rowsetsById,
-        IReadOnlyDictionary<string, Column> columnsById,
-        List<TargetColumnReference> targetColumnReferences)
+        IReadOnlyList<RuntimeColumnReference> runtimeColumnReferences)
     {
         if (mutationEffects.Count == 0)
         {
@@ -1064,7 +721,7 @@ internal sealed class TransformBindingValidationService
                     $"Target column reference '{runtimeReference.SyntaxColumnReferenceId}' resolves to '{column.Name}', which is not a field on target table '{targetTable.CanonicalSqlIdentifier}'.");
             }
 
-            targetColumnReferences.Add(new TargetColumnReference
+            model.TargetColumnReferenceList.Add(new TargetColumnReference
             {
                 Id = $"{target.Id}:column-reference:{runtimeReference.SyntaxColumnReferenceId}",
                 TransformBindingTarget = target,
@@ -1075,14 +732,12 @@ internal sealed class TransformBindingValidationService
         }
     }
 
-    private static List<ResolvedSchemaField> ResolveIgnoredTargetFields(
+    private List<ResolvedSchemaField> ResolveIgnoredTargetFields(
         ResolvedSchemaTable targetTable,
-        IReadOnlyDictionary<string, ResolvedSchemaField> targetFieldsByName,
-        IReadOnlySet<string> ignoredTargetColumnNames,
-        IReadOnlySet<string> ignoredTargetColumnNamesIfPresent)
+        IReadOnlyDictionary<string, ResolvedSchemaField> targetFieldsByName)
     {
         var ignoredFields = new List<ResolvedSchemaField>();
-        foreach (var ignoredColumnName in ignoredTargetColumnNames)
+        foreach (var ignoredColumnName in options.IgnoredTargetColumnNames)
         {
             if (!targetFieldsByName.TryGetValue(ignoredColumnName, out var ignoredField))
             {
@@ -1094,7 +749,7 @@ internal sealed class TransformBindingValidationService
             ignoredFields.Add(ignoredField);
         }
 
-        foreach (var ignoredColumnName in ignoredTargetColumnNamesIfPresent)
+        foreach (var ignoredColumnName in options.IgnoredTargetColumnNamesIfPresent)
         {
             if (targetFieldsByName.TryGetValue(ignoredColumnName, out var ignoredField) &&
                 ignoredFields.All(item => !string.Equals(item.FieldId, ignoredField.FieldId, StringComparison.Ordinal)))
@@ -1181,10 +836,7 @@ internal sealed class TransformBindingValidationService
         throw new TransformBindingValidationException(code, message);
     }
 
-    private static SchemaTableResolutionResult ResolveSourceSchemaIdentifier(
-        MetaSchemaTableResolver sourceResolver,
-        TransformBindingValidationOptions options,
-        string? sqlIdentifier)
+    private SchemaTableResolutionResult ResolveSourceSchemaIdentifier(string? sqlIdentifier)
     {
         var executeSystemName = options.ExecuteSystemName?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(executeSystemName))
@@ -1224,19 +876,6 @@ internal sealed class TransformBindingValidationService
         }
 
         return sourceResolver.ResolveIdentifierParts(expanded.ExpandedIdentifierParts);
-    }
-
-    private static Rowset? ResolveFinalRowset(MetaTransformBindingModel model, string bindingId)
-    {
-        var finalLink = model.OutputRowsetList
-            .SingleOrDefault(item => string.Equals(item.TransformBinding.Id, bindingId, StringComparison.Ordinal));
-
-        if (finalLink is null)
-        {
-            return null;
-        }
-
-        return model.RowsetList.SingleOrDefault(item => string.Equals(item.Id, finalLink.Rowset.Id, StringComparison.Ordinal));
     }
 
     private static int ParseOrdinal(string? ordinal)
@@ -1319,13 +958,12 @@ internal sealed class TransformBindingValidationService
         return field.IsNullable != true;
     }
 
-    private static void AppendTargetColumnTypeAssessment(
+    private void AppendTargetColumnTypeAssessment(
         ValidationTargetColumnLink validationTargetColumnLink,
         string sourceMetaDataTypeId,
-        string targetMetaDataTypeId,
-        List<ValidationTargetColumnTypeExact> targetColumnTypeExactRows)
+        string targetMetaDataTypeId)
     {
-        targetColumnTypeExactRows.Add(new ValidationTargetColumnTypeExact
+        model.ValidationTargetColumnTypeExactList.Add(new ValidationTargetColumnTypeExact
         {
             Id = $"{validationTargetColumnLink.Id}:type-exact",
             ValidationTargetColumnLink = validationTargetColumnLink,

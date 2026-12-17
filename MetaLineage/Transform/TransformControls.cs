@@ -68,15 +68,10 @@ internal static class TransformControls
         void Predicate(S.BooleanExpression? test)
         {
             if (test == null) return;
-            if (syntax.TryGetBooleanParenthesisExpression(test) is { } wrapper)
-                Predicate(syntax.TryGetBooleanParenthesisExpressionOperand(wrapper));
-            else if (syntax.TryGetBooleanNotExpression(test) is { } negation)
-                Predicate(syntax.TryGetBooleanNotExpressionOperand(negation));
-            else if (syntax.TryGetBooleanBinaryExpression(test) is { } binary &&
-                     syntax.TryGetBooleanBinaryExpressionChildren(binary) is { } pair)
+            if (syntax.TryGetPredicateGroup(test) is { } group)
             {
-                Predicate(pair.First);
-                Predicate(pair.Second);
+                Predicate(group.First);
+                if (group.IsBinary) Predicate(group.Second);
             }
             else if (syntax.TryGetExistsPredicate(test) is { } exists &&
                      syntax.TryGetExistsPredicateSubquery(exists) is { } subquery)
@@ -244,18 +239,13 @@ internal static class TransformControls
         void Predicate(S.BooleanExpression? test, Operands operands, JoinSides? join)
         {
             if (test == null) limitation("The predicate is missing an operand.");
-            else if (syntax.TryGetBooleanParenthesisExpression(test) is { } wrapper)
-                Predicate(syntax.TryGetBooleanParenthesisExpressionOperand(wrapper), operands, join);
-            else if (syntax.TryGetBooleanBinaryExpression(test) is { } binary &&
-                     syntax.TryGetBooleanBinaryExpressionChildren(binary) is { } children)
+            else if (syntax.TryGetPredicateGroup(test) is { MissingBinaryOperands: false } group)
             {
-                // OR terms influence the decision but neither branch proves an unconditional key match.
-                var sides = binary.BinaryExpressionType == "And" ? join : null;
-                Predicate(children.First, operands, sides);
-                Predicate(children.Second, operands, sides);
+                // OR and NOT contribute inputs without proving an unconditional key match.
+                var sides = group.PreservesConjunction ? join : null;
+                Predicate(group.First, operands, sides);
+                if (group.IsBinary) Predicate(group.Second, operands, sides);
             }
-            else if (syntax.TryGetBooleanNotExpression(test) is { } negation)
-                Predicate(syntax.TryGetBooleanNotExpressionOperand(negation), operands, null);
             else if (syntax.TryGetBooleanIsNullExpression(test) is { } isNull)
                 Scalar(syntax.TryGetBooleanIsNullExpressionOperand(isNull), operands);
             else if (syntax.TryGetBooleanComparisonExpression(test) is { } comparison &&

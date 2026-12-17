@@ -233,6 +233,29 @@ public sealed class DeriveCliTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlyMandatoryJoinEqualitiesProveKeyMatches()
+    {
+        CreateSchema(("Incoming", ["JoinId", "Code", "Alternate", "Region", "Payload"]),
+            ("Allowed", ["RefId", "RefCode", "RefAlternate", "ExcludedRegion"]), ("Report", ["Result"]));
+        var binding = await BindAsync("ConditionalJoin", """
+            INSERT INTO dbo.Report (Result)
+            SELECT i.Payload
+            FROM dbo.Incoming AS i
+            INNER JOIN dbo.Allowed AS a
+              ON (i.JoinId = a.RefId AND (i.Code = a.RefCode OR i.Alternate = a.RefAlternate))
+             AND NOT (i.Region = a.ExcludedRegion);
+            """);
+
+        var lineage = await DeriveAsync(binding);
+        var match = Assert.Single(lineage.KeyMatchList);
+        Assert.Equal(("JoinId", "RefId"), (match.Left.Value.Name, match.Right.Value.Name));
+        var join = Assert.Single(lineage.JoinConditionList).RowCondition;
+        Assert.Equal(new[] { "Alternate", "Code", "ExcludedRegion", "JoinId", "RefAlternate", "RefCode", "RefId", "Region" },
+            ConditionColumns(lineage, join));
+        Assert.Empty(lineage.DerivationLimitations);
+    }
+
+    [Fact]
     public async Task ComputedJoinAndAntiExistenceControlRowsWithoutSupplyingTheCopiedValue()
     {
         CreateSchema(("Incoming", ["JoinId", "Token", "Payload"]), ("Allowed", ["RefId"]),

@@ -17,6 +17,18 @@ public readonly record struct ConditionalSyntax(
     IReadOnlyList<ConditionalBranch> Branches,
     ScalarExpression? ElseExpression);
 
+public enum PredicateGroupKind { And, Or, Not, Parentheses, OtherBinary }
+
+public readonly record struct PredicateGroup(
+    PredicateGroupKind Kind,
+    BooleanExpression? First,
+    BooleanExpression? Second = null)
+{
+    public bool IsBinary => Kind is PredicateGroupKind.And or PredicateGroupKind.Or or PredicateGroupKind.OtherBinary;
+    public bool MissingBinaryOperands => IsBinary && First is null && Second is null;
+    public bool PreservesConjunction => Kind is PredicateGroupKind.And or PredicateGroupKind.Parentheses;
+}
+
 public sealed partial class TransformScriptNavigator
 {
     public ScalarExpression? TryGetScalarExpression(string id) => scalarExpressionById.GetValueOrDefault(id);
@@ -744,6 +756,27 @@ public sealed partial class TransformScriptNavigator
         return atTimeZoneCallTimeZoneLinkByOwnerId.TryGetValue(atTimeZoneCall.Id, out var link)
             ? scalarExpressionById.GetValueOrDefault(link.ScalarExpression.Id)
             : null;
+    }
+
+    /// <summary>Immediate predicate operands in source order, preserving parentheses and negation.</summary>
+    public PredicateGroup? TryGetPredicateGroup(BooleanExpression expression)
+    {
+        if (TryGetBooleanBinaryExpression(expression) is { } binary)
+        {
+            var kind = binary.BinaryExpressionType switch
+            {
+                "And" => PredicateGroupKind.And,
+                "Or" => PredicateGroupKind.Or,
+                _ => PredicateGroupKind.OtherBinary
+            };
+            var children = TryGetBooleanBinaryExpressionChildren(binary);
+            return new PredicateGroup(kind, children?.First, children?.Second);
+        }
+        if (TryGetBooleanNotExpression(expression) is { } negation)
+            return new PredicateGroup(PredicateGroupKind.Not, TryGetBooleanNotExpressionOperand(negation));
+        if (TryGetBooleanParenthesisExpression(expression) is { } wrapper)
+            return new PredicateGroup(PredicateGroupKind.Parentheses, TryGetBooleanParenthesisExpressionOperand(wrapper));
+        return null;
     }
 
     /// <summary>Visit mandatory terms in source order. OR and NOT remain intact.</summary>

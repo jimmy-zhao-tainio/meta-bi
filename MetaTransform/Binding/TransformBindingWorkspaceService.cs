@@ -125,7 +125,8 @@ public sealed class TransformBindingWorkspaceService
             normalizedExecuteSystemName,
             normalizedExecuteSystemDefaultSchemaName);
 
-        MetaTransformBindingModel validatedModel;
+        var merge = new BindingModelMerge();
+        var validatedModel = merge.Model;
         var sourceBoundCount = transformScripts.Length;
 
         if (!allowPartial)
@@ -139,17 +140,9 @@ public sealed class TransformBindingWorkspaceService
                 normalizedExecuteSystemDefaultSchemaName, dataTypes, progress);
             EnsureBindingSucceeded(packages);
 
-            var bindingModel = BuildCombinedBindingModel(packages);
-            validatedModel = new TransformBindingValidationService(dataTypes).ApplyValidation(
-                bindingModel,
-                sourceSchemaModel: combinedSourceSchemaModel,
-                targetSchemaModel: targetSchema.Model,
-                packages.Select(item => item.Bound).ToArray(),
-                resolvedOptions, progress);
-        }
-        else
-        {
-            validatedModel = MetaTransformBindingModel.CreateEmpty();
+            merge.AddAll(packages);
+            new TransformBindingValidationService(validatedModel, sourceResolver, targetResolver, typeValidator, resolvedOptions)
+                .Validate(packages.Select(item => item.Bound).ToArray(), progress);
         }
 
         var analysis = new BindingAnalysis
@@ -198,17 +191,13 @@ public sealed class TransformBindingWorkspaceService
             foreach (var package in packages)
             {
                 var recorder = recorders[package.TransformScript.Id];
-                var packageModel = BuildCombinedBindingModel([package]);
+                var packageModel = package.CreateModel();
                 try
                 {
-                    var validatedPackageModel = new TransformBindingValidationService(dataTypes, recorder).ApplyValidation(
-                        packageModel,
-                        sourceSchemaModel: combinedSourceSchemaModel,
-                        targetSchemaModel: targetSchema.Model,
-                        [package.Bound],
-                        resolvedOptions);
+                    new TransformBindingValidationService(packageModel, sourceResolver, targetResolver, typeValidator, resolvedOptions, recorder)
+                        .Validate([package.Bound]);
                     if (!recorder.HasObservations)
-                        MergeBindingModel(validatedModel, validatedPackageModel, package.TransformScript.Name);
+                        merge.Add(packageModel, package.TransformScript.Name);
                 }
                 catch (TransformBindingValidationException ex)
                 {
@@ -270,7 +259,9 @@ public sealed class TransformBindingWorkspaceService
         var transformModel = MetaTransformScriptInstance.LoadFromWorkspace(transformWorkspaceFullPath);
         var transformScripts = ResolveScripts(transformModel);
         var packages = BindTransformScripts(transformModel, transformScripts);
-        var bindingModel = BuildCombinedBindingModel(packages);
+        var merge = new BindingModelMerge();
+        merge.AddAll(packages);
+        var bindingModel = merge.Model;
 
         Meta.Integration.TypedWorkspaceModelMapper.Create(bindingModel, TransformBindingModels.LoadContract(), new MetaTransformBindingWorkspaceBinding(), bindingWorkspaceFullPath, "xml");
 
@@ -528,78 +519,71 @@ public sealed class TransformBindingWorkspaceService
         }
     }
 
-    private static MetaTransformBindingModel BuildCombinedBindingModel(IReadOnlyList<ScriptBindingPackage> packages)
+    private sealed class BindingModelMerge
     {
-        var model = MetaTransformBindingModel.CreateEmpty();
+        private readonly Dictionary<string, HashSet<string>> idsByEntity = new(StringComparer.Ordinal);
 
-        foreach (var package in packages)
+        public MetaTransformBindingModel Model { get; } = MetaTransformBindingModel.CreateEmpty();
+
+        public void AddAll(IReadOnlyList<ScriptBindingPackage> packages)
         {
-            var partial = package.Target is null
-                ? TransformBindingModelBuilder.Create(package.Bound)
-                : TransformBindingModelBuilder.Create(package.Bound, [package.Target]);
-            MergeBindingModel(model, partial, package.TransformScript.Name);
+            foreach (var package in packages)
+                Add(package.CreateModel(), package.TransformScript.Name);
         }
 
-        return model;
-    }
-
-    private static void MergeBindingModel(
-        MetaTransformBindingModel destination,
-        MetaTransformBindingModel source,
-        string transformScriptName)
-    {
-        MergeById(destination.TransformBindingList, source.TransformBindingList, static item => item.Id, "TransformBinding", transformScriptName);
-        MergeById(destination.TransformBindingTargetList, source.TransformBindingTargetList, static item => item.Id, "TransformBindingTarget", transformScriptName);
-        MergeById(destination.RowsetList, source.RowsetList, static item => item.Id, "Rowset", transformScriptName);
-        MergeById(destination.SourceTargetList, source.SourceTargetList, static item => item.Id, "SourceTarget", transformScriptName);
-        MergeById(destination.StoredProcedureOperationBindingList, source.StoredProcedureOperationBindingList, static item => item.Id, "StoredProcedureOperationBinding", transformScriptName);
-        MergeById(destination.ColumnList, source.ColumnList, static item => item.Id, "Column", transformScriptName);
-        MergeById(destination.ColumnReferenceList, source.ColumnReferenceList, static item => item.Id, "ColumnReference", transformScriptName);
-        MergeById(destination.TableSourceList, source.TableSourceList, static item => item.Id, "TableSource", transformScriptName);
-        MergeById(destination.OutputRowsetList, source.OutputRowsetList, static item => item.Id, "OutputRowset", transformScriptName);
-        MergeById(destination.ValidationList, source.ValidationList, static item => item.Id, "Validation", transformScriptName);
-        MergeById(destination.ValidationSourceRowsetLinkList, source.ValidationSourceRowsetLinkList, static item => item.Id, "ValidationSourceRowsetLink", transformScriptName);
-        MergeById(destination.ValidationStoredProcedureOperationLinkList, source.ValidationStoredProcedureOperationLinkList, static item => item.Id, "ValidationStoredProcedureOperationLink", transformScriptName);
-        MergeById(destination.ValidationTargetRowsetLinkList, source.ValidationTargetRowsetLinkList, static item => item.Id, "ValidationTargetRowsetLink", transformScriptName);
-        MergeById(destination.ValidationSourceColumnLinkList, source.ValidationSourceColumnLinkList, static item => item.Id, "ValidationSourceColumnLink", transformScriptName);
-        MergeById(destination.ValidationTargetColumnLinkList, source.ValidationTargetColumnLinkList, static item => item.Id, "ValidationTargetColumnLink", transformScriptName);
-        MergeById(destination.ValidationTargetColumnTypeExactList, source.ValidationTargetColumnTypeExactList, static item => item.Id, "ValidationTargetColumnTypeExact", transformScriptName);
-        MergeById(destination.ValidationTargetIgnoredColumnList, source.ValidationTargetIgnoredColumnList, static item => item.Id, "ValidationTargetIgnoredColumn", transformScriptName);
-        MergeById(destination.TargetColumnReferenceList, source.TargetColumnReferenceList, static item => item.Id, "TargetColumnReference", transformScriptName);
-        MergeById(destination.WriteList, source.WriteList, static item => item.Id, "Write", transformScriptName);
-        MergeById(destination.WriteValueList, source.WriteValueList, static item => item.Id, "WriteValue", transformScriptName);
-        MergeById(destination.WriteValueScalarExpressionList, source.WriteValueScalarExpressionList, static item => item.Id, "WriteValueScalarExpression", transformScriptName);
-        MergeById(destination.InsertQueryWriteList, source.InsertQueryWriteList, static item => item.Id, "InsertQueryWrite", transformScriptName);
-        MergeById(destination.InsertValuesWriteList, source.InsertValuesWriteList, static item => item.Id, "InsertValuesWrite", transformScriptName);
-        MergeById(destination.UpdateWriteList, source.UpdateWriteList, static item => item.Id, "UpdateWrite", transformScriptName);
-        MergeById(destination.MergeInsertWriteList, source.MergeInsertWriteList, static item => item.Id, "MergeInsertWrite", transformScriptName);
-        MergeById(destination.MergeUpdateWriteList, source.MergeUpdateWriteList, static item => item.Id, "MergeUpdateWrite", transformScriptName);
-        MergeById(destination.DeleteList, source.DeleteList, static item => item.Id, "Delete", transformScriptName);
-        MergeById(destination.MergeDeleteList, source.MergeDeleteList, static item => item.Id, "MergeDelete", transformScriptName);
-        MergeById(destination.TruncateList, source.TruncateList, static item => item.Id, "Truncate", transformScriptName);
-    }
-
-    private static void MergeById<T>(
-        List<T> destination,
-        IReadOnlyList<T> source,
-        Func<T, string> idSelector,
-        string entityName,
-        string transformScriptName)
-    {
-        var seen = destination
-            .Select(idSelector)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var item in source)
+        public void Add(MetaTransformBindingModel source, string transformScriptName)
         {
-            var id = idSelector(item);
-            if (!seen.Add(id))
-            {
-                throw new InvalidOperationException(
-                    $"Binding merge produced duplicate {entityName} Id '{id}' while processing transform script '{transformScriptName}'.");
-            }
+            Merge(nameof(TransformBinding), static m => m.TransformBindingList, static row => row.Id);
+            Merge(nameof(TransformBindingTarget), static m => m.TransformBindingTargetList, static row => row.Id);
+            Merge(nameof(Rowset), static m => m.RowsetList, static row => row.Id);
+            Merge(nameof(SourceTarget), static m => m.SourceTargetList, static row => row.Id);
+            Merge(nameof(StoredProcedureOperationBinding), static m => m.StoredProcedureOperationBindingList, static row => row.Id);
+            Merge(nameof(Column), static m => m.ColumnList, static row => row.Id);
+            Merge(nameof(ColumnReference), static m => m.ColumnReferenceList, static row => row.Id);
+            Merge(nameof(TableSource), static m => m.TableSourceList, static row => row.Id);
+            Merge(nameof(OutputRowset), static m => m.OutputRowsetList, static row => row.Id);
+            Merge(nameof(Validation), static m => m.ValidationList, static row => row.Id);
+            Merge(nameof(ValidationSourceRowsetLink), static m => m.ValidationSourceRowsetLinkList, static row => row.Id);
+            Merge(nameof(ValidationStoredProcedureOperationLink), static m => m.ValidationStoredProcedureOperationLinkList, static row => row.Id);
+            Merge(nameof(ValidationTargetRowsetLink), static m => m.ValidationTargetRowsetLinkList, static row => row.Id);
+            Merge(nameof(ValidationSourceColumnLink), static m => m.ValidationSourceColumnLinkList, static row => row.Id);
+            Merge(nameof(ValidationTargetColumnLink), static m => m.ValidationTargetColumnLinkList, static row => row.Id);
+            Merge(nameof(ValidationTargetColumnTypeExact), static m => m.ValidationTargetColumnTypeExactList, static row => row.Id);
+            Merge(nameof(ValidationTargetIgnoredColumn), static m => m.ValidationTargetIgnoredColumnList, static row => row.Id);
+            Merge(nameof(TargetColumnReference), static m => m.TargetColumnReferenceList, static row => row.Id);
+            Merge(nameof(Write), static m => m.WriteList, static row => row.Id);
+            Merge(nameof(WriteValue), static m => m.WriteValueList, static row => row.Id);
+            Merge(nameof(WriteValueScalarExpression), static m => m.WriteValueScalarExpressionList, static row => row.Id);
+            Merge(nameof(InsertQueryWrite), static m => m.InsertQueryWriteList, static row => row.Id);
+            Merge(nameof(InsertValuesWrite), static m => m.InsertValuesWriteList, static row => row.Id);
+            Merge(nameof(UpdateWrite), static m => m.UpdateWriteList, static row => row.Id);
+            Merge(nameof(MergeInsertWrite), static m => m.MergeInsertWriteList, static row => row.Id);
+            Merge(nameof(MergeUpdateWrite), static m => m.MergeUpdateWriteList, static row => row.Id);
+            Merge(nameof(Delete), static m => m.DeleteList, static row => row.Id);
+            Merge(nameof(MergeDelete), static m => m.MergeDeleteList, static row => row.Id);
+            Merge(nameof(Truncate), static m => m.TruncateList, static row => row.Id);
 
-            destination.Add(item);
+            void Merge<T>(string entity, Func<MetaTransformBindingModel, List<T>> rows, Func<T, string> idOf)
+            {
+                var incoming = rows(source);
+                if (incoming.Count == 0) return;
+
+                if (!idsByEntity.TryGetValue(entity, out var seen))
+                {
+                    seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    idsByEntity.Add(entity, seen);
+                }
+
+                var destination = rows(Model);
+                foreach (var item in incoming)
+                {
+                    var id = idOf(item);
+                    if (!seen.Add(id))
+                        throw new InvalidOperationException(
+                            $"Binding merge produced duplicate {entity} Id '{id}' while processing transform script '{transformScriptName}'.");
+                    destination.Add(item);
+                }
+            }
         }
     }
 
@@ -877,7 +861,11 @@ public sealed class TransformBindingWorkspaceService
     private sealed record ScriptBindingPackage(
         TransformScript TransformScript,
         TransformBindingResult Bound,
-        TransformBindingTargetResolution? Target);
+        TransformBindingTargetResolution? Target)
+    {
+        public MetaTransformBindingModel CreateModel() =>
+            TransformBindingModelBuilder.Create(Bound, Target is null ? [] : [Target]);
+    }
 
     private sealed record SchemaWorkspaceInput(
         string WorkspacePath,

@@ -318,16 +318,11 @@ internal sealed class TransformValueLineage(B.MetaTransformBindingModel binding,
             }
             else if (Syntax.TryGetBooleanIsNullExpression(test) is { } isNull)
                 Visit(Syntax.TryGetBooleanIsNullExpressionOperand(isNull), true);
-            else if (Syntax.TryGetBooleanBinaryExpression(test) is { } binary &&
-                     Syntax.TryGetBooleanBinaryExpressionChildren(binary) is { } children)
+            else if (Syntax.TryGetPredicateGroup(test) is { MissingBinaryOperands: false } group)
             {
-                Predicate(children.First);
-                Predicate(children.Second);
+                Predicate(group.First);
+                if (group.IsBinary) Predicate(group.Second);
             }
-            else if (Syntax.TryGetBooleanParenthesisExpression(test) is { } wrapper)
-                Predicate(Syntax.TryGetBooleanParenthesisExpressionOperand(wrapper));
-            else if (Syntax.TryGetBooleanNotExpression(test) is { } negation)
-                Predicate(Syntax.TryGetBooleanNotExpressionOperand(negation));
             else
                 limitation ??= "The selection predicate has no supported lineage.";
         }

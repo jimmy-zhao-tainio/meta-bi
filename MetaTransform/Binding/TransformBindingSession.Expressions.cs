@@ -188,47 +188,12 @@ internal sealed partial class TransformBindingSession
         RuntimeGroupingContext? groupingContext,
         bool withinAggregate = false)
     {
-        var booleanBinaryExpression = navigator.TryGetBooleanBinaryExpression(booleanExpression);
-        if (booleanBinaryExpression is not null)
+        if (navigator.TryGetPredicateGroup(booleanExpression) is { } group)
         {
-            var children = navigator.TryGetBooleanBinaryExpressionChildren(booleanBinaryExpression);
-            if (children is not null)
-            {
-                if (children.Value.First is not null)
-                {
-                    BindBooleanExpression(children.Value.First, scope, inputRowset, groupingContext, withinAggregate);
-                }
-
-                if (children.Value.Second is not null)
-                {
-                    BindBooleanExpression(children.Value.Second, scope, inputRowset, groupingContext, withinAggregate);
-                }
-            }
-
-            return;
-        }
-
-        var booleanNotExpression = navigator.TryGetBooleanNotExpression(booleanExpression);
-        if (booleanNotExpression is not null)
-        {
-            var operand = navigator.TryGetBooleanNotExpressionOperand(booleanNotExpression);
-            if (operand is not null)
-            {
-                BindBooleanExpression(operand, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
-            return;
-        }
-
-        var booleanParenthesisExpression = navigator.TryGetBooleanParenthesisExpression(booleanExpression);
-        if (booleanParenthesisExpression is not null)
-        {
-            var operand = navigator.TryGetBooleanParenthesisExpressionOperand(booleanParenthesisExpression);
-            if (operand is not null)
-            {
-                BindBooleanExpression(operand, scope, inputRowset, groupingContext, withinAggregate);
-            }
-
+            if (group.First is { } first)
+                BindBooleanExpression(first, scope, inputRowset, groupingContext, withinAggregate);
+            if (group.Second is { } second)
+                BindBooleanExpression(second, scope, inputRowset, groupingContext, withinAggregate);
             return;
         }
 
