@@ -49,7 +49,7 @@ public sealed class MetaSchemaAdapterExecutionService
                 request.TransformWorkspacePath,
                 cancellationToken)
             .ConfigureAwait(false);
-        var binding = await LoadWorkspaceAsync(new global::MetaTransform.Binding.AssessmentAwareBindingReader(),
+        var binding = await LoadWorkspaceAsync(new MetaTransformBindingWorkspaceBinding(),
                 request.BindingWorkspacePath,
                 cancellationToken)
             .ConfigureAwait(false);

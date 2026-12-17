@@ -20,7 +20,7 @@ public sealed class MetaPipelineTransformSelectionResolver
 
         var bindingModel = Meta.Integration.TypedWorkspaceModelMapper.Load(
             Path.GetFullPath(bindingWorkspacePath),
-            new global::MetaTransform.Binding.AssessmentAwareBindingReader());
+            new MetaTransformBindingWorkspaceBinding());
         var transformBinding = string.IsNullOrWhiteSpace(binding)
             ? ResolveSingleBindingForScript(bindingModel, transformScript)
             : ResolveBindingForScript(bindingModel, transformScript, binding.Trim());

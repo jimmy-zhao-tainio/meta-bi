@@ -33,7 +33,7 @@ public static class AnalyticsToTabularConverter
 
         var result = new MetaWeaveScriptExecutionService().ExecuteDirection(
             ForwardDirection.Value,
-            AnalyticsModels.WithCurrentContract(source),
+            source,
             new InMemoryWorkspace(TabularModels.LoadContract(), new GenericInstance { ModelName = "MetaTabular" }),
             progress);
 
