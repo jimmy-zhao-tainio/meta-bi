@@ -1,6 +1,6 @@
 using MetaBi.Tests.Common;
-using MetaDataQuality.Cli.Application;
 using MetaDataQuality.Core.Application;
+using MetaDataQuality.SqlServer;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Tests;
@@ -134,14 +134,30 @@ public sealed class SqlModuleTests : IDisposable
 
             await Execute("CREATE SCHEMA dq");
             await Execute("CREATE VIEW dq.v AS SELECT 1 AS Number");
+            await Execute("CREATE TABLE dbo.[Belopp.År] (Id int)");
+            await Execute("SET ANSI_NULLS ON");
             await Execute("SET QUOTED_IDENTIFIER OFF");
-            await Execute("CREATE VIEW dbo.Original AS SELECT N'ÅÄÖ  ' AS [note]");
+            const string original = "CREATE VIEW dbo.Original AS SELECT N'ÅÄÖ  ' AS [note]";
+            await Execute(original);
             await Execute("EXEC sys.sp_rename N'dbo.Original',N'Försäljning';");
-            var wrong = source with { Key = "Wrong", ExpectedDatabase = "Elsewhere" };
-            await Assert.ThrowsAsync<InvalidOperationException>(() => SqlModuleExport.SyncAsync(root, Settings(source, wrong), default));
+            var database = SqlCheckSource.FromSystem(source);
+            Assert.Contains(key, SqlSourceCatalog.LocalDatabases());
+            var definitions = new List<SqlModuleDefinition>();
+            await foreach (var module in SqlSourceCatalog.ReadModulesAsync(database))
+                definitions.Add(module);
+            Assert.Equal(new SqlModuleDefinition("dbo", "Försäljning", "V", original, true, false), Assert.Single(definitions));
+            var destinations = SqlSourceCatalog.ReadDestinations(database);
+            Assert.Equal("dbo.Försäljning", Assert.Single(destinations.Views));
+            Assert.Equal("dbo.[Belopp.År]", Assert.Single(destinations.Tables));
+
+            var wrong = SystemFor("Wrong") with { ExpectedDatabase = "Elsewhere", ConnectionEnv = key };
+            var mismatch = await Assert.ThrowsAsync<InvalidOperationException>(() => SqlModuleExport.SyncAsync(root, Settings(source, wrong)));
+            Assert.Equal("Check the configured source database for Wrong.", mismatch.Message);
             Assert.True(string.IsNullOrWhiteSpace(File.ReadAllText(file)));
             var reference = SystemFor("Reference") with { ImportTransforms = false, GenerateDataQuality = false };
             Assert.Equal(1, await SqlModuleExport.SyncAsync(root, Settings(source, reference), default));
+            Assert.Equal(string.Join(Environment.NewLine, "", "SET ANSI_NULLS ON", "GO", "SET QUOTED_IDENTIFIER OFF", "GO",
+                "CREATE VIEW [dbo].[Försäljning] AS SELECT N'ÅÄÖ  ' AS [note]", "GO", "", ""), File.ReadAllText(file));
             var view = Assert.Single(SqlModules.Split(root, Settings(source, reference)));
             var sql = File.ReadAllText(view.FilePath);
             Assert.Contains("SET QUOTED_IDENTIFIER OFF", sql);

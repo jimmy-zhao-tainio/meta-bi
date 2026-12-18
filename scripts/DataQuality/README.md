@@ -257,7 +257,7 @@ The first matching target rule wins. Patterns use case-insensitive, culture-inva
 
 ## Use the application from C#
 
-Reference `MetaDataQuality.Core` for application workspaces and `MetaDataQuality.SqlServer` for running registered checks. Supply the application folder, a connection string for the check store and a cancellation token.
+Reference `MetaDataQuality.Core` for application workspaces and `MetaDataQuality.SqlServer` for reading sources and running registered checks. Supply the application folder, a connection string for the check store and a cancellation token.
 
 ```csharp
 using MetaDataQuality.Core;
@@ -277,6 +277,17 @@ var result = await runner.RunAsync("Sales", settings.DqParallelism,
 ```
 
 `status.BindingBySystem` contains current source and destination counts. Inspection reads the saved check workspace and its binding evidence. The runner executes the deployed checks for one registered database. Use `RegisteredSourcesAsync()` to list database names.
+
+To preview destinations against the live catalog and refresh the SQL inputs for all configured transform sources, use
+
+```csharp
+var source = SqlCheckSource.FromSystem(sales);
+var preview = SqlSourceCatalog.ReadDestinations(source).Preview(sales.TargetMappings);
+var count = await SqlModuleExport.SyncAsync(folder, settings, cancellationToken);
+var modules = SqlModules.Split(folder, settings);
+```
+
+`SqlSourceCatalog.ReadModulesAsync(source)` streams the original SQL and catalog names without writing files. Sync uses those names for renamed objects and reads every required source before replacing previous exports.
 
 For fresh output, `workspaces.DiscoverAsync(cancellationToken)` creates a check workspace from saved transforms and binding. SQL generation and deployment are separate operations.
 

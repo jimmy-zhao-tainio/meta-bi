@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="$(MetaSqlClientVersion)" />
+    <ProjectReference Include="..\Core\MetaDataQuality.Core.csproj" />
   </ItemGroup>
 
 </Project>

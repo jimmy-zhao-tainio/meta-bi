@@ -1,5 +1,6 @@
 using MetaCli.Core;
 using MetaDataQuality.Core.Application;
+using MetaDataQuality.SqlServer;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Cli.Application;
@@ -65,19 +66,7 @@ internal static class ApplicationSetup
     {
         try
         {
-            using var connection = new SqlConnection(ApplicationTools.LocalConnection("master"));
-            connection.Open();
-            using var command = connection.CreateCommand();
-            command.CommandText = """
-                SELECT name FROM sys.databases
-                WHERE database_id > 4 AND state = 0 AND name <> N'MetaDQ' AND HAS_DBACCESS(name) = 1
-                ORDER BY name;
-                """;
-            using var reader = command.ExecuteReader();
-            var databases = new List<string>();
-            while (reader.Read())
-                databases.Add(reader.GetString(0));
-            return databases;
+            return SqlSourceCatalog.LocalDatabases();
         }
         catch (SqlException ex)
         {

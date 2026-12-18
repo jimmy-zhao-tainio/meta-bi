@@ -1,4 +1,5 @@
 using System.Data;
+using MetaDataQuality.Core.Application;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.SqlServer;
@@ -9,6 +10,34 @@ public sealed class SqlCheckSource
     public string Key { get; }
     public string Database { get; }
     internal string ConnectionString { get; }
+
+    public string GetConnectionString() => ConnectionString;
+
+    internal static string LocalConnection(string database) => new SqlConnectionStringBuilder
+    {
+        DataSource = ".",
+        InitialCatalog = database,
+        IntegratedSecurity = true,
+        TrustServerCertificate = true
+    }.ConnectionString;
+
+    public static string DatabaseName(QualitySystem system) =>
+        system.ExpectedDatabase ?? FromSystem(system).Database;
+
+    public static SqlCheckSource FromSystem(QualitySystem system)
+    {
+        if (system.LocalWindowsAuthentication)
+            return new SqlCheckSource(system.Key, LocalConnection(system.ExpectedDatabase!));
+        if (system.ConnectionEnv is not { Length: > 0 } variable)
+            throw new InvalidOperationException($"Configure a connection environment variable for {system.Key}.");
+        var value = Environment.GetEnvironmentVariable(variable);
+        if (string.IsNullOrWhiteSpace(value))
+            throw new InvalidOperationException($"Set {variable} for {system.Key}.");
+        var source = new SqlCheckSource(system.Key, value);
+        if (system.ExpectedDatabase is { } expected && !source.Database.Equals(expected, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Check the configured source database for {system.Key}.");
+        return source;
+    }
 
     public SqlCheckSource(string key, string connectionString, string? expectedDatabase = null)
     {

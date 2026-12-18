@@ -1,7 +1,7 @@
 using Meta.Integration;
 using MetaBi.Tests.Common;
-using MetaDataQuality.Cli.Application;
 using MetaDataQuality.Core.Application;
+using MetaDataQuality.SqlServer;
 using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Tests;
@@ -83,7 +83,7 @@ public sealed class ApplicationSettingsTests
             Assert.False(system.ImportTransforms);
             Assert.Null(system.ConnectionEnv);
             Assert.Equal(name, system.ExpectedDatabase);
-            var connection = new SqlConnectionStringBuilder(ApplicationTools.Connection(system));
+            var connection = new SqlConnectionStringBuilder(SqlCheckSource.FromSystem(system).GetConnectionString());
             Assert.Equal(".", connection.DataSource);
             Assert.Equal(name, connection.InitialCatalog);
             Assert.True(connection.IntegratedSecurity);
@@ -169,7 +169,7 @@ public sealed class ApplicationSettingsTests
         Reject(sales with { ConnectionEnv = "META_DQ_SQL_SALES" });
         Reject(sales with { LocalWindowsAuthentication = true, ExpectedDatabase = "SalesDb" });
         Reject(sales with { LocalWindowsAuthentication = true, ExpectedDatabase = null, ConnectionEnv = null });
-        Assert.Throws<InvalidOperationException>(() => ApplicationTools.Connection(sales with { ConnectionEnv = null }));
+        Assert.Throws<InvalidOperationException>(() => SqlCheckSource.FromSystem(sales with { ConnectionEnv = null }));
         Reject(sales with { SourceSystems = ["Missing"] });
         Reject(sales with { TargetMappings = [new TargetMapping("[", "$1")] });
         Reject(sales with { ExpectedDatabase = new string('x', 129) });

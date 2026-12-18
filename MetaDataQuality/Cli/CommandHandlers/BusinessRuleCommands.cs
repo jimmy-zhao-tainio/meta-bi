@@ -3,6 +3,7 @@ using MetaCli.Core;
 using MetaDataQuality.Cli.Application;
 using MetaDataQuality.Core.Application;
 using MetaDataQuality.Core.Rules;
+using MetaDataQuality.SqlServer;
 
 internal sealed partial class MetaDataQualityCommandHandlers
 {
@@ -16,7 +17,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
             var settings = DataQualityApplication.LoadSettings(root);
             var selected = invocation.Optional("database");
             var systems = settings.Systems.Where(s => s.GenerateDataQuality)
-                .Select(s => (System: s, Database: ApplicationTools.DatabaseName(s)))
+                .Select(s => (System: s, Database: SqlCheckSource.DatabaseName(s)))
                 .Where(s => selected is null || selected.Equals(s.Database, StringComparison.OrdinalIgnoreCase))
                 .ToList();
             if (systems.Count == 0)

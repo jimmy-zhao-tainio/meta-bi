@@ -252,7 +252,7 @@ internal sealed class ApplicationPhase(string root, ApplicationSettings settings
         {
             if (!File.Exists(Pack(system)))
                 throw new InvalidOperationException($"Checks have not been generated for {system.SystemName}. Run meta-data-quality import.");
-            return new SqlCheckSource(system.Key, ApplicationTools.Connection(system), system.ExpectedDatabase);
+            return SqlCheckSource.FromSystem(system);
         }
 
         var store = await SqlCheckStore.ResolveAsync(targets.Select(Source), token);

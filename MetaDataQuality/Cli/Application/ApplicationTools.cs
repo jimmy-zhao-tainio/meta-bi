@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using MetaDataQuality.Core.Application;
-using Microsoft.Data.SqlClient;
 
 namespace MetaDataQuality.Cli.Application;
 
@@ -18,41 +16,6 @@ internal sealed class ApplicationTools(string root, string reportDirectory, Acti
     {
         LastLogFile = Path.Combine(ReportDirectory, $"{++logIndex:D3}-{executable}.log");
         return new StreamWriter(LastLogFile);
-    }
-
-    public static string LocalConnection(string database) => new SqlConnectionStringBuilder
-    {
-        DataSource = ".",
-        InitialCatalog = database,
-        IntegratedSecurity = true,
-        TrustServerCertificate = true
-    }.ConnectionString;
-
-    public static string DatabaseName(QualitySystem system) =>
-        system.ExpectedDatabase ?? ConfiguredConnection(system).Database;
-
-    public static string Connection(QualitySystem system) =>
-        system.LocalWindowsAuthentication ? LocalConnection(system.ExpectedDatabase!) : ConfiguredConnection(system).ConnectionString;
-
-    private static (string ConnectionString, string Database) ConfiguredConnection(QualitySystem system)
-    {
-        if (system.ConnectionEnv is not { Length: > 0 } variable)
-            throw new InvalidOperationException($"Configure a connection environment variable for {system.Key}.");
-        var value = Environment.GetEnvironmentVariable(variable);
-        if (string.IsNullOrWhiteSpace(value))
-            throw new InvalidOperationException($"Set {variable} for {system.Key}.");
-        try
-        {
-            var builder = new SqlConnectionStringBuilder(value);
-            if (string.IsNullOrWhiteSpace(builder.InitialCatalog) ||
-                system.ExpectedDatabase is { } expected && !builder.InitialCatalog.Equals(expected, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"Check the configured source database for {system.Key}.");
-            return (value, builder.InitialCatalog);
-        }
-        catch (Exception ex) when (ex is ArgumentException or FormatException)
-        {
-            throw new InvalidOperationException($"Invalid SQL Server connection string in {variable}.");
-        }
     }
 
     // The release installs the product CLIs side by side. Keep the same tools

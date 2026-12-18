@@ -1,6 +1,7 @@
 using MetaDataQuality.Core;
 using MetaDataQuality.Core.Application;
 using MetaDataQuality.Core.Rules;
+using MetaDataQuality.SqlServer;
 
 namespace MetaDataQuality.Cli.Application;
 
@@ -23,7 +24,7 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
     private async Task ExtractAsync(CancellationToken token)
     {
         // Check the entire configuration before replacing an existing set of schemas.
-        var inputs = settings.Systems.Select(system => (system, connection: ApplicationTools.Connection(system))).ToArray();
+        var inputs = settings.Systems.Select(system => (system, connection: SqlCheckSource.FromSystem(system).GetConnectionString())).ToArray();
 
         DataQualityApplication.RemoveOutput(root, "SchemaWS");
         var failures = new List<string>();
@@ -106,7 +107,7 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
             var convert = new List<string>
             {
                 "data-quality-to-sql", "--out", workspace.DeploymentSql,
-                "--source-database", ApplicationTools.DatabaseName(system), "--monitor-schema", schema
+                "--source-database", SqlCheckSource.DatabaseName(system), "--monitor-schema", schema
             };
             if (hasRules)
                 convert.AddRange(["--rules", rules]);
