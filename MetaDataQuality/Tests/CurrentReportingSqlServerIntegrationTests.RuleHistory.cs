@@ -106,6 +106,78 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests
     }
 
     [Fact]
+    public async Task TimeoutPublishesOtherRulesAndReplacesOnlyItsOwnCurrentAlarm()
+    {
+        await Execute("CREATE TABLE dbo.Events (Code int, Amount int); INSERT dbo.Events VALUES (1,1);");
+        var events = new Population("dbo", "Events");
+        var code = new TableRule("code", "Missing code", events, new RequiredValue("Code"));
+        await Deploy(code);
+        await Measure();
+
+        var amount = new TableRule("slow", "Missing amount", events, new RequiredValue("Amount"));
+        await Deploy(code, amount);
+        await Execute($"""
+            UPDATE dbo.Events SET Code=NULL;
+            DECLARE @run bigint;
+            EXEC dbo.StartCheckRun @SourceDatabaseName=N'{database}',@RunId=@run OUTPUT,@EmitPlan=0;
+            EXEC dbo.ExecuteCheck @RunId=@run,@CandidateId=N'BusinessRule.code';
+            EXEC dbo.RecordCheckTimeout @RunId=@run,@CandidateId=N'BusinessRule.slow',@TimeoutSeconds=1800;
+            EXEC dbo.FinishCheckRun @RunId=@run,@EmitResults=0;
+            """);
+        await AssertAlarm("Missing code", 1);
+        // A later timeout in another pack must supersede this pack's last unsuccessful attempt too.
+        await Execute($"""
+            DROP TABLE dbo.Events;
+            EXEC dbo.[Check] @SourceDatabaseName=N'{database}',@CandidateId=N'BusinessRule.code',@Run=1;
+            CREATE TABLE dbo.Events (Code int, Amount int);
+            INSERT dbo.Events VALUES (NULL,1);
+            """);
+        Assert.Equal("Execution error", (await Query("SELECT Outcome FROM dbo.CheckReview WHERE RunId=3")).Tables[0].Rows[0][0]);
+        await Deploy(code with { Name = "Missing event code" }, amount);
+        await Measure();
+        Assert.Equal("BusinessRule.code", Assert.Single((await Query(
+            "SELECT CandidateId FROM dbo.RunCheck WHERE RunId=4")).Tables[0].AsEnumerable())[0]);
+        await AssertAlarm("Missing event code", 1);
+
+        await Execute($"""
+            DECLARE @run bigint;
+            EXEC dbo.StartCheckRun @SourceDatabaseName=N'{database}',@RunId=@run OUTPUT,@EmitPlan=0;
+            EXEC dbo.RecordCheckTimeout @RunId=@run,@CandidateId=N'BusinessRule.code',@TimeoutSeconds=1800;
+            """);
+        Assert.Equal(1L, (await Query("EXEC dbo.Dashboard")).Tables[0].Rows[0]["Critical alarms"]);
+        await Execute("EXEC dbo.FinishCheckRun @RunId=5,@EmitResults=0;");
+        await AssertAlarm(null, 2);
+        Assert.Equal("Critical", (await Query("SELECT AlarmLevel FROM dbo.RuleMeasurements WHERE RunId=4")).Tables[0].Rows[0][0]);
+        var alert = await File.ReadAllTextAsync(Path.Combine(CliTestRunner.FindRepositoryRoot(),
+            "MetaDataQuality", "Grafana", "rule-alarms.sql"));
+        var alarms = (await Query(alert)).Tables[0];
+        Assert.Equal(2, alarms.Rows.Count);
+        Assert.All(alarms.AsEnumerable(), row => Assert.Equal(0, row["severity"]));
+
+        // Reinstalling the same pack reuses its assessment, including the older critical result.
+        await Deploy(code, amount);
+        await Measure();
+        await AssertAlarm(null, 2);
+        Assert.Empty((await Query("SELECT CandidateId FROM dbo.RunCheck WHERE RunId=6")).Tables[0].Rows);
+        await Execute($"EXEC dbo.[Check] @SourceDatabaseName=N'{database}',@CandidateId=N'BusinessRule.code',@Run=1;");
+        await AssertAlarm("Missing code", 1);
+
+        async Task AssertAlarm(string? name, long timeouts)
+        {
+            var dashboard = await Query("EXEC dbo.Dashboard");
+            var summary = dashboard.Tables[0].Rows[0];
+            Assert.Equal("Incomplete", summary["Refresh"]);
+            Assert.Equal(timeouts, summary["Timed out"]);
+            Assert.Equal(timeouts, dashboard.Tables[1].AsEnumerable().LongCount(row => Equals(row["Outcome"], "Timed out")));
+            Assert.Equal(name is null ? 0L : 1L, summary["Critical alarms"]);
+            Assert.Equal(summary["Critical alarms"], (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0]["CriticalAlarms"]);
+            var findings = (await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable();
+            if (name is null) Assert.Empty(findings);
+            else Assert.Equal(name, Assert.Single(findings)["Finding"]);
+        }
+    }
+
+    [Fact]
     public async Task RuleAlarmIsPublishedOnceUntilACompletedRefreshClearsIt()
     {
         var alert = await File.ReadAllTextAsync(Path.Combine(CliTestRunner.FindRepositoryRoot(),

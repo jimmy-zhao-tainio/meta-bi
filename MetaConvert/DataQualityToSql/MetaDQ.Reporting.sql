@@ -39,14 +39,15 @@ WITH placements AS (
     -- Execution and diagnostics follow registration. For publication the
     -- catalog is usable only while it describes the displayed assessment.
     SELECT c.SourceDatabaseName,s.RegisteredAssessmentId AS AssessmentId,c.CandidateId,CONVERT(nvarchar(max),t.TransformScriptId) AS TransformScriptId,
-        t.[Transform],c.CheckName,c.CheckHint,1 AS Registered
+        t.[Transform],c.CheckName,c.CheckHint,1 AS Registered,
+        CASE WHEN s.PublishedAssessmentId=s.RegisteredAssessmentId THEN s.PublishedRunId END AS PublishedRunId
     FROM dbo.CheckCatalog c
     JOIN dbo.AssessmentPublication s ON s.SourceDatabaseName=c.SourceDatabaseName
     LEFT JOIN dbo.CheckTransform t ON t.SourceDatabaseName=c.SourceDatabaseName AND t.CandidateId=c.CandidateId
     WHERE @FinishedOnly=0 OR s.PublishedAssessmentId IS NULL OR s.PublishedAssessmentId=s.RegisteredAssessmentId
     UNION ALL
     -- Candidate and transform numbers can both be reassigned on import.
-    SELECT s.SourceDatabaseName,s.AssessmentId,c.CandidateId,c.TransformScriptId,c.[Transform],c.CheckName,NULL,0
+    SELECT s.SourceDatabaseName,s.AssessmentId,c.CandidateId,c.TransformScriptId,c.[Transform],c.CheckName,NULL,0,s.PublishedRunId
     FROM dbo.AssessmentPublication s JOIN dbo.CandidateCoverage c ON c.AssessmentId=s.AssessmentId
     WHERE @FinishedOnly=1 AND s.PublishedAssessmentId<>s.RegisteredAssessmentId
       AND c.GenerationOutcome IN (N''Generated measurement'',N''Generated pattern review'')
@@ -57,18 +58,25 @@ WITH placements AS (
     FROM dbo.RunLog l JOIN dbo.CheckReview r ON r.RunId=l.RunId
     WHERE @FinishedOnly=0 OR (l.SupersededAtFinish=0 AND l.CompletedAtUtc IS NOT NULL AND l.Status IN (N''Completed'',N''CompletedWithErrors''))
 ), attempts AS (
-    SELECT c.*,a.RunId,a.Outcome,a.CheckNo,a.TransformScriptId AS AttemptTransformId
+    SELECT c.*,a.RunId,a.Outcome,a.CheckNo,a.TransformScriptId AS AttemptTransformId,
+        CASE WHEN paused.RunId IS NOT NULL AND a.RunId IS NULL THEN 1 ELSE 0 END AS Skipped
     FROM placements c
+    -- Reinstalling a pack can reuse an assessment. Ignore its attempts before
+    -- the timeout that paused this check, but keep subsequent manual retries.
+    LEFT JOIN dbo.RunCheckSkip paused ON paused.RunId=c.PublishedRunId AND paused.CandidateId=c.CandidateId
     LEFT JOIN eligible a ON a.SourceDatabaseName=c.SourceDatabaseName AND a.CandidateId=c.CandidateId
         AND (a.AssessmentId=c.AssessmentId OR (a.AssessmentId IS NULL AND c.AssessmentId IS NULL))
         AND (a.TransformScriptId=c.TransformScriptId OR (a.TransformScriptId IS NULL AND a.TransformName IS NULL))
+        AND (paused.TimeoutRunId IS NULL OR a.RunId>=paused.TimeoutRunId)
 ), results AS (
     SELECT a.*,ROW_NUMBER() OVER (
             PARTITION BY SourceDatabaseName,AssessmentId,CandidateId,TransformScriptId
             ORDER BY RunId DESC) AS AttemptRank,
+        -- A timeout ends the previous result. A failed manual retry must
+        -- not revive an alarm or finding from before the timeout.
         FIRST_VALUE(CASE WHEN valid.Result=1 THEN RunId END) OVER (
             PARTITION BY SourceDatabaseName,AssessmentId,CandidateId,TransformScriptId
-            ORDER BY valid.Result DESC,RunId DESC) AS ResultRunId
+            ORDER BY CASE WHEN valid.Result=1 OR Outcome=N''Timed out'' THEN 1 ELSE 0 END DESC,RunId DESC) AS ResultRunId
     FROM attempts a
     CROSS APPLY (VALUES (CASE WHEN Outcome IN (N''No suspect rows'',N''Suspect rows found'',N''Transform pattern identified'',N''Table changed'',N''No rows to check'',N''Baseline recorded'',N''Within limits'',N''Unchanged'')
                               THEN 1 ELSE 0 END)) valid(Result)
@@ -80,11 +88,14 @@ SELECT a.SourceDatabaseName,a.TransformScriptId,
             WHEN N''JoinMultiplicityExplosion'' THEN N''Join may repeat rows''
             WHEN N''OuterJoinNullExpansion'' THEN N''Missing matches in outer joins'' END END,
             r.CheckName,a.CheckName,latest.CheckName,a.CandidateId COLLATE DATABASE_DEFAULT) AS [Check],a.CandidateId,
-       COALESCE(r.Outcome,CASE WHEN a.RunId IS NULL THEN N''Not run'' ELSE N''Unknown'' END) AS Outcome,
+       COALESCE(r.Outcome,CASE WHEN a.Skipped=1 OR a.Outcome=N''Timed out'' THEN N''Timed out''
+                               WHEN a.RunId IS NULL THEN N''Not run'' ELSE N''Unknown'' END) AS Outcome,
        COALESCE(review.Disposition,r.ReviewDisposition,N''Not applicable'') AS ReviewDisposition,
        a.AssessmentId,r.RunId,
        COALESCE(CASE WHEN review.RunId IS NOT NULL THEN CONCAT_WS(N'' '', CONCAT(review.Disposition,N''.''), review.Reason) END,
-           r.[Why look],CASE WHEN a.RunId IS NOT NULL THEN N''No valid result has been saved.''
+           r.[Why look],CASE WHEN a.Skipped=1 THEN N''Skipped after a previous timeout.''
+                                 WHEN a.Outcome=N''Timed out'' THEN latest.ErrorMessage
+                                 WHEN a.RunId IS NOT NULL THEN N''No valid result has been saved.''
                                  ELSE CONCAT_WS(N'' '',N''Not yet checked.'',a.CheckHint) END) AS [Why look],r.CheckedAtUtc,
        COALESCE(commands.ResultSql,commands.AttemptSql,
                 CASE WHEN a.Registered=1 THEN CONCAT(N''EXEC [MetaDQ].dbo.[Check] @SourceDatabaseName = N'',QUOTENAME(a.SourceDatabaseName,CHAR(39)),
@@ -95,7 +106,7 @@ SELECT a.SourceDatabaseName,a.TransformScriptId,
        commands.AttemptSql AS LatestAttemptSql,r.[Saved observation] AS Evidence,
        CONVERT(nvarchar(66),NULL) AS PlacementNote,
        CASE WHEN review.RunId IS NULL THEN r.ReviewReason ELSE review.Reason END AS ReviewReason,
-       CASE WHEN paused.RunId IS NOT NULL OR a.Outcome=N''Timed out'' THEN 1 ELSE 0 END AS IsTimedOut,
+       CASE WHEN a.Skipped=1 OR paused.RunId IS NOT NULL OR a.Outcome=N''Timed out'' THEN 1 ELSE 0 END AS IsTimedOut,
        NULLIF(CONCAT_WS(N'' '',
            CASE WHEN a.RunId<>r.RunId THEN CONCAT(N''Latest attempt: '',a.Outcome,N'' (run '',a.RunId,
                 N''). Showing the saved result from run '',r.RunId,N''.'') END,
@@ -113,6 +124,7 @@ LEFT JOIN dbo.RunCheck latest ON latest.RunId=a.RunId AND latest.CandidateId COL
 -- Scheduling follows the unchanged definition. Never use a previous assessment as placement evidence.
 LEFT JOIN dbo.TimedOutChecks paused ON a.Registered=1 AND paused.SourceDatabaseName=a.SourceDatabaseName
     AND paused.CandidateId COLLATE Latin1_General_100_BIN2=a.CandidateId
+    AND (@FinishedOnly=0 OR a.ResultRunId IS NULL)
 OUTER APPLY (
     SELECT d.* FROM dbo.ApplicableFindingReview(r.RunId, a.CandidateId, a.TransformScriptId, a.[Transform]) d
     WHERE r.Outcome IN (N''Suspect rows found'', N''Transform pattern identified'',N''Table changed'')
@@ -408,7 +420,7 @@ SELECT c.[Transform],c.SourceDatabaseName,c.[Check],
     c.TransformScriptId,c.CandidateId,c.AssessmentId,c.RunId,NULL,NULL,c.AttemptNote,c.IsTimedOut,
     c.RuleObject,c.Expectation,c.Thresholds,c.AlarmLevel,c.LatestAttemptOutcome,c.[Why look]
 FROM dbo.CurrentCheckResults(1) c
-WHERE c.Outcome=N''Not run'' OR
+WHERE c.Outcome IN (N''Not run'',N''Timed out'') OR
     (c.Outcome IN (N''Unknown'',N''No suspect rows'',N''No rows to check'',N''Baseline recorded'',N''Within limits'',N''Unchanged'')
      AND (c.RuleObject IS NOT NULL OR c.IsTimedOut=1 OR c.LatestAttemptOutcome IN
          (N''Execution error'',N''Run interrupted'',N''Measurement unavailable'')));
@@ -440,8 +452,8 @@ CREATE OR ALTER FUNCTION dbo.DashboardSummary(@SourceDatabaseName sysname)
 RETURNS TABLE AS RETURN (
 WITH checks AS (
     SELECT SourceDatabaseName,AssessmentId,CandidateId,
-        MAX(CASE WHEN Outcome IN (N''Not run'',N''Unknown'') THEN 1 ELSE 0 END) AS UnknownResult,
-        MAX(CASE WHEN Outcome NOT IN (N''Not run'',N''Unknown'') THEN 1 ELSE 0 END) AS KnownResult,
+        MAX(CASE WHEN RunId IS NULL THEN 1 ELSE 0 END) AS UnknownResult,
+        MAX(CASE WHEN RunId IS NOT NULL THEN 1 ELSE 0 END) AS KnownResult,
         MAX(CASE WHEN LatestAttemptOutcome IN (N''Execution error'',N''Run interrupted'') THEN 1 ELSE 0 END) AS ExecutionError,
         MAX(CASE WHEN LatestAttemptOutcome=N''Measurement unavailable'' THEN 1 ELSE 0 END) AS Unavailable,
         MAX(IsTimedOut) AS TimedOut,MAX(AlarmLevel) AS AlarmLevel
@@ -661,7 +673,7 @@ BEGIN
     IF @Help=1
     BEGIN
         SELECT [SQL],[What it does] FROM (VALUES
-            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Copy Check SQL to open a result or run one pending check. A failed attempt preserves the last successful result.''),
+            (1,N''EXEC [MetaDQ].dbo.Dashboard;'',N''Copy Check SQL to open a result or run one pending check. A SQL error keeps the previous result. A timeout pauses the check and ends its active alarm.''),
             (2,N''EXEC [MetaDQ].dbo.Dashboard @Details=1;'',N''Include reviews, coverage and categories. For a transform, include its diagnostics.''),
             (2,N''EXEC [MetaDQ].dbo.Diagnostics @SourceDatabaseName=N''''Source'''';'',N''Show diagnostic summaries, transformations, observations and checks. @Transform filters by ID or name.''),
             (3,N''EXEC [MetaDQ].dbo.[Check] @SourceDatabaseName=N''''Source'''', @Transform=N''''Transform'''', @CandidateId=N''''Candidate'''';'',N''Use Show SQL for saved queries. Investigate requests evidence. Run again retries one check, including a timeout.''),

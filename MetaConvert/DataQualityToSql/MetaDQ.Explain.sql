@@ -49,7 +49,8 @@ BEGIN
     IF @ShowSql=1 AND @RunId IS NULL
         THROW 51000, N''Open a saved result with @RunId and @CheckNo to show its SQL.'', 1;
     IF @Investigate=1 SET @ShowSql=1;
-    DECLARE @LatestAttemptRunId bigint, @LatestAttemptOutcome nvarchar(64), @RetrySql nvarchar(max), @Held bit=0;
+    DECLARE @LatestAttemptRunId bigint, @LatestAttemptOutcome nvarchar(64), @RetrySql nvarchar(max), @Held bit=0,
+            @CurrentOutcome nvarchar(64);
     IF @CheckNo IS NOT NULL OR @RunId IS NOT NULL
     BEGIN
         IF @CheckNo IS NULL OR @RunId IS NULL OR @SourceDatabaseName IS NOT NULL OR @Transform IS NOT NULL
@@ -97,7 +98,7 @@ BEGIN
 
         IF @Run=0
         BEGIN
-            SELECT @RunId=COALESCE(r.RunId,r.LatestAttemptRunId),
+            SELECT @RunId=COALESCE(r.RunId,r.LatestAttemptRunId), @CurrentOutcome=r.Outcome,
                    @LatestAttemptRunId=r.LatestAttemptRunId, @LatestAttemptOutcome=r.LatestAttemptOutcome
             FROM dbo.CurrentCheckResults(0) r
             WHERE r.SourceDatabaseName=@SourceDatabaseName AND r.CandidateId=@CandidateId
@@ -152,7 +153,7 @@ BEGIN
 
     IF @Held=1
         SELECT @SourceDatabase=c.SourceDatabaseName, @AssessmentId=s.AssessmentId,
-               @Title=c.CheckName, @Outcome=N''Not run'', @Transforms=@Transform
+               @Title=c.CheckName, @Outcome=@CurrentOutcome, @Transforms=@Transform
         FROM dbo.CheckCatalog c JOIN dbo.CheckSource s ON s.SourceDatabaseName=c.SourceDatabaseName
         WHERE c.SourceDatabaseName=@SourceDatabaseName AND c.CandidateId=@CandidateId;
 

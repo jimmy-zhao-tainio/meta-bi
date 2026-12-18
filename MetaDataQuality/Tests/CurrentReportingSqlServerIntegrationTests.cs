@@ -506,7 +506,7 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
     }
 
     [Fact]
-    public async Task TimeoutPausesTheRegisteredCheckAndKeepsPublishedEvidenceSeparate()
+    public async Task TimeoutReplacesSharedAndCleanResultsButKeepsTheOriginalEvidenceInHistory()
     {
         await Register("shared", "t1", "Orders", 5);
         await Register("clean", "t3", "Invoices", 0);
@@ -522,55 +522,33 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
             FROM dbo.CheckCatalog;
             """);
 
-        async Task<Dictionary<string, DataRow>> ReadWorklist(long open, long measured)
+        await AssertDashboardTotals(null, 0, 3);
+        var dashboard = await Query("EXEC dbo.Dashboard");
+        Assert.Equal(3L, dashboard.Tables[0].Rows[0]["Timed out"]);
+        Assert.Equal(0L, dashboard.Tables[0].Rows[0]["Checks with results"]);
+        Assert.Empty((await Query(GrafanaPanel(1).Sql)).Tables[0].Rows);
+        var locations = (await Query("SELECT * FROM dbo.MonitoringFindingLocations")).Tables[0].AsEnumerable()
+            .ToDictionary(row => (string)row["Transform"]);
+        Assert.Equal(4, locations.Count);
+        Assert.Equal(4, dashboard.Tables[1].Rows.Count);
+        foreach (DataRow row in dashboard.Tables[1].Rows)
         {
-            var dashboard = await Query("EXEC dbo.Dashboard");
-            var summary = dashboard.Tables[0].Rows[0];
-            var panel = (await Query(GrafanaPanel(0).Sql)).Tables[0].Rows[0];
-            Assert.Equal(3L, summary["Timed out"]);
-            var operational = (await Query("SELECT TOP (1) * FROM dbo.DashboardSummary(NULL)")).Tables[0].Rows[0];
-            Assert.Equal(summary["Timed out"], operational["TimedOutChecks"]);
-            Assert.Equal(0L, summary["Errors"]);
-            Assert.Equal(0L, operational["ExecutionErrors"]);
-            Assert.Equal(open, summary["Open findings"]);
-            Assert.Equal(open, panel["TotalOpenFindings"]);
-            Assert.Equal(measured, summary["Checks with results"]);
-            Assert.Equal(measured, operational["MeasuredChecks"]);
-            var rows = dashboard.Tables[1].AsEnumerable().ToDictionary(row => (string)row["Object"]);
-            var details = (await Query(GrafanaPanel(1).Sql)).Tables[0].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
-            Assert.Equal(4, rows.Count);
-            Assert.Equal(open == 0 ? 0 : 2, details.Count);
-            foreach (var (transform, finding) in details)
-            {
-                Assert.Equal("Suspect rows found", finding["Outcome"]);
-                Assert.Equal(rows[transform]["Evidence"], finding["Evidence"]);
-                Assert.Equal(rows[transform]["Check SQL"], finding["CheckSql"]);
-            }
-            var diagnostics = (await Query("SELECT * FROM dbo.MonitoringFindingLocations"))
-                .Tables[0].AsEnumerable().ToDictionary(row => (string)row["Transform"]);
-            Assert.Equal(4, diagnostics.Count);
-            foreach (var (transform, row) in rows)
-            {
-                var location = diagnostics[transform];
-                Assert.Equal(1, location["IsTimedOut"]);
-                Assert.Equal(row["Outcome"], location["Outcome"]);
-                Assert.Equal(row["Check SQL"], location["Check SQL"]);
-                Assert.Contains("Automatic runs skip", (string)row["Latest attempt note"]);
-                Assert.Equal(row["Latest attempt note"], location["AttemptNote"]);
-            }
-            return rows;
+            var location = locations[(string)row["Object"]];
+            Assert.Equal("Timed out", row["Outcome"]);
+            Assert.Equal("Timed out", location["Outcome"]);
+            Assert.Equal(1, location["IsTimedOut"]);
+            Assert.True(location.IsNull("Evidence"));
+            Assert.True(row.IsNull("Review decision"));
+            Assert.Equal(row["Check SQL"], location["Check SQL"]);
+            Assert.Contains("Automatic runs skip", (string)row["Latest attempt note"]);
+            Assert.Equal(row["Latest attempt note"], location["AttemptNote"]);
         }
-
-        var current = await ReadWorklist(2, 2);
-        Assert.Equal("5 rows had no match.", current["Orders"]["Evidence"]);
-        Assert.Equal("Suspect rows found", current["Other orders"]["Outcome"]);
-        Assert.Equal("No suspect rows", current["Invoices"]["Outcome"]);
-        Assert.Equal("Timed out", current["Payments"]["Outcome"]);
-        Assert.Contains("Latest attempt: Timed out (run 2)", (string)current["Orders"]["Latest attempt note"]);
-        var saved = await CheckNotes((string)current["Orders"]["Check SQL"]);
+        var current = await CheckNotes((string)locations["Orders"]["Check SQL"]);
+        Assert.Equal("Timed out", current["Outcome"]);
+        Assert.Contains("@Run = 1", current["Run again"]);
+        var saved = await CheckNotes("EXEC dbo.[Check] @RunId=1, @CheckNo=2, @TransformScriptId=N't1';");
         Assert.Equal("Suspect rows found", saved["Outcome"]);
-        Assert.Equal("Timed out", saved["Latest attempt"]);
-        Assert.Contains("@Run = 1", saved["Run again"]);
+        Assert.Equal("5 rows on the checked side had no match across the relationship.", saved["Saved result"]);
 
         await SaveAssessmentPlacements();
         await Execute($"""
@@ -578,8 +556,8 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
             UPDATE dbo.CheckSource SET AssessmentId=2;
             """);
         var published = (await Query("EXEC dbo.Dashboard")).Tables[0].Rows[0];
-        Assert.Equal(2L, published["Open findings"]);
-        Assert.Equal(2L, published["Checks with results"]);
+        Assert.True(published.IsNull("Open findings"));
+        Assert.Equal(0L, published["Checks with results"]);
         var redeployed = (await Query("SELECT * FROM dbo.DashboardChecks")).Tables[0].AsEnumerable()
             .ToDictionary(row => (string)row["Transform"]);
         Assert.Equal(4, redeployed.Count);
@@ -620,8 +598,13 @@ public sealed partial class CurrentReportingSqlServerIntegrationTests : IAsyncLi
         await Measure();
         var plan = (await Query("SELECT CandidateId FROM dbo.RunCheck WHERE RunId=2")).Tables[0];
         Assert.Equal("first", Assert.Single(plan.AsEnumerable())["CandidateId"]);
+        var skip = Assert.Single((await Query("SELECT * FROM dbo.RunCheckSkip WHERE RunId=2")).Tables[0].AsEnumerable());
+        Assert.Equal("second", skip["CandidateId"]);
+        Assert.Equal(1L, skip["TimeoutRunId"]);
+        Assert.Equal("first", skip["TimeoutCandidateId"]);
         var held = await CheckNotes($"EXEC dbo.[Check] @SourceDatabaseName=N'{database}', @CandidateId=N'second', @Transform=N't2';");
-        Assert.Equal("Not run", held["Outcome"]);
+        Assert.Equal("Timed out", held["Outcome"]);
+        Assert.Equal("Unknown", held["Saved result"]);
         var original = await CheckNotes("EXEC dbo.[Check] @RunId=1, @CheckNo=1, @TransformScriptId=N't1';");
         Assert.Equal(held["Run again"], original["Run again"]);
         await Execute(held["Run again"]);

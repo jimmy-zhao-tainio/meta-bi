@@ -324,21 +324,23 @@ In SSMS, the first `dbo.Dashboard` grid summarizes the selected scope. The secon
 - **Show SQL** returns the saved query and any investigation queries without executing them. **Left input keys** and **Right input keys** include all join key columns.
 - **Investigate** requests current evidence. For table changes it reads the last 20 saved observations.
 
-The last valid result and review decision stay visible if a later attempt fails. Without a valid result the outcome is unknown. A later clean result clears the finding. A source-wide run applies to every transformation that uses the check. A scoped run applies only to its selected transformation.
+A SQL execution error keeps the previous valid result and review visible. Without a valid result the outcome is unknown. A clean result clears the finding. **Timed out** replaces the current result and removes its active finding or alarm. Previous measurements and decisions remain in history. Automatic runs skip the check until a manual retry succeeds. A source-wide run applies to every transformation that uses the check. A scoped run applies only to its selected transformation.
 
 ### Refresh status
 
-Each source publishes independently. `dbo.Dashboard` and Grafana display the same assessment. On first deployment, contract violations are visible immediately. After a later deployment, the previous findings, decisions and alarms stay visible until a successful whole-source run publishes the replacement.
+Each source publishes independently. `dbo.Dashboard` and Grafana display the same assessment. On first deployment, contract violations are visible immediately. After a later deployment, the previous findings, decisions and alarms stay visible until a whole-source run publishes the replacement.
 
 | Refresh | What the dashboard shows |
 |---|---|
 | Pending | Waiting for the first whole-source run of the registered checks. |
 | Running | Previous results and the number of checks finished out of those planned. |
 | Failed | Results from before the interrupted run. |
-| Incomplete | A run had errors, timeouts, skipped checks or missing table counts. Successful checks can update an already displayed assessment. A replacement waits for a successful whole-source run. |
+| Incomplete | Timeouts and checks skipped after a timeout allow the other results to publish. SQL errors and missing table counts hold a replacement. Successful checks can still update the displayed assessment. |
 | Current | The refresh completed successfully. |
 
-`EXEC MetaDQ.dbo.Diagnostics;` and `dbo.DashboardChecks` follow the **registered** checks. Use their commands to inspect failures or retry a timed-out check, then run `meta-data-quality run` to publish the replacement. Manual checks update the displayed assessment only when it matches the registration. `dbo.AssessmentPublication` shows the registered, executing and published IDs and progress.
+`EXEC MetaDQ.dbo.Diagnostics;` and `dbo.DashboardChecks` follow the **registered** checks. Use their commands to inspect failures or retry a timed-out check. Manual checks update the displayed assessment only when it matches the registration. Run `meta-data-quality run` for a new whole-source refresh.
+
+`dbo.AssessmentPublication` shows the registered, executing and published IDs and progress. `dbo.RunCheckSkip` links each skipped check to the original timeout, even when the check ID changes. A skip adds no execution or measurement.
 
 After unregistering a source, use `dbo.AssessmentHistory`, `dbo.MeasurementRuns` and `dbo.MeasurementEvidence` to read saved history. Use `dbo.TransformationCoverage`, `dbo.ConformanceFindings` and `dbo.CandidateCoverage` to inspect a particular assessment.
 

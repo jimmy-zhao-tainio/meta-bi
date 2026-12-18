@@ -48,17 +48,17 @@ Every refresh remains in `dbo.TableCountHistory`. Row-count alarms still use the
 
 **Findings by check** includes both **awaiting review** and **marked no issue**. The category total matches the rows in the findings table, including reviewed findings. A database with only reviewed findings shows zero open findings. Databases without findings or alarms appear only if they have a refresh notice. Bars share a scale across databases within each section.
 
-Each database refreshes independently. On the first deployment, contract violations appear immediately and runtime checks show as pending. On subsequent deployments the previous results stay visible until the replacement finishes successfully. Progress counts checks, so a shared check advances the count once. A failed refresh leaves the previous results in place. An incomplete refresh can update successful checks within the same assessment. It cannot replace a different assessment.
+Each database refreshes independently. On first deployment, contract violations appear immediately and runtime checks show as pending. During subsequent refreshes the previous results stay visible. A shared check advances progress once. An interrupted refresh leaves previous results in place. SQL errors and missing table counts hold a replacement. Timeouts and checks skipped after a timeout allow other results to publish with a **Refresh incomplete** notice.
 
 The findings table puts critical and warning alarms first and reviewed findings last. Expand a row for the saved observation, explanation, review decision and reason. Copy **Check SQL** into SSMS to inspect the saved result, **Show SQL**, **Investigate**, or **Dismiss finding**. **Original review evidence** opens the observation that the reviewer assessed.
 
-Each transformation shows the last valid result from a finished run for the current check. A failed retry leaves the finding visible. A clean result clears it. An unchanged check keeps its review across deployments when the transformation can be matched unambiguously. A revised definition starts a new review if it flags data.
+A SQL execution error leaves the previous finding visible. A clean result clears it. A timeout removes the finding from Overview and shows **Timed out** in SSMS. The previous evidence stays in history. An unchanged check keeps its review across deployments when the transformation can be matched unambiguously. A revised definition starts a new review if it flags data.
 
 ### Rule alarms
 
 [Application rules](../../scripts/DataQuality/README.md#add-business-rules) appear under their table, view or query file. Expand a finding for the expectation, thresholds and counts. One violation is critical by default. A query counts each returned row as a violation and has no percentage.
 
-**Rule alarms** show the highest threshold reached on the last valid published result for each rule awaiting review. A failed attempt leaves that alarm in place. Marking a finding **no issue** clears its active alarm immediately. The measured severity remains in **Saved alarm** and in the history. Changing thresholds alone keeps the review.
+**Rule alarms** show the highest threshold reached on the current result for each rule awaiting review. A SQL execution error keeps the alarm active. A timeout deactivates it until a successful retry triggers a new alarm. Marking a finding **no issue** clears its active alarm immediately. The measured severity remains in **Saved alarm** and in the history. Changing thresholds alone keeps the review.
 
 **Table changed** shows the reference run and observed count. A fixed-table review covers the same deviation until another edit. Dismissing a row-count change also covers retries with the same reference run and observed count. A different count or reference starts a new comparison. Use `SELECT * FROM MetaDQ.dbo.TableChanges ORDER BY RunId DESC;` for the full history.
 

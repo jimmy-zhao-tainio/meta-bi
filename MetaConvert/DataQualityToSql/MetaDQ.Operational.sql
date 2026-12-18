@@ -352,6 +352,16 @@ IF COL_LENGTH(N''dbo.RunCheck'', N''TimeoutSeconds'') IS NULL
 IF COL_LENGTH(N''dbo.RunLog'', N''SkippedChecks'') IS NULL
     ALTER TABLE dbo.RunLog ADD SkippedChecks int NOT NULL DEFAULT (0);
 
+-- A paused check has no execution in this run. Keep the actual timeout that
+-- caused the skip, including its original ID if discovery renumbered checks.
+IF OBJECT_ID(N''dbo.RunCheckSkip'', N''U'') IS NULL
+    CREATE TABLE dbo.RunCheckSkip (
+        RunId bigint NOT NULL REFERENCES dbo.RunLog(RunId),
+        CandidateId nvarchar(256) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        TimeoutRunId bigint NOT NULL, TimeoutCandidateId nvarchar(256) NOT NULL,
+        PRIMARY KEY (RunId,CandidateId),
+        FOREIGN KEY (TimeoutRunId,TimeoutCandidateId) REFERENCES dbo.RunCheck(RunId,CandidateId));
+
 IF COL_LENGTH(N''dbo.CheckCatalog'', N''ReviewDefinitionHash'') IS NULL
     ALTER TABLE dbo.CheckCatalog ADD ReviewDefinitionHash binary(32) NULL;
 IF COL_LENGTH(N''dbo.RunCheck'', N''ReviewDefinitionHash'') IS NULL
@@ -865,7 +875,8 @@ WITH attempts AS (
     FROM attempts WHERE TimeoutSeconds IS NOT NULL
 )
 SELECT t.SourceDatabaseName,t.CandidateId,t.RunId,t.TimeoutSeconds,t.CompletedAtUtc AS CheckedAtUtc,
-       (SELECT COUNT_BIG(*) FROM dbo.RunCheck x WHERE x.RunId=t.RunId AND x.CandidateId<=t.SavedCandidateId) AS CheckNo
+       (SELECT COUNT_BIG(*) FROM dbo.RunCheck x WHERE x.RunId=t.RunId AND x.CandidateId<=t.SavedCandidateId) AS CheckNo,
+       t.SavedCandidateId
 FROM timeouts t
 WHERE t.AttemptNo=1 AND NOT EXISTS (
     SELECT 1 FROM attempts h
@@ -935,11 +946,13 @@ BEGIN
                 SELECT @RunId,TableId FROM dbo.MonitoredTable
                 WHERE SourceDatabaseName=@SourceDatabaseName AND Active=1;
 
-        DECLARE @selected TABLE (CandidateId nvarchar(256) COLLATE Latin1_General_100_BIN2 PRIMARY KEY, SkipCheck bit);
-        INSERT @selected (CandidateId,SkipCheck)
-        SELECT c.CandidateId,CASE WHEN t.RunId IS NOT NULL AND ISNULL(@RetryTimedOut,0)=0 THEN 1 ELSE 0 END
+        DECLARE @selected TABLE (CandidateId nvarchar(256) COLLATE Latin1_General_100_BIN2 PRIMARY KEY,
+            TimeoutRunId bigint, TimeoutCandidateId nvarchar(256));
+        INSERT @selected (CandidateId,TimeoutRunId,TimeoutCandidateId)
+        SELECT c.CandidateId,t.RunId,t.SavedCandidateId
         FROM dbo.CheckCatalog c
         LEFT JOIN dbo.TimedOutChecks t ON t.SourceDatabaseName=c.SourceDatabaseName AND t.CandidateId=c.CandidateId
+            AND ISNULL(@RetryTimedOut,0)=0
         WHERE c.SourceDatabaseName=@SourceDatabaseName AND (@CandidateId IS NULL OR c.CandidateId=@CandidateId)
           AND (@TransformScriptId IS NULL OR EXISTS
             (SELECT 1 FROM dbo.CheckTransform t WHERE t.SourceDatabaseName=c.SourceDatabaseName
@@ -947,7 +960,9 @@ BEGIN
         IF @@ROWCOUNT=0 AND @CandidateId IS NOT NULL
             THROW 51000, N''The selected check is not registered in this scope.'', 1;
 
-        UPDATE dbo.RunLog SET SkippedChecks=(SELECT COUNT(*) FROM @selected WHERE SkipCheck=1) WHERE RunId=@RunId;
+        INSERT dbo.RunCheckSkip(RunId,CandidateId,TimeoutRunId,TimeoutCandidateId)
+        SELECT @RunId,CandidateId,TimeoutRunId,TimeoutCandidateId FROM @selected WHERE TimeoutRunId IS NOT NULL;
+        UPDATE dbo.RunLog SET SkippedChecks=@@ROWCOUNT WHERE RunId=@RunId;
 
         DECLARE @context nvarchar(300) = N''USE '' + QUOTENAME(@SourceDatabaseName) + N'';'' + NCHAR(10);
         DECLARE @projection nvarchar(max) = N''SELECT
@@ -972,7 +987,7 @@ FROM ('';
                     + N'') AS result WHERE [CandidateId] = N'' + CHAR(39) + REPLACE(c.CandidateId,CHAR(39),CHAR(39)+CHAR(39)) + CHAR(39) + N'';'' END
         FROM dbo.CheckCatalog c JOIN @selected s ON s.CandidateId=c.CandidateId
         LEFT JOIN dbo.AssessmentRule b ON b.AssessmentId=@assessment AND b.CandidateId=c.CandidateId
-        WHERE c.SourceDatabaseName=@SourceDatabaseName AND s.SkipCheck=0;
+        WHERE c.SourceDatabaseName=@SourceDatabaseName AND s.TimeoutRunId IS NULL;
         INSERT dbo.RunCheckJoin(RunId,CandidateId,JoinNo,LeftInput,RightInput,CheckedSide,JoinCondition,LeftKeysSql,RightKeysSql)
         SELECT c.RunId,c.CandidateId,j.JoinNo,j.LeftInput,j.RightInput,j.CheckedSide,j.JoinCondition,j.LeftKeysSql,j.RightKeysSql
         FROM dbo.RunCheck c JOIN dbo.CheckJoin j ON j.CandidateId=c.CandidateId COLLATE Latin1_General_100_BIN2
@@ -1246,7 +1261,10 @@ BEGIN
         WHERE r.RunId=@RunId AND r.AssessmentId=@registered
             AND r.TransformScriptId IS NULL AND r.TransformName IS NULL AND r.RequestedCandidateId IS NULL
             AND (s.PublishedRunId IS NULL OR r.RunId>s.PublishedRunId)
-            AND ((r.Status=N''Completed'' AND r.SkippedChecks=0)
+            -- A timeout pauses only its own check.
+            -- An interrupted run, SQL error or missing table count still holds a replacement.
+            AND (r.Status=N''Completed''
+                OR (r.Status=N''CompletedWithErrors'' AND @errors=0 AND @tables=@counted)
                 OR (s.PublishedRunId IS NULL AND r.Status=N''CompletedWithErrors'' AND @finished>@errors+@timedOut));
     COMMIT TRANSACTION;
     IF @EmitResults=1

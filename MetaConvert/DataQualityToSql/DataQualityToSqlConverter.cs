@@ -653,7 +653,7 @@ public sealed partial class DataQualityToSqlConverter
             OutputPath = outputPath,
             CandidateViewCount = candidateViewCount,
             DashboardViewCount = 1,
-            OperationalTableCount = 19,
+            OperationalTableCount = 20,
             OperationalProcedureCount = 10,
         };
 
