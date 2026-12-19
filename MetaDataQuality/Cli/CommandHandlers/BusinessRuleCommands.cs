@@ -31,9 +31,7 @@ internal sealed partial class MetaDataQualityCommandHandlers
             foreach (var (system, database) in systems)
             {
                 var path = Path.Combine(root, "Rules", system.Key);
-                var set = Directory.Exists(path) ? RuleSet.Load(path) : new RuleSet(database, []);
-                if (!database.Equals(set.DatabaseName, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException($"The rules in {path} belong to {set.DatabaseName}, not {database}.");
+                var set = Directory.Exists(path) ? RuleSet.Load(path, database) : new RuleSet(database, []);
                 if (listing)
                 {
                     if (set.Rules.Count == 0)

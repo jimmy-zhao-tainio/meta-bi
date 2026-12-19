@@ -25,6 +25,12 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
             imports.AddRange(inputs);
         }
 
+        // The combined target includes the local target and its optional system prefix.
+        foreach (var file in imports)
+            if (file.TargetName(corpus: true).IndexOfAny(['\t', '\r', '\n']) >= 0 ||
+                file.Module.FilePath.IndexOfAny(['\t', '\r', '\n']) >= 0)
+                throw new InvalidOperationException($"A path or target in {file.System.Key} cannot be represented in the tab-separated import manifest.");
+        token.ThrowIfCancellationRequested();
         DataQualityApplication.RemoveOutput(root, "TransformWS");
         if (imports.Count == 0)
             return;
@@ -64,8 +70,6 @@ internal sealed class WorkspaceImport(string root, ApplicationTools tools)
                 foreach (var file in files)
                 {
                     var target = file.TargetName(corpus);
-                    if (target.IndexOfAny(['\t', '\r', '\n']) >= 0 || file.Module.FilePath.IndexOfAny(['\t', '\r', '\n']) >= 0)
-                        throw new InvalidOperationException($"A path or target in {key} cannot be represented in the tab-separated import manifest.");
                     writer.WriteLine($"{file.Module.FilePath}\t{target}\t{file.System.Key}\t{file.Module.Kind}");
                 }
             }

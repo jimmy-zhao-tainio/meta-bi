@@ -41,10 +41,8 @@ public sealed partial class DataQualityToSqlConverter
         var plan = workspacePath is null ? new CheckPlan([], [], "", null, 0) : Discover(workspacePath, progress);
         if (rulesPath is not null)
         {
-            var rules = RuleSet.Load(rulesPath);
+            var rules = RuleSet.Load(rulesPath, sourceDatabase);
             sourceDatabase ??= rules.DatabaseName;
-            if (!sourceDatabase.Equals(rules.DatabaseName, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"Rules for '{rules.DatabaseName}' cannot be deployed to '{sourceDatabase}'.");
             plan = AddBusinessRules(plan, rules, rulesPath);
         }
         var catalog = RegisterChecks(plan.Checks, plan.Transforms, sourceDatabase, plan.Assessment, plan.AnalysisId, monitorSchemaPath);

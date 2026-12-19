@@ -2,6 +2,7 @@ using Meta.Integration;
 using MetaBi.Tests.Common;
 using MetaDataQuality.Cli.Application;
 using MetaDataQuality.Core.Application;
+using MetaDataQuality.Core.Rules;
 using MetaSchema;
 using MetaSchema.Core;
 using MetaTransform.Binding;
@@ -83,6 +84,14 @@ public sealed class WorkspacePhasesTests
             Assert.Contains("BindingWS", missing.Message);
             Assert.Equal("prior", File.ReadAllText(prior));
             await Assert.ThrowsAsync<InvalidOperationException>(() => phases.ExecuteAsync("inspect", default));
+
+            var binding = Directory.CreateDirectory(Path.Combine(root.FullName, "BindingWS", "Sales"));
+            var previous = Path.Combine(binding.FullName, "workspace.meta");
+            File.WriteAllText(previous, "prior");
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => phases.ExecuteAsync("bind", default));
+            Assert.Contains(Path.Combine("SchemaWS", "Sales"), failure.Message);
+            Assert.Equal("prior", File.ReadAllText(previous));
+            Assert.Null(tools.LastLogFile);
         }
         finally
         {
@@ -189,10 +198,10 @@ public sealed class WorkspacePhasesTests
         }
     }
 
-    [Theory]
+    [Theory, Trait("Category", "Integration")]
     [InlineData("")]
     [InlineData("CREATE FUNCTION dw.f() RETURNS INT AS BEGIN RETURN 1; END")]
-    public async Task EmptyOptionalImportsClearObsoleteOutputsAndStillRequireAMonitoringSchema(string export)
+    public async Task EmptyOptionalImportsClearTransformsAndBindingsButKeepChecksUntilSchemaIsAvailable(string export)
     {
         var root = Directory.CreateTempSubdirectory("quality-schema-only-");
         try
@@ -217,14 +226,74 @@ public sealed class WorkspacePhasesTests
             var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => phases.ExecuteAsync("generate", default));
             Assert.Contains(Path.Combine("SchemaWS", "Sales"), failure.Message);
             Assert.Contains(messages, line => line.Contains("Sales Warehouse") && line.Contains("no views or inline table-valued functions"));
+            Assert.False(Directory.Exists(Path.Combine(root.FullName, "TransformWS")));
+            Assert.False(Directory.Exists(Path.Combine(root.FullName, "BindingWS")));
+            Assert.Equal("prior", File.ReadAllText(Path.Combine(root.FullName, "DataQualityWS", "Sales", "workspace.meta")));
+            Assert.Equal("prior", File.ReadAllText(pack));
+
+            var schema = new MetaSchemaModel { SystemList = [new() { Id = "db", Name = Sales.SystemName }] };
+            TypedWorkspaceModelMapper.Create(schema, MetaSchemaModels.CreateMetaSchemaModel(),
+                new MetaSchemaWorkspaceBinding(), Path.Combine(root.FullName, "SchemaWS", Sales.Key), "xml");
+            await phases.ExecuteAsync("generate", default);
             await phases.ExecuteAsync("inspect", default);
-            Assert.All(folders, folder => Assert.False(Directory.Exists(Path.Combine(root.FullName, folder))));
-            Assert.False(File.Exists(pack));
+            Assert.False(Directory.Exists(Path.Combine(root.FullName, "DataQualityWS")));
+            Assert.Contains("Reporting", File.ReadAllText(pack));
         }
         finally
         {
             root.Delete(recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData("missing.sql")]
+    [InlineData("Rules")]
+    public async Task InvalidRulesInSecondDatabaseKeepAllPriorChecksAndPacks(string invalidInput)
+    {
+        var root = Directory.CreateTempSubdirectory("quality-validate-");
+        try
+        {
+            QualitySystem Source(string key) => Sales with
+            {
+                Key = key, SystemName = key, ExpectedDatabase = key, SourceSystems = [key], AllowEmptyTransforms = true
+            };
+            var settings = new ApplicationSettings(4, 1800, 120, [Source("Sales"), Source("Orders")]);
+            var targets = settings.Systems.Select(s => new ApplicationWorkspaces(root.FullName, s)).ToArray();
+            foreach (var target in targets)
+            {
+                var name = target.Database.Key;
+                File.WriteAllText(Path.Combine(root.FullName, $"{name}-Views.txt"), "");
+                var schema = new MetaSchemaModel { SystemList = [new() { Id = "db", Name = name }] };
+                TypedWorkspaceModelMapper.Create(schema, MetaSchemaModels.CreateMetaSchemaModel(),
+                    new MetaSchemaWorkspaceBinding(), target.Schema, "xml");
+                Directory.CreateDirectory(target.Checks);
+                File.WriteAllText(Path.Combine(target.Checks, "workspace.meta"), name);
+                File.WriteAllText(target.DeploymentSql, $"prior {name}");
+            }
+            SqlModules.Split(root.FullName, settings);
+            if (invalidInput == "Rules")
+            {
+                Directory.CreateDirectory(Path.Combine(root.FullName, "Rules"));
+                File.WriteAllText(targets[1].Rules, "not a workspace");
+            }
+            else
+            {
+                new RuleSet("Orders", [new ViolationQuery("bad", "Missing query", invalidInput)])
+                    .Save(targets[1].Rules, Path.Combine(AppContext.BaseDirectory, "DataQuality", "MetaDataQualityRule"));
+            }
+            var tools = new ApplicationTools(root.FullName, root.FullName, _ => { });
+            var phases = new WorkspacePhases(root.FullName, settings, tools);
+
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => phases.ExecuteAsync("generate", default));
+            Assert.Contains(invalidInput, failure.Message);
+            Assert.Null(tools.LastLogFile);
+            foreach (var target in targets)
+            {
+                Assert.Equal(target.Database.Key, File.ReadAllText(Path.Combine(target.Checks, "workspace.meta")));
+                Assert.Equal($"prior {target.Database.Key}", File.ReadAllText(target.DeploymentSql));
+            }
+        }
+        finally { root.Delete(recursive: true); }
     }
 
     [Fact]

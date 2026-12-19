@@ -1,4 +1,5 @@
 using Meta.Integration;
+using MetaDataQuality.Core.Rules;
 
 namespace MetaDataQuality.Core.Application;
 
@@ -40,6 +41,37 @@ public sealed class ApplicationWorkspaces
     public bool RequiresBinding() => HasInput(Transforms);
     public bool RequiresDiscovery() => HasInput(Transforms) && HasInput(Binding);
     public bool RequiresInspection() => HasInput(Checks);
+
+    public void ValidateBindingInputs()
+    {
+        foreach (var key in Database.SourceSystems.Append(Database.Key).Distinct(StringComparer.OrdinalIgnoreCase))
+            RequireSchema(key);
+    }
+
+    public (bool Discover, int? RuleCount) PrepareGeneration(string sourceDatabase)
+    {
+        var discover = RequiresDiscovery();
+        RequireSchema(Database.Key);
+        DataQualityApplication.ValidateOutputFile(DeploymentSql);
+        if (!Directory.Exists(Rules))
+        {
+            if (File.Exists(Rules) || File.Exists(Path.Combine(root, "Rules")))
+                throw new InvalidOperationException($"Expected a rules workspace directory at '{Rules}'.");
+            return (discover, null);
+        }
+
+        var rules = RuleSet.Load(Rules, sourceDatabase);
+        foreach (var query in rules.Rules.OfType<ViolationQuery>())
+            query.ReadSelect(Rules);
+        return (discover, rules.Rules.Count);
+    }
+
+    private void RequireSchema(string key)
+    {
+        var schema = Path.Combine(root, "SchemaWS", key);
+        if (!File.Exists(Path.Combine(schema, "workspace.meta")))
+            throw new InvalidOperationException($"Missing schema for {key}. Run meta-data-quality import to create {schema}.");
+    }
 
     private bool HasInput(string path)
     {

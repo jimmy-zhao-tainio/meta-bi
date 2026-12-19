@@ -1,6 +1,5 @@
 using MetaDataQuality.Core;
 using MetaDataQuality.Core.Application;
-using MetaDataQuality.Core.Rules;
 using MetaDataQuality.SqlServer;
 
 namespace MetaDataQuality.Cli.Application;
@@ -26,6 +25,7 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
         // Check the entire configuration before replacing an existing set of schemas.
         var inputs = settings.Systems.Select(system => (system, connection: SqlCheckSource.FromSystem(system).GetConnectionString())).ToArray();
 
+        token.ThrowIfCancellationRequested();
         DataQualityApplication.RemoveOutput(root, "SchemaWS");
         var failures = new List<string>();
         const string variable = "META_DQ_SQL_SOURCE";
@@ -50,11 +50,15 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
     private async Task BindAsync(CancellationToken token)
     {
         var systems = TransformSystems.Select(system => new ApplicationWorkspaces(root, system))
-            .Where(workspaces => workspaces.RequiresBinding()).Select(workspaces => workspaces.Database).ToList();
+            .Where(workspaces => workspaces.RequiresBinding()).ToList();
+        foreach (var workspace in systems)
+            workspace.ValidateBindingInputs();
+        token.ThrowIfCancellationRequested();
         DataQualityApplication.RemoveOutput(root, "BindingWS");
         var failures = new List<string>();
-        foreach (var system in systems)
+        foreach (var workspace in systems)
         {
+            var system = workspace.Database;
             if (tools.Verbose || systems.Count > 1) tools.Info(system.SystemName);
             var result = await tools.DoAsync("meta-transform-binding", BindingArguments(root, tools.ReportDirectory, system),
                 token, activity: "Loading workspaces");
@@ -82,35 +86,37 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
 
     private async Task GenerateAsync(CancellationToken token)
     {
-        var systems = CheckSystems.Select(ws => (Workspace: ws, Discover: ws.RequiresDiscovery())).ToList();
+        var systems = CheckSystems.Select(workspace =>
+        {
+            token.ThrowIfCancellationRequested();
+            var database = SqlCheckSource.DatabaseName(workspace.Database);
+            var (discover, ruleCount) = workspace.PrepareGeneration(database);
+            return (Workspace: workspace, Database: database, Discover: discover, RuleCount: ruleCount);
+        }).ToList();
         if (systems.Count == 0)
         {
             tools.Info("No databases selected for checks.");
             return;
         }
 
+        token.ThrowIfCancellationRequested();
         DataQualityApplication.RemoveOutput(root, "DataQualityWS");
-        foreach (var (workspace, _) in systems)
-            File.Delete(workspace.DeploymentSql);
+        foreach (var input in systems)
+            File.Delete(input.Workspace.DeploymentSql);
 
         var failures = new List<string>();
-        foreach (var (workspace, discover) in systems)
+        foreach (var (workspace, database, discover, ruleCount) in systems)
         {
             token.ThrowIfCancellationRequested();
             var system = workspace.Database;
-            var schema = workspace.Schema;
-            if (!File.Exists(Path.Combine(schema, "workspace.meta")))
-                throw new InvalidOperationException($"Missing schema for {system.Key}. Run meta-data-quality import to create {schema}.");
-            var rules = workspace.Rules;
-            var hasRules = Directory.Exists(rules);
             if (tools.Verbose || systems.Count > 1) tools.Info(system.SystemName);
             var convert = new List<string>
             {
                 "data-quality-to-sql", "--out", workspace.DeploymentSql,
-                "--source-database", SqlCheckSource.DatabaseName(system), "--monitor-schema", schema
+                "--source-database", database, "--monitor-schema", workspace.Schema
             };
-            if (hasRules)
-                convert.AddRange(["--rules", rules]);
+            if (ruleCount.HasValue)
+                convert.AddRange(["--rules", workspace.Rules]);
             if (discover)
             {
                 convert.AddRange(["--workspace", workspace.Checks]);
@@ -125,11 +131,8 @@ internal sealed class WorkspacePhases(string root, ApplicationSettings settings,
                 failures.Add(system.Key);
                 continue;
             }
-            if (hasRules)
-            {
-                var count = RuleSet.Load(rules).Rules.Count;
+            if (ruleCount is int count)
                 tools.Info($"{count} business {(count == 1 ? "rule" : "rules")}");
-            }
             tools.Info($"Created {Path.GetFileName(workspace.DeploymentSql)}");
         }
         RequireSuccess("Check generation", failures);

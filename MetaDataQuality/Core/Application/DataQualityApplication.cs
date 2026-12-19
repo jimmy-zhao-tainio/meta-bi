@@ -87,38 +87,56 @@ public static class DataQualityApplication
 
     public static void RemoveOutput(string root, string path)
     {
+        if (ValidateOutputDirectory(root, path) is { } target)
+            Directory.Delete(target, recursive: true);
+    }
+
+    internal static void ValidateOutputFile(string path)
+    {
+        if (Directory.Exists(path))
+            throw new InvalidOperationException($"Expected an output file at '{path}', found a directory.");
+        if (File.Exists(path))
+            RequireReplaceable(new FileInfo(path));
+    }
+
+    internal static string? ValidateOutputDirectory(string root, string path)
+    {
         var basePath = Path.GetFullPath(root);
         var target = Path.GetFullPath(path, basePath);
         var relative = Path.GetRelativePath(basePath, target);
         if (Path.IsPathRooted(relative) || relative == "." || relative == ".." ||
             relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             throw new InvalidOperationException($"Output directory must be inside {basePath}.");
+        if (File.Exists(target))
+            throw new InvalidOperationException($"Expected an output directory at '{target}', found a file.");
         if (!Directory.Exists(target))
-            return;
+            return null;
 
         for (var directory = new DirectoryInfo(target); directory is not null; directory = directory.Parent)
         {
-            RejectLink(directory);
+            RequireReplaceable(directory);
             if (Path.GetRelativePath(basePath, directory.FullName) == ".")
                 break;
         }
         CheckChildren(new DirectoryInfo(target));
-        Directory.Delete(target, recursive: true);
-
-        static void RejectLink(FileSystemInfo entry)
-        {
-            if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidOperationException($"Cannot replace output through a link at {entry.FullName}.");
-        }
+        return target;
 
         static void CheckChildren(DirectoryInfo directory)
         {
             foreach (var entry in directory.EnumerateFileSystemInfos())
             {
-                RejectLink(entry);
+                RequireReplaceable(entry);
                 if (entry is DirectoryInfo child)
                     CheckChildren(child);
             }
         }
+    }
+
+    private static void RequireReplaceable(FileSystemInfo entry)
+    {
+        if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException($"Cannot replace output through a link at {entry.FullName}.");
+        if (entry is FileInfo { IsReadOnly: true })
+            throw new InvalidOperationException($"Cannot replace read-only file '{entry.FullName}'.");
     }
 }

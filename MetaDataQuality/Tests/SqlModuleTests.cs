@@ -74,6 +74,22 @@ public sealed class SqlModuleTests : IDisposable
     }
 
     [Fact]
+    public void SplitValidatesEveryDestinationBeforeReplacingAnyModules()
+    {
+        var settings = Settings(SystemFor("Sales"), SystemFor("Orders"));
+        foreach (var source in settings.Systems)
+            File.WriteAllText(Path.Combine(root, $"{source.Key}-Views.txt"), "CREATE VIEW dbo.v AS SELECT 1 AS Id;");
+        var original = SqlModules.Split(root, settings);
+        var sales = original[0].FilePath;
+        var bytes = File.ReadAllBytes(sales);
+        File.WriteAllText(Path.Combine(root, "Sales-Views.txt"), "CREATE VIEW dbo.v AS SELECT 2 AS Id;");
+        File.WriteAllText(Path.Combine(root, "Orders", "split-manifest.tsv"), "unrecognized");
+
+        Assert.Throws<InvalidDataException>(() => SqlModules.Split(root, settings));
+        Assert.Equal(bytes, File.ReadAllBytes(sales));
+    }
+
+    [Fact]
     public void SplitRefusesToReplaceUnmanagedFoldersAndReadPathsOutsideTheSystem()
     {
         var source = SystemFor("Sales");

@@ -73,6 +73,8 @@ public static class SqlModules
             }
 
             foreach (var system in systems)
+                ValidateDestination(root, system);
+            foreach (var system in systems)
                 Publish(root, system, Path.Combine(stage.FullName, system.Key));
             return modules;
         }
@@ -200,22 +202,33 @@ public static class SqlModules
         _ => throw new InvalidDataException($"Unexpected split module kind '{kind}'.")
     };
 
+    private static void ValidateDestination(string root, QualitySystem system)
+    {
+        var folder = Path.Combine(root, system.Key);
+        if (File.Exists(folder))
+            throw new InvalidOperationException($"Expected a module directory at '{folder}', found a file.");
+        if (!Directory.Exists(folder)) return;
+        RequireRegularPath(folder);
+        var manifest = Path.Combine(folder, Manifest);
+        DataQualityApplication.ValidateOutputFile(manifest);
+        if (File.Exists(manifest))
+        {
+            if (File.ReadLines(manifest).FirstOrDefault() != Columns)
+                throw new InvalidDataException($"Unrecognized split manifest at '{manifest}'.");
+        }
+        else if (GeneratedFolders.Any(name => Directory.Exists(Path.Combine(folder, name))))
+            throw new InvalidOperationException($"Cannot replace existing folders in '{folder}' without a split manifest.");
+
+        foreach (var name in GeneratedFolders)
+            DataQualityApplication.ValidateOutputDirectory(root, Path.Combine(folder, name));
+    }
+
     private static void Publish(string root, QualitySystem system, string stage)
     {
         var folder = Path.Combine(root, system.Key);
         var manifest = Path.Combine(folder, Manifest);
         if (Directory.Exists(folder))
         {
-            RequireRegularPath(folder);
-            if (File.Exists(manifest))
-            {
-                RequireRegularPath(manifest);
-                if (File.ReadLines(manifest).FirstOrDefault() != Columns)
-                    throw new InvalidDataException($"Unrecognized split manifest at '{manifest}'.");
-            }
-            else if (GeneratedFolders.Any(name => Directory.Exists(Path.Combine(folder, name))))
-                throw new InvalidOperationException($"Cannot replace existing folders in '{folder}' without a split manifest.");
-
             foreach (var name in GeneratedFolders)
                 DataQualityApplication.RemoveOutput(root, Path.Combine(folder, name));
             File.Delete(manifest);

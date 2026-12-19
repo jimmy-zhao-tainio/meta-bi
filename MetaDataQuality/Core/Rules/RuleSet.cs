@@ -66,7 +66,13 @@ public sealed record TableRule(string Id, string Name, Population Population, Ex
 
 public sealed record RuleSet(string DatabaseName, IReadOnlyList<BusinessRule> Rules)
 {
-    public static RuleSet Load(string path) => TypedWorkspaceModelMapper.Load(path, new RuleSetBinding());
+    public static RuleSet Load(string path, string? database = null)
+    {
+        var rules = TypedWorkspaceModelMapper.Load(path, new RuleSetBinding());
+        if (database != null && !database.Equals(rules.DatabaseName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"The rules in {path} belong to {rules.DatabaseName}, not {database}.");
+        return rules;
+    }
 
     public void Save(string path, string template)
     {
