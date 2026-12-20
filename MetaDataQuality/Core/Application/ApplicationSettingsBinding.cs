@@ -108,33 +108,60 @@ internal sealed class ApplicationSettingsBinding : ITypedWorkspaceBinding<Applic
             if (system.GenerateDataQuality)
                 Add("CheckGeneration", system.Key, "TransformImportId", import.Id);
 
-            void AddMembers<T>(string entity, string previous, IEnumerable<T> items, Action<GenericRecord,T> write)
-            {
-                string? predecessor = null;
-                var id = 0;
-                foreach (var item in items)
-                {
-                    var member = Add(entity, $"{system.Key}:{++id}", "TransformImportId", import.Id);
-                    if (predecessor is not null)
-                        member.RelationshipIds.Add(previous, predecessor);
-                    write(member, item);
-                    predecessor = member.Id;
-                }
-            }
-
             // Binding always includes the executing system first. Only the additional dependencies need links.
-            AddMembers("SourceSystem", "PreviousSourceId",
-                system.SourceSystems.Where(key => !keys.Comparer.Equals(key, system.Key)),
+            SetMembers(instance, "SourceSystem", "PreviousSourceId", import.Id,
+                system.SourceSystems.Where(key => !keys.Comparer.Equals(key, system.Key)).ToArray(),
                 (member, key) => member.RelationshipIds.Add("DatabaseSystemId", keys[key].Key));
-            AddMembers("TargetMapping", "PreviousMappingId", system.TargetMappings, (member, mapping) =>
-            {
-                member.Values.Add("Pattern", mapping.Pattern);
-                member.Values.Add("Replacement", mapping.Replacement);
-            });
-            AddMembers("IgnoredTargetColumn", "PreviousColumnId", system.IgnoreTargetColumnsIfPresent,
-                (member, column) => member.Values.Add("Name", column));
         }
+        WriteMappings(model, instance);
         return new InMemoryWorkspace(contract, instance);
+    }
+
+    internal static void WriteMappings(ApplicationSettings settings, GenericInstance instance)
+    {
+        var imports = instance.RecordsByEntity["TransformImport"]
+            .ToDictionary(row => row.RelationshipIds["DatabaseSystemId"], row => row.Id, MetaIdentity.Comparer);
+        foreach (var system in settings.Systems.Where(s => s.ImportTransforms))
+        {
+            var import = imports[system.Key];
+            SetMembers(instance, "TargetMapping", "PreviousMappingId", import, system.TargetMappings, (member, mapping) =>
+            {
+                member.Values["Pattern"] = mapping.Pattern;
+                member.Values["Replacement"] = mapping.Replacement;
+            });
+            SetMembers(instance, "IgnoredTargetColumn", "PreviousColumnId", import, system.IgnoreTargetColumnsIfPresent,
+                (member, column) => member.Values["Name"] = column);
+        }
+    }
+
+    private static void SetMembers<T>(GenericInstance instance, string entity, string previous, string import,
+        IReadOnlyList<T> items, Action<GenericRecord, T> write)
+    {
+        var rows = instance.GetOrCreateEntityRecords(entity);
+        var members = Ordered(rows.Where(row => row.RelationshipIds["TransformImportId"] == import), previous).ToList();
+        foreach (var extra in members.Skip(items.Count))
+            rows.Remove(extra);
+
+        // The previous links define order. Authored IDs need not follow the setup naming convention.
+        if (members.Count < items.Count)
+        {
+            var ids = rows.Select(row => row.Id).ToHashSet(MetaIdentity.Comparer);
+            for (var next = 1; members.Count < items.Count; next++)
+            {
+                var id = $"{import}:{next}";
+                if (!ids.Add(id))
+                    continue;
+                var member = new GenericRecord { Id = id };
+                member.RelationshipIds.Add("TransformImportId", import);
+                if (members.Count > 0)
+                    member.RelationshipIds.Add(previous, members[^1].Id);
+                rows.Add(member);
+                members.Add(member);
+            }
+        }
+
+        for (var i = 0; i < items.Count; i++)
+            write(members[i], items[i]);
     }
 
     private static void RequireContract(GenericModel contract)

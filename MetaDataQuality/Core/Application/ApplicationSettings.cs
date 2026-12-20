@@ -49,9 +49,6 @@ public sealed record ApplicationSettings(
     public static ApplicationSettings Load(string workspacePath)
         => TypedWorkspaceModelMapper.Load(workspacePath, new ApplicationSettingsBinding());
 
-    internal void Save(string workspacePath)
-        => TypedWorkspaceModelMapper.Save(this, workspacePath, new ApplicationSettingsBinding());
-
     public ApplicationSettings ForDatabases(IReadOnlyList<string> databases,
         IReadOnlyList<string> references, string? systemKey = null, string? connectionEnv = null,
         IReadOnlyList<TargetMapping>? mappings = null, IReadOnlyList<string>? ignoredColumns = null)

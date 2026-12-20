@@ -1,3 +1,6 @@
+using Meta.Integration;
+using Meta.Operations;
+
 namespace MetaDataQuality.Core.Application;
 
 public enum MappingUpdate { Cancelled, Unchanged, Saved }
@@ -64,12 +67,19 @@ public static class DataQualityApplication
     }
 
     /// <summary>Apply only destination mappings and ignored columns under the application lock. Return null to cancel.</summary>
-    public static MappingUpdate UpdateMappings(string root, Func<ApplicationSettings, ApplicationSettings?> edit)
+    public static MappingUpdate UpdateMappings(string root, Func<ApplicationSettings, ApplicationSettings?> edit) =>
+        UpdateMappingsAsync(root, edit).GetAwaiter().GetResult();
+
+    private static async Task<MappingUpdate> UpdateMappingsAsync(string root, Func<ApplicationSettings, ApplicationSettings?> edit)
     {
-        if (!File.Exists(Path.Combine(root, Configuration, "workspace.meta")))
+        var path = Path.Combine(root, Configuration);
+        if (!File.Exists(Path.Combine(path, "workspace.meta")))
             throw new InvalidOperationException($"Missing a DataQuality application workspace in {root}.");
         using var operation = Lock(root);
-        var current = LoadSettings(root);
+        // Keep the original workspace open so a concurrent edit is detected at save time.
+        await using var workspace = await WorkspaceSurface.OpenAsync(path).ConfigureAwait(false);
+        var original = await WorkspaceComposition.MaterializeAsync(workspace).ConfigureAwait(false);
+        var current = new ApplicationSettingsBinding().Read(original);
         var proposal = edit(current);
         if (proposal is null)
             return MappingUpdate.Cancelled;
@@ -80,7 +90,10 @@ public static class DataQualityApplication
         if (ReferenceEquals(updated, current))
             return MappingUpdate.Unchanged;
 
-        updated.Save(Path.Combine(root, Configuration));
+        var desired = original.Clone();
+        ApplicationSettingsBinding.WriteMappings(updated, desired.Instance);
+        var changes = WorkspaceSynchronization.PlanInstanceChanges(original, desired);
+        await workspace.ExecuteAsync(changes).ConfigureAwait(false);
         ApplicationReport.Start(root, "mapping").Finish(passed: true);
         return MappingUpdate.Saved;
     }

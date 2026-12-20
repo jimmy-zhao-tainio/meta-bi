@@ -1,4 +1,7 @@
 using Meta.Integration;
+using Meta.Operations;
+using Meta.Operations.Domain;
+using Meta.Surfaces;
 using MetaBi.Tests.Common;
 using MetaDataQuality.Core.Application;
 using MetaDataQuality.SqlServer;
@@ -60,6 +63,57 @@ public sealed class ApplicationSettingsTests
             var catalog = new DestinationCatalog(["dbo.Orders_Load"], ["dbo.Orders_Current"]);
             var preview = catalog.Preview(saved.FindImportSystem("Sales feed").TargetMappings);
             Assert.Equal(new DestinationMatch("dbo.Orders_Load", "dbo.Orders_Current", true, 0), Assert.Single(preview.Matches));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task MappingEditPreservesUnrelatedRecordsAndAuthoredIdentities()
+    {
+        var root = Directory.CreateTempSubdirectory("quality-settings-");
+        try
+        {
+            var path = Path.Combine(root.FullName, DataQualityApplication.Configuration);
+            var expected = InMemoryOperations.ApplyBatch(await TypedWorkspaceModelMapper.LoadStateAsync(Template),
+            [
+                new Operation.RenameRecord("TransformImport", "Sales", "orders-import"),
+                new Operation.RenameRecord("TargetMapping", "Sales:1", "summary"),
+            ]);
+            await WorkspaceSurface.CreateAsync(expected, path, "xml");
+
+            var changed = new TargetMapping(@"^(.+)_Load$", " $1_Å ");
+            Assert.Equal(MappingUpdate.Saved, DataQualityApplication.UpdateMappings(root.FullName, current =>
+                current.WithMappings("Sales", [changed, current.FindImportSystem("Sales").TargetMappings[1]], [])));
+
+            var row = expected.Instance.RecordsByEntity["TargetMapping"].Single(r => r.Id == "summary");
+            row.Values["Pattern"] = changed.Pattern;
+            row.Values["Replacement"] = changed.Replacement;
+            var reloaded = await TypedWorkspaceModelMapper.LoadStateAsync(path);
+            Assert.Null(InMemoryWorkspaceComparer.FindDifference(expected, reloaded));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task MappingEditorRejectsAConcurrentWorkspaceEdit()
+    {
+        var root = Directory.CreateTempSubdirectory("quality-settings-");
+        try
+        {
+            var path = Path.Combine(root.FullName, DataQualityApplication.Configuration);
+            var original = await TypedWorkspaceModelMapper.LoadStateAsync(Template);
+            await WorkspaceSurface.CreateAsync(original, path, "xml");
+            await using var other = await WorkspaceSurface.OpenAsync(path);
+            Assert.Throws<WorkspaceConflictException>(() => DataQualityApplication.UpdateMappings(root.FullName, current =>
+            {
+                other.ExecuteAsync([new Operation.SetProperty("Application", "default", "Parallelism", "7")])
+                    .GetAwaiter().GetResult();
+                return current.WithMappings("Sales", [TargetMapping.ForSuffix("_Import")], []);
+            }));
+
+            original.Instance.RecordsByEntity["Application"].Single().Values["Parallelism"] = "7";
+            Assert.Null(InMemoryWorkspaceComparer.FindDifference(original, await TypedWorkspaceModelMapper.LoadStateAsync(path)));
+            Assert.Empty(Directory.GetDirectories(Path.Combine(root.FullName, "TestRuns"), "*_mapping"));
         }
         finally { root.Delete(recursive: true); }
     }
