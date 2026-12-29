@@ -40,31 +40,6 @@ A `MeasureCondition` combines comparison and presence clauses with
 selecting the missing branch.
 [Compound condition evidence](../../../MetaAnalytics/MeasureSupport/README.md#compound-conditions)
 
-`PopulationDaxBinding` builds the product of the role keys in the current
-context. A single role needs only `VALUES`. `PopulationTotal` passes the
-filtered tuples together to `CALCULATE` with `KEEPFILTERS`. Splitting the
-filter by role would admit combinations the author excluded.
-`PopulationSum` uses `SUMX` to weight each present answer by its occurrence
-count.
-
-For `SelectedPopulationReading`, an outer `CALCULATE` applies
-`ALLSELECTED` to each role key. The candidate tuples and the admission
-rule must both see that context. Restoring the keys after filtering
-would lose peers excluded by the current row. Other columns retain
-their filters. [Population contract](../../../MetaAnalytics/MeasureSupport/README.md#reusable-populations)
-
-`PopulationOrderDaxExpression` captures the current tuple before restoring
-the selected role keys in `CALCULATETABLE`. A subject needs every role
-key in scope and a single tuple in the scored population. The `IN`
-comparison uses all keys together. Rank counts strictly better scores
-plus one. Position also requires exactly one tuple with the current score.
-
-For slot `j`, `TOPN(j, ...)` includes all ties at the boundary. A second
-`TOPN(1, ...)` in reverse order isolates that entire group. Only a
-singleton yields the requested measure. The bounds check precedes the
-lookup so a step beyond the end cannot return the last tuple.
-[Order contract](../../../MetaAnalytics/MeasureSupport/README.md#order-position-and-navigation)
-
 Source classification and policy fields are entity references. The
 `AnalyticsTypeVariant` requirement checks that each behavior choice has
 exactly one concrete variant. The Weave derives calculation, binding and
@@ -88,13 +63,9 @@ The conversion produces `DIVIDE([Sales Amount], [Quantity])`.
 relationship to a declared dimension key. It contributes one score per
 selected key. Keys with no facts score zero. Keys with facts retain the
 source measure's result, including a missing result.
-`KeyedMeasureSum`, `KeyedMeasureAverage` and `KeyedMeasureRank` reference that same definition.
-Score and rank require the declared key in scope (`ISINSCOPE`) and a single
-nonblank subject. A card or total filtered to one key still shows the
-selected average while leaving the score and rank blank.
+`KeyedMeasureAverage` and `KeyedMeasureRank` reference that same definition.
 The generated peer expression uses `ALLSELECTED` on the declared key column
-before evaluating each score. Sum and average exclude missing scores and
-return blank when no scores are present. Rank
+before evaluating each score. The average excludes missing scores. Rank
 uses the subject's score from the same scored population and counts the
 present scores strictly above it. Ties share a rank and leave gaps.
 
@@ -104,10 +75,7 @@ relationship ID supplies the native name.
 
 A `CalendarMeasure` finds the last visible day in the declared calendar,
 then replaces filters on that calendar with the days from the authored
-window. It preserves unrelated filters while evaluating the named
-measure, including its calculated dependencies. An empty date set
-returns blank even when the measure would otherwise replace missing
-input with zero.
+window. It preserves unrelated filters while evaluating the source sum.
 [Calendar contract and evidence](../../../MetaAnalytics/MeasureSupport/README.md#calendar-windows-and-observations)
 
 Target-specific calculated columns, row filters, KPIs, calculation groups and items,

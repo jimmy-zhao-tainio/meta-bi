@@ -131,40 +131,10 @@
       <Name>create</Name>
       <Token>create</Token>
     </Command>
-    <Command Id="cmd-from" ApplicationId="app-meta-analytics">
-      <Description>Add domains, source bindings and named measures to a new or existing MetaAnalytics workspace.</Description>
-      <Name>from</Name>
-      <Token>from</Token>
-    </Command>
-    <Command Id="cmd-from-script-code" ApplicationId="app-meta-analytics" ParentCommandId="cmd-from">
-      <Description>Read an analytics script from text. Start with module and the model name, then write one definition per line.</Description>
-      <Name>from script-code</Name>
-      <Token>script-code</Token>
-    </Command>
-    <Command Id="cmd-from-script-file" ApplicationId="app-meta-analytics" ParentCommandId="cmd-from">
-      <Description>Read an analytics script from a .mas file. On a new model, omitting source declarations introduces non-nullable Decimal inputs.</Description>
-      <Name>from script-file</Name>
-      <Token>script-file</Token>
-    </Command>
     <Command Id="cmd-help" ApplicationId="app-meta-analytics">
       <Description>Show help.</Description>
       <Name>help</Name>
       <Token>help</Token>
-    </Command>
-    <Command Id="cmd-to" ApplicationId="app-meta-analytics">
-      <Description>Export fact sources, direct dimension key bindings and supported measures. Physical bindings, security and presentation stay in the workspace.</Description>
-      <Name>to</Name>
-      <Token>to</Token>
-    </Command>
-    <Command Id="cmd-to-script-code" ApplicationId="app-meta-analytics" ParentCommandId="cmd-to">
-      <Description>Write sources, direct key bindings and supported measures as a script to standard output.</Description>
-      <Name>to script-code</Name>
-      <Token>script-code</Token>
-    </Command>
-    <Command Id="cmd-to-script-path" ApplicationId="app-meta-analytics" ParentCommandId="cmd-to">
-      <Description>Write sources, direct key bindings and supported measures to a new .mas file.</Description>
-      <Name>to script-path</Name>
-      <Token>script-path</Token>
     </Command>
   </CommandList>
 </MetaCli>

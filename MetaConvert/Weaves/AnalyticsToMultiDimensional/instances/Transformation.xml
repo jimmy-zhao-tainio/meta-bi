@@ -34,13 +34,13 @@
     <Transformation Id="forward/DimensionUsage" DirectionId="forward" SelectStatementId="SelectStatement:144">
       <TargetEntityName>DimensionUsage</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/KeyedMeasureCalculation" DirectionId="forward" SelectStatementId="SelectStatement:174">
+    <Transformation Id="forward/KeyedMeasureCalculation" DirectionId="forward" SelectStatementId="SelectStatement:37">
       <TargetEntityName>MdxCalculation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/KeyedMeasurePeerSet" DirectionId="forward" SelectStatementId="SelectStatement:199">
+    <Transformation Id="forward/KeyedMeasurePeerSet" DirectionId="forward" SelectStatementId="SelectStatement:140">
       <TargetEntityName>NamedSet</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/Measure" DirectionId="forward" SelectStatementId="SelectStatement:186">
+    <Transformation Id="forward/Measure" DirectionId="forward" SelectStatementId="SelectStatement:87">
       <TargetEntityName>Measure</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/MeasureGroup" DirectionId="forward" SelectStatementId="SelectStatement:12">

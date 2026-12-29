@@ -9,9 +9,9 @@
       <Code>CalculatedMeasureDefinitionInvalid</Code>
       <Message>A calculated measure must have one definition and no physical aggregate definition.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/CalendarMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:132">
+    <DirectionRequirement Id="forward/CalendarMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:120">
       <Code>CalendarMeasureBindingInvalid</Code>
-      <Message>Calendar measures require a source measure on the same fact table, an active regular relationship to a calendar day key, a valid window, and a declared result.</Message>
+      <Message>Calendar measures require a source sum, an active regular relationship to a calendar day key, valid windows, and a declared result.</Message>
     </DirectionRequirement>
     <DirectionRequirement Id="forward/CalendarWindowShape" DirectionId="forward" SelectStatementId="SelectStatement:47">
       <Code>CalendarWindowShapeInvalid</Code>
@@ -21,7 +21,7 @@
       <Code>ConditionalMeasurePredicateInvalid</Code>
       <Message>A conditional measure must select exactly one comparison or compound condition.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/KeyedMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:130">
+    <DirectionRequirement Id="forward/KeyedMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:121">
       <Code>KeyedMeasureBindingInvalid</Code>
       <Message>Keyed evaluation requires a source-backed measure and an active regular single-direction many-to-one relationship to a dimension key. Its calculated measures belong to the source fact table.</Message>
     </DirectionRequirement>
@@ -60,22 +60,6 @@
     <DirectionRequirement Id="forward/MeasureDependencyCycle" DirectionId="forward" SelectStatementId="SelectStatement:58">
       <Code>MeasureDependencyCycle</Code>
       <Message>A measure must not depend on itself directly or through other calculated measures.</Message>
-    </DirectionRequirement>
-    <DirectionRequirement Id="forward/PopulationBinding" DirectionId="forward" SelectStatementId="SelectStatement:136">
-      <Code>PopulationBindingInvalid</Code>
-      <Message>A population needs a unique name, distinct active regular roles and measures on one fact table.</Message>
-    </DirectionRequirement>
-    <DirectionRequirement Id="forward/PopulationOccurrences" DirectionId="forward" SelectStatementId="SelectStatement:141">
-      <Code>PopulationOccurrencesInvalid</Code>
-      <Message>Occurrences must be counts, non-negative integer constants, sums, products or choices among them. Missing means no occurrences.</Message>
-    </DirectionRequirement>
-    <DirectionRequirement Id="forward/PopulationOrderBinding" DirectionId="forward" SelectStatementId="SelectStatement:146">
-      <Code>PopulationOrderBindingInvalid</Code>
-      <Message>Orders require a unique name, at most one marker per option, measures on the same fact table, valid integer offsets and positive positions.</Message>
-    </DirectionRequirement>
-    <DirectionRequirement Id="forward/SelectedPopulationReadingBinding" DirectionId="forward" SelectStatementId="SelectStatement:142">
-      <Code>SelectedPopulationReadingInvalid</Code>
-      <Message>A selected population reading must mark a population total or population sum exactly once.</Message>
     </DirectionRequirement>
   </DirectionRequirementList>
 </MetaWeave>

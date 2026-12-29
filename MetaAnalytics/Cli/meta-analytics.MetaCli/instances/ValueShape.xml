@@ -9,15 +9,6 @@
       <Name>Boolean</Name>
       <ValueLabel>true|false</ValueLabel>
     </ValueShape>
-    <ValueShape Id="shape-script" ValueArityId="arity-one">
-      <AllowsOptionLikeValue>true</AllowsOptionLikeValue>
-      <Name>Script</Name>
-      <ValueLabel>&lt;script&gt;</ValueLabel>
-    </ValueShape>
-    <ValueShape Id="shape-script-file" ValueArityId="arity-one">
-      <Name>ScriptFilePath</Name>
-      <ValueLabel>&lt;file.mas&gt;</ValueLabel>
-    </ValueShape>
     <ValueShape Id="shape-flag" ValueArityId="arity-none">
       <Name>Flag</Name>
     </ValueShape>

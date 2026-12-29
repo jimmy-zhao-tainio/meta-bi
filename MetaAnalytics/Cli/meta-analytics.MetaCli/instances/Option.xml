@@ -170,20 +170,5 @@
     <Option Id="option-create-csharp" ParameterId="param-create-csharp" />
     <Option Id="option-create-sql" ParameterId="param-create-sql" />
     <Option Id="option-create-xml" ParameterId="param-create-xml" />
-    <Option Id="option-from-script-code-code" ParameterId="param-from-script-code-code" />
-    <Option Id="option-from-script-code-output-connection-env" ParameterId="param-from-script-code-output-connection-env" />
-    <Option Id="option-from-script-code-output-csharp" ParameterId="param-from-script-code-output-csharp" />
-    <Option Id="option-from-script-code-output-sql" ParameterId="param-from-script-code-output-sql" />
-    <Option Id="option-from-script-code-output-xml" ParameterId="param-from-script-code-output-xml" />
-    <Option Id="option-from-script-code-workspace" ParameterId="param-from-script-code-workspace" />
-    <Option Id="option-from-script-file-output-connection-env" ParameterId="param-from-script-file-output-connection-env" />
-    <Option Id="option-from-script-file-output-csharp" ParameterId="param-from-script-file-output-csharp" />
-    <Option Id="option-from-script-file-output-sql" ParameterId="param-from-script-file-output-sql" />
-    <Option Id="option-from-script-file-output-xml" ParameterId="param-from-script-file-output-xml" />
-    <Option Id="option-from-script-file-path" ParameterId="param-from-script-file-path" />
-    <Option Id="option-from-script-file-workspace" ParameterId="param-from-script-file-workspace" />
-    <Option Id="option-to-script-code-workspace" ParameterId="param-to-script-code-workspace" />
-    <Option Id="option-to-script-path-out" ParameterId="param-to-script-path-out" />
-    <Option Id="option-to-script-path-workspace" ParameterId="param-to-script-path-workspace" />
   </OptionList>
 </MetaCli>

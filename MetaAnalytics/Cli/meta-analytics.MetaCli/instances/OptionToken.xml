@@ -508,50 +508,5 @@
     <OptionToken Id="token-create-xml" OptionId="option-create-xml">
       <Token>--xml</Token>
     </OptionToken>
-    <OptionToken Id="token-from-script-code-code" OptionId="option-from-script-code-code">
-      <Token>--code</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-code-output-connection-env" OptionId="option-from-script-code-output-connection-env">
-      <Token>--output-connection-env</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-code-output-csharp" OptionId="option-from-script-code-output-csharp">
-      <Token>--output-csharp</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-code-output-sql" OptionId="option-from-script-code-output-sql">
-      <Token>--output-sql</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-code-output-xml" OptionId="option-from-script-code-output-xml">
-      <Token>--output-xml</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-code-workspace" OptionId="option-from-script-code-workspace">
-      <Token>--workspace</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-file-output-connection-env" OptionId="option-from-script-file-output-connection-env">
-      <Token>--output-connection-env</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-file-output-csharp" OptionId="option-from-script-file-output-csharp">
-      <Token>--output-csharp</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-file-output-sql" OptionId="option-from-script-file-output-sql">
-      <Token>--output-sql</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-file-output-xml" OptionId="option-from-script-file-output-xml">
-      <Token>--output-xml</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-file-path" OptionId="option-from-script-file-path">
-      <Token>--path</Token>
-    </OptionToken>
-    <OptionToken Id="token-from-script-file-workspace" OptionId="option-from-script-file-workspace">
-      <Token>--workspace</Token>
-    </OptionToken>
-    <OptionToken Id="token-to-script-code-workspace" OptionId="option-to-script-code-workspace">
-      <Token>--workspace</Token>
-    </OptionToken>
-    <OptionToken Id="token-to-script-path-out" OptionId="option-to-script-path-out">
-      <Token>--out</Token>
-    </OptionToken>
-    <OptionToken Id="token-to-script-path-workspace" OptionId="option-to-script-path-workspace">
-      <Token>--workspace</Token>
-    </OptionToken>
   </OptionTokenList>
 </MetaCli>

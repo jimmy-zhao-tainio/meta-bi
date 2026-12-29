@@ -3,8 +3,5 @@
   <CommonTableExpressionList>
     <CommonTableExpression Id="CommonTableExpression:1" />
     <CommonTableExpression Id="CommonTableExpression:2" />
-    <CommonTableExpression Id="CommonTableExpression:3" />
-    <CommonTableExpression Id="CommonTableExpression:4" />
-    <CommonTableExpression Id="CommonTableExpression:5" />
   </CommonTableExpressionList>
 </MetaWeave>

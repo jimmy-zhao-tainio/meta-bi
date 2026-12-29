@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <FunctionCallWithinGroupOrderByClauseLinkList>
-    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:3" FunctionCallId="FunctionCall:309" OrderByClauseId="OrderByClause:3" />
-    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:4" FunctionCallId="FunctionCall:311" OrderByClauseId="OrderByClause:4" />
-    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:7" FunctionCallId="FunctionCall:489" OrderByClauseId="OrderByClause:7" />
-    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:8" FunctionCallId="FunctionCall:493" OrderByClauseId="OrderByClause:8" />
+    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:1" FunctionCallId="FunctionCall:223" OrderByClauseId="OrderByClause:1" />
+    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:2" FunctionCallId="FunctionCall:225" OrderByClauseId="OrderByClause:2" />
   </FunctionCallWithinGroupOrderByClauseLinkList>
 </MetaWeave>

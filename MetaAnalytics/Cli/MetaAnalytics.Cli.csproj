@@ -12,7 +12,6 @@
   <ItemGroup>
     <PackageReference Include="Meta.Core" Version="$(MetaFoundationPackageVersion)" />
     <PackageReference Include="MetaCli.Core" Version="$(MetaFoundationPackageVersion)" />
-    <ProjectReference Include="..\Script\MetaAnalytics.Script.csproj" />
     <ProjectReference Include="..\Core\MetaAnalytics.Core.csproj" />
   </ItemGroup>
 

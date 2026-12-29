@@ -47,12 +47,11 @@ permission behavior from those variants. External provider and category
 names are projected as declared.
 [Modeled types](../../../MetaAnalytics/MeasureSupport/README.md#modeled-types-and-policies)
 
-For `KeyedMeasure`, this weave binds a source sum or a distinct count of
-a non-nullable Int32 or Int64 column to a standalone dimension key.
-The physical key names must match on the fact and dimension sides of
+For `KeyedMeasure`, this weave binds a source sum to a standalone dimension
+key. The physical key names must match on the fact and dimension sides of
 the regular relationship. The source sum preserves nulls during processing.
 The generated score uses measure-group fact existence to distinguish no
-facts from a missing total. Its consumers use MDX `Sum`, `Avg` and numeric `Rank`
+facts from a missing total. Its consumers use MDX `Avg` and numeric `Rank`
 over a shared dynamic peer set. Bind the selected keys with an MDX subselect
 and place the displayed subjects on the outer axis. The peer set then
 retains the selected keys when the outer axis displays only one subject.
@@ -67,53 +66,7 @@ For `CalendarMeasure`, evaluate at a day or period coordinate in the
 declared calendar hierarchy. The Weave orders its attributes by key and
 binds the relationship's fact-side day column. Totals and boundary
 observations use the same authored date windows as Tabular.
-For a total, `CalendarScalarScope` follows the named calculation's
-dependencies. `MdxScalarOperand` binds each input in its own scope.
-Physical sums use `Sum`. Counts, distinct counts and extrema use
-`Aggregate` on the physical measure. The scalar calculation then
-runs once. Hidden members hold intermediate calculations. Constants
-retain their original values. A day pick evaluates the original
-measure at one day. An empty date set returns an empty cell.
-
-The cube rejects nested calendar totals, keyed dependencies and
-physical inputs from another fact table within a total. A distinct
-count requires a non-nullable Int32 or Int64 key. For hidden physical
-measures the cube replaces parentheses in the name with underscores
-and checks for collisions. The source measure identity is preserved.
 [Calendar contract and evidence](../../../MetaAnalytics/MeasureSupport/README.md#calendar-windows-and-observations)
-
-`PopulationMdxKeys` constructs a set of joint dimension keys. As for keyed
-measures, each role requires a standalone dimension whose key source name
-matches the corresponding fact column.
-
-`PopulationMdxBinding` uses the current cell's keys for local readings.
-For `SelectedPopulationReading` it references one dynamic named set per
-population. Supply the selection in the subselect and display subjects
-on the outer axis. Only the candidate keys are shared. The occurrence
-measure filters those tuples in the cell so unrelated dimensions can
-still change eligibility.
-
-`MdxTotalScope` feeds both calendar windows and admitted tuples through
-the same scalar dependencies. For `PopulationTotal` a ratio divides two
-aggregates over the set. The empty calendar guard belongs only to date
-windows. For `PopulationSum` the cube evaluates the measure at each tuple
-and multiplies by its occurrence count before summing.
-[Population contract](../../../MetaAnalytics/MeasureSupport/README.md#reusable-populations)
-
-`PopulationOrderMdxBinding` filters the local or selected key set to
-admitted tuples with scores. [Order](https://learn.microsoft.com/en-us/sql/mdx/order-mdx?view=sql-server-ver17)
-uses `BASC` or `BDESC` across the whole tuple set. The current tuple and
-the set use the same role sequence.
-
-`PopulationOrderMdxExpression` checks uniqueness with numeric
-[Rank](https://learn.microsoft.com/en-us/sql/mdx/rank-mdx?view=sql-server-ver17).
-Among `N` tuples, a group of `t` equal scores has `N - t` strictly better
-or worse tuples. Its forward and reverse ranks therefore sum to
-`N + 2 - t`. Only a unique score gives `N + 1`. The same check applies
-to the tuple at the destination, independently of how the engine orders
-ties. A strict branch guards the zero-based index before `Item` and
-`Subset` read the destination.
-[Order contract](../../../MetaAnalytics/MeasureSupport/README.md#order-position-and-navigation)
 
 Execute the weave into a new target workspace:
 

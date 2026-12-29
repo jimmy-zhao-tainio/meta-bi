@@ -2,18 +2,6 @@
 <MetaWeave>
   <CommonTableExpressionQueryExpressionLinkList>
     <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:1" CommonTableExpressionId="CommonTableExpression:1" QueryExpressionId="QueryExpression:273" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:10" CommonTableExpressionId="CommonTableExpression:10" QueryExpressionId="QueryExpression:992" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:11" CommonTableExpressionId="CommonTableExpression:11" QueryExpressionId="QueryExpression:993" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:12" CommonTableExpressionId="CommonTableExpression:12" QueryExpressionId="QueryExpression:996" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:14" CommonTableExpressionId="CommonTableExpression:14" QueryExpressionId="QueryExpression:1082" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:15" CommonTableExpressionId="CommonTableExpression:15" QueryExpressionId="QueryExpression:1089" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:16" CommonTableExpressionId="CommonTableExpression:16" QueryExpressionId="QueryExpression:1090" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:17" CommonTableExpressionId="CommonTableExpression:17" QueryExpressionId="QueryExpression:1092" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:18" CommonTableExpressionId="CommonTableExpression:18" QueryExpressionId="QueryExpression:1093" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:19" CommonTableExpressionId="CommonTableExpression:19" QueryExpressionId="QueryExpression:1094" />
     <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:2" CommonTableExpressionId="CommonTableExpression:2" QueryExpressionId="QueryExpression:276" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:6" CommonTableExpressionId="CommonTableExpression:6" QueryExpressionId="QueryExpression:895" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:8" CommonTableExpressionId="CommonTableExpression:8" QueryExpressionId="QueryExpression:942" />
-    <CommonTableExpressionQueryExpressionLink Id="CommonTableExpressionQueryExpressionLink:9" CommonTableExpressionId="CommonTableExpression:9" QueryExpressionId="QueryExpression:945" />
   </CommonTableExpressionQueryExpressionLinkList>
 </MetaWeave>

@@ -19,10 +19,10 @@
     <DirectionRelation Id="forward/AnalyticsTable" DirectionId="forward" SelectStatementId="SelectStatement:115" />
     <DirectionRelation Id="forward/AnalyticsTablePermission" DirectionId="forward" SelectStatementId="SelectStatement:116" />
     <DirectionRelation Id="forward/AnalyticsTypeVariants" DirectionId="forward" SelectStatementId="SelectStatement:105" />
-    <DirectionRelation Id="forward/CalculatedMeasureDefinition" DirectionId="forward" SelectStatementId="SelectStatement:147" />
+    <DirectionRelation Id="forward/CalculatedMeasureDefinition" DirectionId="forward" SelectStatementId="SelectStatement:118" />
     <DirectionRelation Id="forward/CalendarDaxBinding" DirectionId="forward" SelectStatementId="SelectStatement:50" />
     <DirectionRelation Id="forward/CalendarDaxNames" DirectionId="forward" SelectStatementId="SelectStatement:49" />
-    <DirectionRelation Id="forward/CalendarDaxResult" DirectionId="forward" SelectStatementId="SelectStatement:134" />
+    <DirectionRelation Id="forward/CalendarDaxResult" DirectionId="forward" SelectStatementId="SelectStatement:52" />
     <DirectionRelation Id="forward/CalendarDaxWindow" DirectionId="forward" SelectStatementId="SelectStatement:51" />
     <DirectionRelation Id="forward/CalendarWindowShape" DirectionId="forward" SelectStatementId="SelectStatement:54" />
     <DirectionRelation Id="forward/CalendarWindowVariantCount" DirectionId="forward" SelectStatementId="SelectStatement:46" />
@@ -30,9 +30,8 @@
     <DirectionRelation Id="forward/ConditionalMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:81" />
     <DirectionRelation Id="forward/ConditionalMeasureBranches" DirectionId="forward" SelectStatementId="SelectStatement:80" />
     <DirectionRelation Id="forward/KeyedDaxBinding" DirectionId="forward" SelectStatementId="SelectStatement:36" />
-    <DirectionRelation Id="forward/KeyedDaxExpression" DirectionId="forward" SelectStatementId="SelectStatement:131" />
+    <DirectionRelation Id="forward/KeyedDaxExpression" DirectionId="forward" SelectStatementId="SelectStatement:38" />
     <DirectionRelation Id="forward/KeyedDaxScores" DirectionId="forward" SelectStatementId="SelectStatement:37" />
-    <DirectionRelation Id="forward/KeyedMeasureConsumer" DirectionId="forward" SelectStatementId="SelectStatement:127" />
     <DirectionRelation Id="forward/MeasureComparisonBinding" DirectionId="forward" SelectStatementId="SelectStatement:79" />
     <DirectionRelation Id="forward/MeasureCompositionBinding" DirectionId="forward" SelectStatementId="SelectStatement:61" />
     <DirectionRelation Id="forward/MeasureCompositionDependencies" DirectionId="forward" SelectStatementId="SelectStatement:74" />
@@ -40,12 +39,6 @@
     <DirectionRelation Id="forward/MeasureConditionClauses" DirectionId="forward" SelectStatementId="SelectStatement:82" />
     <DirectionRelation Id="forward/MeasureConditionOperands" DirectionId="forward" SelectStatementId="SelectStatement:73" />
     <DirectionRelation Id="forward/MeasureConditionTests" DirectionId="forward" SelectStatementId="SelectStatement:83" />
-    <DirectionRelation Id="forward/MeasureDependencies" DirectionId="forward" SelectStatementId="SelectStatement:148" />
-    <DirectionRelation Id="forward/PopulationConsumer" DirectionId="forward" SelectStatementId="SelectStatement:135" />
-    <DirectionRelation Id="forward/PopulationDaxBinding" DirectionId="forward" SelectStatementId="SelectStatement:150" />
-    <DirectionRelation Id="forward/PopulationDaxRoles" DirectionId="forward" SelectStatementId="SelectStatement:149" />
-    <DirectionRelation Id="forward/PopulationOrderConsumer" DirectionId="forward" SelectStatementId="SelectStatement:145" />
-    <DirectionRelation Id="forward/PopulationOrderDaxBinding" DirectionId="forward" SelectStatementId="SelectStatement:151" />
-    <DirectionRelation Id="forward/PopulationOrderDaxExpression" DirectionId="forward" SelectStatementId="SelectStatement:152" />
+    <DirectionRelation Id="forward/MeasureDependencies" DirectionId="forward" SelectStatementId="SelectStatement:119" />
   </DirectionRelationList>
 </MetaWeave>

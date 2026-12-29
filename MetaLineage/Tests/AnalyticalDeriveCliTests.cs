@@ -200,48 +200,6 @@ public sealed class AnalyticalDeriveCliTests : IDisposable
     }
 
     [Fact]
-    public async Task KeyedSumAndAverageAggregateScoresOverTheDimensionKey()
-    {
-        var source = SalesModel();
-        var revenue = source.Measures["revenue"];
-        var daily = new A.Measure { Id = "daily", Name = "Daily revenue", Table = revenue.Table };
-        var total = new A.Measure { Id = "total", Name = "Total revenue", Table = revenue.Table };
-        var mean = new A.Measure { Id = "mean", Name = "Mean revenue", Table = revenue.Table };
-        source.MeasureList.AddRange([daily, total, mean]);
-        var score = new A.KeyedMeasure
-        {
-            Id = "per-day", Measure = daily, SourceMeasure = revenue, Relationship = source.Relationships["ordered"]
-        };
-        source.KeyedMeasureList.Add(score);
-        source.KeyedMeasureSumList.Add(new() { Id = "sum-days", Measure = total, KeyedMeasure = score });
-        source.KeyedMeasureAverageList.Add(new() { Id = "average-days", Measure = mean, KeyedMeasure = score });
-        var analytics = Path.Combine(root.FullName, "Analytics");
-        TypedWorkspaceModelMapper.Create(source, A.Core.AnalyticsModels.LoadContract(),
-            new A.MetaAnalyticsWorkspaceBinding(), analytics, "xml");
-
-        var model = await Derive($"--analytics-workspace \"{analytics}\"");
-        Assert.Empty(model.DerivationLimitations);
-        var contribution = Assert.Single(model.Measures, m => m.Value.Name == "Daily revenue").Value;
-        var day = Assert.Single(model.AnalyticalAttributes, a => a.Value.Name == "DayKey");
-        Assert.Equal("Calendar", day.Rowset.Name);
-        Check("Total revenue", "KeyedMeasureSum", "sum-days");
-        Check("Mean revenue", "KeyedMeasureAverage", "average-days");
-
-        void Check(string name, string entity, string id)
-        {
-            var output = Assert.Single(model.ValueDerivations, d => d.Value.Name == name);
-            var evidence = Assert.Single(model.ValueDerivationEvidences, e => e.ValueDerivation == output).DefinitionReference;
-            Assert.Equal((entity, id), (evidence.EntityName, evidence.RecordId));
-            Assert.Same(contribution, Assert.Single(model.Contributors(output)).Value);
-            var rows = Assert.Single(model.Aggregations, a => a.ValueDerivation == output).RowsetInput;
-            Assert.Same(day.Rowset, rows.Rowset);
-            var key = Assert.Single(model.GroupingKeys, k => k.ValueInput.Derivation == output.Derivation).ValueInput;
-            Assert.Same(day.Value, key.Value);
-            Assert.Same(rows, key.RowsetInput);
-        }
-    }
-
-    [Fact]
     public async Task AdventureWorksTracesTheAverageAcrossTheTabularPartitionAndBothWarehouseWriters()
     {
         var binding = Path.Combine(Runs, "dw", "Binding");

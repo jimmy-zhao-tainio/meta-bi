@@ -11,8 +11,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MetaAnalytics.Cli", "MetaAn
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MetaAnalytics.Tests", "MetaAnalytics\Tests\MetaAnalytics.Tests.csproj", "{DD776887-B28F-48D7-B598-4257978DD0B0}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MetaAnalytics.Script", "MetaAnalytics\Script\MetaAnalytics.Script.csproj", "{CA7A660C-6D91-4561-BBD7-963BDBE9AD18}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -34,15 +32,10 @@ Global
 		{DD776887-B28F-48D7-B598-4257978DD0B0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DD776887-B28F-48D7-B598-4257978DD0B0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DD776887-B28F-48D7-B598-4257978DD0B0}.Release|Any CPU.Build.0 = Release|Any CPU
-		{CA7A660C-6D91-4561-BBD7-963BDBE9AD18}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{CA7A660C-6D91-4561-BBD7-963BDBE9AD18}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{CA7A660C-6D91-4561-BBD7-963BDBE9AD18}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{CA7A660C-6D91-4561-BBD7-963BDBE9AD18}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{03BADAD2-5423-4890-AAA2-0AD850297738} = {9FB3B3A1-706B-4A03-9464-4D89BBFDD277}
 		{7E1E97E0-2A19-4B37-A7FC-BCD175E695AA} = {9FB3B3A1-706B-4A03-9464-4D89BBFDD277}
 		{DD776887-B28F-48D7-B598-4257978DD0B0} = {9FB3B3A1-706B-4A03-9464-4D89BBFDD277}
-		{CA7A660C-6D91-4561-BBD7-963BDBE9AD18} = {9FB3B3A1-706B-4A03-9464-4D89BBFDD277}
 	EndGlobalSection
 EndGlobal

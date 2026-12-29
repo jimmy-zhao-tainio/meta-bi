@@ -81,15 +81,6 @@ public sealed partial class LineageBuilder
             return false;
         }
 
-        void AggregateScores(AnalyticsExpression e, A.KeyedMeasure score)
-        {
-            e.Contribute(score.Measure);
-            if (!HasDimensionKey(e, score.Relationship)) return;
-            var keys = e.Attribute(score.Relationship.ToAttribute);
-            e.GroupBy(keys);
-            Model.Aggregations.Add(new() { Id = e.Output.Id, ValueDerivation = e.Output, RowsetInput = keys.RowsetInput! });
-        }
-
         foreach (var score in source.KeyedMeasureList)
             Define(score.Measure, nameof(A.KeyedMeasure), score.Id, e =>
             {
@@ -97,9 +88,14 @@ public sealed partial class LineageBuilder
                 if (HasDimensionKey(e, score.Relationship)) e.GroupBy(e.Match(score.Relationship));
             });
         foreach (var average in source.KeyedMeasureAverageList)
-            Define(average.Measure, nameof(A.KeyedMeasureAverage), average.Id, e => AggregateScores(e, average.KeyedMeasure));
-        foreach (var sum in source.KeyedMeasureSumList)
-            Define(sum.Measure, nameof(A.KeyedMeasureSum), sum.Id, e => AggregateScores(e, sum.KeyedMeasure));
+            Define(average.Measure, nameof(A.KeyedMeasureAverage), average.Id, e =>
+            {
+                e.Contribute(average.KeyedMeasure.Measure);
+                if (!HasDimensionKey(e, average.KeyedMeasure.Relationship)) return;
+                var keys = e.Attribute(average.KeyedMeasure.Relationship.ToAttribute);
+                e.GroupBy(keys);
+                Model.Aggregations.Add(new() { Id = e.Output.Id, ValueDerivation = e.Output, RowsetInput = keys.RowsetInput! });
+            });
         foreach (var rank in source.KeyedMeasureRankList)
             Define(rank.Measure, nameof(A.KeyedMeasureRank), rank.Id, e =>
             {

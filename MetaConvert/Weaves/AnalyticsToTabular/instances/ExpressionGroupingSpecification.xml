@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <ExpressionGroupingSpecificationList>
-    <ExpressionGroupingSpecification Id="ExpressionGroupingSpecification:12" GroupingSpecificationId="GroupingSpecification:12" />
     <ExpressionGroupingSpecification Id="ExpressionGroupingSpecification:3" GroupingSpecificationId="GroupingSpecification:3" />
     <ExpressionGroupingSpecification Id="ExpressionGroupingSpecification:4" GroupingSpecificationId="GroupingSpecification:4" />
     <ExpressionGroupingSpecification Id="ExpressionGroupingSpecification:5" GroupingSpecificationId="GroupingSpecification:5" />
