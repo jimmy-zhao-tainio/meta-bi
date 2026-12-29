@@ -13,6 +13,18 @@ namespace MetaTabular.Tests;
 public sealed class AnalyticsToTabularConverterTests
 {
     [Fact]
+    public void KeyedSum_PreviousContractConvertsWithoutChangingTheWorkspace()
+    {
+        var source = ToState(CloneSample());
+        var expected = AnalyticsToTabularConverter.Convert(source);
+        Assert.Equal(1, source.Model.Entities.RemoveAll(e => e.Name == nameof(KeyedMeasureSum)));
+        var before = source.Clone();
+        var actual = AnalyticsToTabularConverter.Convert(source);
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(expected, actual));
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(before, source));
+    }
+
+    [Fact]
     public void SanctionedWeave_ProjectsExplicitFilterPathAndMatchingKeyGuaranteeIndependently()
     {
         var source = CloneSample();
@@ -28,15 +40,26 @@ public sealed class AnalyticsToTabularConverterTests
         Assert.Equal("true", target.IsRequired);
     }
 
-    [Fact]
-    public async Task SanctionedWeave_ReusesAKeyedMeasureForAverageAndRank()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SanctionedWeave_ReusesAKeyedMeasureForSumAverageAndRank(bool distinctCustomers)
     {
         var source = CloneSample();
         var input = source.Measures["measure:sales-amount"];
+        if (distinctCustomers)
+        {
+            input.Name = "Distinct Customers";
+            input.SourceAttribute = source.Attributes["table:sales:attribute:CustomerKey"];
+            input.SourceAttribute.IsNullable = "false";
+            input.DataTypeId = input.SourceAttribute.DataTypeId;
+            SetAggregateFunctionType(source, Assert.IsType<AggregateFunction>(input.AggregateFunction), typeof(DistinctCountAggregateFunction));
+        }
         var score = new Measure { Id = "score", Name = "Product Score", Table = input.Table };
+        var sum = new Measure { Id = "sum", Name = "Sum of Product Scores", Table = input.Table };
         var average = new Measure { Id = "average", Name = "Mean Product Score", Table = input.Table };
         var rank = new Measure { Id = "rank", Name = "Product Rank", Table = input.Table };
-        source.MeasureList.AddRange([score, average, rank]);
+        source.MeasureList.AddRange([score, sum, average, rank]);
         var definition = new KeyedMeasure
         {
             Id = "product-score",
@@ -45,20 +68,38 @@ public sealed class AnalyticsToTabularConverterTests
             Relationship = source.Relationships["relationship:sales:product"],
         };
         source.KeyedMeasures.Add(definition);
+        source.KeyedMeasureSums.Add(new() { Id = "product-sum", Measure = sum, KeyedMeasure = definition });
         source.KeyedMeasureAverages.Add(new() { Id = "product-mean", Measure = average, KeyedMeasure = definition });
         source.KeyedMeasureRanks.Add(new() { Id = "product-rank", Measure = rank, KeyedMeasure = definition });
 
         var target = AnalyticsToTabularConverter.Convert(source);
         var scores = "ADDCOLUMNS(ALLSELECTED('Product'[ProductKey]), \"@MetaScore\", CALCULATE([Product Score]))";
         var scoreExpression = target.TabularMeasures["score"].Expression;
+        var sumExpression = target.TabularMeasures["sum"].Expression;
         var averageExpression = target.TabularMeasures["average"].Expression;
         var rankExpression = target.TabularMeasures["rank"].Expression;
-        Assert.Contains("IF(ISEMPTY('Sales'), 0, [Sales Amount])", scoreExpression);
-        Assert.Contains(scores, averageExpression);
-        Assert.Contains("AVERAGEX(__Present, [@MetaScore])", averageExpression);
+        // The total retains its population even when only one product was selected.
+        // Rank finds the subject inside the peer table, so it needs its own guard.
+        const string keyScope = "ISINSCOPE('Product'[ProductKey])";
+        Assert.StartsWith($"IF({keyScope} && HASONEVALUE('Product'[ProductKey])", scoreExpression);
+        Assert.Contains($"RETURN IF({keyScope} && NOT ISBLANK(__Subject) && NOT ISBLANK(__Score)", rankExpression);
+        Assert.DoesNotContain("ISINSCOPE", averageExpression);
+        if (distinctCustomers)
+            Assert.Equal("DISTINCTCOUNT('Sales'[CustomerKey])", target.TabularMeasures[input.Id].Expression);
+        Assert.Contains($"IF(ISEMPTY('Sales'), 0, [{input.Name}])", scoreExpression);
+        var present = $"VAR __Scores = {scores} VAR __Present = FILTER(__Scores, NOT ISBLANK([@MetaScore]))";
+        Assert.Equal($"{present} RETURN IF(NOT ISEMPTY(__Present), SUMX(__Present, [@MetaScore]))", sumExpression);
+        Assert.Equal($"{present} RETURN IF(NOT ISEMPTY(__Present), AVERAGEX(__Present, [@MetaScore]))", averageExpression);
         Assert.Contains(scores, rankExpression);
         Assert.Contains("NOT ISBLANK([@MetaScore]) && [@MetaScore] > __Score", rankExpression);
 
+        sum.Table = definition.Relationship.ToTable;
+        var wrongTable = await ExecuteSanctionedWeaveAsync(ToState(source));
+        Assert.False(wrongTable.IsSuccess);
+        Assert.Null(wrongTable.OutputWorkspace);
+        Assert.Contains(wrongTable.Issues, issue => issue.Code == "KeyedMeasureBindingInvalid");
+
+        sum.Table = input.Table;
         definition.Relationship.ExplicitFilterPath = source.ExplicitFilterPaths["explicit"];
         var rejected = await ExecuteSanctionedWeaveAsync(ToState(source));
         Assert.Null(rejected.OutputWorkspace);
@@ -200,6 +241,64 @@ public sealed class AnalyticsToTabularConverterTests
         Assert.Contains("NOT ISBLANK(CALCULATE([Sales Amount]", lastPresent);
         Assert.Contains("VAR __ResultDays = TOPN(1, __Eligible", lastPresent);
         Assert.Contains("REMOVEFILTERS('Date')", lastPresent);
+    }
+
+    [Fact]
+    public void SanctionedWeave_ReevaluatesTheNamedRatioAndPublicDistinctCountOverTheWholeWindow()
+    {
+        var source = CloneSample();
+        var ratio = AddRatio(source).Measure;
+        var relationship = source.Relationships["relationship:sales:order-date"];
+        relationship.FromAttribute.DataTypeId = relationship.ToAttribute.DataTypeId = "meta:type:DateTime";
+        var day = source.HierarchyLevels["hierarchy:date:calendar:level:30"];
+        day.Attribute = relationship.ToAttribute;
+        day.Hierarchy.HierarchyKind = source.HierarchyKinds["Natural"];
+        relationship.CrossFilterDirection = source.CrossFilterDirections["Single"];
+        var window = new CalendarWindow { Id = "annual", DayLevel = day };
+        source.CalendarWindows.Add(window);
+        source.CalendarToDates.Add(new()
+        {
+            Id = "year-to-date", CalendarWindow = window, PeriodLevel = source.HierarchyLevels["hierarchy:date:calendar:level:10"],
+        });
+
+        Measure Named(string id, bool hidden = false)
+        {
+            var measure = new Measure { Id = id, Name = id, Table = ratio.Table, IsHidden = hidden ? "true" : null };
+            source.Measures.Add(measure);
+            return measure;
+        }
+
+        var raw = Named("Raw Customers", true);
+        raw.SourceAttribute = source.Attributes["table:sales:attribute:CustomerKey"];
+        raw.SourceAttribute.IsNullable = "false";
+        raw.AggregateFunction = new AggregateFunction { Id = "distinct" };
+        source.AggregateFunctions.Add(raw.AggregateFunction);
+        source.DistinctCountAggregateFunctions.Add(new() { Id = "distinct", AggregateFunction = raw.AggregateFunction });
+        var zero = Named("Zero", true);
+        source.MeasureConstants.Add(new() { Id = "zero", Measure = zero, IntegerValue = "0" });
+        var customers = Named("Customers");
+        source.ArithmeticOperations.Add(new() { Id = "count-add" });
+        source.Additions.Add(new() { Id = "count-add", ArithmeticOperation = source.ArithmeticOperations["count-add"] });
+        source.MeasureArithmetics.Add(new()
+        {
+            Id = "count", Measure = customers, LeftMeasure = raw, RightMeasure = zero,
+            ArithmeticOperation = source.ArithmeticOperations["count-add"], MissingOperandPolicy = source.MissingOperandPolicys["TreatAsZero"],
+        });
+        foreach (var input in new[] { ratio, customers })
+            source.CalendarMeasures.Add(new()
+            {
+                Id = input.Id, Measure = Named(input.Name + " YTD"), SourceMeasure = input,
+                CalendarWindow = window, CalendarResult = source.CalendarResults["Total"], Relationship = relationship,
+            });
+
+        var target = AnalyticsToTabularConverter.Convert(source);
+        foreach (var input in new[] { ratio, customers })
+        {
+            var expression = target.TabularMeasures[input.Name + " YTD"].Expression;
+            Assert.Contains("VAR __ResultDays = __Window", expression);
+            Assert.Contains("NOT ISEMPTY(__ResultDays)", expression);
+            Assert.Contains($"CALCULATE([{input.Name}], REMOVEFILTERS('Date'), TREATAS(SELECTCOLUMNS(__ResultDays", expression);
+        }
     }
 
     [Theory]

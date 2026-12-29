@@ -170,5 +170,20 @@
     <ExecutableCommandParameter Id="exec-create:parameter:param-create-csharp" ExecutableCommandId="exec-create" ParameterId="param-create-csharp" />
     <ExecutableCommandParameter Id="exec-create:parameter:param-create-sql" ExecutableCommandId="exec-create" ParameterId="param-create-sql" />
     <ExecutableCommandParameter Id="exec-create:parameter:param-create-xml" ExecutableCommandId="exec-create" ParameterId="param-create-xml" />
+    <ExecutableCommandParameter Id="exec-from-script-code:parameter:param-from-script-code-code" ExecutableCommandId="exec-from-script-code" ParameterId="param-from-script-code-code" />
+    <ExecutableCommandParameter Id="exec-from-script-code:parameter:param-from-script-code-output-connection-env" ExecutableCommandId="exec-from-script-code" ParameterId="param-from-script-code-output-connection-env" />
+    <ExecutableCommandParameter Id="exec-from-script-code:parameter:param-from-script-code-output-csharp" ExecutableCommandId="exec-from-script-code" ParameterId="param-from-script-code-output-csharp" />
+    <ExecutableCommandParameter Id="exec-from-script-code:parameter:param-from-script-code-output-sql" ExecutableCommandId="exec-from-script-code" ParameterId="param-from-script-code-output-sql" />
+    <ExecutableCommandParameter Id="exec-from-script-code:parameter:param-from-script-code-output-xml" ExecutableCommandId="exec-from-script-code" ParameterId="param-from-script-code-output-xml" />
+    <ExecutableCommandParameter Id="exec-from-script-code:parameter:param-from-script-code-workspace" ExecutableCommandId="exec-from-script-code" ParameterId="param-from-script-code-workspace" />
+    <ExecutableCommandParameter Id="exec-from-script-file:parameter:param-from-script-file-output-connection-env" ExecutableCommandId="exec-from-script-file" ParameterId="param-from-script-file-output-connection-env" />
+    <ExecutableCommandParameter Id="exec-from-script-file:parameter:param-from-script-file-output-csharp" ExecutableCommandId="exec-from-script-file" ParameterId="param-from-script-file-output-csharp" />
+    <ExecutableCommandParameter Id="exec-from-script-file:parameter:param-from-script-file-output-sql" ExecutableCommandId="exec-from-script-file" ParameterId="param-from-script-file-output-sql" />
+    <ExecutableCommandParameter Id="exec-from-script-file:parameter:param-from-script-file-output-xml" ExecutableCommandId="exec-from-script-file" ParameterId="param-from-script-file-output-xml" />
+    <ExecutableCommandParameter Id="exec-from-script-file:parameter:param-from-script-file-path" ExecutableCommandId="exec-from-script-file" ParameterId="param-from-script-file-path" />
+    <ExecutableCommandParameter Id="exec-from-script-file:parameter:param-from-script-file-workspace" ExecutableCommandId="exec-from-script-file" ParameterId="param-from-script-file-workspace" />
+    <ExecutableCommandParameter Id="exec-to-script-code:parameter:param-to-script-code-workspace" ExecutableCommandId="exec-to-script-code" ParameterId="param-to-script-code-workspace" />
+    <ExecutableCommandParameter Id="exec-to-script-path:parameter:param-to-script-path-out" ExecutableCommandId="exec-to-script-path" ParameterId="param-to-script-path-out" />
+    <ExecutableCommandParameter Id="exec-to-script-path:parameter:param-to-script-path-workspace" ExecutableCommandId="exec-to-script-path" ParameterId="param-to-script-path-workspace" />
   </ExecutableCommandParameterList>
 </MetaCli>

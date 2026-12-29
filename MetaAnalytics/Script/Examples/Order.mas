@@ -1,0 +1,25 @@
+module Order
+
+domain Origins(key start: Int64)
+domain Destinations(key finish: Int64)
+role origin: Origins
+role destination: Destinations
+source observations(key id: Int64, start: Origins, finish: Destinations, a: Decimal, b: Decimal)
+    by origin = start, destination = finish
+
+x = sum(observations.a)
+y = sum(observations.b)
+ratio = x / y
+visits = count(observations.id)
+population pairs by origin, destination = visits
+order route = selected(pairs) by ratio desc
+
+-- Tied pairs share a rank. Only an unambiguous pair has a position.
+rank = place(route)
+ordinal = position(route)
+
+-- Order by one calculation and read another.
+prior = x[route - 1]
+following = x[route + 1]
+leader = x[at(route, 1)]
+change = x - prior

@@ -3,6 +3,20 @@ namespace MetaAnalytics.Tests;
 public sealed class GeneratedPocoContractTests
 {
     [Fact]
+    public void PopulationReadingsShareTypedPopulationAndMeasureReferences()
+    {
+        Assert.Equal(typeof(Measure), typeof(Population).GetProperty(nameof(Population.Occurrences))!.PropertyType);
+        Assert.Equal(typeof(Population), typeof(PopulationRole).GetProperty(nameof(PopulationRole.Population))!.PropertyType);
+        Assert.Equal(typeof(Relationship), typeof(PopulationRole).GetProperty(nameof(PopulationRole.Relationship))!.PropertyType);
+        foreach (var reading in new[] { typeof(PopulationTotal), typeof(PopulationSum) })
+        {
+            Assert.Equal(typeof(Population), reading.GetProperty(nameof(PopulationTotal.Population))!.PropertyType);
+            Assert.Equal(typeof(Measure), reading.GetProperty(nameof(PopulationTotal.Measure))!.PropertyType);
+            Assert.Equal(typeof(Measure), reading.GetProperty(nameof(PopulationTotal.SourceMeasure))!.PropertyType);
+        }
+    }
+
+    [Fact]
     public void RelationshipsExposeObjectReferences_NotPublicTransportIds()
     {
         Assert.Null(typeof(Relationship).GetProperty("Name"));

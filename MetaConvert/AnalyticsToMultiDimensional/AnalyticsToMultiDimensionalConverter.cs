@@ -33,7 +33,7 @@ public static class AnalyticsToMultiDimensionalConverter
 
         var result = new MetaWeaveScriptExecutionService().ExecuteDirection(
             ForwardDirection.Value,
-            source,
+            AnalyticsModels.ForConversion(source),
             new InMemoryWorkspace(MultiDimensionalModels.LoadContract(), new GenericInstance { ModelName = "MetaMultiDimensional" }),
             progress);
 

@@ -301,6 +301,12 @@ public sealed partial class DenyModelAccess
     public ModelPermission ModelPermission { get; set; } = null!;
 }
 
+public sealed partial class DescendingPopulationOrder
+{
+    public string Id { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+}
+
 public sealed partial class DimensionTable
 {
     public string Id { get; set; } = null!;
@@ -422,6 +428,13 @@ public sealed partial class KeyedMeasureAverage
 }
 
 public sealed partial class KeyedMeasureRank
+{
+    public string Id { get; set; } = null!;
+    public KeyedMeasure KeyedMeasure { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+}
+
+public sealed partial class KeyedMeasureSum
 {
     public string Id { get; set; } = null!;
     public KeyedMeasure KeyedMeasure { get; set; } = null!;
@@ -684,6 +697,76 @@ public sealed partial class PerspectiveTranslation
     public Perspective Perspective { get; set; } = null!;
 }
 
+public sealed partial class Population
+{
+    public string Id { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public Measure Occurrences { get; set; } = null!;
+}
+
+public sealed partial class PopulationItem
+{
+    public string Id { get; set; } = null!;
+    public string Position { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+    public Measure SourceMeasure { get; set; } = null!;
+}
+
+public sealed partial class PopulationOffset
+{
+    public string Id { get; set; } = null!;
+    public string Offset { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+    public Measure SourceMeasure { get; set; } = null!;
+}
+
+public sealed partial class PopulationOrder
+{
+    public string Id { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public Population Population { get; set; } = null!;
+    public Measure SortMeasure { get; set; } = null!;
+}
+
+public sealed partial class PopulationPosition
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+}
+
+public sealed partial class PopulationRank
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+}
+
+public sealed partial class PopulationRole
+{
+    public string Id { get; set; } = null!;
+    public Population Population { get; set; } = null!;
+    public Relationship Relationship { get; set; } = null!;
+}
+
+public sealed partial class PopulationSum
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public Population Population { get; set; } = null!;
+    public Measure SourceMeasure { get; set; } = null!;
+}
+
+public sealed partial class PopulationTotal
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public Population Population { get; set; } = null!;
+    public Measure SourceMeasure { get; set; } = null!;
+}
+
 public sealed partial class PresenceExpectation
 {
     public string Id { get; set; } = null!;
@@ -814,6 +897,18 @@ public sealed partial class SecurityRole
     public string Name { get; set; } = null!;
     public AnalyticsModel AnalyticsModel { get; set; } = null!;
     public ModelPermission ModelPermission { get; set; } = null!;
+}
+
+public sealed partial class SelectedPopulationOrder
+{
+    public string Id { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+}
+
+public sealed partial class SelectedPopulationReading
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
 }
 
 public sealed partial class SortByAttribute
@@ -1061,6 +1156,9 @@ public sealed partial class MetaAnalyticsModel
     public List<DenyModelAccess> DenyModelAccessList { get; set; } = new();
     public RecordCollection<DenyModelAccess> DenyModelAccesss => new(this, static model => model.DenyModelAccessList, static record => record.Id);
 
+    public List<DescendingPopulationOrder> DescendingPopulationOrderList { get; set; } = new();
+    public RecordCollection<DescendingPopulationOrder> DescendingPopulationOrders => new(this, static model => model.DescendingPopulationOrderList, static record => record.Id);
+
     public List<DimensionTable> DimensionTableList { get; set; } = new();
     public RecordCollection<DimensionTable> DimensionTables => new(this, static model => model.DimensionTableList, static record => record.Id);
 
@@ -1117,6 +1215,9 @@ public sealed partial class MetaAnalyticsModel
 
     public List<KeyedMeasureRank> KeyedMeasureRankList { get; set; } = new();
     public RecordCollection<KeyedMeasureRank> KeyedMeasureRanks => new(this, static model => model.KeyedMeasureRankList, static record => record.Id);
+
+    public List<KeyedMeasureSum> KeyedMeasureSumList { get; set; } = new();
+    public RecordCollection<KeyedMeasureSum> KeyedMeasureSums => new(this, static model => model.KeyedMeasureSumList, static record => record.Id);
 
     public List<LastCalendarDay> LastCalendarDayList { get; set; } = new();
     public RecordCollection<LastCalendarDay> LastCalendarDays => new(this, static model => model.LastCalendarDayList, static record => record.Id);
@@ -1232,6 +1333,33 @@ public sealed partial class MetaAnalyticsModel
     public List<PerspectiveTranslation> PerspectiveTranslationList { get; set; } = new();
     public RecordCollection<PerspectiveTranslation> PerspectiveTranslations => new(this, static model => model.PerspectiveTranslationList, static record => record.Id);
 
+    public List<Population> PopulationList { get; set; } = new();
+    public RecordCollection<Population> Populations => new(this, static model => model.PopulationList, static record => record.Id);
+
+    public List<PopulationItem> PopulationItemList { get; set; } = new();
+    public RecordCollection<PopulationItem> PopulationItems => new(this, static model => model.PopulationItemList, static record => record.Id);
+
+    public List<PopulationOffset> PopulationOffsetList { get; set; } = new();
+    public RecordCollection<PopulationOffset> PopulationOffsets => new(this, static model => model.PopulationOffsetList, static record => record.Id);
+
+    public List<PopulationOrder> PopulationOrderList { get; set; } = new();
+    public RecordCollection<PopulationOrder> PopulationOrders => new(this, static model => model.PopulationOrderList, static record => record.Id);
+
+    public List<PopulationPosition> PopulationPositionList { get; set; } = new();
+    public RecordCollection<PopulationPosition> PopulationPositions => new(this, static model => model.PopulationPositionList, static record => record.Id);
+
+    public List<PopulationRank> PopulationRankList { get; set; } = new();
+    public RecordCollection<PopulationRank> PopulationRanks => new(this, static model => model.PopulationRankList, static record => record.Id);
+
+    public List<PopulationRole> PopulationRoleList { get; set; } = new();
+    public RecordCollection<PopulationRole> PopulationRoles => new(this, static model => model.PopulationRoleList, static record => record.Id);
+
+    public List<PopulationSum> PopulationSumList { get; set; } = new();
+    public RecordCollection<PopulationSum> PopulationSums => new(this, static model => model.PopulationSumList, static record => record.Id);
+
+    public List<PopulationTotal> PopulationTotalList { get; set; } = new();
+    public RecordCollection<PopulationTotal> PopulationTotals => new(this, static model => model.PopulationTotalList, static record => record.Id);
+
     public List<PresenceExpectation> PresenceExpectationList { get; set; } = new();
     public RecordCollection<PresenceExpectation> PresenceExpectations => new(this, static model => model.PresenceExpectationList, static record => record.Id);
 
@@ -1291,6 +1419,12 @@ public sealed partial class MetaAnalyticsModel
 
     public List<SecurityRole> SecurityRoleList { get; set; } = new();
     public RecordCollection<SecurityRole> SecurityRoles => new(this, static model => model.SecurityRoleList, static record => record.Id);
+
+    public List<SelectedPopulationOrder> SelectedPopulationOrderList { get; set; } = new();
+    public RecordCollection<SelectedPopulationOrder> SelectedPopulationOrders => new(this, static model => model.SelectedPopulationOrderList, static record => record.Id);
+
+    public List<SelectedPopulationReading> SelectedPopulationReadingList { get; set; } = new();
+    public RecordCollection<SelectedPopulationReading> SelectedPopulationReadings => new(this, static model => model.SelectedPopulationReadingList, static record => record.Id);
 
     public List<SortByAttribute> SortByAttributeList { get; set; } = new();
     public RecordCollection<SortByAttribute> SortByAttributes => new(this, static model => model.SortByAttributeList, static record => record.Id);

@@ -4,15 +4,15 @@ This ledger records the functions and forms that the current MetaAnalytics
 model and its sanctioned weaves can generate. The baseline is revision 5 of
 the research corpus, built from Microsoft’s references and SSAS
 16.0.42.209 function discovery. The product snapshot covers shared
-arithmetic and conditional measures, keyed evaluation and
-calendar windows.
+arithmetic and conditional measures, keyed evaluation, calendar windows
+and navigation over reusable populations.
 The [v1 group ledger](Groups.md) tracks acceptance status, DAX and MDX
 corpus coverage, and runtime evidence for each capability group.
 
 | Ledger | Revision 5 records | Current product coverage |
 |---|---:|---|
-| [DAX](DAX.tsv) | 828 | 89 mapped, including numeric comparisons and compound condition operators. 739 remain unmapped. |
-| [MDX and MDX/VBA](MDX.tsv) | 416 | 63 mapped, including numeric comparisons and compound condition operators. 353 remain unmapped. |
+| [DAX](DAX.tsv) | 828 | 98 mapped, including joint key membership. 730 remain unmapped. |
+| [MDX and MDX/VBA](MDX.tsv) | 416 | 72 mapped, including numeric set ordering and tuple lookup by index. 344 remain unmapped. |
 | [Native cube aggregates](NativeCube.tsv) | 12 | Five native settings are generated and accepted by the deploy mapper. Distinct count also passed the live hierarchy rollup. Seven documented settings are unmapped. A supplemental product row records the invalid emitted `Average` value. |
 
 The 1,256 baseline records include public contracts, language constructs,
@@ -39,10 +39,17 @@ version. [DAX reference](https://learn.microsoft.com/en-us/dax/dax-function-refe
 | `MeasureArithmetic` | Named measure operands with an explicit missing-value policy | Named measure operands with an explicit empty-value policy |
 | `ConditionalMeasure` | Evaluate a comparison or compound condition and choose the authored result with `IF` | Evaluate a comparison or compound condition and choose the authored result with `IIF` |
 | `MeasureConstant` | Signed integer literal as a named measure | Signed integer literal as a named calculated member |
-| `KeyedMeasure` | Evaluate the shared score over keys from `ALLSELECTED` | Shared score and a dynamic peer set evaluated in the selected subcube |
+| `KeyedMeasure` | Require one nonblank key in scope for the score. Iterate `ALLSELECTED` for peers. | Shared score and a dynamic peer set evaluated in the selected subcube |
 | `KeyedMeasureAverage` | `AVERAGEX` over present scores | `Avg` over the dynamic peer set |
+| `KeyedMeasureSum` | `SUMX` over present scores | `Sum` over the dynamic peer set |
 | `KeyedMeasureRank` | Count strictly greater scores and add one | Numeric `Rank` over present scores in the dynamic peer set |
-| `CalendarMeasure` | Capture the last visible day, build and apply a date window, then total or select an observation | Bind the last day of the current hierarchy member, construct a day set, then sum it or select an observation |
+| `CalendarMeasure` | Evaluate the named measure under the selected dates or at one eligible observation | Aggregate physical inputs over the day set and evaluate the calculation once, or select one observation |
+| `PopulationTotal` | Apply the joint key filter to the named measure | Aggregate physical inputs over the admitted tuples and evaluate once |
+| `PopulationSum` | Iterate admitted tuples with `SUMX`, weighting each answer by its count | Sum the product of the count and the answer at each tuple |
+| `SelectedPopulationReading` | Restore the surrounding selection on the role keys before evaluating the reading | Bind the key set once per population in the query subcube and evaluate eligibility in the cell |
+| `PopulationOrder` | Score eligible tuples with `ADDCOLUMNS` in the local or selected context | Order scored tuples with `BASC` or `BDESC` |
+| `PopulationRank`, `PopulationPosition` | Count better tuples and check score multiplicity for position | Use numeric `Rank` and check its reverse for position |
+| `PopulationOffset`, `PopulationItem` | Isolate the last score group of a `TOPN` prefix | Check the tuple at the requested index and read a one-tuple `Subset` |
 
 Physical cube settings govern how a source-backed measure aggregates. MDX
 `Sum(set, expression)` and `DistinctCount(set)` are separate expression
@@ -96,9 +103,8 @@ change the ownership decision.
   Acceptance by the AMO mapper establishes deployment binding for the five
   named settings. Cube processing and query-result parity are separate checks.
 - `revision_5_candidate_examples` and `native_engine_probe` hold research
-  evidence. For example, `SUMX` was exercised in a native Tabular probe and
-  remains unmapped in the product. The keyed forms of `AVERAGEX` and MDX
-  `Avg` have product runtime evidence. The DAX rank uses a count of greater
+  evidence. The keyed forms of DAX `SUMX` and `AVERAGEX` and MDX
+  `Sum` and `Avg` have product runtime evidence. The DAX rank uses a count of greater
   scores, with the competition ranking behavior of `RANKX` in this scope.
 - When a new form lands, retain its corpus ID and signature. Record the
   authored construct, admitted form, generated target and verification.
@@ -123,13 +129,24 @@ with A, B and C selected. Adding a peer D with score 6 gave A and D rank 1
 and B rank 3. Each consumer has one logical score per peer. Physical
 evaluation and caching are handled by the target engine.
 
+A selection can contain a single key even at the grand total. With only A
+selected, the A row has score 6, mean 6 and rank 1. The total keeps the
+mean of 6 and leaves score and rank blank. With only B selected, the
+same rule preserves a mean of zero. Tabular checks `ISINSCOPE` on the key
+for both score and rank. The cube checks the current member's level.
+
+Query-local checks of the generated calculations on the same SSAS instances
+matched on source sum, score, mean and rank across 15 detail and total rows
+for selections A, B, C, A–C and A–D. The Tabular checks also covered a
+single-key card and iteration over the keys.
+
 The Multidimensional route preserves source nulls and uses measure-group
 fact existence before applying the zero rule. Its selection is bound in an
 MDX subselect. A static named set admitted D into the first run. The
 generated dynamic named set passed the selection and rank checks.
-The cube route covers source sums and regular dimension-key bindings with
-matching physical key column names. Fabric execution remains outside
-this evidence.
+The cube route covers source sums and distinct counts of non-nullable
+Int32 or Int64 columns. The regular dimension-key binding requires matching
+physical key column names. Fabric execution remains outside this evidence.
 
 ## Distinct-count rollup
 
@@ -159,7 +176,184 @@ integer customer keys in one purchase measure group. Blank-key behavior and
 distinct counts alongside other measures in the same measure group were
 outside the fixture.
 
+### Customers and customer-months
+
+The [Reach example](../Script/Examples/Reach.mas) uses one distinct count.
+At the total, `customers` counts people across the period. On each row it
+counts people in that month. `monthly` requires a month in scope.
+Both `customerMonths` and `averageMonth` read the selected months on
+every row, including the total.
+
+| Selected months | Customers at total | Customer-months | Monthly mean |
+|---|---:|---:|---:|
+| January, February | 3 | 4 | 2 |
+| January, April | 3 | 3 | 1.5 |
+| January, February, April | 4 | 5 | 5/3 |
+| April | 1 | 1 | 1 |
+
+A bought twice in January and once in February. A contributes one person
+and two customer-months to the first row. No one bought in both January
+and April.
+
+The MetaAnalytics CLI and both weaves generated the calculations. Query-local checks
+on the existing SSAS fixtures matched all four readings at 12 coordinates
+per engine. The cube queries used the deployed physical distinct count
+and bound the generated peer set in the query. A separate sum fixture
+confirmed zero for a key without facts and a missing sum when every
+selected score is missing.
+
+The two `meta-convert` routes can read the immediately preceding
+MetaAnalytics contract. If the sole difference is the absence of
+`KeyedMeasureSum`, conversion supplies an empty collection in memory.
+The source workspace stays unchanged. To author sums in an older XML
+workspace, first add the entity and its two required relationships.
+For example, on a working copy called `Commerce` run
+
+```powershell
+meta model add-entity KeyedMeasureSum --workspace Commerce
+meta model add-relationship KeyedMeasureSum KeyedMeasure --required true --workspace Commerce
+meta model add-relationship KeyedMeasureSum Measure --required true --workspace Commerce
+```
+
+## Reusable populations
+
+The [population example](../Script/Examples/Population.mas) gives the same
+origin and destination pairs to several calculations.
+
+```text
+admit = if y > 0 then visits else missing
+population eligible by origin, destination = admit
+
+total = x[eligible]
+overall = ratio[eligible]
+accumulated = sum(known(ratio by eligible))
+```
+
+In the current selection, evaluate `admit` for each pair. A positive
+count admits the pair. Zero and missing exclude it. A pair with three
+visits enters the filter once. It contributes three copies of its own
+ratio to `accumulated` if that ratio is known. In `overall`, the numerator
+and denominator each aggregate over all admitted observations before
+division. A population carries the rule, so it can also be used by a
+measure added to the workspace later.
+
+`PopulationRole` binds each role to a distinct direct relationship on
+the occurrence measure's fact table. A population can have one or more
+roles. Keys stay together as tuples. Counts, non-negative integer
+constants, their sums and products, and choices among them can supply
+occurrences. A comparison can inspect any available measure. The count
+does not identify or order individual visits.
+
+Both Weaves require the result, source and occurrence measure to share a
+home table. The cube requires matching physical key names and standalone
+dimensions. Its joint totals accept the same scalar inputs as calendar
+totals. The product of visible role cardinalities bounds the number of
+candidate tuples before filtering.
+
+### Comparing a subject with its selection
+
+```text
+overall = ratio[eligible]
+reference = ratio[selected(eligible)]
+relative = overall / reference
+selectedVisits = sum(known(ratio by selected(eligible)))
+```
+
+In a row showing one pair, `overall` uses that pair. `reference` asks the
+same question across the pairs in the surrounding selection. A filter
+on a different role, such as a date, still applies to both. The selection
+belongs to the reading. The population declaration and the definition of
+`ratio` stay the same.
+
+`SelectedPopulationReading` references the result of a population total
+or visit sum. Each result can have one such reference. Earlier workspaces
+retain their local readings when converted. To author selected readings
+from an earlier script, import into a fresh workspace with the current
+contract.
+
+**Evidence.** The two-role example was reopened from C# and converted to
+both targets. A single-role control was reopened from XML. Its generated
+expressions ran as query-scoped definitions on Tabular and Multidimensional
+16.0.42.209. The rule admitted values above 50 with two visits each.
+
+| Selection | Values on the day | Local totals | Selected total on each row | Selected visit sum |
+|---|---|---|---:|---:|
+| Both keys, 3 January | 30, 3000 | missing, 3000 | 3000 | 6000 |
+| Both keys, 1 February | 100, 1000 | 100, 1000 | 1100 | 2200 |
+| First key, 1 February | 100 | 100 | 100 | 200 |
+
+The cube query used the generated set expression in a query-local named
+set. Deployment of the dynamic cube set, correlated selections across
+multiple roles and selection inside nested iterators remain unverified.
+The MDX ledger credits the documented `*` spelling of Crossjoin and its
+operator entry. The separately advertised function overload remains open.
+
+## Order, position and navigation
+
+An order names a way through a population. The measure that orders
+the keys can differ from the measure read at a destination.
+
+```text
+order route = selected(pairs) by ratio desc
+rank = place(route)
+ordinal = position(route)
+prior = x[route - 1]
+following = x[route + 1]
+leader = x[at(route, 1)]
+change = x - prior
+```
+
+In [Order.mas](../Script/Examples/Order.mas), each admitted pair with a present
+ratio occupies one slot, however many visits it has. The default direction
+is ascending. `selected(pairs)` restores the surrounding selection on the
+role keys before admission and scoring. Use `pairs` for the local context.
+
+| Reading | Rule |
+|---|---|
+| `place(route)` | One plus the number of strictly better pairs. Ties share a rank and leave a gap. |
+| `position(route)` | The one-based slot of the current pair, missing if tied. |
+| `x[route - 1]` | Read `x` one slot earlier. Both the starting and destination slots must be unambiguous. |
+| `x[at(route, 1)]` | Read `x` at the first slot. Only the destination needs to be unambiguous. |
+
+Rank, position and relative steps require a complete current key in the
+order. A step past either end returns missing. A missing value at the
+destination stays missing. Navigation never skips ahead to find a value.
+Each order uses one numeric measure on the population's fact table.
+
+**Evidence.** A two-role control admitted six pairs twice each. Three
+different values shared the highest score. Both engines returned the
+following readings in descending order.
+
+| Value | Score | Rank | Position | Previous value | Next value |
+|---:|---:|---:|---:|---:|---:|
+| 20, 30, 3000 | 15 | 1 | missing | missing | missing |
+| 13 | 13 | 4 | 4 | missing | 11 |
+| 11 | 11 | 5 | 5 | 13 | 10 |
+| 10 | 10 | 6 | 6 | 11 | missing |
+
+The first slot returned missing and the fourth returned 13 even on
+excluded rows. Reversing the order gave the tied pairs rank 4. All 96
+order readings per engine matched the expected numbers and missing
+values across 12 coordinates. These were query-scoped definitions on
+Tabular and Multidimensional 16.0.42.209 using an existing fact measure.
+Deployment of the generated models and nested selections remain unverified.
+
 ## Calendar windows and observations
+
+The [calendar script](../Script/Examples/Calendar.mas) names each measure
+explicitly. A second author can use the same month-to-date window in the
+saved workspace.
+
+```text
+module Retail
+closing = last(sales[toDate(fiscal.Month)])
+lastSale = last(known(sales[toDate(fiscal.Month)]))
+```
+
+`closing` reads the last calendar day even when its value is missing.
+`lastSale` reads the last day with a value, including zero. The two
+measures and `mtd` share one `CalendarWindow` and use three distinct
+`CalendarResult` variants.
 
 The calendar corpus separates date selection, observation selection and
 scalar date operations. The shared measure construction needs two decisions.
@@ -174,10 +368,10 @@ evaluate the source measure in that window.
 | Trailing N calendar days, including the anchor | `CalendarTrailingWindow` with `DayCount` | `TOPN` over dates at or before the anchor | `LastPeriods` |
 | Whole current, earlier or later period | `CalendarPeriod` with a signed offset and a `WholeCalendarPeriod` selection | Find the period by ordered key and select all its days | Move the anchor's ancestor and select its day descendants |
 | Same numbered day in a shifted period | `CalendarPeriod` with a `CorrespondingCalendarDay` selection | Count days through the anchor and select that position in the target period | Count days through the anchor and use `Subset` over target days |
-| Total, opening/closing day, or first/last day with a value | `CalendarMeasure` references a `CalendarResult` specialized as `CalendarTotal`, `FirstCalendarDay`, `LastCalendarDay`, `FirstPresentCalendarObservation` or `LastPresentCalendarObservation` | Apply the selected dates to the source sum and filter missing observations for the present-value modes | `Sum`, `Head` or `Tail`, with `NonEmpty` for the present-value modes |
+| Total, opening/closing day, or first/last day with a value | `CalendarMeasure` references a `CalendarResult` specialized as `CalendarTotal`, `FirstCalendarDay`, `LastCalendarDay`, `FirstPresentCalendarObservation` or `LastPresentCalendarObservation` | Apply the selected dates to the named measure. A day pick with no eligible date returns blank. | `Sum` or `Aggregate` on physical inputs for totals. `Head` or `Tail` for individual observations, with `NonEmpty` for present-value modes. |
 
 Several measures can reuse one window. Each `CalendarMeasure` supplies the
-source sum and the active fact relationship to the day key. Use a natural
+named source measure and the active fact relationship to the day key. Use a natural
 hierarchy with a unique date-valued day key and distinct, chronologically
 ordered period keys. A signed offset counts members at the chosen
 level. A corresponding day outside the target period yields missing.
@@ -196,8 +390,33 @@ was zero. March 1 was day 60 of Q1, so the next quarter's corresponding
 day was May 30 at 61. The engines returned missing for a target day
 outside a shorter month, a missing target period and a region without facts.
 
-This slice covers anchor-based calculations over source sums. Integer
-day keys with a separate date column remain open. Shifting all
+### Reusing a calculation over a period
+
+The [scope example](../Script/Examples/Scope.mas) defines the ratio once.
+
+```text
+ratio = x / y
+overPeriod = ratio[toDate(period.Month)]
+uniqueOverPeriod = identities[toDate(period.Month)]
+```
+
+The window applies to the whole definition. With daily inputs of 1/2
+and 1/8, the period ratio is 2/10. Summing the daily ratios gives 5/8.
+Both deployed models returned 0.2. When the same identity appeared on
+both days the period count was one. Changing the second identity gave
+two. A period without facts returned a missing ratio and zero identities.
+When the requested period or corresponding day did not exist, the count
+was missing. These readings used SSAS 16.0.42.209.
+
+The cube Weave follows ratios, arithmetic, constants and conditions to
+their physical inputs on one fact table. A distinct count requires a
+non-nullable Int32 or Int64 key. It is aggregated over the entire day
+set before the empty-count rule applies. A cube total whose dependencies
+include another calendar reading or keyed iteration is rejected.
+
+### Calendar boundaries
+
+Integer day keys with a separate date column remain open. Shifting all
 selected dates requires carrying the original set of days into the shift.
 Fixed intervals need explicit endpoints. Scalar date construction, extraction
 and arithmetic remain separate from date-window evaluation. These cases,

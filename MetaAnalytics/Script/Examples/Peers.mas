@@ -1,0 +1,19 @@
+module Peers
+
+domain Shop(key code: Int64, name: Text)
+role shop: Shop
+
+source lines(key id: Int64, code: Shop, amount: Decimal?)
+    by shop = code
+
+sales = sum(known(lines.amount))
+
+-- No orders score zero. An unreported total stays missing.
+score by shop = if count(lines) = 0 then 0 else sales
+
+-- Compare each shop with the selected shops that have a score.
+market = mean(known(score by selected shop))
+standing = place(score by selected shop)
+
+-- Mark every shop tied for first. Unranked shops stay missing.
+leader = if standing <= 1 then 1 else missing

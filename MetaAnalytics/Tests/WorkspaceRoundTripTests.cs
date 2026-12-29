@@ -1,7 +1,86 @@
+using Meta.Operations.Domain;
+using MetaAnalytics.Core;
+
 namespace MetaAnalytics.Tests;
 
 public sealed class WorkspaceRoundTripTests
 {
+    private static void RemovePopulationOrdering(GenericModel model) =>
+        Assert.Equal(7, model.Entities.RemoveAll(entity => entity.Name is
+            nameof(PopulationOrder) or nameof(DescendingPopulationOrder) or nameof(SelectedPopulationOrder) or
+            nameof(PopulationPosition) or nameof(PopulationRank) or nameof(PopulationOffset) or nameof(PopulationItem)));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ForConversion_RecognizesCompleteContractsBeforePopulations(bool hasKeyedSum)
+    {
+        var source = new MetaAnalyticsWorkspaceBinding().Write(TestModels.LoadSampleCommerce(), AnalyticsModels.LoadContract());
+        var current = source.Model.ComputeContractSignature();
+        RemovePopulationOrdering(source.Model);
+        Assert.Equal(1, source.Model.Entities.RemoveAll(entity => entity.Name == nameof(SelectedPopulationReading)));
+        Assert.Equal(4, source.Model.Entities.RemoveAll(entity => entity.Name is
+            nameof(Population) or nameof(PopulationRole) or nameof(PopulationSum) or nameof(PopulationTotal)));
+        if (!hasKeyedSum)
+            Assert.Equal(1, source.Model.Entities.RemoveAll(entity => entity.Name == nameof(KeyedMeasureSum)));
+        var previous = source.Model.ComputeContractSignature();
+
+        var converted = AnalyticsModels.ForConversion(source);
+        Assert.Equal(current, converted.Model.ComputeContractSignature());
+        Assert.Same(source.Instance, converted.Instance);
+        Assert.Equal(previous, source.Model.ComputeContractSignature());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PopulationWorkspaceBeforeOrdering_RetainsReadingScopeForAuthoringAndConversion(bool hasSelection)
+    {
+        var binding = new MetaAnalyticsWorkspaceBinding();
+        var model = MetaAnalyticsModel.CreateEmpty();
+        var script = new Script.AnalyticsScriptService();
+        script.ImportCode(model, """
+            module P
+            domain R(key x: Int64)
+            role r: R
+            source facts(x: R, key id: Int64, v: Decimal) by r = x
+            hits = count(facts.id)
+            value = sum(facts.v)
+            population eligible by r = hits
+            once = value[eligible]
+            repeated = sum(known(value by eligible))
+            """);
+        if (hasSelection)
+            script.ImportCode(model, "module P\nouter = value[selected(eligible)]");
+        var expected = binding.Write(model, AnalyticsModels.LoadContract());
+        var previous = expected.Clone();
+        RemovePopulationOrdering(previous.Model);
+        if (!hasSelection)
+            Assert.Equal(1, previous.Model.Entities.RemoveAll(e => e.Name == nameof(SelectedPopulationReading)));
+
+        var read = binding.Read(previous);
+        if (hasSelection)
+            Assert.Equal("outer", Assert.Single(read.SelectedPopulationReadingList).Measure.Name);
+        else
+            Assert.Empty(read.SelectedPopulationReadingList);
+        Assert.Empty(read.PopulationOrderList);
+        Assert.Equal(script.ExportCode(model), script.ExportCode(read));
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(expected, AnalyticsModels.ForConversion(previous)));
+        Assert.Null(previous.Model.FindEntity(nameof(PopulationOrder)));
+        Assert.Equal(hasSelection, previous.Model.FindEntity(nameof(SelectedPopulationReading)) != null);
+    }
+
+    [Theory]
+    [InlineData(nameof(Population))]
+    [InlineData(nameof(PopulationOrder))]
+    [InlineData(nameof(PopulationItem))]
+    public void ForConversion_LeavesIncompletePopulationContractsUntouched(string missing)
+    {
+        var source = new MetaAnalyticsWorkspaceBinding().Write(TestModels.LoadSampleCommerce(), AnalyticsModels.LoadContract());
+        Assert.Equal(1, source.Model.Entities.RemoveAll(entity => entity.Name == missing));
+        Assert.Same(source, AnalyticsModels.ForConversion(source));
+    }
+
     [Fact]
     public void SampleCommerce_RoundTripsWithReferenceCompleteAnalyticsObjects()
     {

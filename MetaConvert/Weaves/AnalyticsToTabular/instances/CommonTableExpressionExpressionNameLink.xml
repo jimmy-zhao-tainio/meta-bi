@@ -3,5 +3,8 @@
   <CommonTableExpressionExpressionNameLinkList>
     <CommonTableExpressionExpressionNameLink Id="CommonTableExpressionExpressionNameLink:1" CommonTableExpressionId="CommonTableExpression:1" IdentifierId="Identifier:3975" />
     <CommonTableExpressionExpressionNameLink Id="CommonTableExpressionExpressionNameLink:2" CommonTableExpressionId="CommonTableExpression:2" IdentifierId="Identifier:3979" />
+    <CommonTableExpressionExpressionNameLink Id="CommonTableExpressionExpressionNameLink:3" CommonTableExpressionId="CommonTableExpression:3" IdentifierId="Identifier:11270" />
+    <CommonTableExpressionExpressionNameLink Id="CommonTableExpressionExpressionNameLink:4" CommonTableExpressionId="CommonTableExpression:4" IdentifierId="Identifier:11310" />
+    <CommonTableExpressionExpressionNameLink Id="CommonTableExpressionExpressionNameLink:5" CommonTableExpressionId="CommonTableExpression:5" IdentifierId="Identifier:11314" />
   </CommonTableExpressionExpressionNameLinkList>
 </MetaWeave>

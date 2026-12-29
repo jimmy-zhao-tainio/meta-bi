@@ -2,6 +2,7 @@ using MetaAnalytics;
 using System.Diagnostics.CodeAnalysis;
 using Meta.Core.Presentation;
 using Meta.Core.Presentation.Cli;
+using MetaAnalytics.Script;
 using MetaAnalytics.Core;
 using MetaCli.Core;
 
@@ -14,15 +15,18 @@ internal sealed class MetaAnalyticsCommandHandlers
     private readonly ConsolePresenter presenter;
     private readonly string appName;
     private readonly IAnalyticsAuthoringService service;
+    private readonly AnalyticsScriptService scriptService;
 
     public MetaAnalyticsCommandHandlers(
         ConsolePresenter presenter,
         string appName,
-        IAnalyticsAuthoringService service)
+        IAnalyticsAuthoringService service,
+        AnalyticsScriptService scriptService)
     {
         this.presenter = presenter;
         this.appName = appName;
         this.service = service;
+        this.scriptService = scriptService;
     }
 
     public static IReadOnlyList<string> AuthoringExecutableCommandIds =>
@@ -39,6 +43,50 @@ internal sealed class MetaAnalyticsCommandHandlers
         presenter.WriteKeyValueBlock(
             "MetaAnalytics workspace created",
             [("Path", MetaCliWorkspace.OutputLocation(invocation)), ("Model", "MetaAnalytics")]);
+    }
+
+    public Task RunFromScriptFileAsync(
+        MetaCliInvocation invocation,
+        MetaAnalyticsModel model,
+        MetaCliWorkspaces workspaces) =>
+        ImportScriptAsync(invocation, model, workspaces, () => scriptService.ImportFile(model, invocation.Required("path")));
+
+    public Task RunFromScriptCodeAsync(
+        MetaCliInvocation invocation,
+        MetaAnalyticsModel model,
+        MetaCliWorkspaces workspaces) =>
+        ImportScriptAsync(invocation, model, workspaces, () => scriptService.ImportCode(model, invocation.Required("code")));
+
+    private static async Task ImportScriptAsync(
+        MetaCliInvocation invocation,
+        MetaAnalyticsModel model,
+        MetaCliWorkspaces workspaces,
+        Action import)
+    {
+        if (invocation.IsPresent("output-connection-env") && !invocation.IsPresent("output-sql"))
+        {
+            throw new InvalidOperationException("--output-connection-env requires --output-sql.");
+        }
+
+        using var activity = CliActivityLine.Start("Reading analytics script");
+        import();
+        if (MetaCliWorkspace.OptionalOutputLocation(invocation) is not null)
+        {
+            await workspaces.CreateAsync("output", model, AnalyticsModels.LoadContract(), new MetaAnalyticsWorkspaceBinding())
+                .ConfigureAwait(false);
+        }
+
+        activity.Succeed();
+    }
+
+    public void RunToScriptCode(MetaCliInvocation invocation, MetaAnalyticsModel model) =>
+        Console.Out.Write(scriptService.ExportCode(model));
+
+    public void RunToScriptPath(MetaCliInvocation invocation, MetaAnalyticsModel model)
+    {
+        var path = Path.GetFullPath(invocation.Required("out"));
+        scriptService.ExportFile(model, path);
+        presenter.WriteOk($"Exported analytics script to {path}");
     }
 
     public void RunAddRecord(MetaCliInvocation invocation)

@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <ExpressionWithSortOrderList>
-    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:1">
+    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:3">
       <SortOrder>Ascending</SortOrder>
     </ExpressionWithSortOrder>
-    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:2">
+    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:4">
+      <SortOrder>Ascending</SortOrder>
+    </ExpressionWithSortOrder>
+    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:7">
+      <SortOrder>Ascending</SortOrder>
+    </ExpressionWithSortOrder>
+    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:8">
       <SortOrder>Ascending</SortOrder>
     </ExpressionWithSortOrder>
   </ExpressionWithSortOrderList>

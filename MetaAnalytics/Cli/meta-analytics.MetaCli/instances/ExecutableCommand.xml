@@ -27,6 +27,10 @@
     <ExecutableCommand Id="exec-add-table-permission" CommandId="cmd-add-table-permission" />
     <ExecutableCommand Id="exec-add-table-translation" CommandId="cmd-add-table-translation" />
     <ExecutableCommand Id="exec-create" CommandId="cmd-create" />
+    <ExecutableCommand Id="exec-from-script-code" CommandId="cmd-from-script-code" />
+    <ExecutableCommand Id="exec-from-script-file" CommandId="cmd-from-script-file" />
     <ExecutableCommand Id="exec-help" CommandId="cmd-help" />
+    <ExecutableCommand Id="exec-to-script-code" CommandId="cmd-to-script-code" />
+    <ExecutableCommand Id="exec-to-script-path" CommandId="cmd-to-script-path" />
   </ExecutableCommandList>
 </MetaCli>

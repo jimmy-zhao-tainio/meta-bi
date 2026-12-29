@@ -4,5 +4,13 @@
     <ParameterGroupMember Id="member-create-csharp" ParameterGroupId="group-create-output" ParameterId="param-create-csharp" PreviousMemberId="member-create-xml" />
     <ParameterGroupMember Id="member-create-sql" ParameterGroupId="group-create-output" ParameterId="param-create-sql" PreviousMemberId="member-create-csharp" />
     <ParameterGroupMember Id="member-create-xml" ParameterGroupId="group-create-output" ParameterId="param-create-xml" />
+    <ParameterGroupMember Id="member-from-script-code-target-output-csharp" ParameterGroupId="group-from-script-code-target" ParameterId="param-from-script-code-output-csharp" PreviousMemberId="member-from-script-code-target-output-xml" />
+    <ParameterGroupMember Id="member-from-script-code-target-output-sql" ParameterGroupId="group-from-script-code-target" ParameterId="param-from-script-code-output-sql" PreviousMemberId="member-from-script-code-target-output-csharp" />
+    <ParameterGroupMember Id="member-from-script-code-target-output-xml" ParameterGroupId="group-from-script-code-target" ParameterId="param-from-script-code-output-xml" PreviousMemberId="member-from-script-code-target-workspace" />
+    <ParameterGroupMember Id="member-from-script-code-target-workspace" ParameterGroupId="group-from-script-code-target" ParameterId="param-from-script-code-workspace" />
+    <ParameterGroupMember Id="member-from-script-file-target-output-csharp" ParameterGroupId="group-from-script-file-target" ParameterId="param-from-script-file-output-csharp" PreviousMemberId="member-from-script-file-target-output-xml" />
+    <ParameterGroupMember Id="member-from-script-file-target-output-sql" ParameterGroupId="group-from-script-file-target" ParameterId="param-from-script-file-output-sql" PreviousMemberId="member-from-script-file-target-output-csharp" />
+    <ParameterGroupMember Id="member-from-script-file-target-output-xml" ParameterGroupId="group-from-script-file-target" ParameterId="param-from-script-file-output-xml" PreviousMemberId="member-from-script-file-target-workspace" />
+    <ParameterGroupMember Id="member-from-script-file-target-workspace" ParameterGroupId="group-from-script-file-target" ParameterId="param-from-script-file-workspace" />
   </ParameterGroupMemberList>
 </MetaCli>

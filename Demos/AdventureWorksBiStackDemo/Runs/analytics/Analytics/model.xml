@@ -255,6 +255,12 @@
         <Relationship entity="Measure" />
       </RelationshipList>
     </Entity>
+    <Entity name="KeyedMeasureSum">
+      <RelationshipList>
+        <Relationship entity="KeyedMeasure" />
+        <Relationship entity="Measure" />
+      </RelationshipList>
+    </Entity>
     <Entity name="LastCalendarDay">
       <RelationshipList>
         <Relationship entity="CalendarResult" />
