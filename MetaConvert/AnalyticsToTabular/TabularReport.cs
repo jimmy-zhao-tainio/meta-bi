@@ -125,6 +125,7 @@ public static partial class TabularReport
         string Expression(MemberExpression expr) => expr switch
         {
             MemberInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            MemberDecimal d => d.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => FormattableString.Invariant($"CALCULATE({Measure(f.MeasureId)}, {Column(f.KeyId)} = {f.Key})"),
             OrderedWindowReading w => WindowReading(w, Column, Measure),

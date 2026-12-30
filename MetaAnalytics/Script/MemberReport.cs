@@ -27,6 +27,7 @@ public abstract record MemberExpression;
 public sealed record MemberReading(string MeasureId, MemberScope Scope) : MemberExpression;
 public sealed record MemberRatio(MemberExpression Numerator, MemberExpression Denominator) : MemberExpression;
 public sealed record MemberInteger(int Value) : MemberExpression;
+public sealed record MemberDecimal(decimal Value) : MemberExpression;
 public enum MemberOperator { Add, Subtract, Multiply }
 public sealed record MemberArithmetic(MemberExpression Left, MemberOperator Operator, MemberExpression Right) : MemberExpression;
 public sealed record FixedMemberReading(string MeasureId, string KeyId, int Key) : MemberExpression;

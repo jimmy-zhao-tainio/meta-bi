@@ -122,7 +122,7 @@ internal static class PlanWriter
         return text.ToString();
     }
 
-    private static string Show(Term term, int minimum = 0)
+    internal static string Show(Term term, int minimum = 0)
     {
         if (term is Number literal)
         {

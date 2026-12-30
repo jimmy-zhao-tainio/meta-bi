@@ -12,7 +12,7 @@ internal static partial class MeasureProjection
     internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected,
         out IReadOnlySet<string> intermediates, List<PendingReport>? reports = null,
         IReadOnlyDictionary<string, Attribute>? properties = null, ReportBindings? bindings = null,
-        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null)
+        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, IReadOnlyList<string>? publicationAxes = null)
     {
         var result = new Module(Name(plan.Name));
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -24,7 +24,7 @@ internal static partial class MeasureProjection
             return result;
 
         var builder = new Projection(plan, model, result, names, bindings, members);
-        builder.Build(consumed, reports, properties, summary);
+        builder.Build(consumed, reports, properties, summary, publicationAxes);
         return result;
     }
 
@@ -67,7 +67,7 @@ internal static partial class MeasureProjection
         private int sequence;
 
         internal void Build(HashSet<string> consumed, List<PendingReport>? reports, IReadOnlyDictionary<string, Attribute>? properties,
-            IReadOnlyList<SummaryItem>? summary)
+            IReadOnlyList<SummaryItem>? summary, IReadOnlyList<string>? publicationAxes)
         {
             foreach (var m in model.MeasureList)
                 if (facts.ContainsKey(m.Table.Name))
@@ -88,6 +88,9 @@ internal static partial class MeasureProjection
                 reports.Add(Summary(summary, pending, consumed));
             if (members != null && reports != null)
                 reports.Add(MemberReport(members, pending, consumed));
+            if (reports != null)
+                foreach (var request in plan.Declarations.Where(d => d.Kind == Kind.Publication))
+                    reports.Add(Publication(request, publicationAxes ?? [], pending, consumed));
             while (pending.TryPop(out var name))
                 if (dependencies.TryGetValue(name, out var references))
                     foreach (var refName in references)
@@ -207,6 +210,9 @@ internal static partial class MeasureProjection
             if (TryInteger(term, out var n))
                 return new Scalar(new Integer(Name(n.ToString(CultureInfo.InvariantCulture))),
                     facts.Count == 1 ? facts.Keys.Single() : null);
+            if (term is Number literal && decimal.TryParse(literal.Value, NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var number))
+                return new AxisCalculation(_ => new MemberDecimal(number));
             if (term is not Call call || frame.ContainsKey(call.Operation)) return null;
 
             if (declarations.TryGetValue(call.Operation, out var function) && function.Parameters.Count != 0)
@@ -228,6 +234,7 @@ internal static partial class MeasureProjection
                 }
                 return new Fields(values);
             }
+            if (ScenarioOperation(call, frame, depth) is { } changed) return changed;
             if (StatisticalOperation(call, frame, depth) is { } statistic) return statistic;
             if (ContextOperation(call, frame, depth) is { } context) return context;
             if (MemberOperation(call, frame, depth) is { } memberValue) return memberValue;

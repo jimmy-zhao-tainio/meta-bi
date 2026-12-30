@@ -83,10 +83,6 @@ internal static partial class MeasureProjection
         {
             if (bindings == null) return null;
             Value? Read(Term v) => Bind(v, frame, depth + 1);
-            if (call is { Operation: "original", Arguments: [{ Name: null } source] } &&
-                model.AnalysisScenarioList.Count == 0 && Read(source.Value) is Scalar { Fact: not null } original)
-                return CurrentReading(original);
-
             if (bindings.CalendarLevels.Count != 0)
             {
                 if (call is { Operation: "toDate", Arguments: [{ Value: Property level }] } &&

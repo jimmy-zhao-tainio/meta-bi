@@ -74,6 +74,8 @@ internal static partial class Program
         "Observations" => ["temperature", "pressure", "age"],
         "Race" => ["rider", "race", "time", "podium", "ahead", "gap", "neighbours", "localPace"],
         "Comparable" => ["day", "current", "prior", "growth"],
+        "Expansion" => ["year", "region", "profit", "profit[expansion]", "profit[expansion] - profit"],
+        "Expansion-proposal" => ["year", "region", "price", "volume"],
         "Invoice" => ["region", "shop", "revenue"],
         "Invoice-detail" or "Invoice-other" or "Invoice-empty" => ["lines", "invoice", "customer", "product", "quantity", "price", "amount"],
         "Regression" => ["day", "sensitivity", "explained", "expected", "residual"],
@@ -85,6 +87,16 @@ internal static partial class Program
     private static void PrepareQueries(string name, MetaAnalyticsModel measures,
         IReadOnlyList<MeasureReport> reports, MetaTabular.MetaTabularModel tab, MetaMultiDimensional.MetaMultiDimensionalModel cube)
     {
+        if (name == "Expansion")
+        {
+            var proposal = reports.Single(r => r.Destination != null);
+            if (proposal.Destination != new PublicationTarget("Planning", "proposal") ||
+                !proposal.Axes.Select(a => a.Name).Concat(proposal.Columns.Select(c => c.Label)).SequenceEqual(Labels(name + "-proposal")))
+                throw new InvalidDataException("Unexpected publication target or fields.");
+            File.WriteAllText(FileAt("proposal.dax"), TabularReport.Write(tab, proposal));
+            File.WriteAllText(FileAt("proposal.mdx"), CubeReport.Write(cube, proposal));
+            reports = reports.Where(r => r.Destination == null).ToArray();
+        }
         if (reports.Count > 1)
         {
             var detail = reports.Single(r => r.Name == "members");
@@ -149,6 +161,8 @@ internal static partial class Program
         if (name == "Race") return changed ? Contexts.RaceAfter : Contexts.RaceBefore;
         if (name == "Comparable") return changed ? Contexts.ComparableAfter : Contexts.ComparableBefore;
         if (name == "Regression") return changed ? StatisticsData.RegressionAfter : StatisticsData.RegressionBefore;
+        if (name == "Expansion") return changed ? ProposalData.After : ProposalData.Before;
+        if (name == "Expansion-proposal") return changed ? ProposalData.ProposalAfter : ProposalData.ProposalBefore;
         if (name == "Invoice") return changed ? InvoiceData.After : InvoiceData.Before;
         if (name == "Invoice-detail") return changed ? InvoiceData.DetailAfter : InvoiceData.DetailBefore;
         if (name == "Invoice-other") return changed ? InvoiceData.OtherAfter : InvoiceData.OtherBefore;
@@ -212,6 +226,7 @@ internal static partial class Program
         {
             "Shares" or "Revisions" => new[] { "request", "alternate" },
             "Visits" => new[] { "request", "members" },
+            "Expansion" => new[] { "request", "proposal" },
             "Invoice" => new[] { "request", "detail", "other", "empty" },
             _ => new[] { "request" }
         })

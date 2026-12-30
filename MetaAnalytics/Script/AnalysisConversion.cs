@@ -46,6 +46,7 @@ public sealed record RelatedKeyColumn(string Label, string KeyId, string CountId
 public sealed record ReportDetail(string Subject, ReportAxis Identity, string CountId, IReadOnlyList<ReportColumn> Columns);
 public sealed record ReportCoordinate(string KeyId, int Key);
 public sealed record DetailSelection(string CountId, IReadOnlyList<ReportCoordinate> Coordinates);
+public sealed record PublicationTarget(string Model, string Property);
 public sealed record MeasureColumn(string Label, string MeasureId, ReportRanking? EvaluateAtRow = null) : ReportColumn(Label);
 public sealed record RoutedColumn(string Label, string MeasureId, string TargetKeyId, bool ReplaceRow) : ReportColumn(Label);
 public sealed record CoordinateTest(string LeftAttributeId, string RightAttributeId, bool Equal);
@@ -66,6 +67,7 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
     public IReadOnlyList<int>? SelectedKeys { get; init; }
     public IReadOnlyList<ReportAxis> AdditionalRows { get; init; } = [];
     public IReadOnlyList<ReportDetail> Details { get; init; } = [];
+    public PublicationTarget? Destination { get; init; }
     public DetailSelection? DetailRows { get; private init; }
     public IEnumerable<ReportAxis> Axes
     {
@@ -104,16 +106,16 @@ public static class AnalysisConversion
     public static InMemoryWorkspace ForConversion(InMemoryWorkspace source) => Build(source, false).Measures;
 
     public static AnalysisProjection Project(InMemoryWorkspace source, ReportBindings? bindings = null,
-        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null) =>
-        Build(source, true, bindings, summary, members);
+        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, IReadOnlyList<string>? publicationAxes = null) =>
+        Build(source, true, bindings, summary, members, publicationAxes);
 
     private static AnalysisProjection Build(InMemoryWorkspace source, bool includeReports, ReportBindings? bindings = null,
-        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null)
+        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, IReadOnlyList<string>? publicationAxes = null)
     {
         var input = AnalyticsModels.ForConversion(source);
         if (!input.Instance.RecordsByEntity.TryGetValue(nameof(AnalysisProgram), out var programs) || programs.Count == 0)
         {
-            if (summary is { Count: > 0 } || members != null)
+            if (summary is { Count: > 0 } || members != null || publicationAxes != null)
                 throw new InvalidOperationException("A report requires an analytical program.");
             if (AnalyticsModels.AnalysisEntities.Any(name =>
                 input.Instance.RecordsByEntity.TryGetValue(name, out var rows) && rows.Count > 0))
@@ -132,15 +134,19 @@ public static class AnalysisConversion
             throw new InvalidOperationException($"Independent roles on '{collision.Key.Name}' require distinct dimension bindings.");
         List<MeasureProjection.PendingReport> requests = [];
         var measures = MeasureProjection.Project(plan, copy, out var emitted, out var intermediates,
-            includeReports ? requests : null, properties, bindings, summary, members);
+            includeReports ? requests : null, properties, bindings, summary, members, publicationAxes);
         var unsupported = plan.Declarations.Where(d => d.Kind switch
         {
             Kind.Definition when d.Parameters.Count > 0 => false,
             Kind.Report => !includeReports,
             Kind.Detail => !requests.Any(r => r.Details.Contains(d.Name)),
+            Kind.Publication => !includeReports,
+            Kind.Scenario => !intermediates.Contains(d.Name),
             Kind.Input => !properties.ContainsKey(d.Name) && bindings?.Facts.Any(f => f.Input == d.Name) != true &&
                 bindings?.Dates.Any(b => b.Input == d.Name) != true &&
                 bindings?.ModelMeasures.Any(b => b.Input == d.Name) != true &&
+                !plan.Declarations.Any(p => p.Kind == Kind.Publication &&
+                    p.Body is Property { Subject: Symbol owner } && owner.Name == d.Name) &&
                 bindings?.Keys.Any(b => b.Input == d.Name) != true &&
                 bindings?.CalendarLevels.Any(b => b.Input == d.Name) != true &&
                 bindings?.Members.Any(b => b.Input == d.Name) != true &&

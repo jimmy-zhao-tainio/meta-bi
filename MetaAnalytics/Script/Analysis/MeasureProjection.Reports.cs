@@ -212,9 +212,17 @@ internal static partial class MeasureProjection
 
             foreach (var field in values.Arguments)
             {
-                if (field.Value is not Symbol symbol)
-                    throw new InvalidOperationException($"Report '{request.Name}' expects named measures or records.");
-                Expand(symbol.Name, Consume(symbol));
+                if (field.Value is Symbol symbol) Expand(symbol.Name, Consume(symbol));
+                else
+                {
+                    var previous = reading;
+                    reading = new(StringComparer.Ordinal);
+                    var value = Bind(field.Value, new Frame(), 0);
+                    foreach (var dependency in reading)
+                        if (aliases.Contains(dependency) && consumed.Add(dependency)) pending.Push(dependency);
+                    reading = previous;
+                    Expand(PlanWriter.Show(field.Value), value);
+                }
             }
             Dictionary<string, Func<MetaAnalyticsModel, ReportDetail>> details = [];
             if (show.Arguments.Any(a => a.Name == "drill"))
@@ -222,7 +230,7 @@ internal static partial class MeasureProjection
                 if (cut != null) throw new InvalidOperationException("Detail needs unrestricted role axes.");
                 foreach (var field in values.Arguments)
                 {
-                    var name = ((Symbol)field.Value).Name;
+                    if (field.Value is not Symbol { Name: var name }) continue;
                     if (plan.Declarations.SingleOrDefault(d => d.Kind == Kind.Detail && d.Name == name) is { } definition)
                         details.Add(name, Detail(definition, key, nested, across));
                 }

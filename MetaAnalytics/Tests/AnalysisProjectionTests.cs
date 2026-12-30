@@ -43,6 +43,54 @@ public sealed class AnalysisProjectionTests
     }
 
     [Fact]
+    public void ScenarioSwapsInputsSimultaneouslyAndPreservesOriginalMeasureReferences()
+    {
+        var source = Source("""
+            analysis Trial
+            input revenue: Number
+            input expense: Number
+            input profit: Number
+            role area: Regions
+            input target: Model
+            scenario swap {
+                revenue = original(expense)
+                expense = original(revenue)
+            }
+            show profit[swap], original(profit)[swap] by area
+            publish swap as target.recast
+            """);
+        var snapshot = source.Clone();
+        var result = AnalysisConversion.Project(source, publicationAxes: ["area"]);
+        var model = new MetaAnalyticsWorkspaceBinding().Read(result.Measures);
+        string Id(string name) => model.MeasureList.Single(m => m.Name == name).Id;
+        var report = result.Reports.Single(r => r.Destination == null);
+        var publication = result.Reports.Single(r => r.Destination != null);
+        Assert.Equal(new PublicationTarget("target", "recast"), publication.Destination);
+        Assert.Equal(report.Rows, publication.Rows);
+        var edited = Assert.IsType<MemberArithmetic>(Assert.IsType<ExpressionColumn>(report.Columns[0]).Expression);
+        Assert.Equal(MemberOperator.Subtract, edited.Operator);
+        Assert.Equal(Id("expense"), Assert.IsType<MemberReading>(edited.Left).MeasureId);
+        Assert.Equal(Id("revenue"), Assert.IsType<MemberReading>(edited.Right).MeasureId);
+        Assert.Equal(edited.Left, Assert.IsType<ExpressionColumn>(publication.Columns[0]).Expression);
+        Assert.Equal(edited.Right, Assert.IsType<ExpressionColumn>(publication.Columns[1]).Expression);
+        Assert.Equal(Id("profit"), Assert.IsType<MemberReading>(Assert.IsType<ExpressionColumn>(report.Columns[1]).Expression).MeasureId);
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(snapshot, source));
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source, publicationAxes: ["area","area"]));
+    }
+
+    [Fact]
+    public void ScenarioCannotAssignADimensionRoleAsAMeasure()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            scenario alternative { area = 1 }
+            show revenue[alternative] by area
+            """);
+        Assert.Contains("bound measure", Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source)).Message);
+    }
+
+    [Fact]
     public void FittedReadingsCanAlsoBeRequestedInScript()
     {
         var source = Source("""

@@ -374,3 +374,19 @@ The client requests region and shop coordinates with
 detail at that coordinate, including the line identity so repeated rows
 remain distinguishable. Moving line 5 changes both sets of detail after
 refresh. A coordinate with no transactions yields an empty result.
+
+## Scenarios and proposals
+
+Use `"$step-proposal"` with a fresh directory. [ProposalData](ProposalData.cs)
+supplies one budget row per year and region. The model defines profit as
+`(price - cost) * volume`. Only the analysis defines the changes to price
+and volume. The client requests the publication at the same grain and
+checks the logical destination `Planning.proposal` and both field names.
+Publication returns proposed values. It performs no writeback.
+
+Scenario assignments read the original measures together. The projection
+substitutes them through arithmetic and ratios with propagating missing
+values. Both targets calculate the original, the scenario result and
+their difference. A cost change alters profit without changing the
+proposal. Refresh also introduces a new year with a loss that turns into
+a gain and a second region with zero volume.

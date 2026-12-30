@@ -22,7 +22,8 @@ internal static partial class Program
     }
 
     private static async Task Prepare(string analysis = "Concentration", string? bindingModule = null, ReportBindings? bindings = null,
-        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, ReportBindings? alternate = null)
+        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, ReportBindings? alternate = null,
+        IReadOnlyList<string>? publicationAxes = null)
     {
         if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
         Directory.CreateDirectory(root);
@@ -48,7 +49,7 @@ internal static partial class Program
         var roundTrip = binding.Read(persisted);
         File.WriteAllText(FileAt("RoundTrip.mas"),script.ExportCode(roundTrip));
         Log("Reloaded analysis and model bindings.");
-        var projection = AnalysisConversion.Project(persisted, bindings, summary, members);
+        var projection = AnalysisConversion.Project(persisted, bindings, summary, members, publicationAxes);
         var derived = projection.Measures;
         await WorkspaceSurface.CreateAsync(derived,FileAt("Measures"),"xml");
         Log("Projected " + binding.Read(derived).RoleReadingList.Count + " role readings.");
@@ -104,10 +105,13 @@ internal static partial class Program
                     new InitialVariant("Missing", Readings.MissingEmpty, Readings.UnknownSql, "empty", "unknown"),
                     new InitialVariant("Missing", Readings.MissingUnknown, Readings.PopulateSql, "all-null", "populate")); break;
                 case "check-readings": CheckReports(ReadingExamples, "recheck-after", ReadDatabase(), true); break;
-                case "prepare-statistics": await PrepareStatistics(); break;
+                case "prepare-proposal": await PrepareProposal(); break;
+                case "run-proposal": await RunReports(["Expansion"], ProposalData.InitialSql, ProposalData.ChangeSql); break;
+                case "check-proposal": CheckReports(["Expansion"], "recheck-after", ReadDatabase(), true); break;
                 case "prepare-detail": await PrepareDetail(); break;
                 case "run-detail": await RunReports(["Invoice"], InvoiceData.InitialSql, InvoiceData.ChangeSql); break;
                 case "check-detail": CheckReports(["Invoice"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-statistics": await PrepareStatistics(); break;
                 case "run-statistics": await RunReports(StatisticalExamples, StatisticsData.InitialSql, StatisticsData.ChangeSql,
                     new InitialVariant("Regression", StatisticsData.FlatPredictor, StatisticsData.VaryPredictorSql, "flat-x", "vary-x"),
                     new InitialVariant("Regression", StatisticsData.FlatResponse, StatisticsData.VaryResponseSql, "flat-y", "vary-y")); break;

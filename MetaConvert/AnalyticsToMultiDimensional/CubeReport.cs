@@ -166,6 +166,7 @@ public static partial class CubeReport
         string Expression(MemberExpression expr) => expr switch
         {
             MemberInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            MemberDecimal d => d.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => FormattableString.Invariant($"Sum(Filter({Members(f.KeyId)}, {Current(f.KeyId)} = {f.Key}), {measures[f.MeasureId]})"),
             OrderedWindowReading w => WindowReading(w, Hierarchy, id => measures[id]),
