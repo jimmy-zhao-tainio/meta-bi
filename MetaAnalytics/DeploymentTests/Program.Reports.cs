@@ -1,0 +1,188 @@
+using System.Globalization;
+using MetaAnalytics.Script;
+using MetaConvert.AnalyticsToMultiDimensional;
+using MetaConvert.AnalyticsToTabular;
+using Microsoft.AnalysisServices.AdomdClient;
+
+namespace MetaAnalytics.DeploymentTests;
+
+internal static partial class Program
+{
+    private static readonly string[] AnnualExamples = ["Change", "Comparison"];
+    private static readonly string[] Changes = ["year", "margin", "marginChange", "incrementalMargin"];
+    private static readonly string[] Comparisons = ["year", "sales.current", "sales.previous", "sales.change",
+        "sales.growth", "earnings.current", "earnings.previous", "earnings.change", "earnings.growth"];
+
+    private static async Task PrepareAnnual()
+    {
+        if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
+        var parent = root;
+        var body = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Annual.mas"));
+        foreach (var name in AnnualExamples)
+        {
+            root = Path.Combine(parent, name);
+            await Prepare(name, $"module {name}\n\n{body}");
+        }
+        root = parent;
+    }
+
+    private static readonly string[] SeasonalExamples = ["Leaders", "Defending"];
+
+    private static async Task PrepareSeasonal()
+    {
+        if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
+        var parent = root;
+        root = Path.Combine(parent, "Leaders");
+        await Prepare("Leaders", """
+            module Leaders
+            domain Rider(key RiderId: Int32, DisplayName: Text, team: Text, age: Int32)
+            role rider: Rider
+            source Standings(key id: Int32, RiderId: Rider, Score: Int64) by rider = RiderId
+            points = sum(Standings.Score)
+            """, new ReportBindings([new("name","rider","DisplayName"), new("team","rider","team"), new("age","rider","age")], []));
+        root = Path.Combine(parent, "Defending");
+        await Prepare("Defending", """
+            module Defending
+            domain Rider(key RiderId: Int32)
+            domain Season(key SeasonId: Int32)
+            role rider: Rider
+            role season: Season
+            source Results(key id: Int32, RiderId: Rider, SeasonId: Season, Score: Int64)
+                by rider = RiderId, season = SeasonId
+            points = sum(Results.Score)
+            """, new ReportBindings([], [new("contest","CalendarCopy")]));
+        root = parent;
+    }
+
+    private static string[] Labels(string name) => name switch
+    {
+        "Change" => Changes,
+        "Comparison" => Comparisons,
+        "Leaders" => ["rider", "name", "team", "age"],
+        "Defending" => ["contest", "season", "performance"],
+        _ => throw new ArgumentOutOfRangeException(nameof(name))
+    };
+
+    private static void PrepareQueries(string name, MetaAnalyticsModel measures,
+        IReadOnlyList<MeasureReport> reports, MetaTabular.MetaTabularModel tab, MetaMultiDimensional.MetaMultiDimensionalModel cube)
+    {
+        // Change defines measures only. The client requests them by year.
+        // The other analyses supply their own show declarations.
+        var request = name == "Change" && reports.Count == 0
+            ? new MeasureReport("annual", "year",
+                measures.AttributeList.Single(a => a.Table.Name == "Year" && a.IsKey == "true").Id,
+                Changes.Skip(1).Select(label => new MeasureColumn(label,
+                    measures.MeasureList.Single(m => m.Name == label).Id)).ToArray())
+            : reports.Single();
+        string[] axes = request.Across == null ? [request.Axis] : [request.Axis, request.Across.Name];
+        var columns = axes.Concat(request.Columns.Select(c => c.Label)).ToArray();
+        if (!columns.SequenceEqual(Labels(name)))
+            throw new InvalidDataException("Unexpected report layout " + string.Join(", ", columns));
+        File.WriteAllLines(FileAt("columns.txt"), columns);
+        File.WriteAllText(FileAt("request.dax"), TabularReport.Write(tab, request));
+        File.WriteAllText(FileAt("request.mdx"), CubeReport.Write(cube, request));
+    }
+
+    private static object?[][] ExpectedRows(string name, bool changed)
+    {
+        if (name == "Leaders") return changed ? Seasonal.LeadersAfter : Seasonal.LeadersBefore;
+        if (name == "Defending") return changed ? Seasonal.DefendingAfter : Seasonal.DefendingBefore;
+        return (changed ? Annual.After : Annual.Before).Select(item => name == "Change"
+            ? new object?[] {item.Year, item.Margin, item.MarginChange, item.IncrementalMargin}
+            : new object?[] {item.Year, item.Revenue, item.PriorRevenue, item.RevenueChange, item.RevenueGrowth,
+                item.Profit, item.PriorProfit, item.ProfitChange, item.ProfitGrowth}).ToArray();
+    }
+
+    private static async Task RunReports(string[] examples, string initialSql, string mutation)
+    {
+        var parent = root;
+        string db = CreateFixture(initialSql, mutation);
+        Dictionary<string,string> originals = [];
+        foreach (var name in examples)
+        {
+            root = Path.Combine(parent, name);
+            var catalog = db + "_" + name;
+            await Deploy(catalog, db);
+            originals[name] = Snapshot(catalog, "before");
+        }
+        root = parent;
+        CheckReports(examples, "before", db, false);
+        Log("Changing the shared data.");
+        Fixture.Change(db, mutation);
+        CheckReports(examples, "unrefreshed", db, false);
+        foreach (var name in examples)
+        {
+            root = Path.Combine(parent, name);
+            await Refresh(db + "_" + name, originals[name]);
+        }
+        root = parent;
+        CheckReports(examples, "after", db, true);
+    }
+
+    private static void CheckReports(string[] examples, string phase, string db, bool changed)
+    {
+        using var output = new StreamWriter(FileAt(phase + ".tsv"));
+        output.WriteLine("example\ttarget\trow\tcolumn\texpected\tactual\ttype\tstatus");
+        int failures = 0, count = 0;
+        foreach (var name in examples)
+        foreach (var dax in new[]{true, false})
+        {
+            var ext = dax ? "dax" : "mdx";
+            var sql = File.ReadAllText(FileAt($"{name}/request.{ext}"));
+            var labels = Labels(name);
+            var source = ExpectedRows(name, changed);
+            var server = dax ? TabServer : CubeServer;
+            try
+            {
+                using var connection = new AdomdConnection($"Data Source={server};Initial Catalog={db}_{name};Integrated Security=SSPI");
+                connection.Open();
+                using var command = new AdomdCommand(sql,connection) { CommandTimeout = 45 };
+                int row = 0;
+                void Compare(object?[] actual)
+                {
+                    if (row >= source.Length || actual.Length != labels.Length)
+                        throw new InvalidDataException("Unexpected report shape.");
+                    var expected = source[row++];
+                    for (int i=0; i<labels.Length; i++)
+                    {
+                        var value = actual[i];
+                        bool ok = expected[i] switch
+                        {
+                            null => value is null or DBNull,
+                            string text => value is string actualText && actualText == text,
+                            var number => value is double or float or decimal or long or int &&
+                                Math.Abs(Convert.ToDouble(value,CultureInfo.InvariantCulture) -
+                                         Convert.ToDouble(number,CultureInfo.InvariantCulture)) <= 1e-10
+                        };
+                        string wanted = expected[i] == null ? "empty" : Convert.ToString(expected[i],CultureInfo.InvariantCulture)!;
+                        string? found = value is null or DBNull ? "empty" : Convert.ToString(value,CultureInfo.InvariantCulture);
+                        output.WriteLine($"{name}\t{ext}\t{row}\t{labels[i]}\t{wanted}\t{found}\t{value?.GetType().Name}\t{(ok?"pass":"FAIL")}");
+                        if (!ok) failures++;
+                        count++;
+                    }
+                }
+                if (dax)
+                {
+                    using var reader = command.ExecuteReader();
+                    while (reader.Read()) Compare(Enumerable.Range(0,reader.FieldCount).Select(reader.GetValue).ToArray());
+                }
+                else
+                {
+                    var set = command.ExecuteCellSet();
+                    if (set.Axes.Count != 2 || set.Axes[0].Positions.Count != labels.Length)
+                        throw new InvalidDataException("Unexpected cube axes.");
+                    for (int r = 0; r < set.Axes[1].Positions.Count; r++)
+                        Compare(Enumerable.Range(0,labels.Length).Select(i => set.Cells[i,r].Value).ToArray());
+                }
+                if (row != source.Length) throw new InvalidDataException("Missing report row.");
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(FileAt($"{phase}-{name}-{ext}.error.txt"), ex.ToString());
+                failures++;
+            }
+        }
+        Log($"{phase} checked {count} report cells, {failures} failures.");
+        if (failures != 0) throw new InvalidDataException($"Inspect {phase}.tsv and errors.");
+    }
+}

@@ -21,15 +21,18 @@ internal static partial class Program
         File.AppendAllText(FileAt("run.log"), $"{DateTimeOffset.UtcNow:O} {text}\n");
     }
 
-    private static async Task Prepare()
+    private static async Task Prepare(string analysis = "Concentration", string? bindingModule = null, ReportBindings? bindings = null)
     {
         if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
         Directory.CreateDirectory(root);
         var source = MetaAnalyticsModel.CreateEmpty();
         var script = new AnalyticsScriptService();
-        foreach (var file in new[]{"Bindings.mas","Concentration.mas"})
+        foreach (var file in new[]{"Bindings.mas",analysis + ".mas"})
         {
-            File.Copy(Path.Combine(AppContext.BaseDirectory,file),FileAt(file));
+            if (file == "Bindings.mas" && bindingModule != null)
+                File.WriteAllText(FileAt(file), bindingModule);
+            else
+                File.Copy(Path.Combine(AppContext.BaseDirectory,file),FileAt(file));
             script.ImportFile(source,FileAt(file));
         }
         var binding = new MetaAnalyticsWorkspaceBinding();
@@ -41,20 +44,23 @@ internal static partial class Program
         var roundTrip = binding.Read(persisted);
         File.WriteAllText(FileAt("RoundTrip.mas"),script.ExportCode(roundTrip));
         Log("Reloaded analysis and model bindings.");
-        var derived = AnalysisConversion.ForConversion(persisted);
+        var projection = AnalysisConversion.Project(persisted, bindings);
+        var derived = projection.Measures;
         await WorkspaceSurface.CreateAsync(derived,FileAt("Measures"),"xml");
         Log("Projected " + binding.Read(derived).RoleReadingList.Count + " role readings.");
-        var tabular = AnalyticsToTabularConverter.Convert(persisted);
+        var tabular = AnalyticsToTabularConverter.Convert(derived);
         await WorkspaceSurface.CreateAsync(tabular, FileAt("Tabular"),"xml");
         var t = new MetaTabularWorkspaceBinding().Read(tabular);
         File.WriteAllLines(FileAt("Measures.dax"),t.TabularMeasureList.Select(x => $"{x.Name} = {x.Expression}"));
         Log("Tabular Weave complete.");
-        var multi = AnalyticsToMultiDimensionalConverter.Convert(persisted);
+        var multi = AnalyticsToMultiDimensionalConverter.Convert(derived);
         await WorkspaceSurface.CreateAsync(multi,FileAt("Multi"),"xml");
         var m = new MetaMultiDimensionalWorkspaceBinding().Read(multi);
         File.WriteAllLines(FileAt("Measures.mdx"), m.NamedSetList.Select(x => $"{x.Name} = {x.Expression}")
             .Concat(m.MdxCalculationList.Select(x=>x.Expression)));
         Log("Multidimensional Weave complete.");
+        if (bindingModule != null)
+            PrepareQueries(analysis, binding.Read(derived), projection.Reports, t, m);
     }
 
     private static async Task<int> Main(string[] args)
@@ -67,6 +73,12 @@ internal static partial class Program
             {
                 case "prepare": await Prepare(); break;
                 case "run": await RunLive(); break;
+                case "prepare-annual": await PrepareAnnual(); break;
+                case "run-annual": await RunReports(AnnualExamples, Annual.InitialSql, Annual.ChangeSql); break;
+                case "check-annual": CheckReports(AnnualExamples, "recheck-after", ReadDatabase(), true); break;
+                case "prepare-seasonal": await PrepareSeasonal(); break;
+                case "run-seasonal": await RunReports(SeasonalExamples, Seasonal.InitialSql, Seasonal.ChangeSql); break;
+                case "check-seasonal": CheckReports(SeasonalExamples, "recheck-after", ReadDatabase(), true); break;
                 case "check-before": Check("recheck-before", ReadDatabase(), Before); break;
                 case "check-after": Check("recheck-after", ReadDatabase(), After); break;
                 default: throw new ArgumentException("Unknown operation.");

@@ -112,3 +112,57 @@ reading. Summing ratios would change their meaning. A selected reduction can
 still evaluate a calculated measure per member. Separate roles on a single
 physical dimension require distinct bindings. Other client query shapes,
 including a year subcube hiding the previous key, are outside this test.
+
+## Reports on shared data
+
+Each pair uses one SQL database and two independently deployed models per
+engine. Run the following from the repository root with the same prerequisites
+and fresh output directories. Each `run-*` deploys once, changes the data and
+processes the existing models. Each `check-*` only queries the refreshed models.
+
+```powershell
+$project = "MetaAnalytics/DeploymentTests"
+dotnet build $project
+foreach ($pair in "annual", "seasonal") {
+    $dir = "artifacts/review-$pair"
+    foreach ($step in "prepare", "run", "check") {
+        dotnet run --no-build --project $project -- "$step-$pair" $dir
+        if ($LASTEXITCODE) { throw "$step-$pair failed" }
+    }
+}
+dotnet test MetaAnalytics/Tests --filter FullyQualifiedName~AnalysisProjectionTests
+```
+
+In each directory, compare `initial.sql` and `mutation.sql` with the hand-written
+answers in [Annual.cs](Annual.cs) or [Seasonal.cs](Seasonal.cs). The TSV files
+pair every expected cell with the server value and its type. In each analysis
+subdirectory, `request.dax` and `request.mdx` are the actual queries, alongside
+the original script, bindings, workspaces, measures and server definitions.
+
+| Analysis | What distinguishes the answers |
+|---|---|
+| [Change](../Script/Examples/Analysis/Change.mas) | In 2025 the original margin rises from 20% to 30%. Its change is 10 percentage points. Incremental margin is 25/50, or 50%. After refresh the revenue in 2027 equals 2025, so incremental margin is empty. |
+| [Comparison](../Script/Examples/Analysis/Comparison.mas) | The same definition produces two ordered records. For 2027 the preceding key is 2025. Revenue is unchanged and profit falls from 50 to zero. The following year's profit growth is undefined. |
+| [Leaders](../Script/Examples/Analysis/Leaders.mas) | Riders 1 and 3 tie on 12 points. After refresh riders 2 and 4 tie on 16. Rider 2's updated name, team and age must travel together. |
+| [Defending](../Script/Examples/Analysis/Defending.mas) | Riders 1 and 4 tie on 13 in 2027. Following that pair through 2024, 2025 and 2027 yields 10 + 6, 3 + 4 and 13 + 13. Repeating each season's winning score would answer a different question. |
+
+### Division of responsibility
+
+[The fixture](Program.Reports.cs) supplies the bindings, additive source measures
+and physical data. It maps the three member properties explicitly. The contest
+coordinate uses a separate SQL view of the same season keys and captions.
+The binding promises matching keys. The view contains no ranking or totals.
+Change declares no report, so its client chooses the three outputs and the
+year axis. The other three scripts specify the report themselves.
+
+`AnalysisConversion.Project` resolves the ordered fields, measure dependencies,
+ranked membership and coordinates. The two measure Weaves produce the deployed
+models. The target report writers use their identities to emit the queries.
+The client submits these unchanged and compares rows in key order. It never
+calculates an observed value, filters winners or joins the answers.
+
+The captured set here uses two roles of one domain and a separate ranked
+domain. The cube writer requires an additive measure when combining that set.
+These runs exercise direct key relationships and complete dimension keys.
+They do not establish support for arbitrary report shapes or arbitrary
+non-additive calculations over captured sets.

@@ -1,0 +1,154 @@
+namespace MetaAnalytics.Script.Analysis;
+
+internal static partial class MeasureProjection
+{
+    private static Attribute Key(MetaAnalyticsModel m, Table table) =>
+        m.AttributeList.Single(a => a.Table == table && a.IsKey == "true");
+
+    private static Table DomainTable(MetaAnalyticsModel m, string role) =>
+        m.AnalysisRoleDomainList.SingleOrDefault(r => r.AnalysisRole.AnalysisSymbol.Name == role)?.Table
+        ?? throw new InvalidOperationException($"Missing dimension binding for '{role}'.");
+
+    // A disconnected role is a second coordinate over the same keys. Its
+    // supplier must provide the same domain, independently of fact filters.
+    internal static Dictionary<string, Attribute> BindReports(MetaAnalyticsModel m, ReportBindings? bindings)
+    {
+        Dictionary<string, Attribute> result = [];
+        if (bindings == null) return result;
+        HashSet<string> mapped = [];
+        foreach (var binding in bindings.IndependentRoles)
+        {
+            var role = m.AnalysisRoleDomainList.Single(r => r.AnalysisRole.AnalysisSymbol.Name == binding.Role);
+            if (!mapped.Add(binding.Role) || string.IsNullOrWhiteSpace(binding.Table) ||
+                m.TableList.Any(t => string.Equals(t.Name, binding.Table, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"Expected a separate key source for '{binding.Role}'.");
+            var source = Key(m, role.Table);
+            var independent = new Table
+            {
+                Id = role.Table.AnalyticsModel.Id + ":table:" + Uri.EscapeDataString(binding.Table),
+                Name = binding.Table, AnalyticsModel = role.Table.AnalyticsModel, TableKind = role.Table.TableKind
+            };
+            m.TableList.Add(independent);
+            m.AttributeList.Add(new Attribute
+            {
+                Id = independent.Id + ":attribute:" + Uri.EscapeDataString(source.Name),
+                Name = source.Name, Table = independent, DataTypeId = source.DataTypeId,
+                IsNullable = "false", IsKey = "true", Ordinal = "10"
+            });
+            role.Table = independent;
+        }
+        foreach (var binding in bindings.Properties)
+        {
+            var input = m.AnalysisInputList.Single(i => i.AnalysisSymbol.Name == binding.Input);
+            var table = DomainTable(m, binding.Role);
+            var field = m.AttributeList.Single(a => a.Table == table && a.Name == binding.Attribute);
+            if (m.AnalysisMeasureList.Any(r => r.AnalysisSymbol == input.AnalysisSymbol) ||
+                (input.AnalysisType.Name == "Number" && !ScriptModelBuilder.SupportsAggregate("sum",field)) ||
+                (input.AnalysisType.Name == "Text" && field.DataTypeId != "meta:type:String") ||
+                !result.TryAdd(binding.Input, field))
+                throw new InvalidOperationException($"Incompatible report property '{binding.Input}'.");
+        }
+        return result;
+    }
+
+    // Resolve helper identities only after ScriptModelBuilder publishes the
+    // measure dependencies. No generated name is part of the authored script.
+    internal sealed record PendingReport(Func<MetaAnalyticsModel, MeasureReport> Resolve);
+
+    private sealed partial class Projection
+    {
+        internal PendingReport Report(Declaration request, Stack<string> pending, HashSet<string> consumed,
+            IReadOnlyDictionary<string, Attribute>? properties)
+        {
+            if (request.Body is not Call { Operation: "show", Arguments: [
+                    { Value: Call { Operation: "values" } values }, { Name: "by" } rows, ..] } show ||
+                (show.Arguments.Count != 2 && show.Arguments is not [_, _, { Name: "across", Value: Symbol }]))
+                throw new InvalidOperationException($"Unsupported axes or clauses in '{request.Name}'.");
+
+            Value? Consume(Symbol symbol)
+            {
+                var value = Global(symbol.Name, 0);
+                if (aliases.Contains(symbol.Name) && consumed.Add(symbol.Name)) pending.Push(symbol.Name);
+                return value;
+            }
+
+            var (axis, cut) = rows.Value switch
+            {
+                Symbol s => (s.Name, (RankedDomain?)null),
+                Call {Operation: "in", Arguments: [{Value: Symbol s}, {Value: Symbol set}]} when
+                    Consume(set) is RankedDomain rank && rank.Role == s.Name => (s.Name, rank),
+                _ => throw new InvalidOperationException("Expected a role or a ranked subset of that role.")
+            };
+            var dimension = DomainTable(model, axis);
+            var key = Key(model, dimension);
+            var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { axis };
+            ReportAxis? across = null;
+            if (show.Arguments is [_, _, {Value: Symbol second}])
+            {
+                var target = DomainTable(model, second.Name);
+                var roles = model.AnalysisRoleDomainList.ToDictionary(r => r.AnalysisRole.AnalysisSymbol.Name, r => r.AnalysisRole.Domain);
+                if (!labels.Add(second.Name) || cut != null ||
+                    roles[axis] != roles[second.Name] ||
+                    model.RelationshipList.Any(r => r.ToTable == dimension) ||
+                    key.DataTypeId != Key(model, target).DataTypeId)
+                    throw new InvalidOperationException("An independent coordinate is required for the captured selection.");
+                across = new(second.Name, Key(model, target).Id);
+            }
+
+            string Use(Scalar scalar, params string[] axes)
+            {
+                foreach (var name in axes)
+                {
+                    var table = DomainTable(model, name);
+                    if (model.RelationshipList.Count(r => r.FromTable.Name == scalar.Fact &&
+                        r.ToAttribute == Key(model, table) && ScriptRelationships.IsDirect(model, r)) != 1)
+                        throw new InvalidOperationException($"Report '{request.Name}' needs one direct path from '{scalar.Fact}' to '{name}'.");
+                }
+                var operand = Operand(scalar);
+                RequireName(operand);
+                return operand.Text;
+            }
+
+            List<Func<MetaAnalyticsModel, ReportColumn>> fields = [];
+            string Id(MetaAnalyticsModel m, string name) => m.MeasureList.Single(v => v.Name == name).Id;
+            void Expand(string label, Value? value)
+            {
+                if (value is Fields record && record.Members.Count > 0)
+                {
+                    foreach (var f in record.Members) Expand(label + "." + f.Key, f.Value);
+                    return;
+                }
+                if (!labels.Add(label)) throw new InvalidOperationException($"Duplicate report label '{label}'.");
+                if (across == null && properties != null && properties.TryGetValue(label, out var property)
+                    && property.Table == dimension)
+                    fields.Add(_ => new MemberColumn(label, property.Id));
+                else if (across == null && value is Scalar { Fact: not null } scalar)
+                {
+                    string measure = Use(scalar, axis);
+                    fields.Add(m => new MeasureColumn(label, Id(m, measure)));
+                }
+                else if (across != null && value is ReadingAt reading &&
+                    reading.Selection.At == axis && reading.Selection.Role == across.Name)
+                {
+                    var population = reading.Selection.Population;
+                    var memberKey = Key(model, DomainTable(model, population.Role));
+                    var score = Use(population.Score, population.Role, across.Name);
+                    var measure = Use(reading.ValueAtMember, population.Role, across.Name);
+                    fields.Add(m => new MeasureColumn(label, Id(m, measure),
+                        new ReportRanking(memberKey.Id, Id(m, score), population.Count)));
+                }
+                else throw new InvalidOperationException($"Unsupported field '{label}' in '{request.Name}'.");
+            }
+
+            foreach (var field in values.Arguments)
+            {
+                if (field.Value is not Symbol symbol)
+                    throw new InvalidOperationException($"Report '{request.Name}' expects named measures or records.");
+                Expand(symbol.Name, Consume(symbol));
+            }
+            var sort = cut == null ? null : Use(cut.Score, axis);
+            return new(m => new MeasureReport(request.Name, axis, key.Id, fields.Select(field => field(m)).ToArray(),
+                cut == null ? null : new ReportRanking(key.Id, Id(m, sort!), cut.Count), across));
+        }
+    }
+}

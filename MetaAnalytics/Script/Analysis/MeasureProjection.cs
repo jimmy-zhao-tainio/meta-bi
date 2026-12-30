@@ -10,7 +10,8 @@ internal static partial class MeasureProjection
         Project(plan, model, out projected, out _);
 
     internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected,
-        out IReadOnlySet<string> intermediates)
+        out IReadOnlySet<string> intermediates, List<PendingReport>? reports = null,
+        IReadOnlyDictionary<string, Attribute>? properties = null)
     {
         var result = new Module(Name(plan.Name));
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -22,7 +23,7 @@ internal static partial class MeasureProjection
             return result;
 
         var builder = new Projection(plan, model, result, names);
-        builder.Build(consumed);
+        builder.Build(consumed, reports, properties);
         return result;
     }
 
@@ -35,6 +36,8 @@ internal static partial class MeasureProjection
     private sealed record Fields(Dictionary<string, Value?> Members) : Value;
     private sealed record Window(Hierarchy Hierarchy, string Level, string Operation, int Argument) : Value;
     private sealed record RankedDomain(string Role, Scalar Score, int Count) : Value;
+    private sealed record Captured(RankedDomain Population, string Role, string At) : Value;
+    private sealed record ReadingAt(Scalar ValueAtMember, Captured Selection) : Value;
     private sealed class Frame : Dictionary<string, Value?>
     {
         public Frame() : base(StringComparer.Ordinal) { }
@@ -60,7 +63,7 @@ internal static partial class MeasureProjection
             .ToDictionary(t => t.Name, StringComparer.Ordinal);
         private int sequence;
 
-        internal void Build(HashSet<string> consumed)
+        internal void Build(HashSet<string> consumed, List<PendingReport>? reports, IReadOnlyDictionary<string, Attribute>? properties)
         {
             foreach (var m in model.MeasureList)
                 if (facts.ContainsKey(m.Table.Name))
@@ -72,6 +75,9 @@ internal static partial class MeasureProjection
                     Global(d.Name, 0);
 
             var pending = new Stack<string>(names);
+            if (reports != null)
+                foreach (var request in plan.Declarations.Where(d => d.Kind == Kind.Report))
+                    reports.Add(Report(request, pending, consumed, properties));
             while (pending.TryPop(out var name))
                 if (dependencies.TryGetValue(name, out var references))
                     foreach (var refName in references)
@@ -99,7 +105,7 @@ internal static partial class MeasureProjection
                 names.Add(name);
                 value = new Scalar(new Reference(Name(name)), scalar.Fact);
             }
-            else if (value is Fields or Window or RankedDomain or Scalar { Body: Reference })
+            else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference })
                 aliases.Add(name);
             return globals[name] = value;
         }

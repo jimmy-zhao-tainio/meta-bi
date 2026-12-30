@@ -5,20 +5,20 @@ namespace MetaAnalytics.DeploymentTests;
 
 internal static class Fixture
 {
-    public static void Create(string database)
+    public static void Create(string database, string sql = InitialSql)
     {
         Validate(database);
         // CREATE DATABASE fails on a collision. Never adopt an existing catalog.
         using (var server = Open("master"))
         using (var create = new SqlCommand($"CREATE DATABASE [{database}]", server))
             create.ExecuteNonQuery();
-        Apply(database, InitialSql);
+        Apply(database, sql);
     }
 
-    public static void Change(string database)
+    public static void Change(string database, string sql = ChangeSql)
     {
         Validate(database);
-        Apply(database, ChangeSql);
+        Apply(database, sql);
     }
 
     private static void Validate(string database)

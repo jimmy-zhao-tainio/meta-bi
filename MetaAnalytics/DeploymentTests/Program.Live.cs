@@ -18,24 +18,41 @@ internal static partial class Program
 
     private static async Task RunLive()
     {
-        var tabular = new MetaTabularWorkspaceBinding().Read(
-            await TypedWorkspaceModelMapper.LoadStateAsync(FileAt("Tabular")));
-        var db = "MetaBiBy20_" + Guid.NewGuid().ToString("N");
-        using (var stream = new StreamWriter(File.Open(FileAt("database.txt"), FileMode.CreateNew)))
-            stream.Write(db);
-        File.WriteAllText(FileAt("initial.sql"), Fixture.InitialSql);
-        File.WriteAllText(FileAt("mutation.sql"), Fixture.ChangeSql);
-        Log($"Creating relational fixture {db} on localhost.");
-        Fixture.Create(db);
-        Log($"Deploy and process {TabServer}.");
-        await Tabular.DeployAsync(tabular, TabServer, db, "localhost", db, FileAt("Tabular-deployment"));
-        Log($"Deploy and process {CubeServer}.");
-        await Multi.DeployAsync(FileAt("Multi"), CubeServer, db, "localhost", db);
+        var db = CreateFixture(Fixture.InitialSql, Fixture.ChangeSql);
+        await Deploy(db, db);
         var original = Snapshot(db, "before");
         Check("before", db, Before);
         Log("Changing SQL data.");
         Fixture.Change(db);
         Check("unrefreshed", db, Before);
+        await Refresh(db, original);
+        Check("after", db, After);
+    }
+
+    private static string CreateFixture(string initial, string change)
+    {
+        var db = "MetaBiBy20_" + Guid.NewGuid().ToString("N");
+        using (var stream = new StreamWriter(File.Open(FileAt("database.txt"), FileMode.CreateNew)))
+            stream.Write(db);
+        File.WriteAllText(FileAt("initial.sql"), initial);
+        File.WriteAllText(FileAt("mutation.sql"), change);
+        Log($"Creating relational fixture {db} on localhost.");
+        Fixture.Create(db, initial);
+        return db;
+    }
+
+    private static async Task Deploy(string db, string sql)
+    {
+        var tabular = new MetaTabularWorkspaceBinding().Read(
+            await TypedWorkspaceModelMapper.LoadStateAsync(FileAt("Tabular")));
+        Log($"Deploy and process {TabServer}.");
+        await Tabular.DeployAsync(tabular, TabServer, db, "localhost", sql, FileAt("Tabular-deployment"));
+        Log($"Deploy and process {CubeServer}.");
+        await Multi.DeployAsync(FileAt("Multi"), CubeServer, db, "localhost", sql);
+    }
+
+    private static async Task Refresh(string db, string original)
+    {
         Log($"Refresh data on {TabServer}.");
         await Tabular.ProcessAsync(TabServer, db);
         Log($"Process full on {CubeServer}.");
@@ -43,7 +60,6 @@ internal static partial class Program
         var current = Snapshot(db, "after");
         if (original != current)
             throw new InvalidOperationException("The identities or deployed definitions changed.");
-        Check("after", db, After);
         Log("Unchanged deployed definitions and database identities verified.");
     }
 

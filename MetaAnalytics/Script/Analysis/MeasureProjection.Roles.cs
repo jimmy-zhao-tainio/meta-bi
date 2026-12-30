@@ -40,6 +40,15 @@ internal static partial class MeasureProjection
                     return Read(source.Value, axis, RoleOperationKind.Selected);
                 if (selector.Value is Call { Operation: "previous", Arguments: [{ Value: Symbol period }] } && period.Name == axis)
                     return Read(source.Value, axis, RoleOperationKind.Previous);
+                if (selector.Value is Symbol member && Domain(axis) != null)
+                {
+                    if (Domain(member.Name) != null && member.Name != axis &&
+                        Bind(source.Value, frame, depth + 1) is RankedDomain ranked && ranked.Role != axis)
+                        return new Captured(ranked, axis, member.Name);
+                    if (Bind(member, frame, depth + 1) is Captured winners && winners.Population.Role == axis &&
+                        Bind(source.Value, frame, depth + 1) is Scalar { Fact: not null } amount)
+                        return new ReadingAt(amount, winners);
+                }
             }
             if (call is { Operation: "sum" or "mean", Arguments: [
                     { Value: Call { Operation: "by", Arguments: [var value, var population] } }] })

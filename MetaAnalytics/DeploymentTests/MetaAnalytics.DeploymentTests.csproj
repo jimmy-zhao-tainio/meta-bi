@@ -11,6 +11,9 @@
     <PackageReference Include="Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64" Version="19.84.1" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="$(MetaSqlClientVersion)" />
     <None Include="../Script/Examples/Analysis/Concentration.mas" Link="Concentration.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Script/Examples/Analysis/Change.mas;../Script/Examples/Analysis/Comparison.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Annual.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Script/Examples/Analysis/Leaders.mas;../Script/Examples/Analysis/Defending.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Bindings.mas" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

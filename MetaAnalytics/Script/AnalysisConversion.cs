@@ -4,11 +4,30 @@ using MetaAnalytics.Script.Analysis;
 
 namespace MetaAnalytics.Script;
 
+// These are derived requests. AnalysisReport and the ordered arguments in
+// the source workspace remain the authoritative description of each report.
+public sealed record MemberPropertyBinding(string Input, string Role, string Attribute);
+public sealed record IndependentRoleBinding(string Role, string Table);
+public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Properties, IReadOnlyList<IndependentRoleBinding> IndependentRoles);
+public sealed record ReportAxis(string Name, string KeyAttributeId);
+public sealed record ReportRanking(string KeyAttributeId, string ScoreId, int Count);
+public abstract record ReportColumn(string Label);
+public sealed record MemberColumn(string Label, string AttributeId) : ReportColumn(Label);
+public sealed record MeasureColumn(string Label, string MeasureId, ReportRanking? EvaluateAtRow = null) : ReportColumn(Label);
+public sealed record MeasureReport(string Name, string Axis, string KeyAttributeId, IReadOnlyList<ReportColumn> Columns,
+    ReportRanking? RestrictRows = null, ReportAxis? Across = null);
+public sealed record AnalysisProjection(InMemoryWorkspace Measures, IReadOnlyList<MeasureReport> Reports);
+
 public static class AnalysisConversion
 {
     // Only the derived copy goes to a measure Weave. No projection is inserted
     // into the authored graph, and no unsupported report silently disappears.
-    public static InMemoryWorkspace ForConversion(InMemoryWorkspace source)
+    public static InMemoryWorkspace ForConversion(InMemoryWorkspace source) => Build(source, false).Measures;
+
+    public static AnalysisProjection Project(InMemoryWorkspace source, ReportBindings? bindings = null)
+        => Build(source, true, bindings);
+
+    private static AnalysisProjection Build(InMemoryWorkspace source, bool includeReports, ReportBindings? bindings = null)
     {
         var input = AnalyticsModels.ForConversion(source);
         if (!input.Instance.RecordsByEntity.TryGetValue(nameof(AnalysisProgram), out var programs) || programs.Count == 0)
@@ -16,22 +35,26 @@ public static class AnalysisConversion
             if (AnalyticsModels.AnalysisEntities.Any(name =>
                 input.Instance.RecordsByEntity.TryGetValue(name, out var rows) && rows.Count > 0))
                 throw new InvalidOperationException("Analytical rows have no owning program.");
-            return input;
+            return new(input, []);
         }
         var binding = new MetaAnalyticsWorkspaceBinding();
         var copy = binding.Read(input);
         var plan = AnalysisReader.Read(copy);
+        var properties = MeasureProjection.BindReports(copy, bindings);
         // A single relationship supplies one independent coordinate. Sharing
         // its physical dimension cannot realize two independently set roles.
         var collision = copy.AnalysisRoleDomainList.GroupBy(b => b.Table)
             .FirstOrDefault(group => group.Count() > 1);
         if (collision != null)
             throw new InvalidOperationException($"Independent roles on '{collision.Key.Name}' require distinct dimension bindings.");
-        var measures = MeasureProjection.Project(plan, copy, out var emitted, out var intermediates);
+        List<MeasureProjection.PendingReport> requests = [];
+        var measures = MeasureProjection.Project(plan, copy, out var emitted, out var intermediates,
+            includeReports ? requests : null, properties);
         var unsupported = plan.Declarations.Where(d => d.Kind switch
         {
             Kind.Definition when d.Parameters.Count > 0 => false,
-            Kind.Input => !copy.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == d.Name &&
+            Kind.Report => !includeReports,
+            Kind.Input => !properties.ContainsKey(d.Name) && !copy.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == d.Name &&
                 copy.AnalysisMeasureList.Any(m => m.AnalysisSymbol == i.AnalysisSymbol)),
             Kind.Role => !copy.AnalysisRoleDomainList.Any(r => r.AnalysisRole.AnalysisSymbol.Name == d.Name),
             Kind.Definition or Kind.Ordering => !emitted.Contains(d.Name) && !intermediates.Contains(d.Name),
@@ -40,12 +63,13 @@ public static class AnalysisConversion
         if (unsupported.Length > 0)
             throw new InvalidOperationException($"Analysis '{plan.Name}' requires bindings or operations outside the measure Weave: "
                 + string.Join(", ", unsupported) + ".");
-        if (emitted.Count == 0)
+        if (emitted.Count == 0 && requests.Count == 0)
             throw new InvalidOperationException($"Analysis '{plan.Name}' supplies no concrete measures to the measure Weave.");
-        new ScriptModelBuilder(copy, measures).Apply();
+        if (measures.Definitions.Count > 0)
+            new ScriptModelBuilder(copy, measures).Apply();
         var projected = binding.Write(copy, input.Model);
         foreach (var name in AnalyticsModels.AnalysisEntities)
             projected.Instance.RecordsByEntity.Remove(name);
-        return projected;
+        return new(projected, requests.Select(request => request.Resolve(copy)).ToArray());
     }
 }
