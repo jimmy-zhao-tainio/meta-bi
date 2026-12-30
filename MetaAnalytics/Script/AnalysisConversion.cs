@@ -8,14 +8,41 @@ namespace MetaAnalytics.Script;
 // the source workspace remain the authoritative description of each report.
 public sealed record MemberPropertyBinding(string Input, string Role, string Attribute);
 public sealed record IndependentRoleBinding(string Role, string Table);
-public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Properties, IReadOnlyList<IndependentRoleBinding> IndependentRoles);
+public sealed record RelatedRoleBinding(string Role, string Table);
+public sealed record FactInputBinding(string Input, string Table);
+public sealed record RouteBinding(string Role, string Input, string Property, string ForeignKey);
+public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Properties, IReadOnlyList<IndependentRoleBinding> IndependentRoles)
+{
+    public IReadOnlyList<RelatedRoleBinding> RelatedRoles { get; init; } = [];
+    public IReadOnlyList<FactInputBinding> Facts { get; init; } = [];
+    public IReadOnlyList<RouteBinding> Routes { get; init; } = [];
+}
+public sealed record SummaryItem(string Name, bool Count = false);
 public sealed record ReportAxis(string Name, string KeyAttributeId);
 public sealed record ReportRanking(string KeyAttributeId, string ScoreId, int Count);
 public abstract record ReportColumn(string Label);
 public sealed record MemberColumn(string Label, string AttributeId) : ReportColumn(Label);
 public sealed record MeasureColumn(string Label, string MeasureId, ReportRanking? EvaluateAtRow = null) : ReportColumn(Label);
-public sealed record MeasureReport(string Name, string Axis, string KeyAttributeId, IReadOnlyList<ReportColumn> Columns,
-    ReportRanking? RestrictRows = null, ReportAxis? Across = null);
+public sealed record RoutedColumn(string Label, string MeasureId, string TargetKeyId, bool ReplaceRow) : ReportColumn(Label);
+public sealed record CoordinateTest(string LeftAttributeId, string RightAttributeId, bool Equal);
+public sealed record ConditionalColumn(string Label, string MeasureId, CoordinateTest Test) : ReportColumn(Label);
+public sealed record PairAxes(string LeftKeyId, string RightKeyId);
+public abstract record PairSet(PairAxes Axes);
+public sealed record PairProduct(PairAxes Axes) : PairSet(Axes);
+public sealed record MatchingPairs(PairSet Source, CoordinateTest Test) : PairSet(Source.Axes);
+public sealed record ObservedPairs(PairAxes Axes, string OccurrencesId) : PairSet(Axes);
+public sealed record PairDifference(PairSet Left, PairSet Right) : PairSet(Left.Axes);
+public sealed record CardinalityColumn(string Label, PairSet Set) : ReportColumn(Label);
+public sealed record SetMeasureColumn(string Label, PairSet Set, string MeasureId) : ReportColumn(Label);
+public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<ReportColumn> Columns,
+    ReportRanking? RestrictRows = null, ReportAxis? Across = null)
+{
+    public MeasureReport(string name, string axis, string keyAttributeId, IReadOnlyList<ReportColumn> columns,
+        ReportRanking? restrictRows = null, ReportAxis? across = null)
+        : this(name, new ReportAxis(axis, keyAttributeId), columns, restrictRows, across) { }
+    public string Axis => Rows?.Name ?? throw new InvalidOperationException("A summary has no row axis.");
+    public string KeyAttributeId => Rows?.KeyAttributeId ?? throw new InvalidOperationException("A summary has no row key.");
+}
 public sealed record AnalysisProjection(InMemoryWorkspace Measures, IReadOnlyList<MeasureReport> Reports);
 
 public static class AnalysisConversion
@@ -24,14 +51,17 @@ public static class AnalysisConversion
     // into the authored graph, and no unsupported report silently disappears.
     public static InMemoryWorkspace ForConversion(InMemoryWorkspace source) => Build(source, false).Measures;
 
-    public static AnalysisProjection Project(InMemoryWorkspace source, ReportBindings? bindings = null)
-        => Build(source, true, bindings);
+    public static AnalysisProjection Project(InMemoryWorkspace source, ReportBindings? bindings = null,
+        IReadOnlyList<SummaryItem>? summary = null) => Build(source, true, bindings, summary);
 
-    private static AnalysisProjection Build(InMemoryWorkspace source, bool includeReports, ReportBindings? bindings = null)
+    private static AnalysisProjection Build(InMemoryWorkspace source, bool includeReports, ReportBindings? bindings = null,
+        IReadOnlyList<SummaryItem>? summary = null)
     {
         var input = AnalyticsModels.ForConversion(source);
         if (!input.Instance.RecordsByEntity.TryGetValue(nameof(AnalysisProgram), out var programs) || programs.Count == 0)
         {
+            if (summary is { Count: > 0 })
+                throw new InvalidOperationException("A summary requires an analytical program.");
             if (AnalyticsModels.AnalysisEntities.Any(name =>
                 input.Instance.RecordsByEntity.TryGetValue(name, out var rows) && rows.Count > 0))
                 throw new InvalidOperationException("Analytical rows have no owning program.");
@@ -49,12 +79,13 @@ public static class AnalysisConversion
             throw new InvalidOperationException($"Independent roles on '{collision.Key.Name}' require distinct dimension bindings.");
         List<MeasureProjection.PendingReport> requests = [];
         var measures = MeasureProjection.Project(plan, copy, out var emitted, out var intermediates,
-            includeReports ? requests : null, properties);
+            includeReports ? requests : null, properties, bindings, summary);
         var unsupported = plan.Declarations.Where(d => d.Kind switch
         {
             Kind.Definition when d.Parameters.Count > 0 => false,
             Kind.Report => !includeReports,
-            Kind.Input => !properties.ContainsKey(d.Name) && !copy.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == d.Name &&
+            Kind.Input => !properties.ContainsKey(d.Name) && bindings?.Facts.Any(f => f.Input == d.Name) != true &&
+                !copy.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == d.Name &&
                 copy.AnalysisMeasureList.Any(m => m.AnalysisSymbol == i.AnalysisSymbol)),
             Kind.Role => !copy.AnalysisRoleDomainList.Any(r => r.AnalysisRole.AnalysisSymbol.Name == d.Name),
             Kind.Definition or Kind.Ordering => !emitted.Contains(d.Name) && !intermediates.Contains(d.Name),

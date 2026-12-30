@@ -1,0 +1,127 @@
+using Meta.Operations.Domain;
+using MetaAnalytics.Core;
+using MetaAnalytics.Script;
+
+namespace MetaAnalytics.Tests;
+
+public sealed class AnalysisCoordinateTests
+{
+    private static readonly ReportBindings Both = new([], [])
+    {
+        RelatedRoles = [new("finish", "Ending")],
+        Facts = [new("entries", "Events")]
+    };
+
+    private static InMemoryWorkspace Source(string definitions)
+    {
+        var script = new AnalyticsScriptService();
+        var model = MetaAnalyticsModel.CreateEmpty();
+        script.ImportCode(model, """
+            module Trial
+            domain Point(key id: Int32, zone: Int32)
+            domain Ending(key id: Int32, zone: Int32)
+            role startAt: Point
+            role endAt: Ending
+            source Events(key eventId: Int32, a: Point, b: Ending, amount: Int64)
+                by startAt = a, endAt = b
+            volume = sum(Events.amount)
+            """);
+        script.ImportCode(model, $"""
+            analysis Trial
+            role start: Point
+            role finish: Point
+            input entries: Events
+            input volume: Number
+            {definitions}
+            """);
+        return new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
+    }
+
+    [Fact]
+    public void RepeatedDifferenceRetainsTheOrderedKeysAndTheFactOfOccurrence()
+    {
+        var source = Source("""
+            addresses = start cross finish where finish != start
+            used = distinct (start, finish) in entries
+            remaining = addresses except used
+            present = addresses except remaining
+            amount = volume[present]
+            """);
+        var saved = source.Clone();
+        var projection = AnalysisConversion.Project(source, Both, [new("present", Count: true), new("amount")]);
+        var report = Assert.Single(projection.Reports);
+        Assert.Null(report.Rows);
+        var set = Assert.IsType<CardinalityColumn>(report.Columns[0]).Set;
+        Assert.Equal(set, Assert.IsType<SetMeasureColumn>(report.Columns[1]).Set);
+        var outer = Assert.IsType<PairDifference>(set);
+        var inner = Assert.IsType<PairDifference>(outer.Right);
+        var used = Assert.IsType<ObservedPairs>(inner.Right);
+        Assert.Equal(outer.Axes, used.Axes);
+        Assert.NotEqual(used.Axes.LeftKeyId, used.Axes.RightKeyId);
+        Assert.NotEqual(used.OccurrencesId, Assert.IsType<SetMeasureColumn>(report.Columns[1]).MeasureId);
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(saved, source));
+    }
+
+    [Fact]
+    public void ACellPredicateLeavesItsNeighboursAndTheProductIntact()
+    {
+        var source = Source("""
+            different = volume where finish.zone != start.zone
+            show volume, different by start across finish
+            """);
+        var projection = AnalysisConversion.Project(source, Both);
+        var report = Assert.Single(projection.Reports);
+        var normal = Assert.IsType<MeasureColumn>(report.Columns[0]);
+        var restricted = Assert.IsType<ConditionalColumn>(report.Columns[1]);
+        Assert.Equal(normal.MeasureId, restricted.MeasureId);
+        Assert.Null(report.RestrictRows);
+        Assert.False(restricted.Test.Equal);
+        var target = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        string Owner(string id) => target.AttributeList.Single(a => a.Id == id).Table.Name;
+        Assert.Equal("Point", Owner(report.KeyAttributeId));
+        Assert.Equal("Ending", Owner(report.Across!.KeyAttributeId));
+        Assert.Equal("Ending", Owner(restricted.Test.LeftAttributeId));
+        Assert.Equal("Point", Owner(restricted.Test.RightAttributeId));
+    }
+
+    [Fact]
+    public void RejectSetSubtractionWithTransposedRoleKeys()
+    {
+        var source = Source("""
+            addresses = start cross finish
+            used = distinct (finish, start) in entries
+            remaining = addresses except used
+            """);
+        var e = Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(source, Both, [new("remaining", Count: true)]));
+        Assert.Contains("same order", e.Message);
+    }
+
+    [Fact]
+    public void ADisconnectedCoordinateCannotStandInForAFactRelationship()
+    {
+        var source = Source("""
+            used = distinct (start, finish) in entries
+            """);
+        var disconnected = Both with { RelatedRoles = [], IndependentRoles = [new("finish", "Replica")] };
+        Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(source, disconnected, [new("used", Count: true)]));
+    }
+
+    [Fact]
+    public void ARouteRequiresAnExplicitPathEvenWhenTheNameMatchesAColumn()
+    {
+        var source = Source("""
+            routed = volume[start via entries.b]
+            show routed by start
+            """);
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source, Both));
+        var settings = Both with { Routes = [new("start", "entries", "b", "b")] };
+        var projection = AnalysisConversion.Project(source, settings);
+        var report = Assert.Single(projection.Reports);
+        var routed = Assert.IsType<RoutedColumn>(Assert.Single(report.Columns));
+        Assert.True(routed.ReplaceRow);
+        var target = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        Assert.Equal("Ending", target.AttributeList.Single(a => a.Id == routed.TargetKeyId).Table.Name);
+    }
+}

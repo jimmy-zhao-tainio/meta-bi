@@ -11,7 +11,8 @@ internal static partial class MeasureProjection
 
     internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected,
         out IReadOnlySet<string> intermediates, List<PendingReport>? reports = null,
-        IReadOnlyDictionary<string, Attribute>? properties = null)
+        IReadOnlyDictionary<string, Attribute>? properties = null, ReportBindings? bindings = null,
+        IReadOnlyList<SummaryItem>? summary = null)
     {
         var result = new Module(Name(plan.Name));
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -22,8 +23,8 @@ internal static partial class MeasureProjection
             model.AnalyticsModelList.Count == 1 && model.AnalyticsModelList[0].Name != plan.Name)
             return result;
 
-        var builder = new Projection(plan, model, result, names);
-        builder.Build(consumed, reports, properties);
+        var builder = new Projection(plan, model, result, names, bindings);
+        builder.Build(consumed, reports, properties, summary);
         return result;
     }
 
@@ -44,7 +45,7 @@ internal static partial class MeasureProjection
         public Frame(Frame parent) : base(parent, StringComparer.Ordinal) { }
     }
 
-    private sealed partial class Projection(Plan plan, MetaAnalyticsModel model, Module result, HashSet<string> names)
+    private sealed partial class Projection(Plan plan, MetaAnalyticsModel model, Module result, HashSet<string> names, ReportBindings? bindings)
     {
         private readonly Dictionary<string, Declaration> declarations = plan.Declarations
             .Where(d => d.Kind is Kind.Definition or Kind.Input or Kind.Role or Kind.Ordering or Kind.Scenario)
@@ -63,7 +64,8 @@ internal static partial class MeasureProjection
             .ToDictionary(t => t.Name, StringComparer.Ordinal);
         private int sequence;
 
-        internal void Build(HashSet<string> consumed, List<PendingReport>? reports, IReadOnlyDictionary<string, Attribute>? properties)
+        internal void Build(HashSet<string> consumed, List<PendingReport>? reports, IReadOnlyDictionary<string, Attribute>? properties,
+            IReadOnlyList<SummaryItem>? summary)
         {
             foreach (var m in model.MeasureList)
                 if (facts.ContainsKey(m.Table.Name))
@@ -78,6 +80,8 @@ internal static partial class MeasureProjection
             if (reports != null)
                 foreach (var request in plan.Declarations.Where(d => d.Kind == Kind.Report))
                     reports.Add(Report(request, pending, consumed, properties));
+            if (reports != null && summary is { Count: > 0 })
+                reports.Add(Summary(summary, pending, consumed));
             while (pending.TryPop(out var name))
                 if (dependencies.TryGetValue(name, out var references))
                     foreach (var refName in references)
@@ -105,7 +109,8 @@ internal static partial class MeasureProjection
                 names.Add(name);
                 value = new Scalar(new Reference(Name(name)), scalar.Fact);
             }
-            else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference })
+            else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
+                or Pairs or Restricted or Routed or Conditional)
                 aliases.Add(name);
             return globals[name] = value;
         }
@@ -208,6 +213,7 @@ internal static partial class MeasureProjection
                 return new Fields(values);
             }
             if (RoleOperation(call, frame, depth) is { } roleValue) return roleValue;
+            if (CoordinateOperation(call, frame, depth) is { } coordinate) return coordinate;
             if (call.Arguments.Any(a => a.Name != null)) return null;
             Scalar? Read(Term v) => Bind(v, frame, depth + 1) as Scalar;
             var args = call.Arguments;

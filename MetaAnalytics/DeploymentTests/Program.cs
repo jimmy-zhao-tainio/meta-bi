@@ -21,7 +21,8 @@ internal static partial class Program
         File.AppendAllText(FileAt("run.log"), $"{DateTimeOffset.UtcNow:O} {text}\n");
     }
 
-    private static async Task Prepare(string analysis = "Concentration", string? bindingModule = null, ReportBindings? bindings = null)
+    private static async Task Prepare(string analysis = "Concentration", string? bindingModule = null, ReportBindings? bindings = null,
+        IReadOnlyList<SummaryItem>? summary = null)
     {
         if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
         Directory.CreateDirectory(root);
@@ -44,7 +45,7 @@ internal static partial class Program
         var roundTrip = binding.Read(persisted);
         File.WriteAllText(FileAt("RoundTrip.mas"),script.ExportCode(roundTrip));
         Log("Reloaded analysis and model bindings.");
-        var projection = AnalysisConversion.Project(persisted, bindings);
+        var projection = AnalysisConversion.Project(persisted, bindings, summary);
         var derived = projection.Measures;
         await WorkspaceSurface.CreateAsync(derived,FileAt("Measures"),"xml");
         Log("Projected " + binding.Read(derived).RoleReadingList.Count + " role readings.");
@@ -79,6 +80,9 @@ internal static partial class Program
                 case "prepare-seasonal": await PrepareSeasonal(); break;
                 case "run-seasonal": await RunReports(SeasonalExamples, Seasonal.InitialSql, Seasonal.ChangeSql); break;
                 case "check-seasonal": CheckReports(SeasonalExamples, "recheck-after", ReadDatabase(), true); break;
+                case "prepare-routes": await PrepareRoutes(); break;
+                case "run-routes": await RunReports(RouteExamples, Routes.InitialSql, Routes.ChangeSql); break;
+                case "check-routes": CheckReports(RouteExamples, "recheck-after", ReadDatabase(), true); break;
                 case "check-before": Check("recheck-before", ReadDatabase(), Before); break;
                 case "check-after": Check("recheck-after", ReadDatabase(), After); break;
                 default: throw new ArgumentException("Unknown operation.");

@@ -19,6 +19,33 @@ public static class TabularReport
         string Ranked(ReportRanking rank, string score) =>
             $"TOPN({rank.Count}, VALUES({Column(rank.KeyAttributeId)}), IF(ISBLANK({score}), 1, 0), ASC, {score}, DESC)";
 
+        string Test(CoordinateTest test, PairAxes axes)
+        {
+            string Value(string id) => id == axes.LeftKeyId || id == axes.RightKeyId
+                ? Column(id) : $"CALCULATE(SELECTEDVALUE({Column(id)}))";
+            return $"{Value(test.LeftAttributeId)} {(test.Equal ? "==" : "<>")} {Value(test.RightAttributeId)}";
+        }
+        string Product(PairAxes axes) =>
+            $"CROSSJOIN(VALUES({Column(axes.LeftKeyId)}), VALUES({Column(axes.RightKeyId)}))";
+        string Pairs(PairSet set) => set switch
+        {
+            PairProduct p => Product(p.Axes),
+            MatchingPairs p => $"FILTER({Pairs(p.Source)}, {Test(p.Test, p.Axes)})",
+            ObservedPairs p => $"FILTER({Product(p.Axes)}, {Measure(p.OccurrencesId)} > 0)",
+            PairDifference p => $"EXCEPT({Pairs(p.Left)}, {Pairs(p.Right)})",
+            _ => throw new InvalidOperationException("Unsupported pair set.")
+        };
+        if (report.Rows == null)
+        {
+            string Summary(ReportColumn c) => c switch
+            {
+                CardinalityColumn n => $"COUNTROWS({Pairs(n.Set)}) + 0",
+                SetMeasureColumn m => $"CALCULATE({Measure(m.MeasureId)}, {Pairs(m.Set)})",
+                MeasureColumn { EvaluateAtRow: null } m => Measure(m.MeasureId),
+                _ => throw new InvalidOperationException("Unsupported summary column.")
+            };
+            return "EVALUATE ROW(\n  " + string.Join(",\n  ", report.Columns.Select(c => $"{Label(c.Label)}, {Summary(c)}")) + ")";
+        }
         var axis = Column(report.KeyAttributeId);
         var rows = report.RestrictRows is { } cut ? Ranked(cut, Measure(cut.ScoreId)) : $"VALUES({axis})";
         var columns = new List<string> { $"{Label(report.Axis)}, {axis}" };
@@ -42,6 +69,10 @@ public static class TabularReport
         {
             var expression = column switch
             {
+                RoutedColumn m when m.TargetKeyId == report.KeyAttributeId => Measure(m.MeasureId),
+                RoutedColumn { ReplaceRow: false } m => $"VAR __ByAt = {axis} RETURN CALCULATE({Measure(m.MeasureId)}, {Column(m.TargetKeyId)} = __ByAt)",
+                RoutedColumn m => $"VAR __ByAt = {axis} RETURN CALCULATE({Measure(m.MeasureId)}, ALL({axis}), {Column(m.TargetKeyId)} = __ByAt)",
+                ConditionalColumn m => $"IF({Test(m.Test, new(report.KeyAttributeId, report.Across!.KeyAttributeId))}, {Measure(m.MeasureId)}, BLANK())",
                 MemberColumn member => $"CALCULATE(SELECTEDVALUE({Column(member.AttributeId)}))",
                 MeasureColumn { EvaluateAtRow: { } rank } m => Captured(rank, Measure(m.MeasureId)),
                 MeasureColumn m => Measure(m.MeasureId),

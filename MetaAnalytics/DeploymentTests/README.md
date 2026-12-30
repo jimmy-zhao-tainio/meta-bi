@@ -166,3 +166,46 @@ domain. The cube writer requires an additive measure when combining that set.
 These runs exercise direct key relationships and complete dimension keys.
 They do not establish support for arbitrary report shapes or arbitrary
 non-additive calculations over captured sets.
+
+## Routes and pairs
+
+The [third fixture](Routes.cs) runs three original analyses under four
+bindings. It uses the same servers and authentication described above.
+
+```powershell
+$project = "MetaAnalytics/DeploymentTests"
+$dir = "artifacts/review-routes"
+dotnet build $project
+foreach ($step in "prepare", "run", "check") {
+    dotnet run --no-build --project $project -- "$step-routes" $dir
+    if ($LASTEXITCODE) { throw "$step-routes failed" }
+}
+dotnet test MetaAnalytics/Tests --filter "FullyQualifiedName~AnalysisProjectionTests|FullyQualifiedName~AnalysisCoordinateTests"
+```
+
+* **Airports** retains every ordered pair. The domestic passenger count is
+  empty for international routes, including routes with traffic. A domestic
+  flight carrying zero people has a measured value of zero.
+* **Addresses** places billing and shipping on the same country axis. In
+  **Adjusted**, the identical script reads sales plus a regional adjustment.
+  Only the order follows the chosen address. After refresh, country 10 has
+  15 billed and 60 delivered. The same 9 enters both, giving 24 and 69.
+* **Unserved** subtracts observed routes from all off-diagonal pairs. The
+  diagonal flight counts as served but cannot remove an off-diagonal pair.
+  Initially three unserved routes have demand 5, 7 and 8 + 3. After refresh
+  six have demand 13, 19, 8 + 3, 17 and two missing values. Both engines must
+  preserve both endpoints when applying that set to the second fact table.
+
+[Bindings](Program.Routes.cs) supply the source aggregates, including the
+adjusted revenue formula, the fact for each relational input and the foreign
+key for each route. Plain SQL views expose separate copies of the same keys.
+The model provider guarantees that those copies represent the same domain.
+The client requests three counts and the value of `potential` because
+Unserved declares no report. The query writers generate the filters, set
+operations and coordination of billing and shipping. SQL partitions select
+the columns of each measure group independently.
+
+Pair products use the full key domains and can grow quadratically. The cube
+writer currently accepts additive readings of pair sets. A route that must
+clear the original row filter is rejected for a calculation involving other
+facts. Separate related dimensions let the row keep filtering those facts.

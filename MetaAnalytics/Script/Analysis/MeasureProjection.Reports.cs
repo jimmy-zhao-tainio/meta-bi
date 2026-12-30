@@ -16,6 +16,25 @@ internal static partial class MeasureProjection
         Dictionary<string, Attribute> result = [];
         if (bindings == null) return result;
         HashSet<string> mapped = [];
+        foreach (var binding in bindings.RelatedRoles)
+        {
+            var role = m.AnalysisRoleDomainList.Single(r => r.AnalysisRole.AnalysisSymbol.Name == binding.Role);
+            var table = m.TableList.Single(t => t.Name == binding.Table);
+            if (!mapped.Add(binding.Role) || !m.DimensionTableList.Any(d => d.TableKind == table.TableKind) ||
+                !m.RelationshipList.Any(r => r.ToTable == table && ScriptRelationships.IsDirect(m, r)) ||
+                Key(m, table).DataTypeId != Key(m, role.Table).DataTypeId)
+                throw new InvalidOperationException($"Expected a related dimension with compatible keys for '{binding.Role}'.");
+            role.Table = table;
+        }
+        foreach (var f in bindings.Facts)
+        {
+            var input = m.AnalysisInputList.Single(i => i.AnalysisSymbol.Name == f.Input);
+            if (bindings.Facts.Count(b => b.Input == f.Input) != 1 ||
+                bindings.Properties.Any(p => p.Input == f.Input) ||
+                m.AnalysisMeasureList.Any(r => r.AnalysisSymbol == input.AnalysisSymbol) ||
+                !m.TableList.Any(t => t.Name == f.Table && m.FactTableList.Any(k => k.TableKind == t.TableKind)))
+                throw new InvalidOperationException($"Expected a single fact binding for '{f.Input}'.");
+        }
         foreach (var binding in bindings.IndependentRoles)
         {
             var role = m.AnalysisRoleDomainList.Single(r => r.AnalysisRole.AnalysisSymbol.Name == binding.Role);
@@ -86,12 +105,8 @@ internal static partial class MeasureProjection
             if (show.Arguments is [_, _, {Value: Symbol second}])
             {
                 var target = DomainTable(model, second.Name);
-                var roles = model.AnalysisRoleDomainList.ToDictionary(r => r.AnalysisRole.AnalysisSymbol.Name, r => r.AnalysisRole.Domain);
-                if (!labels.Add(second.Name) || cut != null ||
-                    roles[axis] != roles[second.Name] ||
-                    model.RelationshipList.Any(r => r.ToTable == dimension) ||
-                    key.DataTypeId != Key(model, target).DataTypeId)
-                    throw new InvalidOperationException("An independent coordinate is required for the captured selection.");
+                if (!labels.Add(second.Name) || cut != null)
+                    throw new InvalidOperationException("Expected two distinct, unrestricted report roles.");
                 across = new(second.Name, Key(model, target).Id);
             }
 
@@ -122,14 +137,27 @@ internal static partial class MeasureProjection
                 if (across == null && properties != null && properties.TryGetValue(label, out var property)
                     && property.Table == dimension)
                     fields.Add(_ => new MemberColumn(label, property.Id));
-                else if (across == null && value is Scalar { Fact: not null } scalar)
+                else if (value is Scalar { Fact: not null } scalar)
                 {
-                    string measure = Use(scalar, axis);
+                    string measure = across == null ? Use(scalar, axis) : Use(scalar, axis, across.Name);
                     fields.Add(m => new MeasureColumn(label, Id(m, measure)));
+                }
+                else if (across == null && value is Routed route && route.Role == axis)
+                {
+                    var operand = route.ReplaceRow ? Use(route.Amount, axis) : Use(route.Amount);
+                    fields.Add(m => new RoutedColumn(label, Id(m, operand), route.TargetKeyId, route.ReplaceRow));
+                }
+                else if (across != null && value is Conditional condition && condition.Matches(axis, across.Name))
+                {
+                    var operand = Use(condition.Amount, axis, across.Name);
+                    fields.Add(m => new ConditionalColumn(label, Id(m, operand), condition.Test));
                 }
                 else if (across != null && value is ReadingAt reading &&
                     reading.Selection.At == axis && reading.Selection.Role == across.Name)
                 {
+                    var roles = model.AnalysisRoleDomainList.ToDictionary(r => r.AnalysisRole.AnalysisSymbol.Name, r => r.AnalysisRole.Domain);
+                    if (roles[axis] != roles[across.Name] || model.RelationshipList.Any(r => r.ToTable == dimension))
+                        throw new InvalidOperationException("An independent coordinate is required for the captured selection.");
                     var population = reading.Selection.Population;
                     var memberKey = Key(model, DomainTable(model, population.Role));
                     var score = Use(population.Score, population.Role, across.Name);

@@ -49,6 +49,34 @@ public static class CubeReport
             return target;
         }
 
+        string Test(CoordinateTest test) =>
+            $"{Current(test.LeftAttributeId)} {(test.Equal ? "=" : "<>")} {Current(test.RightAttributeId)}";
+        string Product(PairAxes axes) => $"CrossJoin({Members(axes.LeftKeyId)}, {Members(axes.RightKeyId)})";
+        string Pairs(PairSet set) => set switch
+        {
+            PairProduct p => Product(p.Axes),
+            MatchingPairs p => $"Filter({Pairs(p.Source)}, {Test(p.Test)})",
+            ObservedPairs p => $"Filter({Product(p.Axes)}, {measures[p.OccurrencesId]} > 0)",
+            PairDifference p => $"Except({Pairs(p.Left)}, {Pairs(p.Right)})",
+            _ => throw new InvalidOperationException("Unsupported pair set.")
+        };
+        if (report.Rows == null)
+        {
+            foreach (var column in report.Columns)
+            {
+                var expression = column switch
+                {
+                    CardinalityColumn n => $"Count({Pairs(n.Set)})",
+                    SetMeasureColumn m when model.MeasureList.Any(v => v.Id == m.MeasureId && v.AggregateFunction == "Sum")
+                        => $"Sum({Pairs(m.Set)}, {measures[m.MeasureId]})",
+                    MeasureColumn { EvaluateAtRow: null } m => measures[m.MeasureId],
+                    _ => throw new InvalidOperationException("Unsupported summary column or non-additive set measure.")
+                };
+                outputs.Add(Define(column.Label, expression));
+            }
+            return (definitions.Count == 0 ? "" : "WITH\n" + string.Join("\n", definitions) + "\n") +
+                "SELECT {" + string.Join(", ", outputs) + "} ON 0\nFROM " + Identifier(cube.Name);
+        }
         var axis = report.KeyAttributeId;
         var set = report.RestrictRows is { } cut ? Ranked(cut, measures[cut.ScoreId]) : Members(axis);
         var rows = $"Order({set}, {Current(axis)}, BASC)";
@@ -72,6 +100,10 @@ public static class CubeReport
         {
             var expression = column switch
             {
+                RoutedColumn m when m.TargetKeyId == axis => measures[m.MeasureId],
+                RoutedColumn { ReplaceRow: false } m => $"({measures[m.MeasureId]}, LinkMember({Hierarchy(axis)}.CurrentMember, {Hierarchy(m.TargetKeyId)}))",
+                RoutedColumn m => $"({measures[m.MeasureId]}, {Hierarchy(axis)}.DefaultMember, LinkMember({Hierarchy(axis)}.CurrentMember, {Hierarchy(m.TargetKeyId)}))",
+                ConditionalColumn m => $"IIF({Test(m.Test)}, {measures[m.MeasureId]}, NULL)",
                 MemberColumn member => Current(member.AttributeId),
                 MeasureColumn { EvaluateAtRow: { } rank } m => Captured(rank, m.MeasureId),
                 MeasureColumn m => measures[m.MeasureId],

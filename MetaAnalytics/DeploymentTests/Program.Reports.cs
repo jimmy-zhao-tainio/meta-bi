@@ -60,6 +60,9 @@ internal static partial class Program
         "Comparison" => Comparisons,
         "Leaders" => ["rider", "name", "team", "age"],
         "Defending" => ["contest", "season", "performance"],
+        "Airports" => ["origin", "destination", "domestic"],
+        "Addresses" or "Adjusted" => ["country", "invoiced", "delivered"],
+        "Unserved" => ["count(possible)", "count(served)", "count(unserved)", "potential"],
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
 
@@ -67,14 +70,14 @@ internal static partial class Program
         IReadOnlyList<MeasureReport> reports, MetaTabular.MetaTabularModel tab, MetaMultiDimensional.MetaMultiDimensionalModel cube)
     {
         // Change defines measures only. The client requests them by year.
-        // The other analyses supply their own show declarations.
+        // The other requests come from show or an explicit client summary.
         var request = name == "Change" && reports.Count == 0
             ? new MeasureReport("annual", "year",
                 measures.AttributeList.Single(a => a.Table.Name == "Year" && a.IsKey == "true").Id,
                 Changes.Skip(1).Select(label => new MeasureColumn(label,
                     measures.MeasureList.Single(m => m.Name == label).Id)).ToArray())
             : reports.Single();
-        string[] axes = request.Across == null ? [request.Axis] : [request.Axis, request.Across.Name];
+        string[] axes = request.Rows == null ? [] : request.Across == null ? [request.Axis] : [request.Axis, request.Across.Name];
         var columns = axes.Concat(request.Columns.Select(c => c.Label)).ToArray();
         if (!columns.SequenceEqual(Labels(name)))
             throw new InvalidDataException("Unexpected report layout " + string.Join(", ", columns));
@@ -87,6 +90,11 @@ internal static partial class Program
     {
         if (name == "Leaders") return changed ? Seasonal.LeadersAfter : Seasonal.LeadersBefore;
         if (name == "Defending") return changed ? Seasonal.DefendingAfter : Seasonal.DefendingBefore;
+        if (name == "Airports") return changed ? Routes.AirportsAfter : Routes.AirportsBefore;
+        if (name == "Addresses") return changed ? Routes.AddressesAfter : Routes.AddressesBefore;
+        if (name == "Adjusted") return changed ? Routes.AdjustedAfter : Routes.AdjustedBefore;
+        if (name == "Unserved") return changed ? Routes.UnservedAfter : Routes.UnservedBefore;
+        if (name is not ("Change" or "Comparison")) throw new ArgumentOutOfRangeException(nameof(name));
         return (changed ? Annual.After : Annual.Before).Select(item => name == "Change"
             ? new object?[] {item.Year, item.Margin, item.MarginChange, item.IncrementalMargin}
             : new object?[] {item.Year, item.Revenue, item.PriorRevenue, item.RevenueChange, item.RevenueGrowth,
@@ -169,10 +177,13 @@ internal static partial class Program
                 else
                 {
                     var set = command.ExecuteCellSet();
-                    if (set.Axes.Count != 2 || set.Axes[0].Positions.Count != labels.Length)
+                    if (set.Axes.Count is not (1 or 2) || set.Axes[0].Positions.Count != labels.Length)
                         throw new InvalidDataException("Unexpected cube axes.");
-                    for (int r = 0; r < set.Axes[1].Positions.Count; r++)
-                        Compare(Enumerable.Range(0,labels.Length).Select(i => set.Cells[i,r].Value).ToArray());
+                    if (set.Axes.Count == 1)
+                        Compare(Enumerable.Range(0,labels.Length).Select(i => set.Cells[i].Value).ToArray());
+                    else
+                        for (int r = 0; r < set.Axes[1].Positions.Count; r++)
+                            Compare(Enumerable.Range(0,labels.Length).Select(i => set.Cells[i,r].Value).ToArray());
                 }
                 if (row != source.Length) throw new InvalidDataException("Missing report row.");
             }

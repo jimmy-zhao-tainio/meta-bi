@@ -65,20 +65,22 @@ internal static class Multi
             model.MultiDimensionalDataSourceList.Add(source);
         }
         source.ConnectionReference = reference;
-        var group = model.MeasureGroupList.Single();
-        if (model.PartitionList.Count != 0)
-            throw new InvalidOperationException("The generated measure group already has a partition.");
-
-        var keys = model.DimensionUsageList.Select(u => u.FactKeySourceName ??
-            u.GranularityAttribute?.SourceName ?? u.GranularityAttribute?.Name ??
-            throw new InvalidOperationException($"Missing fact key for '{u.Id}'."));
-        var columns = keys.Concat(model.MeasureList.Select(m => m.SourceName ?? m.Name)).Distinct().Select(Quote);
-        model.PartitionList.Add(new Partition
+        if (model.MeasureGroupList.Count == 0 || model.PartitionList.Count != 0)
+            throw new InvalidOperationException("Expected unpartitioned measure groups.");
+        foreach (var group in model.MeasureGroupList)
         {
-            Id = group.Id + ":import", Name = group.Name, Ordinal = "1",
-            MeasureGroup = group, MultiDimensionalDataSource = source,
-            SourceExpression = $"SELECT {string.Join(", ", columns)} FROM [dbo].{Quote(group.SourceName ?? group.Name)}"
-        });
+            var keys = model.DimensionUsageList.Where(u => u.MeasureGroup == group).Select(u => u.FactKeySourceName ??
+                u.GranularityAttribute?.SourceName ?? u.GranularityAttribute?.Name ??
+                throw new InvalidOperationException($"Missing fact key for '{u.Id}'."));
+            var amounts = model.MeasureList.Where(m => m.MeasureGroup == group).Select(m => m.SourceName ?? m.Name);
+            var columns = keys.Concat(amounts).Distinct().Select(Quote);
+            model.PartitionList.Add(new Partition
+            {
+                Id = group.Id + ":import", Name = group.Name, Ordinal = "1",
+                MeasureGroup = group, MultiDimensionalDataSource = source,
+                SourceExpression = $"SELECT {string.Join(", ", columns)} FROM [dbo].{Quote(group.SourceName ?? group.Name)}"
+            });
+        }
         await WorkspaceSurface.CreateAsync(binding.Write(model, converted.Model), target, "xml");
         var saved = TypedWorkspaceModelMapper.Load(target, binding, searchUpward: false);
         saved.PartitionList.Clear();
