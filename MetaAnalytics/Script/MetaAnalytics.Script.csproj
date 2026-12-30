@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Core\MetaAnalytics.Core.csproj" />
+    <InternalsVisibleTo Include="MetaAnalytics.NativeTests" />
   </ItemGroup>
 
 </Project>
