@@ -159,6 +159,13 @@ internal static partial class MeasureProjection
                 if (!labels.Add(label)) throw new InvalidOperationException($"Duplicate field '{label}'.");
                 if (item.Count && value is Pairs pairs)
                     columns.Add(m => new CardinalityColumn(label, pairs.Resolve(m)));
+                else if (item.Count && value is EntitySet set)
+                    columns.Add(m => new MemberCountColumn(label, set.Resolve(m)));
+                else if (!item.Count && value is MemberCount count)
+                    columns.Add(m => new MemberCountColumn(label, count.Rows.Resolve(m), count.Distinct?.Id));
+                else if (!item.Count && value is PickedField picked)
+                    columns.Add(m => new PositionColumn(label, picked.Row.Source.Resolve(m),
+                        picked.Row.Index, picked.Column.Id, picked.DaysUntil));
                 else if (!item.Count && value is OrderedReading pick)
                 {
                     var operand = Operand(pick.Amount);

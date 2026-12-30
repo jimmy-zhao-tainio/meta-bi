@@ -294,3 +294,21 @@ the tables. Each refresh checks the original deployed definitions.
   The deployed measures calculate stock and both margins. Overall margin
   divides total profit by total revenue. Typical margin averages the
   individual shop margins. The fixture selects all shops.
+
+## Ordered records
+
+Use the same commands with `"$step-sequences"` and a fresh directory.
+[Sequences](Sequences.cs) exposes the row keys through views. The input
+positions break ties after the authored ordering fields.
+
+* **Visits** reads the second station and locates revisits in arrival
+  order. The client asks for both the count and membership at every stop.
+  Swapping two tied arrivals changes the second station from Mill to Park.
+* **Observations** binds 10 January 2026 as the reporting date. Initially
+  no reading qualifies. The first approval admits two samples taken on
+  the same day. The last of those supplies temperature, pressure and age
+  together. The next approval admits a later sample reported on the cutoff.
+
+These queries use non-null member attributes. A missing position returns
+an empty cell. The reporting date is a request input, so it can be changed
+without changing the deployed model.

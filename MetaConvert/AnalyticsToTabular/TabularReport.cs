@@ -36,6 +36,28 @@ public static class TabularReport
             PairDifference p => $"EXCEPT({Pairs(p.Left)}, {Pairs(p.Right)})",
             _ => throw new InvalidOperationException("Unsupported pair set.")
         };
+        static string Day(DateOnly date) => FormattableString.Invariant($"DATE({date.Year}, {date.Month}, {date.Day})");
+        string Order(MemberSequence source, bool reverse = false) => string.Join(", ", source.Keys.Select(k =>
+            $"CALCULATE(SELECTEDVALUE({Column(k.AttributeId)})), {(k.Descending != reverse ? "DESC" : "ASC")}"));
+        string Repeats(LaterOccurrences repeats)
+        {
+            var sequence = repeats.Sequence;
+            var rows = Members(sequence.Source);
+            var group = Column(repeats.GroupId);
+            var prefix = $"TOPN({repeats.Skip}, {rows}, {Order(sequence)})";
+            var kept = $"GENERATE(VALUES({group}), CALCULATETABLE({prefix}))";
+            return $"EXCEPT({rows}, SELECTCOLUMNS({kept}, \"__key\", {Column(repeats.KeyId)}))";
+        }
+        string AtPosition(PositionColumn pick)
+        {
+            int n = Math.Abs(pick.Index);
+            var order = Order(pick.Sequence, pick.Index < 0);
+            var opposite = Order(pick.Sequence, pick.Index > 0);
+            var cell = $"CALCULATE(SELECTEDVALUE({Column(pick.AttributeId)}), TOPN(1, __prefix, {opposite}))";
+            if (pick.DaysUntil is { } date) cell = $"DATEDIFF({cell}, {Day(date)}, DAY)";
+            return $"VAR __prefix = TOPN({n}, {Members(pick.Sequence.Source)}, {order}) " +
+                $"RETURN IF(COUNTROWS(__prefix) = {n}, {cell}, BLANK())";
+        }
         if (report.Rows == null)
         {
             string Pick(OrderedMeasureColumn pick)
@@ -48,6 +70,10 @@ public static class TabularReport
             string Summary(ReportColumn c) => c switch
             {
                 OrderedMeasureColumn pick => Pick(pick),
+                MemberCountColumn { DistinctAttributeId: { } attribute } count =>
+                    $"COUNTROWS(CALCULATETABLE(VALUES({Column(attribute)}), {Members(count.Source)})) + 0",
+                MemberCountColumn count => $"COUNTROWS({Members(count.Source)}) + 0",
+                PositionColumn pick => AtPosition(pick),
                 CardinalityColumn n => $"COUNTROWS({Pairs(n.Set)}) + 0",
                 SetMeasureColumn m => $"CALCULATE({Measure(m.MeasureId)}, {Pairs(m.Set)})",
                 MeasureColumn { EvaluateAtRow: null } m => Measure(m.MeasureId),
@@ -80,6 +106,8 @@ public static class TabularReport
             var rhs = p.Right switch
             {
                 ComparedAttribute a => Value(a.Id),
+                ComparedDate d => Day(d.Value),
+                ComparedBoolean b => b.Value ? "TRUE()" : "FALSE()",
                 ComparedInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 _ => throw new InvalidOperationException("Invalid comparison operand.")
             };
@@ -93,6 +121,8 @@ public static class TabularReport
         string Members(MemberSet s) => s switch
         {
             DomainMembers d => $"VALUES({Column(d.KeyId)})",
+            ObservedMembers m => $"FILTER(VALUES({Column(m.KeyId)}), {Measure(m.CountId)} > 0)",
+            LaterOccurrences r => Repeats(r),
             FilteredMembers f => $"FILTER({Members(f.Source)}, {Predicate(f)})",
             MemberIntersection i => $"INTERSECT({Members(i.Left)}, {Members(i.Right)})",
             RelatedMembers r => $"FILTER(VALUES({Column(r.KeyId)}), CALCULATE({Measure(r.CountId)}, {Members(r.Source)}) > 0)",
@@ -115,11 +145,22 @@ public static class TabularReport
             return $"VAR __ByAt = {axis} VAR __ByMembers = {Ranked(rank, score)} RETURN CALCULATE({value}, __ByMembers)";
         }
 
+        // Establish each population before iterating display rows. Otherwise
+        // context transition inside an iterator can reduce its peers to itself.
+        var populations = new List<string>();
+        string Contains(MemberSet set)
+        {
+            var name = $"__BySet{populations.Count}";
+            while (model.TabularTableList.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+                name += "_";
+            populations.Add($"VAR {name} = {Members(set)}");
+            return $"IF(CONTAINS({name}, {axis}, {axis}), 1, 0)";
+        }
         foreach (var column in report.Columns)
         {
             var expression = column switch
             {
-                MembershipColumn m => $"IF(CONTAINS({Members(m.Set)}, {axis}, {axis}), 1, 0)",
+                MembershipColumn m => Contains(m.Set),
                 ExpressionColumn c => Expression(c.Expression),
                 RoutedColumn m when m.TargetKeyId == report.KeyAttributeId => Measure(m.MeasureId),
                 RoutedColumn { ReplaceRow: false } m => $"VAR __ByAt = {axis} RETURN CALCULATE({Measure(m.MeasureId)}, {Column(m.TargetKeyId)} = __ByAt)",
@@ -132,6 +173,7 @@ public static class TabularReport
             };
             columns.Add($"{Label(column.Label)}, {expression}");
         }
-        return $"EVALUATE SELECTCOLUMNS({rows},\n  {string.Join(",\n  ", columns)})\nORDER BY {order}";
+        var prefix = populations.Count == 0 ? "" : string.Join("\n", populations) + "\nRETURN ";
+        return $"EVALUATE {prefix}SELECTCOLUMNS({rows},\n  {string.Join(",\n  ", columns)})\nORDER BY {order}";
     }
 }

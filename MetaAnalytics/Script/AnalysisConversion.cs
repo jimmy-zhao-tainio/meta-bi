@@ -11,6 +11,7 @@ public sealed record IndependentRoleBinding(string Role, string Table);
 public sealed record RelatedRoleBinding(string Role, string Table);
 // The supplier provides one distinct, non-null position for every member.
 public sealed record RoleOrderBinding(string Role, string Attribute);
+public sealed record DateInputBinding(string Input, DateOnly Value);
 public sealed record FactInputBinding(string Input, string Table);
 public sealed record MemberInputBinding(string Input, string Dimension);
 public sealed record RouteBinding(string Role, string Input, string Property, string ForeignKey);
@@ -18,6 +19,7 @@ public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Propert
 {
     public IReadOnlyList<RelatedRoleBinding> RelatedRoles { get; init; } = [];
     public IReadOnlyList<RoleOrderBinding> InputOrders { get; init; } = [];
+    public IReadOnlyList<DateInputBinding> Dates { get; init; } = [];
     public IReadOnlyList<FactInputBinding> Facts { get; init; } = [];
     public IReadOnlyList<MemberInputBinding> Members { get; init; } = [];
     public IReadOnlyList<RouteBinding> Routes { get; init; } = [];
@@ -98,6 +100,7 @@ public static class AnalysisConversion
             Kind.Definition when d.Parameters.Count > 0 => false,
             Kind.Report => !includeReports,
             Kind.Input => !properties.ContainsKey(d.Name) && bindings?.Facts.Any(f => f.Input == d.Name) != true &&
+                bindings?.Dates.Any(b => b.Input == d.Name) != true &&
                 bindings?.Members.Any(b => b.Input == d.Name) != true &&
                 !copy.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == d.Name &&
                 copy.AnalysisMeasureList.Any(m => m.AnalysisSymbol == i.AnalysisSymbol)),

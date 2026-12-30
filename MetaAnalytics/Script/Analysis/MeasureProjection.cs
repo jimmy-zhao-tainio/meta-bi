@@ -115,7 +115,8 @@ internal static partial class MeasureProjection
                 value = new Scalar(new Reference(Name(name)), scalar.Fact);
             }
             else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
-                or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading)
+                or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
+                or Sequence or AtPosition or PickedField or MemberCount)
                 aliases.Add(name);
             return globals[name] = value;
         }
@@ -196,6 +197,8 @@ internal static partial class MeasureProjection
                 {
                     Fields fields => fields.Members.GetValueOrDefault(p.Name),
                     FactRow row => RowField(row.Fact, p.Name),
+                    MemberRow row => new MemberField(RowAttribute(row.Key, p.Name)),
+                    AtPosition pick => new PickedField(pick, RowAttribute(pick.Source.Rows.Key, p.Name)),
                     _ => null
                 };
             if (TryInteger(term, out var n))
@@ -223,6 +226,7 @@ internal static partial class MeasureProjection
                 return new Fields(values);
             }
             if (MemberOperation(call, frame, depth) is { } memberValue) return memberValue;
+            if (SequenceOperation(call, frame, depth) is { } sequenceValue) return sequenceValue;
             if (GrainOperation(call, frame, depth) is { } reduced) return reduced;
             if (RoleOperation(call, frame, depth) is { } roleValue) return roleValue;
             if (CoordinateOperation(call, frame, depth) is { } coordinate) return coordinate;

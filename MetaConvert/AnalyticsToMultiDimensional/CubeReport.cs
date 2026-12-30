@@ -67,6 +67,30 @@ public static class CubeReport
             PairDifference p => $"Except({Pairs(p.Left)}, {Pairs(p.Right)})",
             _ => throw new InvalidOperationException("Unsupported pair set.")
         };
+        static string Day(DateOnly date) => FormattableString.Invariant($"VBA!DateSerial({date.Year}, {date.Month}, {date.Day})");
+        string Ordered(MemberSequence sequence)
+        {
+            var rows = MemberRows(sequence.Source);
+            foreach (var key in sequence.Keys.Reverse())
+                rows = $"Order({rows}, {Current(key.AttributeId)}, {(key.Descending ? "BDESC" : "BASC")})";
+            return rows;
+        }
+        string Repeats(LaterOccurrences repeats)
+        {
+            var peers = $"Exists({Ordered(repeats.Sequence)}, {{{Hierarchy(repeats.GroupId)}.CurrentMember}})";
+            return $"Filter({MemberRows(repeats.Sequence.Source)}, " +
+                $"Rank({Hierarchy(repeats.KeyId)}.CurrentMember, {peers}) > {repeats.Skip})";
+        }
+        string AtPosition(PositionColumn pick)
+        {
+            var rows = Ordered(pick.Sequence);
+            int n = Math.Abs(pick.Index);
+            var prefix = pick.Index > 0 ? $"Head({rows}, {n})" : $"Tail({rows}, {n})";
+            var one = pick.Index > 0 ? $"Tail({prefix}, 1)" : $"Head({prefix}, 1)";
+            var cell = $"Exists({Members(pick.AttributeId)}, {one}).Item(0).Item(0).Properties(\"KEY0\", TYPED)";
+            if (pick.DaysUntil is { } date) cell = $"VBA!DateDiff(\"d\", {cell}, {Day(date)})";
+            return $"IIF(Count({prefix}) = {n}, {cell} HINT STRICT, NULL)";
+        }
         if (report.Rows == null)
         {
             string Pick(OrderedMeasureColumn pick)
@@ -81,6 +105,10 @@ public static class CubeReport
                 var expression = column switch
                 {
                     OrderedMeasureColumn pick => Pick(pick),
+                    MemberCountColumn { DistinctAttributeId: { } attribute } count =>
+                        $"Count(Exists({Members(attribute)}, {MemberRows(count.Source)}))",
+                    MemberCountColumn count => $"Count({MemberRows(count.Source)})",
+                    PositionColumn pick => AtPosition(pick),
                     CardinalityColumn n => $"Count({Pairs(n.Set)})",
                     SetMeasureColumn m when model.MeasureList.Any(v => v.Id == m.MeasureId && v.AggregateFunction == "Sum")
                         => $"Sum({Pairs(m.Set)}, {measures[m.MeasureId]})",
@@ -116,6 +144,8 @@ public static class CubeReport
             var rhs = p.Right switch
             {
                 ComparedAttribute a => Current(a.Id),
+                ComparedDate d => Day(d.Value),
+                ComparedBoolean b => b.Value ? "TRUE" : "FALSE",
                 ComparedInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 _ => throw new InvalidOperationException("Invalid comparison operand.")
             };
@@ -129,6 +159,8 @@ public static class CubeReport
         string MemberRows(MemberSet s) => s switch
         {
             DomainMembers d => Members(d.KeyId),
+            ObservedMembers m => $"Filter({Members(m.KeyId)}, {measures[m.CountId]} > 0)",
+            LaterOccurrences r => Repeats(r),
             FilteredMembers f => $"Filter({MemberRows(f.Source)}, {Predicate(f)})",
             MemberIntersection i => $"Intersect({MemberRows(i.Left)}, {MemberRows(i.Right)})",
             RelatedMembers r => $"Filter({Members(r.KeyId)}, Sum({MemberRows(r.Source)}, {measures[r.CountId]}) > 0)",

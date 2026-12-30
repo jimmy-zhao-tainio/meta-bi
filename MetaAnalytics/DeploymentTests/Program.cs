@@ -95,6 +95,10 @@ internal static partial class Program
                     new InitialVariant("Missing", Readings.MissingEmpty, Readings.UnknownSql, "empty", "unknown"),
                     new InitialVariant("Missing", Readings.MissingUnknown, Readings.PopulateSql, "all-null", "populate")); break;
                 case "check-readings": CheckReports(ReadingExamples, "recheck-after", ReadDatabase(), true); break;
+                case "prepare-sequences": await PrepareSequences(); break;
+                case "run-sequences": await RunReports(SequenceExamples, Sequences.InitialSql, Sequences.ChangeSql,
+                    new InitialVariant("Observations", Sequences.NoObservation, Sequences.ApproveSql, "no-reading", "approve")); break;
+                case "check-sequences": CheckReports(SequenceExamples, "recheck-after", ReadDatabase(), true); break;
                 case "check-before": Check("recheck-before", ReadDatabase(), Before); break;
                 case "check-after": Check("recheck-after", ReadDatabase(), After); break;
                 default: throw new ArgumentException("Unknown operation.");

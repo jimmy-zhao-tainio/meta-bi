@@ -9,9 +9,18 @@ public sealed record RelatedMembers(string KeyId, MemberSet Source, string Count
 public abstract record ComparisonOperand;
 public sealed record ComparedAttribute(string Id) : ComparisonOperand;
 public sealed record ComparedInteger(int Value) : ComparisonOperand;
+public sealed record ComparedDate(DateOnly Value) : ComparisonOperand;
+public sealed record ComparedBoolean(bool Value) : ComparisonOperand;
 public sealed record FilteredMembers(MemberSet Source, string LeftId, string Operator, ComparisonOperand Right)
     : MemberSet(Source.KeyId);
 public sealed record MembershipColumn(string Label, MemberSet Set) : ReportColumn(Label);
+public sealed record ObservedMembers(string KeyId, string CountId) : MemberSet(KeyId);
+public sealed record MemberSort(string AttributeId, bool Descending);
+public sealed record MemberSequence(MemberSet Source, IReadOnlyList<MemberSort> Keys);
+public sealed record LaterOccurrences(MemberSequence Sequence, string GroupId, int Skip) : MemberSet(Sequence.Source.KeyId);
+public sealed record MemberCountColumn(string Label, MemberSet Source, string? DistinctAttributeId = null) : ReportColumn(Label);
+public sealed record PositionColumn(string Label, MemberSequence Sequence, int Index, string AttributeId,
+    DateOnly? DaysUntil = null) : ReportColumn(Label);
 
 public enum MemberScope { Current, Selection, EntireDomain }
 public abstract record MemberExpression;

@@ -120,6 +120,39 @@ public sealed class AnalysisCoordinateTests
     }
 
     [Fact]
+    public void TheInputPositionBreaksTiesAfterAllAuthoredOrderKeys()
+    {
+        var source = Source("""
+            input points: Points
+            input area: Number
+            path = points ordered by area desc
+            third = path[3].id
+            repeated = path where occurrence(area) > 2
+            """);
+        var settings = Both with
+        {
+            Members = [new("points", "Point")],
+            Properties = [new("area","points","zone")]
+        };
+        SummaryItem[] request = [new("third"), new("repeated", Count: true)];
+        Assert.Contains("declared input order", Assert.Throws<InvalidOperationException>(
+            () => AnalysisConversion.Project(source, settings, request)).Message);
+        var projection = AnalysisConversion.Project(source,
+            settings with { InputOrders = [new("points", "feed")] }, request);
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        var fields = Assert.Single(projection.Reports).Columns;
+        var pick = Assert.IsType<PositionColumn>(fields[0]);
+        var repeats = Assert.IsType<LaterOccurrences>(Assert.IsType<MemberCountColumn>(fields[1]).Source);
+        string Id(string field) => model.AttributeList.Single(a => a.Table.Name == "Point" && a.Name == field).Id;
+        Assert.Equal(3, pick.Index);
+        Assert.Equal(Id("id"), pick.AttributeId);
+        Assert.Equal(new MemberSort[] { new(Id("zone"), true), new(Id("feed"), false) }, pick.Sequence.Keys);
+        Assert.Equal(pick.Sequence, repeats.Sequence);
+        Assert.Equal(Id("zone"), repeats.GroupId);
+        Assert.Equal(2, repeats.Skip);
+    }
+
+    [Fact]
     public void IterationRequiresARealIdentityEvenWhenTwoGroupingKeysAreAvailable()
     {
         var source = Source("""

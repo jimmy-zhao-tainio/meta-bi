@@ -69,12 +69,24 @@ internal static partial class Program
         "Grain" => ["revenue", "perOrder", "perCustomer", "perDay"],
         "Missing" => ["sales", "reported", "complete"],
         "Totals" => ["stock", "overall", "typical"],
+        "Visits" => ["visits", "stations", "secondStop", "count(revisited)"],
+        "Visits-members" => ["stops", "revisited"],
+        "Observations" => ["temperature", "pressure", "age"],
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
 
     private static void PrepareQueries(string name, MetaAnalyticsModel measures,
         IReadOnlyList<MeasureReport> reports, MetaTabular.MetaTabularModel tab, MetaMultiDimensional.MetaMultiDimensionalModel cube)
     {
+        if (reports.Count > 1)
+        {
+            var detail = reports.Single(r => r.Name == "members");
+            if (!new[] { detail.Axis }.Concat(detail.Columns.Select(c => c.Label)).SequenceEqual(Labels(name + "-members")))
+                throw new InvalidDataException("Unexpected member layout.");
+            File.WriteAllText(FileAt("members.dax"), TabularReport.Write(tab, detail));
+            File.WriteAllText(FileAt("members.mdx"), CubeReport.Write(cube, detail));
+            reports = reports.Where(r => r != detail).ToArray();
+        }
         // Change defines measures only. The client requests them by year.
         // The other requests come from show or an explicit client summary.
         var request = name == "Change" && reports.Count == 0
@@ -114,6 +126,9 @@ internal static partial class Program
         if (name == "Grain") return changed ? Readings.GrainAfter : Readings.GrainBefore;
         if (name == "Missing") return changed ? Readings.MissingAfter : Readings.MissingBefore;
         if (name == "Totals") return changed ? Readings.TotalsAfter : Readings.TotalsBefore;
+        if (name == "Visits") return changed ? Sequences.VisitsAfter : Sequences.VisitsBefore;
+        if (name == "Visits-members") return changed ? Sequences.RepeatsAfter : Sequences.RepeatsBefore;
+        if (name == "Observations") return changed ? Sequences.ObservationsAfter : Sequences.ObservationsBefore;
         if (name is not ("Change" or "Comparison")) throw new ArgumentOutOfRangeException(nameof(name));
         return (changed ? Annual.After : Annual.Before).Select(item => name == "Change"
             ? new object?[] {item.Year, item.Margin, item.MarginChange, item.IncrementalMargin}
@@ -166,13 +181,18 @@ internal static partial class Program
         output.WriteLine("example\ttarget\trow\tcolumn\texpected\tactual\ttype\tstatus");
         int failures = 0, count = 0;
         foreach (var name in examples)
-        foreach (var request in name == "Shares" ? new[] { "request", "alternate" } : new[] { "request" })
+        foreach (var request in name switch
+        {
+            "Shares" => new[] { "request", "alternate" },
+            "Visits" => new[] { "request", "members" },
+            _ => new[] { "request" }
+        })
         foreach (var dax in new[]{true, false})
         {
             var ext = dax ? "dax" : "mdx";
             string example = request == "request" ? name : name + "-" + request;
             var sql = File.ReadAllText(FileAt($"{name}/{request}.{ext}"));
-            var labels = Labels(name);
+            var labels = Labels(request == "members" ? example : name);
             var source = variant ?? ExpectedRows(example, changed);
             var server = dax ? TabServer : CubeServer;
             try

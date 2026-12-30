@@ -59,11 +59,17 @@ internal static partial class MeasureProjection
         HashSet<string> ordered = [];
         foreach (var order in bindings.InputOrders)
         {
-            var table = DomainTable(m, order.Role);
+            var table = bindings.Members.SingleOrDefault(b => b.Input == order.Role) is { } member
+                ? m.TableList.Single(t => t.Name == member.Dimension) : DomainTable(m, order.Role);
             if (!ordered.Add(order.Role) || !m.AttributeList.Any(a => a.Table == table && a.Name == order.Attribute &&
                     a.IsNullable == "false" && a.DataTypeId is "meta:type:Int32" or "meta:type:Int64"))
                 throw new InvalidOperationException($"Expected one non-null integer input order attribute on '{order.Role}'.");
         }
+        foreach (var date in bindings.Dates)
+            if (bindings.Dates.Count(b => b.Input == date.Input) != 1 ||
+                !m.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == date.Input && i.AnalysisType.Name == "Date") ||
+                bindings.Properties.Any(p => p.Input == date.Input) || bindings.Facts.Any(f => f.Input == date.Input))
+                throw new InvalidOperationException($"Expected a single date input for '{date.Input}'.");
         foreach (var binding in bindings.Properties)
         {
             var input = m.AnalysisInputList.Single(i => i.AnalysisSymbol.Name == binding.Input);

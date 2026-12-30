@@ -2,7 +2,8 @@ namespace MetaAnalytics.Script.Analysis;
 
 internal static partial class MeasureProjection
 {
-    private sealed record EntitySet(Attribute Key, Table? Fact, Func<MetaAnalyticsModel, MemberSet> Resolve) : Value;
+    private sealed record EntitySet(Attribute Key, Table? Fact, Func<MetaAnalyticsModel, MemberSet> Resolve,
+        string Input) : Value;
     private sealed record MemberField(Attribute Attribute) : Value;
     private sealed record AxisCalculation(Func<MetaAnalyticsModel, MemberExpression> Resolve) : Value;
 
@@ -28,12 +29,14 @@ internal static partial class MeasureProjection
                         ScriptRelationships.IsDirect(model, r)))
                         throw new InvalidOperationException($"'{b.Input}' needs a dimension keyed by its own row identity.");
                 }
-                if (!globals.TryAdd(b.Input, new EntitySet(key, fact, _ => new DomainMembers(key.Id))))
+                if (!globals.TryAdd(b.Input, new EntitySet(key, fact, _ => new DomainMembers(key.Id), b.Input)))
                     throw new InvalidOperationException($"Ambiguous entity binding '{b.Input}'.");
             }
             foreach (var field in bindings.Properties)
                 if (globals.GetValueOrDefault(field.Role) is EntitySet)
                     globals.Add(field.Input, new MemberField(properties![field.Input]));
+            foreach (var date in bindings.Dates)
+                globals.Add(date.Input, new DateLiteral(date.Value));
         }
 
         private AxisCalculation AtAxis(Scalar value, MemberScope scope)
@@ -49,9 +52,9 @@ internal static partial class MeasureProjection
 
         private Value? MemberOperation(Call call, Frame frame, int depth)
         {
-            if (members == null || call.Arguments is not [var first, var second]) return null;
+            if (call.Arguments is not [var first, var second]) return null;
             Value? Read(Term v) => Bind(v, frame, depth + 1);
-            if (call.Operation == "scope" && second.Name == members.Axis &&
+            if (members != null && call.Operation == "scope" && second.Name == members.Axis &&
                 second.Value is Symbol { Name: "selected" or "all" } marker &&
                 !frame.ContainsKey(marker.Name) && model.AnalysisIntrinsicList.Any(i => i.AnalysisSymbol.Name == marker.Name) &&
                 Read(first.Value) is Scalar scalar)
@@ -60,20 +63,29 @@ internal static partial class MeasureProjection
             if (first.Name != null || second.Name != null) return null;
             if (call.Operation is not ("where" or "intersect" or "of") ||
                 Read(first.Value) is not EntitySet left) return null;
-            if (call.Operation == "where" && second.Value is Call
-                { Operation: "=" or "!=" or ">" or ">=" or "<" or "<=", Arguments: [var x, var y] } predicate &&
-                Read(x.Value) is MemberField { Attribute: { } column } && column.Table == left.Key.Table &&
-                column.IsNullable != "true")
+            EntitySet Filter(EntitySet set, Term test)
             {
+                if (test is Call { Operation: "and", Arguments: [var a, var b] })
+                    return Filter(Filter(set, a.Value), b.Value);
+                if (Read(test) is MemberField { Attribute: { DataTypeId: "meta:type:Boolean" } flag } &&
+                    flag.Table == set.Key.Table && flag.IsNullable != "true")
+                    return set with { Resolve = m => new FilteredMembers(set.Resolve(m), flag.Id, "=", new ComparedBoolean(true)) };
+                if (test is not Call { Operation: "=" or "!=" or ">" or ">=" or "<" or "<=", Arguments: [var x, var y] } predicate ||
+                    Read(x.Value) is not MemberField { Attribute: { } column } || column.Table != set.Key.Table ||
+                    column.IsNullable == "true")
+                    throw new InvalidOperationException("Expected a non-null predicate on this member.");
                 ComparisonOperand operand;
                 if (TryInteger(y.Value, out int n) && ScriptModelBuilder.SupportsAggregate("sum", column))
                     operand = new ComparedInteger(n);
+                else if (Read(y.Value) is DateLiteral date && column.DataTypeId == "meta:type:Date")
+                    operand = new ComparedDate(date.Value);
                 else if (Read(y.Value) is MemberField { Attribute: { } field } && field.Table == column.Table &&
                     field.DataTypeId == column.DataTypeId && field.IsNullable != "true")
                     operand = new ComparedAttribute(field.Id);
                 else throw new InvalidOperationException("Comparison operands must belong to the same row and have compatible types.");
-                return left with { Resolve = m => new FilteredMembers(left.Resolve(m), column.Id, predicate.Operation, operand) };
+                return set with { Resolve = m => new FilteredMembers(set.Resolve(m), column.Id, predicate.Operation, operand) };
             }
+            if (call.Operation == "where") return Filter(left, second.Value);
 
             if (Read(second.Value) is not EntitySet right) return null;
             if (call.Operation == "intersect" && left.Key == right.Key && left.Fact == right.Fact)
