@@ -174,7 +174,9 @@ public static partial class CubeReport
             MemberInKeys k => InKeys(k, Current(k.KeyId)),
             MemberFunction f => ScalarExpression(f, Expression, Intermediate),
             MemberArithmetic a => ArithmeticExpression(a),
-            FixedMemberReading f => FormattableString.Invariant($"Sum(Filter({Members(f.KeyId)}, {Current(f.KeyId)} = {f.Key}), {measures[f.MeasureId]})"),
+            FixedMemberReading f => "Sum(" + f.Coordinates.Select(c => FormattableString.Invariant(
+                $"Filter({Members(c.KeyId)}, {Current(c.KeyId)} = {c.Key})")).Aggregate((a,b) => $"CrossJoin({a}, {b})") +
+                $", {measures[f.MeasureId]})",
             OrderedWindowReading w => WindowReading(w, Hierarchy, id => measures[id]),
             ToDateReading t => Period(t),
             SampleReading s => StatisticReading(s, Members, id => measures[id], Expression, Intermediate),

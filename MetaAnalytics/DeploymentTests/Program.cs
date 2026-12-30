@@ -71,7 +71,7 @@ internal static partial class Program
             var other = AnalysisConversion.Project(persisted, alternate, summary, members);
             if (InMemoryWorkspaceComparer.FindDifference(derived, other.Measures) is { } mismatch)
                 throw new InvalidOperationException(mismatch);
-            var request = other.Reports.Single();
+            var request = OtherReports(analysis, other.Reports, t, m, "alternate-summary").Single();
             File.WriteAllText(FileAt("alternate.dax"), TabularReport.Write(t, request));
             File.WriteAllText(FileAt("alternate.mdx"), CubeReport.Write(m, request));
         }
@@ -107,6 +107,9 @@ internal static partial class Program
                 case "check-readings": CheckReports(ReadingExamples, "recheck-after", ReadDatabase(), true); break;
                 case "prepare-proposal": await PrepareProposal(); break;
                 case "prepare-labels": await PrepareLabels(); break;
+                case "prepare-session": await PrepareSession(); break;
+                case "run-session": await RunReports(["Session"], SessionData.InitialSql, SessionData.ChangeSql); break;
+                case "check-session": CheckReports(["Session"], "recheck-after", ReadDatabase(), true); break;
                 case "run-labels": await RunReports(["Labels"], LabelsData.InitialSql, LabelsData.ChangeSql); break;
                 case "check-labels": CheckReports(["Labels"], "recheck-after", ReadDatabase(), true); break;
                 case "run-proposal": await RunReports(["Expansion"], ProposalData.InitialSql, ProposalData.ChangeSql); break;

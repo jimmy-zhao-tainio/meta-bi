@@ -117,11 +117,20 @@ internal static partial class MeasureProjection
             }
 
             var groups = rows.Value is Call { Operation: "tuple" } tuple ? tuple.Arguments : [rows];
+            IReadOnlyList<int>? selected = null;
+            (string, RankedDomain?) Selection(string role, Term set)
+            {
+                var bound = set is Symbol symbol ? Consume(symbol) : Bind(set, new Frame(), 0);
+                if (bound is RankedDomain rank && rank.Role == role) return (role, rank);
+                if (bound is not KeySet keys || keys.Role != role || groups.Count != 1 || show.Arguments.Count != 2)
+                    throw new InvalidOperationException($"Expected a single row role and compatible selection for '{role}'.");
+                selected = keys.Keys;
+                return (role, null);
+            }
             var (axis, cut) = groups[0].Value switch
             {
                 Symbol s => (s.Name, (RankedDomain?)null),
-                Call {Operation: "in", Arguments: [{Value: Symbol s}, {Value: Symbol set}]} when
-                    Consume(set) is RankedDomain rank && rank.Role == s.Name => (s.Name, rank),
+                Call {Operation: "in", Arguments: [{Value: Symbol s}, var set]} => Selection(s.Name, set.Value),
                 _ => throw new InvalidOperationException("Expected a role or a ranked subset of that role.")
             };
             var dimension = DomainTable(model, axis);
@@ -242,6 +251,7 @@ internal static partial class MeasureProjection
                 cut == null ? null : Ranking(cut, Id(m, sort!)), across)
             {
                 AdditionalRows = nested.ToArray(),
+                SelectedKeys = selected,
                 Details = details.Values.Select(resolve => resolve(m)).ToArray()
             }, details.Keys.ToArray());
         }

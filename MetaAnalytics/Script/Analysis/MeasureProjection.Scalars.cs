@@ -3,7 +3,7 @@ namespace MetaAnalytics.Script.Analysis;
 internal static partial class MeasureProjection
 {
     private enum CellKind { Number, Integer, Text, Date, Boolean }
-    private sealed record TypedReading(CellKind Kind, Func<MetaAnalyticsModel, MemberExpression> Read)
+    private record TypedReading(CellKind Kind, Func<MetaAnalyticsModel, MemberExpression> Read)
         : AxisCalculation(Read);
 
     private sealed partial class Projection
@@ -35,14 +35,12 @@ internal static partial class MeasureProjection
                 var day = bindings?.Today ?? throw new InvalidOperationException("Bind today's date for this request.");
                 return new(CellKind.Date, _ => new MemberDate(day));
             }
-            if (call is { Operation: "in", Arguments: [{ Value: Symbol axis }, { Value: Symbol set }] } &&
-                !frame.ContainsKey(axis.Name) && !frame.ContainsKey(set.Name) && IsMemberAxis(axis.Name) &&
-                bindings?.KeySets.SingleOrDefault(b => b.Input == set.Name) is { } bound)
+            if (call is { Operation: "in", Arguments: [{ Value: Symbol axis }, var set] } &&
+                !frame.ContainsKey(axis.Name) && IsMemberAxis(axis.Name) &&
+                Bind(set.Value, frame, depth + 1) is KeySet bound)
             {
-                if (axis.Name != bound.Role) throw new InvalidOperationException($"Different role for '{bound.Input}'.");
-                var key = Key(model, DomainTable(model, axis.Name));
-                var keys = bound.Keys.Distinct().ToArray();
-                return new(CellKind.Boolean, _ => new MemberInKeys(key.Id, keys));
+                if (axis.Name != bound.Role) throw new InvalidOperationException($"Incompatible member set for '{axis.Name}'.");
+                return new(CellKind.Boolean, _ => new MemberInKeys(bound.Key.Id, bound.Keys));
             }
             if (call.Operation is not ("trim" or "upper" or "text" or "years" or "round" or "&" or
                 "=" or "!=" or ">" or ">=" or "<" or "<=" or "and" or "or" or "not")) return null;

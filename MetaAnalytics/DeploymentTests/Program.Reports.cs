@@ -77,6 +77,8 @@ internal static partial class Program
         "Expansion" => ["year", "region", "profit", "profit[expansion]", "profit[expansion] - profit"],
         "Expansion-proposal" => ["year", "region", "price", "volume"],
         "Labels" => ["customer", "country", "name", "age", "amount", "eligible", "label"],
+        "Session" => ["region", "localRevenue"],
+        "Session-summary" or "Session-alternate-summary" => ["today", "currency", "language"],
         "Invoice" => ["region", "shop", "revenue"],
         "Invoice-detail" or "Invoice-other" or "Invoice-empty" => ["lines", "invoice", "customer", "product", "quantity", "price", "amount"],
         "Regression" => ["day", "sensitivity", "explained", "expected", "residual"],
@@ -85,9 +87,23 @@ internal static partial class Program
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
 
+    private static IReadOnlyList<MeasureReport> OtherReports(string name, IReadOnlyList<MeasureReport> reports,
+        MetaTabular.MetaTabularModel tab, MetaMultiDimensional.MetaMultiDimensionalModel cube, string file)
+    {
+        if (reports.Count == 1 || !reports.Any(r => r.Name == "summary" && r.Rows == null)
+            || !reports.Any(r => r.Rows != null && r.Name != "members")) return reports;
+        var summary = reports.Single(r => r.Name == "summary");
+        if (!summary.Columns.Select(c => c.Label).SequenceEqual(Labels(name + "-" + file)))
+            throw new InvalidDataException("Unexpected summary fields.");
+        File.WriteAllText(FileAt(file + ".dax"), TabularReport.Write(tab, summary));
+        File.WriteAllText(FileAt(file + ".mdx"), CubeReport.Write(cube, summary));
+        return reports.Where(r => r != summary).ToArray();
+    }
+
     private static void PrepareQueries(string name, MetaAnalyticsModel measures,
         IReadOnlyList<MeasureReport> reports, MetaTabular.MetaTabularModel tab, MetaMultiDimensional.MetaMultiDimensionalModel cube)
     {
+        reports = OtherReports(name, reports, tab, cube, "summary");
         if (name == "Expansion")
         {
             var proposal = reports.Single(r => r.Destination != null);
@@ -164,6 +180,10 @@ internal static partial class Program
         if (name == "Regression") return changed ? StatisticsData.RegressionAfter : StatisticsData.RegressionBefore;
         if (name == "Expansion") return changed ? ProposalData.After : ProposalData.Before;
         if (name == "Labels") return changed ? LabelsData.After : LabelsData.Before;
+        if (name == "Session") return changed ? SessionData.After : SessionData.Before;
+        if (name == "Session-alternate") return changed ? SessionData.AlternateAfter : SessionData.AlternateBefore;
+        if (name == "Session-summary") return [[new DateTime(2026,12,31),"SEK","sv-SE"]];
+        if (name == "Session-alternate-summary") return [[new DateTime(2026,12,30),"EUR","fr-CA"]];
         if (name == "Expansion-proposal") return changed ? ProposalData.ProposalAfter : ProposalData.ProposalBefore;
         if (name == "Invoice") return changed ? InvoiceData.After : InvoiceData.Before;
         if (name == "Invoice-detail") return changed ? InvoiceData.DetailAfter : InvoiceData.DetailBefore;
@@ -227,6 +247,7 @@ internal static partial class Program
         foreach (var request in name switch
         {
             "Shares" or "Revisions" => new[] { "request", "alternate" },
+            "Session" => new[] { "request", "alternate", "summary", "alternate-summary" },
             "Visits" => new[] { "request", "members" },
             "Expansion" => new[] { "request", "proposal" },
             "Invoice" => new[] { "request", "detail", "other", "empty" },
@@ -257,6 +278,7 @@ internal static partial class Program
                         bool ok = expected[i] switch
                         {
                             null => value is null or DBNull,
+                            DateTime day => value is DateTime actualDate && actualDate == day,
                             string text => value is string actualText && actualText == text,
                             var number => value is double or float or decimal or long or int or short &&
                                 Math.Abs(Convert.ToDouble(value,CultureInfo.InvariantCulture) -

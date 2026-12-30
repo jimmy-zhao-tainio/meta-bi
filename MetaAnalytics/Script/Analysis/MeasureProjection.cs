@@ -121,7 +121,7 @@ internal static partial class MeasureProjection
             else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
                 or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
                 or Sequence or AtPosition or PickedField or MemberCount or RoleSequence or RoleSlice or PeriodSelection
-                or Sample or NormalSample or Fit)
+                or Sample or NormalSample or Fit or KeySet or Instant or Offset)
                 aliases.Add(name);
             return globals[name] = value;
         }

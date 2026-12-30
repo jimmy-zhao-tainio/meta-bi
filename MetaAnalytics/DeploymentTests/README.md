@@ -402,3 +402,17 @@ Trimming removes outer spaces and preserves the two spaces in `DE  LEON`.
 Amounts round halfway away from zero, including the refund of 4.125.
 Refresh changes two birthdays, two suspension flags, a surname and prices
 or quantities. No permission decisions are stored in the source tables.
+
+## Session context
+
+Run `"$step-session"` with a fresh directory. [SessionData](SessionData.cs)
+stores raw sales and one quote per currency and day. Two requests share
+the same deployed models. The client supplies the instant, UTC offset,
+culture, allowed regions, currency and selected period. The binding maps
+currency codes to keys. By resolves the local date from the clock and
+offset at projection time. The engines select regions, sum the sales for
+the selected day and multiply by the quote for that day and currency.
+
+The two users see 31 and 30 December respectively. Removing the EUR quote
+leaves both selected regions in the second report with empty amounts.
+The region selection is a report filter. It provides no access control.

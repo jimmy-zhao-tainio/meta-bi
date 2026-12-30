@@ -52,6 +52,13 @@ internal static partial class MeasureProjection
                     || key.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64"))
                     throw new InvalidOperationException($"Expected one integer member set for '{b.Input}'.");
                 CheckInput(b.Input, type.Name);
+                globals.Add(b.Input, new KeySet(b.Role, key, b.Keys.Distinct().ToArray()));
+            }
+
+            if (bindings.Session is { } session)
+            {
+                CheckInput(session.Input, "Session");
+                globals.Add(session.Input, SessionFields(session));
             }
 
             foreach (var group in bindings.CalendarLevels.GroupBy(b => b.Input))
@@ -93,6 +100,16 @@ internal static partial class MeasureProjection
         {
             if (bindings == null) return null;
             Value? Read(Term v) => Bind(v, frame, depth + 1);
+            if (call is { Operation: "date", Arguments: [{ Name: null } instant, { Name: null } offset] } &&
+                Read(instant.Value) is Instant time && Read(offset.Value) is Offset zone)
+            {
+                var day = DateOnly.FromDateTime(time.Utc.Add(zone.Value));
+                return new TypedReading(CellKind.Date, _ => new MemberDate(day));
+            }
+            if (call is { Operation: "convert", Arguments: [{ Name: null } source, { Name: null } to,
+                    { Name: "at", Value: Symbol role }] } && !frame.ContainsKey(role.Name) &&
+                Read(source.Value) is Scalar amountAtDay && Read(to.Value) is BoundText currency)
+                return Converted(amountAtDay, currency.Text, role.Name);
             if (bindings.CalendarLevels.Count != 0)
             {
                 if (call is { Operation: "toDate", Arguments: [{ Value: Property level }] } &&

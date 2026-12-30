@@ -117,6 +117,30 @@ public sealed class AnalysisCoordinateTests
     }
 
     [Fact]
+    public void SessionSelectionAndLocalCalendarBelongToTheRequest()
+    {
+        var source = Source("""
+            input context: Session
+            localDay = date(context.now, context.timezone)
+            show volume by start in context.user.regions
+            """);
+        var stamp = new DateTimeOffset(2027, 1, 1, 0, 15, 0, TimeSpan.Zero);
+        var user = new SessionBinding("context", stamp, "en", "USD", "start", [5, 5, 2]);
+        AnalysisProjection Request(SessionBinding session) => AnalysisConversion.Project(source,
+            Both with { Session = session }, summary: [new("localDay")]);
+        var original = Request(user);
+        var other = Request(user with { Now = stamp.ToOffset(TimeSpan.FromHours(-1)), Regions = [] });
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(original.Measures, other.Measures));
+        Assert.Equal([5,2], original.Reports.Single(r => r.Rows != null).SelectedKeys);
+        Assert.Empty(other.Reports.Single(r => r.Rows != null).SelectedKeys!);
+        MemberExpression Day(AnalysisProjection projection) => Assert.IsType<ExpressionColumn>(
+            projection.Reports.Single(r => r.Rows == null).Columns.Single()).Expression;
+        Assert.Equal(new MemberDate(new(2027, 1, 1)), Day(original));
+        Assert.Equal(new MemberDate(new(2026, 12, 31)), Day(other));
+        Assert.Throws<InvalidOperationException>(() => Request(user with { RegionRole = "finish" }));
+    }
+
+    [Fact]
     public void QualifiedMeasuresAndMemberKeysBindIndependently()
     {
         var source = Source("""

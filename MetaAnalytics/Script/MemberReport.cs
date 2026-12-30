@@ -41,7 +41,11 @@ public sealed record MemberInteger(int Value) : MemberExpression;
 public sealed record MemberDecimal(decimal Value) : MemberExpression;
 public enum MemberOperator { Add, Subtract, Multiply }
 public sealed record MemberArithmetic(MemberExpression Left, MemberOperator Operator, MemberExpression Right) : MemberExpression;
-public sealed record FixedMemberReading(string MeasureId, string KeyId, int Key) : MemberExpression;
+public sealed record FixedMemberReading(string MeasureId, string KeyId, int Key) : MemberExpression
+{
+    public IReadOnlyList<ReportCoordinate> Additional { get; init; } = [];
+    public IEnumerable<ReportCoordinate> Coordinates => Additional.Prepend(new ReportCoordinate(KeyId, Key));
+}
 public sealed record PeriodShift(string LevelId, int Offset, IReadOnlyList<string> MatchIds);
 public sealed record ToDateReading(string MeasureId, string KeyId, string PeriodId, PeriodShift? Shift) : MemberExpression;
 public sealed record WindowSort(string Id, bool IsMeasure, bool Descending);
