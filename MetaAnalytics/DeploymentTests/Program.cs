@@ -111,6 +111,9 @@ internal static partial class Program
                 case "prepare-regional": await PrepareRegional(); break;
                 case "prepare-organisation": await PrepareOrganisation(); break;
                 case "prepare-cash": await PrepareCash(); break;
+                case "prepare-catalogue": await PrepareCatalogue(); break;
+                case "run-catalogue": await RunReports(["Catalogue"], CatalogueData.InitialSql, CatalogueData.ChangeSql); break;
+                case "check-catalogue": CheckReports(["Catalogue"], "recheck-after", ReadDatabase(), true); break;
                 case "run-cash": await RunReports(["CashFlows"], CashFlowsData.InitialSql, CashFlowsData.ChangeSql,
                     new InitialVariant("CashFlows", CashFlowsData.TwoRoots, CashFlowsData.ToRepeatSql, "two", "repeat"),
                     new InitialVariant("CashFlows", CashFlowsData.RepeatRoot, CashFlowsData.ToNegativeSql, "repeated", "negative"),

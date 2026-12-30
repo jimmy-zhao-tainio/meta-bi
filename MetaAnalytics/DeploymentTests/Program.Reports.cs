@@ -81,6 +81,8 @@ internal static partial class Program
         "Regional" => ["region", "shop", "year", "quarter", "revenue", "profit", "margin"],
         "Organisation" => ["employee", "team", "peers", "management", "payroll"],
         "CashFlows" => ["value", "count(returns)", "yield"],
+        "Catalogue" => ["measure", "name", "definition", "unit", "dependencies"],
+        "Catalogue-unused" => ["measure", "name"],
         "Session-summary" or "Session-alternate-summary" => ["today", "currency", "language"],
         "Invoice" => ["region", "shop", "revenue"],
         "Invoice-detail" or "Invoice-other" or "Invoice-empty" => ["lines", "invoice", "customer", "product", "quantity", "price", "amount"],
@@ -107,6 +109,15 @@ internal static partial class Program
         IReadOnlyList<MeasureReport> reports, MetaTabular.MetaTabularModel tab, MetaMultiDimensional.MetaMultiDimensionalModel cube)
     {
         reports = OtherReports(name, reports, tab, cube, "summary");
+        if (name == "Catalogue")
+        {
+            var unused = reports[1];
+            if (!unused.Axes.Select(a => a.Name).Concat(unused.Columns.Select(c => c.Label)).SequenceEqual(Labels(name + "-unused")))
+                throw new InvalidDataException("Unexpected secondary report fields.");
+            File.WriteAllText(FileAt("unused.dax"), TabularReport.Write(tab, unused));
+            File.WriteAllText(FileAt("unused.mdx"), CubeReport.Write(cube, unused));
+            reports = [reports[0]];
+        }
         if (name == "Expansion")
         {
             var proposal = reports.Single(r => r.Destination != null);
@@ -187,6 +198,8 @@ internal static partial class Program
         if (name == "Regional") return changed ? RegionalData.After : RegionalData.Before;
         if (name == "Organisation") return changed ? OrganisationData.After : OrganisationData.Before;
         if (name == "CashFlows") return changed ? CashFlowsData.After : CashFlowsData.Before;
+        if (name == "Catalogue") return changed ? CatalogueData.After : CatalogueData.Before;
+        if (name == "Catalogue-unused") return changed ? CatalogueData.UnusedAfter : CatalogueData.UnusedBefore;
         if (name == "Session-alternate") return changed ? SessionData.AlternateAfter : SessionData.AlternateBefore;
         if (name == "Session-summary") return [[new DateTime(2026,12,31),"SEK","sv-SE"]];
         if (name == "Session-alternate-summary") return [[new DateTime(2026,12,30),"EUR","fr-CA"]];
@@ -254,6 +267,7 @@ internal static partial class Program
         {
             "Shares" or "Revisions" => new[] { "request", "alternate" },
             "Session" => new[] { "request", "alternate", "summary", "alternate-summary" },
+            "Catalogue" => new[] { "request", "unused" },
             "Visits" => new[] { "request", "members" },
             "Expansion" => new[] { "request", "proposal" },
             "Invoice" => new[] { "request", "detail", "other", "empty" },

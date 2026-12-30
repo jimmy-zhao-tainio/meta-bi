@@ -16,6 +16,10 @@ public static partial class TabularReport
             return "'" + key.TabularTable.Name.Replace("'", "''") + "'" + Identifier(key.Name);
         }
         string Measure(string id) => Identifier(model.TabularMeasureList.Single(m => m.Id == id).Name);
+        if (report.RowSet is { } rowSet && (rowSet.KeyId != report.Rows?.KeyAttributeId || report.Across != null ||
+            report.AdditionalRows.Count != 0 || report.Matrix != null || report.RestrictRows != null ||
+            report.SelectedKeys != null || report.DetailRows != null))
+            throw new InvalidOperationException("A row set requires one matching, unranked axis.");
         if (report.Matrix is { } matrix) return WriteMatrix(report, matrix, Column, Measure, Label, Identifier);
 
         string Ranked(ReportRanking rank, string score) =>
@@ -104,6 +108,7 @@ public static partial class TabularReport
             return Evaluate($"ROW(\n  {fields})");
         }
         var rows = report.RestrictRows is { } cut ? Ranked(cut, Measure(cut.ScoreId)) : $"VALUES({axis})";
+        if (report.RowSet != null) rows = selected = Population(Members(report.RowSet));
         if (report.SelectedKeys is { } keys)
         {
             if (report.RestrictRows != null || report.Across != null || report.AdditionalRows.Count > 0)
@@ -171,6 +176,7 @@ public static partial class TabularReport
             var rhs = p.Right switch
             {
                 ComparedAttribute a => Value(a.Id),
+                ComparedText t => Label(t.Value),
                 ComparedDate d => Day(d.Value),
                 ComparedBoolean b => b.Value ? "TRUE()" : "FALSE()",
                 ComparedInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -190,6 +196,8 @@ public static partial class TabularReport
             LaterOccurrences r => Repeats(r),
             FilteredMembers f => $"FILTER({Members(f.Source)}, {Predicate(f)})",
             MemberIntersection i => $"INTERSECT({Members(i.Left)}, {Members(i.Right)})",
+            MemberDifference d when d.Left.KeyId == d.Right.KeyId => $"EXCEPT({Members(d.Left)}, {Members(d.Right)})",
+            ReachableMembers r => Reachable(r.Graph, Column, Measure, Population),
             RelatedMembers r => $"FILTER(VALUES({Column(r.KeyId)}), CALCULATE({Measure(r.CountId)}, {Members(r.Source)}) > 0)",
             _ => throw new InvalidOperationException("Unsupported member set.")
         };
@@ -223,6 +231,8 @@ public static partial class TabularReport
                 RoutedColumn m => $"VAR __ByAt = {axis} RETURN CALCULATE({Measure(m.MeasureId)}, ALL({axis}), {Column(m.TargetKeyId)} = __ByAt)",
                 ConditionalColumn m => $"IF({Test(m.Test, new(report.KeyAttributeId, report.Across!.KeyAttributeId))}, {Measure(m.MeasureId)}, BLANK())",
                 MemberColumn member => $"CALCULATE(SELECTEDVALUE({Column(member.AttributeId)}))",
+                DependencyNames d when d.Graph.KeyId == report.KeyAttributeId =>
+                    DirectNames(d.Graph, Column, Measure, Population),
                 RelatedKeyColumn r => $"CALCULATE(SELECTEDVALUE({Column(r.KeyId)}), " +
                     $"FILTER(VALUES({Column(r.KeyId)}), {Measure(r.CountId)} > 0))",
                 MeasureColumn { EvaluateAtRow: { } rank } m => Captured(rank, Measure(m.MeasureId)),

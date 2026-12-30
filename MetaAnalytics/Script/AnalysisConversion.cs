@@ -13,6 +13,9 @@ public sealed record RelatedRoleBinding(string Role, string Table);
 public sealed record RoleOrderBinding(string Role, string Attribute);
 public sealed record HierarchyBinding(string Role, int RootMarker, int MaxDepth);
 public sealed record SeriesBinding(string Input, int Capacity);
+public sealed record TextInputBinding(string Input, string Value);
+public sealed record DependencyBinding(string Nodes, string Roots, string Direct, string Consumers,
+    string RootFlag, string LinkCount, string Label, int Capacity);
 public sealed record DateInputBinding(string Input, DateOnly Value);
 public sealed record ModelMeasureBinding(string Input, string Property, string Measure);
 public sealed record MemberKeyBinding(string Input, string Role, int Key);
@@ -31,6 +34,8 @@ public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Propert
     public IReadOnlyList<RoleOrderBinding> InputOrders { get; init; } = [];
     public IReadOnlyList<HierarchyBinding> Hierarchies { get; init; } = [];
     public IReadOnlyList<SeriesBinding> Series { get; init; } = [];
+    public IReadOnlyList<TextInputBinding> Texts { get; init; } = [];
+    public DependencyBinding? Dependencies { get; init; }
     public IReadOnlyList<DateInputBinding> Dates { get; init; } = [];
     public IReadOnlyList<ModelMeasureBinding> ModelMeasures { get; init; } = [];
     public IReadOnlyList<MemberKeyBinding> Keys { get; init; } = [];
@@ -84,6 +89,7 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
     ReportRanking? RestrictRows = null, ReportAxis? Across = null)
 {
     public IReadOnlyList<int>? SelectedKeys { get; init; }
+    public MemberSet? RowSet { get; init; }
     public IReadOnlyList<ReportAxis> AdditionalRows { get; init; } = [];
     public MatrixLayout? Matrix { get; init; }
     public IReadOnlyList<ReportDetail> Details { get; init; } = [];
@@ -172,6 +178,8 @@ public static class AnalysisConversion
                 bindings?.Keys.Any(b => b.Input == d.Name) != true &&
                 bindings?.KeySets.Any(b => b.Input == d.Name) != true &&
                 bindings?.Session?.Input != d.Name &&
+                bindings?.Texts.Any(t => t.Input == d.Name) != true &&
+                bindings?.Dependencies?.Roots != d.Name && bindings?.Dependencies?.Direct != d.Name &&
                 bindings?.CalendarLevels.Any(b => b.Input == d.Name) != true &&
                 bindings?.Members.Any(b => b.Input == d.Name) != true &&
                 !copy.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == d.Name &&

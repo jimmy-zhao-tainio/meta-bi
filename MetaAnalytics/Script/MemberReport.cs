@@ -5,12 +5,18 @@ namespace MetaAnalytics.Script;
 public abstract record MemberSet(string KeyId);
 public sealed record DomainMembers(string KeyId) : MemberSet(KeyId);
 public sealed record MemberIntersection(MemberSet Left, MemberSet Right) : MemberSet(Left.KeyId);
+public sealed record MemberDifference(MemberSet Left, MemberSet Right) : MemberSet(Left.KeyId);
+public sealed record DependencyGraph(string KeyId, string ConsumerKeyId, string RootFlagId, string CountId,
+    string NameId, string PositionId, int Capacity);
+public sealed record ReachableMembers(DependencyGraph Graph) : MemberSet(Graph.KeyId);
+public sealed record DependencyNames(string Label, DependencyGraph Graph) : ReportColumn(Label);
 public sealed record RelatedMembers(string KeyId, MemberSet Source, string CountId) : MemberSet(KeyId);
 public abstract record ComparisonOperand;
 public sealed record ComparedAttribute(string Id) : ComparisonOperand;
 public sealed record ComparedInteger(int Value) : ComparisonOperand;
 public sealed record ComparedDate(DateOnly Value) : ComparisonOperand;
 public sealed record ComparedBoolean(bool Value) : ComparisonOperand;
+public sealed record ComparedText(string Value) : ComparisonOperand;
 public sealed record FilteredMembers(MemberSet Source, string LeftId, string Operator, ComparisonOperand Right)
     : MemberSet(Source.KeyId);
 public sealed record MembershipColumn(string Label, MemberSet Set) : ReportColumn(Label);

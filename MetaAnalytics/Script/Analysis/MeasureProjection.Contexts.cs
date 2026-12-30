@@ -60,6 +60,14 @@ internal static partial class MeasureProjection
                 CheckInput(session.Input, "Session");
                 globals.Add(session.Input, SessionFields(session));
             }
+            foreach (var b in bindings.Texts)
+            {
+                if (!declarations.TryGetValue(b.Input, out var input) || input is not { Kind: Kind.Input, Body: Symbol type })
+                    throw new InvalidOperationException($"Expected an input for '{b.Input}'.");
+                CheckInput(b.Input, type.Name);
+                globals.Add(b.Input, new BoundText(b.Value));
+            }
+            if (bindings.Dependencies is { } graph) BindGraph(graph);
 
             foreach (var group in bindings.CalendarLevels.GroupBy(b => b.Input))
             {

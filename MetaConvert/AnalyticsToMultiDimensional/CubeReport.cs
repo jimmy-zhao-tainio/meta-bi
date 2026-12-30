@@ -9,6 +9,7 @@ public static partial class CubeReport
     {
         static string Identifier(string name) => "[" + name.Replace("]", "]]") + "]";
         static string Member(string name) => "[Measures]." + Identifier(name);
+        static string Text(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
 
         var cube = model.CubeList.Single();
         string AttributeName(string id) => model.DimensionAttributeList.Single(a => a.Id == id).Name;
@@ -46,6 +47,19 @@ public static partial class CubeReport
         var outputs = new List<string>();
         var intermediates = new Dictionary<string, string>(StringComparer.Ordinal);
         var suffixes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var namedSets = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Named(string body)
+        {
+            if (namedSets.TryGetValue(body, out var existing)) return existing;
+            var name = $"__BySet{namedSets.Count}";
+            while (model.NamedSetList.Any(s => s.Cube == cube && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)) ||
+                model.CubeDimensionList.Any(d => d.Cube == cube && string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase)))
+                name += "_";
+            var reference = Identifier(name);
+            definitions.Add($"SET {reference} AS {body}");
+            namedSets.Add(body, reference);
+            return reference;
+        }
         string Intermediate(string label, string body)
         {
             if (!intermediates.TryGetValue(body, out var name))
@@ -65,6 +79,10 @@ public static partial class CubeReport
             return target;
         }
 
+        if (report.RowSet is { } rowSet && (rowSet.KeyId != report.Rows?.KeyAttributeId || report.Across != null ||
+            report.AdditionalRows.Count != 0 || report.Matrix != null || report.RestrictRows != null ||
+            report.SelectedKeys != null || report.DetailRows != null))
+            throw new InvalidOperationException("A row set requires one matching, unranked axis.");
         if (report.Matrix is { } matrix)
         {
             if (report.Rows == null || report.Across != null || report.SelectedKeys != null ||
@@ -152,6 +170,7 @@ public static partial class CubeReport
             return (definitions.Count == 0 ? "" : "WITH\n" + string.Join("\n", definitions) + "\n") +
                 "SELECT {" + string.Join(", ", outputs) + "} ON 0\nFROM " + Identifier(cube.Name);
         }
+        if (report.RowSet != null) set = MemberRows(report.RowSet);
         if (report.SelectedKeys is { } keys)
         {
             if (report.RestrictRows != null || report.Across != null || report.AdditionalRows.Count > 0)
@@ -189,7 +208,7 @@ public static partial class CubeReport
         {
             MemberInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
             MemberDecimal d => d.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            MemberText t => "\"" + t.Value.Replace("\"", "\"\"") + "\"",
+            MemberText t => Text(t.Value),
             MemberDate d => Day(d.Value),
             MemberAttribute a => AttributeReading(Current(a.AttributeId),
                 model.DimensionAttributeList.Single(c => c.Id == a.AttributeId).DataTypeId),
@@ -216,6 +235,7 @@ public static partial class CubeReport
             var rhs = p.Right switch
             {
                 ComparedAttribute a => Current(a.Id),
+                ComparedText t => Text(t.Value),
                 ComparedDate d => Day(d.Value),
                 ComparedBoolean b => b.Value ? "TRUE" : "FALSE",
                 ComparedInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -235,6 +255,8 @@ public static partial class CubeReport
             LaterOccurrences r => Repeats(r),
             FilteredMembers f => $"Filter({MemberRows(f.Source)}, {Predicate(f)})",
             MemberIntersection i => $"Intersect({MemberRows(i.Left)}, {MemberRows(i.Right)})",
+            MemberDifference d when d.Left.KeyId == d.Right.KeyId => $"Except({MemberRows(d.Left)}, {MemberRows(d.Right)})",
+            ReachableMembers r => Reachable(r.Graph, Hierarchy, Members, Current, measures[r.Graph.CountId], Named),
             RelatedMembers r => $"Filter({Members(r.KeyId)}, Sum({MemberRows(r.Source)}, {measures[r.CountId]}) > 0)",
             _ => throw new InvalidOperationException("Unsupported member set.")
         };
@@ -273,6 +295,8 @@ public static partial class CubeReport
                 RoutedColumn m => $"({measures[m.MeasureId]}, {Hierarchy(axis)}.DefaultMember, LinkMember({Hierarchy(axis)}.CurrentMember, {Hierarchy(m.TargetKeyId)}))",
                 ConditionalColumn m => $"IIF({Test(m.Test)}, {measures[m.MeasureId]}, NULL)",
                 MemberColumn member => Current(member.AttributeId),
+                DependencyNames d when d.Graph.KeyId == axis =>
+                    DirectNames(d.Graph, Hierarchy, Members, Current, measures[d.Graph.CountId]),
                 RelatedKeyColumn r => $"Filter({Members(r.KeyId)}, {measures[r.CountId]} > 0)" +
                     ".Item(0).Item(0).Properties(\"KEY0\", TYPED)",
                 MeasureColumn { EvaluateAtRow: { } rank } m => Captured(rank, m.MeasureId),

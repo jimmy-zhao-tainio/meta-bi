@@ -463,3 +463,16 @@ one with an irregular final interval. Both targets run the same scalar
 expressions used by the original reference solver. It covers the regular
 three-payment quadratic and a negative outlay followed by positive
 receipts, with a residual check on the iterative solution.
+
+## Dependency catalogue
+
+Run `"$step-catalogue"` with a fresh directory. [CatalogueData](CatalogueData.cs)
+supplies measures, consumers and direct links. The report lists financial
+measures and their direct dependencies in feed order, including dependencies
+in other units. The second report finds measures no report reaches.
+
+Two paths converge on Units. A cycle initially has no incoming report link.
+After refresh one report enters that cycle and both of its measures disappear
+from the unused list. The same refresh changes a formula, a unit, a link
+and display order. Traversal covers simple paths up to the bound of eight
+nodes. Both queries check the bound against the node population.

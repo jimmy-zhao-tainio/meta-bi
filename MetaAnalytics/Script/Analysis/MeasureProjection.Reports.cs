@@ -120,10 +120,17 @@ internal static partial class MeasureProjection
 
             var groups = rows.Value is Call { Operation: "tuple" } tuple ? tuple.Arguments : [rows];
             IReadOnlyList<int>? selected = null;
+            EntitySet? rowSet = null;
             (string, RankedDomain?) Selection(string role, Term set)
             {
                 var bound = set is Symbol symbol ? Consume(symbol) : Bind(set, new Frame(), 0);
                 if (bound is RankedDomain rank && rank.Role == role) return (role, rank);
+                if (bound is EntitySet setRows && setRows.Key == Key(model, DomainTable(model, role)) &&
+                    groups.Count == 1 && show.Arguments.Count == 2)
+                {
+                    rowSet = setRows;
+                    return (role, null);
+                }
                 if (bound is not KeySet keys || keys.Role != role || groups.Count != 1 || show.Arguments.Count != 2)
                     throw new InvalidOperationException($"Expected a single row role and compatible selection for '{role}'.");
                 selected = keys.Keys;
@@ -190,6 +197,8 @@ internal static partial class MeasureProjection
                 if (across == null && properties != null && properties.TryGetValue(label, out var property)
                     && property.Table == dimension)
                     fields.Add(_ => new MemberColumn(label, property.Id));
+                else if (value is BoundGraph graph && graph.Nodes.Key == key && across == null && nested.Count == 0)
+                    fields.Add(_ => new DependencyNames(label, graph.Layout));
                 else if (value is AxisCalculation calculation && members == null)
                     fields.Add(m => new ExpressionColumn(label, calculation.Resolve(m)));
                 else if (value is Scalar { Fact: not null } scalar)
@@ -254,6 +263,7 @@ internal static partial class MeasureProjection
             {
                 AdditionalRows = nested.ToArray(),
                 SelectedKeys = selected,
+                RowSet = rowSet?.Resolve(m),
                 Details = details.Values.Select(resolve => resolve(m)).ToArray()
             }, details.Keys.ToArray());
         }

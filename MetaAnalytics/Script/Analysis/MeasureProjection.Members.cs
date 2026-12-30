@@ -54,6 +54,9 @@ internal static partial class MeasureProjection
 
         private Value? MemberOperation(Call call, Frame frame, int depth)
         {
+            if (call is { Operation: "dependencies", Arguments: [var sourceSet] } &&
+                Bind(sourceSet.Value, frame, depth + 1) is GraphRoots roots)
+                return roots.Graph.Nodes with { Resolve = _ => new ReachableMembers(roots.Graph.Layout) };
             if (call.Arguments is not [var first, var second]) return null;
             Value? Read(Term v) => Bind(v, frame, depth + 1);
             if (members != null && call.Operation == "scope" && second.Name == members.Axis &&
@@ -63,7 +66,7 @@ internal static partial class MeasureProjection
                 return AtAxis(scalar, marker.Name == "selected" ? MemberScope.Selection : MemberScope.EntireDomain);
 
             if (first.Name != null || second.Name != null) return null;
-            if (call.Operation is not ("where" or "intersect" or "of") ||
+            if (call.Operation is not ("where" or "intersect" or "except" or "of") ||
                 Read(first.Value) is not EntitySet left) return null;
             EntitySet Filter(EntitySet set, Term test)
             {
@@ -81,6 +84,8 @@ internal static partial class MeasureProjection
                     operand = new ComparedInteger(n);
                 else if (Read(y.Value) is DateLiteral date && column.DataTypeId == "meta:type:Date")
                     operand = new ComparedDate(date.Value);
+                else if (Read(y.Value) is BoundText text && column.DataTypeId == "meta:type:String")
+                    operand = new ComparedText(text.Text);
                 else if (Read(y.Value) is MemberField { Attribute: { } field } && field.Table == column.Table &&
                     field.DataTypeId == column.DataTypeId && field.IsNullable != "true")
                     operand = new ComparedAttribute(field.Id);
@@ -92,6 +97,8 @@ internal static partial class MeasureProjection
             if (Read(second.Value) is not EntitySet right) return null;
             if (call.Operation == "intersect" && left.Key == right.Key && left.Fact == right.Fact)
                 return left with { Resolve = m => new MemberIntersection(left.Resolve(m), right.Resolve(m)) };
+            if (call.Operation == "except" && left.Key == right.Key && left.Fact == right.Fact)
+                return left with { Resolve = m => new MemberDifference(left.Resolve(m), right.Resolve(m)) };
             if (call.Operation == "of" && right.Fact is { } source &&
                 model.RelationshipList.Count(r => r.FromTable == source && r.ToAttribute == left.Key &&
                     ScriptRelationships.IsDirect(model, r)) == 1)
