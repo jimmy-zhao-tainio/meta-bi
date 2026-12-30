@@ -447,3 +447,19 @@ Zero pay and a missing payment have different results.
 The test then changes a parent to create an excessive depth, a cycle
 and an orphan in turn. It restores the valid data, refreshes the same
 models and checks the final values again.
+
+## Cash flows
+
+Run `"$step-cash"` with a fresh directory. [CashFlowsData](CashFlowsData.cs)
+changes one contract five times including the initial load. Only dates,
+amounts and identities are supplied. Payment key defines input order.
+The native queries have capacity for four payments, reject overflow and
+use actual days over 365. The posting table provides the fact relationship.
+
+Two positive solutions leave yield empty. A repeated root counts once.
+The February payment then gives a single negative rate, excluded by
+the positive filter. Two subsequent schedules have a 10% yield, including
+one with an irregular final interval. Both targets run the same scalar
+expressions used by the original reference solver. It covers the regular
+three-payment quadratic and a negative outlay followed by positive
+receipts, with a residual check on the iterative solution.

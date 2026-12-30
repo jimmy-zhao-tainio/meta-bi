@@ -74,6 +74,8 @@ public static partial class TabularReport
             populations.Add($"VAR {name} = {source}");
             return name;
         }
+        string Evaluate(string table) => populations.Count == 0 ? $"EVALUATE {table}" :
+            $"EVALUATE {string.Join("\n", populations)}\nRETURN {table}";
         var axis = report.Rows == null ? "" : Column(report.KeyAttributeId);
         string selected = $"ALL({axis})";
         if (report.Rows == null)
@@ -98,7 +100,8 @@ public static partial class TabularReport
                 MeasureColumn { EvaluateAtRow: null } m => Measure(m.MeasureId),
                 _ => throw new InvalidOperationException("Unsupported summary column.")
             };
-            return "EVALUATE ROW(\n  " + string.Join(",\n  ", report.Columns.Select(c => $"{Label(c.Label)}, {Summary(c)}")) + ")";
+            var fields = string.Join(",\n  ", report.Columns.Select(c => $"{Label(c.Label)}, {Summary(c)}"));
+            return Evaluate($"ROW(\n  {fields})");
         }
         var rows = report.RestrictRows is { } cut ? Ranked(cut, Measure(cut.ScoreId)) : $"VALUES({axis})";
         if (report.SelectedKeys is { } keys)
@@ -149,6 +152,7 @@ public static partial class TabularReport
             MemberInKeys k => InKeys(k, Column(k.KeyId)),
             MemberFunction f => ScalarExpression(f, Expression),
             FamilyReading f => ReadFamily(f, Column, Measure, Population),
+            SeriesReading s when report.Rows == null => ReadSeries(s, Column, Population),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => $"CALCULATE({Measure(f.MeasureId)}, " + string.Join(", ",
                 f.Coordinates.Select(c => FormattableString.Invariant($"{Column(c.KeyId)} = {c.Key}"))) + ")",
@@ -227,13 +231,12 @@ public static partial class TabularReport
             };
             columns.Add($"{Label(column.Label)}, {expression}");
         }
-        var prefix = populations.Count == 0 ? "" : string.Join("\n", populations) + "\nRETURN ";
         var result = $"SELECTCOLUMNS({rows},\n  {string.Join(",\n  ", columns)})";
         if (report.DetailRows is { } selection)
         {
             var filters = selection.Coordinates.Select(c => FormattableString.Invariant($"{Column(c.KeyId)} = {c.Key}"));
             result = $"CALCULATETABLE({result}, {string.Join(", ", filters)})";
         }
-        return $"EVALUATE {prefix}{result}\nORDER BY {order}";
+        return $"{Evaluate(result)}\nORDER BY {order}";
     }
 }

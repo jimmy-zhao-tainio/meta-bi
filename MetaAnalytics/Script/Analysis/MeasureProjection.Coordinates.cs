@@ -165,7 +165,9 @@ internal static partial class MeasureProjection
                 if (aliases.Contains(path[0]) && consumed.Add(path[0])) pending.Push(path[0]);
                 var label = item.Count ? $"count({item.Name})" : item.Name;
                 if (!labels.Add(label)) throw new InvalidOperationException($"Duplicate field '{label}'.");
-                if (item.Count && value is Pairs pairs)
+                if (item.Count && value is Roots rates)
+                    columns.Add(_ => new ExpressionColumn(label, new SeriesReading(rates.Count)));
+                else if (item.Count && value is Pairs pairs)
                     columns.Add(m => new CardinalityColumn(label, pairs.Resolve(m)));
                 else if (item.Count && value is EntitySet set)
                     columns.Add(m => new MemberCountColumn(label, set.Resolve(m)));

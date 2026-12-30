@@ -110,6 +110,12 @@ internal static partial class Program
                 case "prepare-session": await PrepareSession(); break;
                 case "prepare-regional": await PrepareRegional(); break;
                 case "prepare-organisation": await PrepareOrganisation(); break;
+                case "prepare-cash": await PrepareCash(); break;
+                case "run-cash": await RunReports(["CashFlows"], CashFlowsData.InitialSql, CashFlowsData.ChangeSql,
+                    new InitialVariant("CashFlows", CashFlowsData.TwoRoots, CashFlowsData.ToRepeatSql, "two", "repeat"),
+                    new InitialVariant("CashFlows", CashFlowsData.RepeatRoot, CashFlowsData.ToNegativeSql, "repeated", "negative"),
+                    new InitialVariant("CashFlows", CashFlowsData.Negative, CashFlowsData.ToInitialSql, "loss", "initial")); break;
+                case "check-cash": CheckReports(["CashFlows"], "recheck-after", ReadDatabase(), true); break;
                 case "run-organisation": await RunOrganisation(); break;
                 case "check-organisation": CheckReports(["Organisation"], "recheck-after", ReadDatabase(), true); break;
                 case "run-regional": await RunReports(["Regional"], RegionalData.InitialSql, RegionalData.ChangeSql); break;

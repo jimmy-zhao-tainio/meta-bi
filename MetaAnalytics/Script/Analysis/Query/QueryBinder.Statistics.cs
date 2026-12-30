@@ -83,7 +83,7 @@ internal sealed partial class QueryBinder
         term is Number number && decimal.TryParse(number.Value, NumberStyles.AllowDecimalPoint,
             CultureInfo.InvariantCulture, out var value) && value == expected;
 
-    private static Expr DayBasis(Call pv)
+    internal static Expr DayBasis(Call pv)
     {
         if (pv.Arguments.Count == 2 || pv.Arguments is [_, _, { Value: Call
             { Operation: "/", Arguments: [{ Value: Symbol("actual") }, var days] } }] && IsNumber(days.Value, 365))

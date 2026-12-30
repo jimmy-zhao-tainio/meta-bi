@@ -163,15 +163,20 @@ internal static class Statistics
     // Three equally spaced flows reduce to a*x^2 + b*x + c = 0 where
     // x=(1+rate)^(spacing/basis). Keep distinct positive factors, applying
     // any By predicate only after conversion to annual rates.
-    internal static Expr[] Rates((Expr Date, Expr Amount, Expr Keep)[] flows, Expr basis)
+    internal static Expr[] Rates((Expr Date, Expr Amount, Expr Keep)[] flows, Expr basis, bool packed = false)
     {
         var conventional = Rate(flows, basis);
-        if (flows.Length != 3) return [conventional];
+        if (flows.Length != 3 && (!packed || flows.Length < 3)) return [conventional];
         var (a, b, c) = (flows[0].Amount, flows[1].Amount, flows[2].Amount);
         var spacing = flows[1].Date - flows[0].Date;
-        var regular = flows.Aggregate(True, (valid, f) =>
-                valid.And(f.Keep).And(Present(f.Amount)).And(Present(f.Date)))
-            .And(spacing.Gt(0)).And((flows[2].Date - flows[1].Date).Eq(spacing));
+        // Packed native positions are consecutive. The fourth position
+        // distinguishes three real payments from a longer schedule.
+        var three = flows.Take(3).Aggregate(True, (valid, f) =>
+            valid.And(f.Keep).And(Present(f.Amount)).And(Present(f.Date)));
+        if (flows.Length > 3) three = three.And(flows[3].Keep.Not());
+        // A missing third date must never turn the choice of solver into
+        // an unknown predicate for a valid two-payment schedule.
+        var regular = If(three, spacing.Gt(0).And((flows[2].Date - flows[1].Date).Eq(spacing)), False);
         var discriminant = Square(b) - 4 * a * c;
         var real = discriminant.Lt(0).Not();
         var root = Sqrt(If(real, discriminant, 0));

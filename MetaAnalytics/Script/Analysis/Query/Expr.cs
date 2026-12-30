@@ -14,6 +14,7 @@ internal sealed class Expr
     internal object? Literal { get; }
     internal Expr[] Args { get; }
     private Expr(object? literal) => (Op, Literal, Args) = (Op.Literal, literal, []);
+    internal static Expr Input(SeriesCell cell) => new((object)cell);
     internal Expr(Op op, params Expr[] args) => (Op, Args) = (op, args);
     internal static readonly Expr Null = new((object?)null);
     internal static readonly Expr True = new((object)1d), False = new((object)0d);

@@ -80,6 +80,7 @@ internal static partial class Program
         "Session" => ["region", "localRevenue"],
         "Regional" => ["region", "shop", "year", "quarter", "revenue", "profit", "margin"],
         "Organisation" => ["employee", "team", "peers", "management", "payroll"],
+        "CashFlows" => ["value", "count(returns)", "yield"],
         "Session-summary" or "Session-alternate-summary" => ["today", "currency", "language"],
         "Invoice" => ["region", "shop", "revenue"],
         "Invoice-detail" or "Invoice-other" or "Invoice-empty" => ["lines", "invoice", "customer", "product", "quantity", "price", "amount"],
@@ -185,6 +186,7 @@ internal static partial class Program
         if (name == "Session") return changed ? SessionData.After : SessionData.Before;
         if (name == "Regional") return changed ? RegionalData.After : RegionalData.Before;
         if (name == "Organisation") return changed ? OrganisationData.After : OrganisationData.Before;
+        if (name == "CashFlows") return changed ? CashFlowsData.After : CashFlowsData.Before;
         if (name == "Session-alternate") return changed ? SessionData.AlternateAfter : SessionData.AlternateBefore;
         if (name == "Session-summary") return [[new DateTime(2026,12,31),"SEK","sv-SE"]];
         if (name == "Session-alternate-summary") return [[new DateTime(2026,12,30),"EUR","fr-CA"]];

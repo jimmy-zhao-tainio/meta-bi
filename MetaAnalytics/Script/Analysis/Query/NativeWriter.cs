@@ -9,11 +9,17 @@ internal static class NativeWriter
     // The binder may encounter the same calculation along independent paths.
     // Bind identical operations over the same ordered arguments only once.
     // A separate output member per slot preserves duplicates on the MDX axis.
-    internal static string Write(IReadOnlyList<Expr> cells, string? cube)
+    internal static string Write(IReadOnlyList<Expr> cells, string? cube) =>
+        Write(cells, cube, cube != null, null, null);
+
+    internal static string WriteSeries(Expr expression, bool mdx, Func<SeriesCell, string> input, Func<string, string> define) =>
+        Write([expression], null, mdx, input, define);
+
+    private static string Write(IReadOnlyList<Expr> cells, string? cube, bool mdx,
+        Func<SeriesCell,string>? input, Func<string,string>? define)
     {
         if (cells.Count == 0) throw new InvalidOperationException("A native query needs at least one result.");
         if (cube != null && string.IsNullOrWhiteSpace(cube)) throw new InvalidOperationException("Expected a cube name.");
-        bool mdx = cube != null;
         var body = new StringBuilder(mdx ? "WITH\n" : "EVALUATE\n");
         var bound = new Dictionary<Expr, Slot>(ReferenceEqualityComparer.Instance);
         var common = new Dictionary<(Op, string, string?, string?), Slot>();
@@ -38,6 +44,11 @@ internal static class NativeWriter
                 visiting.Remove(work.Pop());
                 if (node.Op == Op.Literal)
                 {
+                    if (node.Literal is SeriesCell reference && input != null)
+                    {
+                        bound.Add(node, new Slot(input(reference), true));
+                        continue;
+                    }
                     bound.Add(node, node == Expr.True ? True : node == Expr.False ? False :
                         new(Literal(node.Literal, mdx), node.Literal is null));
                     continue;
@@ -61,7 +72,8 @@ internal static class NativeWriter
                 }
                 Slot value = Formula(node.Op, args, mdx);
                 var name = "__maExpr" + common.Count.ToString(CultureInfo.InvariantCulture);
-                if (mdx)
+                if (define != null) name = define(value.Code);
+                else if (mdx)
                 {
                     name = "[Measures].[" + name + "]";
                     // This is a scalar query. The MDX block evaluator can
@@ -76,6 +88,7 @@ internal static class NativeWriter
             }
         }
 
+        if (define != null) return bound[cells.Single()].Code;
         if (mdx)
         {
             var axis = new string[cells.Count];

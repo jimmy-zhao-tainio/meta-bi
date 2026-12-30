@@ -45,6 +45,7 @@ public static partial class CubeReport
         var definitions = new List<string>();
         var outputs = new List<string>();
         var intermediates = new Dictionary<string, string>(StringComparer.Ordinal);
+        var suffixes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         string Intermediate(string label, string body)
         {
             if (!intermediates.TryGetValue(body, out var name))
@@ -56,8 +57,9 @@ public static partial class CubeReport
             string target = Member(label);
             if (!string.Equals(target, expression, StringComparison.OrdinalIgnoreCase))
             {
-                int suffix = 0;
+                int suffix = suffixes.GetValueOrDefault(label);
                 while (!reserved.Add(target)) target = Member(label + " " + ++suffix);
+                suffixes[label] = suffix;
                 definitions.Add($"MEMBER {target} AS {expression}");
             }
             return target;
@@ -194,6 +196,7 @@ public static partial class CubeReport
             MemberInKeys k => InKeys(k, Current(k.KeyId)),
             MemberFunction f => ScalarExpression(f, Expression, Intermediate),
             FamilyReading f => Relatives(f, Hierarchy, Members, Current, measures, Intermediate),
+            SeriesReading s when report.Rows == null => ReadSeries(s, Members, Current, Intermediate),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => "Sum(" + f.Coordinates.Select(c => FormattableString.Invariant(
                 $"Filter({Members(c.KeyId)}, {Current(c.KeyId)} = {c.Key})")).Aggregate((a,b) => $"CrossJoin({a}, {b})") +

@@ -24,6 +24,14 @@ public sealed record PositionColumn(string Label, MemberSequence Sequence, int I
 
 public enum MemberScope { Current, Selection, EntireDomain }
 public abstract record MemberExpression;
+public sealed record SeriesCell(string KeyId, string PositionId, int Capacity, int Index, string? AttributeId, bool IsDate);
+public sealed record SeriesReading : MemberExpression
+{
+    private readonly Analysis.Query.Expr expression;
+    internal SeriesReading(Analysis.Query.Expr expression) => this.expression = expression;
+    public string Render(bool mdx, Func<SeriesCell, string> input, Func<string, string> define) =>
+        Analysis.Query.NativeWriter.WriteSeries(expression, mdx, input, define);
+}
 public enum Kin { Descendants, Ancestors, Siblings }
 public sealed record FamilyReading(string KeyId, string ParentId, int RootMarker, int MaxDepth,
     Kin Relation, string? MeasureId) : MemberExpression;

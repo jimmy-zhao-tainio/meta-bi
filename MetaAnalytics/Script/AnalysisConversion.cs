@@ -12,6 +12,7 @@ public sealed record RelatedRoleBinding(string Role, string Table);
 // The supplier provides one distinct, non-null position for every member.
 public sealed record RoleOrderBinding(string Role, string Attribute);
 public sealed record HierarchyBinding(string Role, int RootMarker, int MaxDepth);
+public sealed record SeriesBinding(string Input, int Capacity);
 public sealed record DateInputBinding(string Input, DateOnly Value);
 public sealed record ModelMeasureBinding(string Input, string Property, string Measure);
 public sealed record MemberKeyBinding(string Input, string Role, int Key);
@@ -29,6 +30,7 @@ public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Propert
     public IReadOnlyList<RelatedRoleBinding> RelatedRoles { get; init; } = [];
     public IReadOnlyList<RoleOrderBinding> InputOrders { get; init; } = [];
     public IReadOnlyList<HierarchyBinding> Hierarchies { get; init; } = [];
+    public IReadOnlyList<SeriesBinding> Series { get; init; } = [];
     public IReadOnlyList<DateInputBinding> Dates { get; init; } = [];
     public IReadOnlyList<ModelMeasureBinding> ModelMeasures { get; init; } = [];
     public IReadOnlyList<MemberKeyBinding> Keys { get; init; } = [];
