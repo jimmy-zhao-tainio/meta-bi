@@ -1,0 +1,25 @@
+analysis Standing
+
+role rider: Rider
+role race: Race
+input time: Number
+input bib: Number
+
+order field = rider by time asc, bib asc within race
+neighbours = field[-2..+2 relative]
+twice(measure x) = x + x
+contrast(measure x, measure reference) = x - reference
+localMean(measure x, set peers) = mean(x by rider in peers)
+pace(measure x) = {
+    ahead: x[field - 1]
+    gap: contrast(x, ahead)
+    doubled: twice(gap)
+    size: count(neighbours)
+    typical: localMean(x, neighbours)
+    difference: contrast(x, typical)
+    typicalGap: localMean(gap, neighbours)
+    raceGap: mean(gap by rider)
+}
+
+result = pace(time)
+show bib, time, result by rider across race

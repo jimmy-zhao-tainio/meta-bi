@@ -9,8 +9,12 @@ internal static partial class MeasureProjection
         internal MemberSequence Resolve(MetaAnalyticsModel m) => new(Rows.Resolve(m), Keys);
     }
     private sealed record AtPosition(Sequence Source, int Index) : Value;
-    private sealed record PickedField(AtPosition Row, Attribute Column, DateOnly? DaysUntil = null) : Value;
-    private sealed record MemberCount(EntitySet Rows, Attribute? Distinct = null) : Value;
+    private sealed record PickedField(AtPosition Row, Attribute Column, DateOnly? DaysUntil = null)
+        : TypedReading(DaysUntil == null ? Projection.AttributeKind(Column) : CellKind.Integer,
+            m => new PositionReading(Row.Source.Resolve(m), Row.Index, Column.Id, DaysUntil));
+    private sealed record MemberCount(EntitySet Rows, Attribute? Distinct = null)
+        : TypedReading(CellKind.Integer, m => new SetReading(Rows.Resolve(m), SetOperation.Count,
+            DistinctAttributeId: Distinct?.Id));
 
     private sealed partial class Projection
     {
@@ -59,7 +63,7 @@ internal static partial class MeasureProjection
                 return new AtPosition(ordered, i);
             if (call is { Operation: "-", Arguments: [{ Value: Symbol inputDate }, var b] } && Read(inputDate) is DateLiteral date &&
                 Read(b.Value) is PickedField { Column.DataTypeId: "meta:type:Date", DaysUntil: null } field)
-                return field with { DaysUntil = date.Value };
+                return new PickedField(field.Row, field.Column, date.Value);
             if (call is { Operation: "count", Arguments: [var term] })
             {
                 if (term.Value is Call { Operation: "distinct", Arguments: [{ Value: Property prop }] } &&

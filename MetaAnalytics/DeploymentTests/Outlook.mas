@@ -1,0 +1,20 @@
+analysis Outlook
+
+role shop: Shop
+input revenue: Number
+
+describe(measure x) = {
+    middle: median(x by shop)
+    floorValue: percentile(x by shop, 0%)
+    downside: middle - floorValue
+}
+
+assess(record baseline, measure goal) = {
+    above: probability(goal < normal(baseline.middle, baseline.downside))
+    below: probability(normal(baseline.middle, baseline.downside) <= goal)
+    check: above + below
+}
+
+sales = describe(revenue)
+outlook = assess(sales, 190)
+collapsed = probability(normal(sales.middle, sales.downside - sales.downside) > 190)

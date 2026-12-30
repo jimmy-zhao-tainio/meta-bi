@@ -13,6 +13,7 @@
     <None Include="../Script/Examples/Analysis/Concentration.mas" Link="Concentration.mas" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Change.mas;../Script/Examples/Analysis/Comparison.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Annual.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Incidents.mas;Outlook.mas;Standing.mas" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Expansion.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Labels.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Session.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

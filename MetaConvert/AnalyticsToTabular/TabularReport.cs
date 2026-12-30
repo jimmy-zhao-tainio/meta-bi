@@ -54,15 +54,40 @@ public static partial class TabularReport
             var kept = $"GENERATE(VALUES({group}), CALCULATETABLE({prefix}))";
             return $"EXCEPT({rows}, SELECTCOLUMNS({kept}, \"__key\", {Column(repeats.KeyId)}))";
         }
-        string AtPosition(PositionColumn pick)
+        // Transition the display row once. The set rebinds its own key and
+        // retains the remaining coordinates for eligibility and measure reads.
+        string AtSet(MemberSet source, string body) => report.Rows == null ? body :
+            $"CALCULATE({body}, ALL({Column(source.KeyId)}))";
+        string ReadSet(SetReading reading)
         {
+            var members = Members(reading.Source);
+            if (reading.Operation == SetOperation.Count && reading.Operand == null)
+            {
+                if (reading.DistinctAttributeId is { } attribute)
+                    members = $"CALCULATETABLE(VALUES({Column(attribute)}), {members})";
+                return AtSet(reading.Source, $"COUNTROWS({members}) + 0");
+            }
+            if (reading.Operand == null || reading.DistinctAttributeId != null)
+                throw new InvalidOperationException("Expected one measure for a set reduction.");
+            var fold = reading.Operation switch
+            {
+                SetOperation.Sum => "SUMX", SetOperation.Mean => "AVERAGEX",
+                _ => throw new InvalidOperationException("Unsupported set reduction.")
+            };
+            var cells = $"ADDCOLUMNS({members}, \"@ByCell\", {Expression(reading.Operand)})";
+            return AtSet(reading.Source, $"(VAR __ByPresent = FILTER({cells}, NOT ISBLANK([@ByCell])) " +
+                $"RETURN IF(ISEMPTY(__ByPresent), BLANK(), {fold}(__ByPresent, [@ByCell])))");
+        }
+        string AtPosition(PositionReading pick)
+        {
+            if (pick.Index == 0) throw new InvalidOperationException("A member position cannot be zero.");
             int n = Math.Abs(pick.Index);
             var order = Order(pick.Sequence, pick.Index < 0);
             var opposite = Order(pick.Sequence, pick.Index > 0);
             var cell = $"CALCULATE(SELECTEDVALUE({Column(pick.AttributeId)}), TOPN(1, __prefix, {opposite}))";
             if (pick.DaysUntil is { } date) cell = $"DATEDIFF({cell}, {Day(date)}, DAY)";
-            return $"VAR __prefix = TOPN({n}, {Members(pick.Sequence.Source)}, {order}) " +
-                $"RETURN IF(COUNTROWS(__prefix) = {n}, {cell}, BLANK())";
+            return AtSet(pick.Sequence.Source, $"(VAR __prefix = TOPN({n}, {Members(pick.Sequence.Source)}, {order}) " +
+                $"RETURN IF(COUNTROWS(__prefix) = {n}, {cell}, BLANK()))");
         }
         // Build shared populations before iterating display rows, where
         // context transition can reduce a member's peers to itself.
@@ -95,10 +120,9 @@ public static partial class TabularReport
             {
                 OrderedMeasureColumn pick => Pick(pick),
                 ExpressionColumn e => Expression(e.Expression),
-                MemberCountColumn { DistinctAttributeId: { } attribute } count =>
-                    $"COUNTROWS(CALCULATETABLE(VALUES({Column(attribute)}), {Members(count.Source)})) + 0",
-                MemberCountColumn count => $"COUNTROWS({Members(count.Source)}) + 0",
-                PositionColumn pick => AtPosition(pick),
+                MemberCountColumn count => ReadSet(new(count.Source, SetOperation.Count,
+                    DistinctAttributeId: count.DistinctAttributeId)),
+                PositionColumn pick => AtPosition(new(pick.Sequence, pick.Index, pick.AttributeId, pick.DaysUntil)),
                 CardinalityColumn n => $"COUNTROWS({Pairs(n.Set)}) + 0",
                 SetMeasureColumn m => $"CALCULATE({Measure(m.MeasureId)}, {Pairs(m.Set)})",
                 MeasureColumn { EvaluateAtRow: null } m => Measure(m.MeasureId),
@@ -156,14 +180,17 @@ public static partial class TabularReport
                 model.TabularColumnList.Single(c => c.Id == a.AttributeId).DataTypeId),
             MemberInKeys k => InKeys(k, Column(k.KeyId)),
             MemberFunction f => ScalarExpression(f, Expression),
+            SetReading s => ReadSet(s),
+            PositionReading p => AtPosition(p),
             FamilyReading f => ReadFamily(f, Column, Measure, Population),
             SeriesReading s when report.Rows == null => ReadSeries(s, Column, Population),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => $"CALCULATE({Measure(f.MeasureId)}, " + string.Join(", ",
                 f.Coordinates.Select(c => FormattableString.Invariant($"{Column(c.KeyId)} = {c.Key}"))) + ")",
-            OrderedWindowReading w => WindowReading(w, Column, Measure),
+            OrderedWindowReading w => WindowReading(w, Column, Measure, Expression),
             ToDateReading t => Period(t),
             SampleReading s => StatisticReading(s, Column, Measure, Expression),
+            NormalProbability p => NormalTail(Expression(p.Centre), Expression(p.Spread), Expression(p.Threshold), p.Above),
             MemberReading { Scope: MemberScope.Current } m => Measure(m.MeasureId),
             MemberReading { Scope: MemberScope.Selection } m => $"CALCULATE({Measure(m.MeasureId)}, {selected})",
             MemberReading { Scope: MemberScope.EntireDomain } m => $"CALCULATE({Measure(m.MeasureId)}, ALL({axis}))",

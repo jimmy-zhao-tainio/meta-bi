@@ -1,0 +1,38 @@
+analysis Incidents
+
+role account: Buyer
+input orders: Orders
+input delivered: Date
+input promised: Date
+input damage: Number
+input buyers: Buyers
+input losses: Number
+
+late = orders where delivered > promised
+damaged = orders where damage > 0
+joint = buyers of (late intersect damaged)
+both = (buyers of late) intersect (buyers of damaged)
+separate = both except joint
+
+amounts(set group, measure x) = x by account in group
+profile(set group, measure x) = {
+    size: count(group)
+    values: amounts(group, x)
+    total: sum(values)
+    typical: mean(values)
+}
+
+together = profile(joint, losses)
+overall = profile(both, losses)
+apart = profile(separate, losses)
+fraction(record part, record whole) = part.size / whole.size
+share = fraction(together, overall)
+control = mean(profile(joint except both, losses).values)
+adjusted = profile(both, losses + 0.5).typical
+
+history = orders ordered by delivered
+deliveryDays = count(distinct(history.delivered))
+caption = text(deliveryDays) & " days"
+increment(measure x) = x + 1
+fourth = increment(history[4].damage)
+eighth = increment(history[8].damage)

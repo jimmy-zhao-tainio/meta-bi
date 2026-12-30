@@ -19,13 +19,19 @@ internal static partial class MeasureProjection
                 Bind(key.Value, frame, depth + 1) is Scalar { Fact: not null } score)
                 return new RankedDomain(role.Name, score, limit, call.Arguments.Count == 4);
 
-            Scalar? Read(Term operand, string axis, RoleOperationKind operation, RankedDomain? ranked = null)
+            Value? Read(Term operand, string axis, RoleOperationKind operation, RankedDomain? ranked = null)
             {
                 var target = Domain(axis);
                 if (target == null && operation is RoleOperationKind.Sum or RoleOperationKind.Mean &&
                     !frame.ContainsKey(axis) && globals.GetValueOrDefault(axis) is EntitySet { Fact: null } entity)
                     target = entity.Key.Table;
-                if (target == null || Bind(operand, frame, depth + 1) is not Scalar { Fact: not null } value) return null;
+                if (target == null) return null;
+                var cell = Bind(operand, frame, depth + 1);
+                if (cell is AxisCalculation computed && ranked == null &&
+                    operation is RoleOperationKind.Sum or RoleOperationKind.Mean)
+                    return DomainSeries(Key(model, target), computed).Reduce(
+                        operation == RoleOperationKind.Mean ? SetOperation.Mean : SetOperation.Sum);
+                if (cell is not Scalar { Fact: not null } value) return null;
                 if (ranked != null && (!ranked.WithTies || ranked.Role != axis || ranked.Score.Fact != value.Fact)) return null;
                 return ReduceAt(value, target, operation, ranked);
             }

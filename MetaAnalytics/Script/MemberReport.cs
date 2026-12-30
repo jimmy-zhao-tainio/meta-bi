@@ -34,6 +34,13 @@ public sealed record PositionColumn(string Label, MemberSequence Sequence, int I
 
 public enum MemberScope { Current, Selection, EntireDomain }
 public abstract record MemberExpression;
+public sealed record NormalProbability(MemberExpression Centre, MemberExpression Spread, MemberExpression Threshold,
+    bool Above) : MemberExpression;
+public enum SetOperation { Count, Sum, Mean }
+public sealed record SetReading(MemberSet Source, SetOperation Operation, MemberExpression? Operand = null,
+    string? DistinctAttributeId = null) : MemberExpression;
+public sealed record PositionReading(MemberSequence Sequence, int Index, string AttributeId,
+    DateOnly? DaysUntil = null) : MemberExpression;
 public sealed record SeriesCell(string KeyId, string PositionId, int Capacity, int Index, string? AttributeId, bool IsDate);
 public sealed record SeriesReading : MemberExpression
 {
@@ -72,7 +79,10 @@ public sealed record ToDateReading(string MeasureId, string KeyId, string Period
 public sealed record WindowSort(string Id, bool IsMeasure, bool Descending);
 public enum WindowReduction { Member, Count, Sum, Mean }
 public sealed record OrderedWindowReading(string KeyId, string? PartitionKeyId, IReadOnlyList<WindowSort> Sorts,
-    int Start, int End, bool Relative, WindowReduction Reduction, string? MeasureId = null) : MemberExpression;
+    int Start, int End, bool Relative, WindowReduction Reduction, MemberExpression? Operand = null) : MemberExpression
+{
+    public string? MeasureId => Operand is MemberReading { Scope: MemberScope.Current } m ? m.MeasureId : null;
+}
 public enum SampleStatistic { Slope, Intercept, RSquared, Prediction, Percentile, Deviation, Mean, LowerBound, UpperBound, ProbabilityAbove }
 public sealed record SampleReading(string KeyId, string ValueId, SampleStatistic Statistic, string? PredictorId = null,
     double? Parameter = null, MemberExpression? At = null) : MemberExpression;

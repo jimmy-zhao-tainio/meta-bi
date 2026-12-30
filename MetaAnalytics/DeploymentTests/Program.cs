@@ -86,6 +86,10 @@ internal static partial class Program
             switch (args[0])
             {
                 case "prepare": await Prepare(); break;
+                case "prepare-composition": await PrepareComposition(); break;
+                case "run-composition": await RunReports(CompositionExamples,
+                    Portfolio.InitialSql + "\n" + Contexts.InitialSql, Portfolio.ChangeSql + "\n" + Contexts.ChangeSql); break;
+                case "check-composition": CheckReports(CompositionExamples, "recheck-after", ReadDatabase(), true); break;
                 case "run": await RunLive(); break;
                 case "prepare-annual": await PrepareAnnual(); break;
                 case "run-annual": await RunReports(AnnualExamples, Annual.InitialSql, Annual.ChangeSql); break;

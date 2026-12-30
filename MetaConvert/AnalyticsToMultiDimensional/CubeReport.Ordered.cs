@@ -5,7 +5,7 @@ namespace MetaConvert.AnalyticsToMultiDimensional;
 public static partial class CubeReport
 {
     private static string WindowReading(OrderedWindowReading reading,
-        Func<string, string> hierarchy, Func<string, string> measure)
+        Func<string, string> hierarchy, Func<string, string> measure, Func<MemberExpression, string> operand)
     {
         var key = hierarchy(reading.KeyId);
         // Iterate the key level only, keeping the partition at its axis member.
@@ -34,8 +34,8 @@ public static partial class CubeReport
         {
             WindowReduction.Member => $"Count(Intersect({{{current}}}, {window}))",
             WindowReduction.Count => $"Count({window})",
-            WindowReduction.Sum when reading.MeasureId is { } id => $"Sum({window}, {measure(id)})",
-            WindowReduction.Mean when reading.MeasureId is { } id => $"Avg({window}, {measure(id)})",
+            WindowReduction.Sum when reading.Operand is { } value => $"Sum({window}, {operand(value)})",
+            WindowReduction.Mean when reading.Operand is { } value => $"Avg({window}, {operand(value)})",
             _ => throw new InvalidOperationException("Unsupported ordered window reading.")
         };
     }

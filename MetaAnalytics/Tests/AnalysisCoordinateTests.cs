@@ -305,6 +305,107 @@ public sealed class AnalysisCoordinateTests
     }
 
     [Fact]
+    public void AReusableWindowRequiresItsOwnAxisAndPartitionAtEveryUse()
+    {
+        const string definitions = """
+            order route = start by volume desc within finish
+            doubleIt(measure x) = x + x
+            readings = { gap: doubleIt(volume - volume[route - 1]) }
+            """;
+        var binding = Both with { InputOrders = [new("start", "feed")] };
+        var good = Source(definitions + "\nshow readings by start across finish");
+        var report = Assert.Single(AnalysisConversion.Project(good, binding).Reports);
+        var field = Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns));
+        Assert.Equal("readings.gap", field.Label);
+        var sum = Assert.IsType<MemberArithmetic>(field.Expression);
+        var gap = Assert.IsType<MemberArithmetic>(sum.Left);
+        var predecessor = Assert.IsType<OrderedWindowReading>(gap.Right);
+        Assert.Equal(report.Rows!.KeyAttributeId, predecessor.KeyId);
+        Assert.Equal(report.Across!.KeyAttributeId, predecessor.PartitionKeyId);
+        Assert.Equal(-1, predecessor.Start);
+
+        var wrong = Source(definitions + "\nshow readings by start across finish\nshow readings by start");
+        Assert.Contains("Ending", Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(wrong, binding)).Message);
+        Assert.Contains("axis", Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(Source(definitions), binding, [new("readings.gap")])).Message);
+    }
+
+    [Fact]
+    public void ReusingAGapInsideANeighbourhoodPreservesBothOrders()
+    {
+        var source = Source("""
+            order route = start by volume desc within finish
+            span = route[-1..+1 relative]
+            gap = volume - volume[route - 1]
+            series(set peers, measure x) = x by start in peers
+            typical = mean(series(span, gap))
+            show typical by start across finish
+            """);
+        var binding = Both with { InputOrders = [new("start", "feed")] };
+        var report = Assert.Single(AnalysisConversion.Project(source, binding).Reports);
+        var field = Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns));
+        var neighbourhood = Assert.IsType<OrderedWindowReading>(field.Expression);
+        Assert.Equal(WindowReduction.Mean, neighbourhood.Reduction);
+        Assert.Equal((-1, 1), (neighbourhood.Start, neighbourhood.End));
+        var gap = Assert.IsType<MemberArithmetic>(neighbourhood.Operand);
+        var prior = Assert.IsType<OrderedWindowReading>(gap.Right);
+        Assert.Equal((-1, -1), (prior.Start, prior.End));
+        Assert.Equal(neighbourhood.PartitionKeyId, prior.PartitionKeyId);
+        Assert.Equal(neighbourhood.KeyId, prior.KeyId);
+    }
+
+    [Fact]
+    public void IterationSuppliesTheOrderedRoleButNeverItsPartition()
+    {
+        const string definitions = """
+            order route = start by volume desc within finish
+            gap = volume - volume[route - 1]
+            allGaps = gap by start
+            typical = mean(allGaps)
+            total = sum(gap by start)
+            """;
+        var binding = Both with { InputOrders = [new("start", "feed")] };
+        var report = Assert.Single(AnalysisConversion.Project(
+            Source(definitions + "\nshow typical, total by finish"), binding).Reports);
+        Assert.Equal(2, report.Columns.Count);
+        foreach (var column in report.Columns)
+        {
+            var reduction = Assert.IsType<SetReading>(Assert.IsType<ExpressionColumn>(column).Expression);
+            var gap = Assert.IsType<MemberArithmetic>(reduction.Operand);
+            var previous = Assert.IsType<OrderedWindowReading>(gap.Right);
+            Assert.Equal(reduction.Source.KeyId, previous.KeyId);
+            Assert.Equal(report.Rows!.KeyAttributeId, previous.PartitionKeyId);
+        }
+        Assert.Contains("Ending", Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(Source(definitions), binding, [new("typical"), new("total")])).Message);
+    }
+
+    [Fact]
+    public void SetArgumentsRetainTheBoundDimensionEvenForTwoRolesWithTheSameKeyType()
+    {
+        var binding = Both with { Members = [new("points","Point")] };
+        var source = Source("""
+            input points: Points
+            typical(set group, measure m) = mean(m by start in group)
+            answer = typical(points, volume)
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, binding, [new("answer")]).Reports);
+        var expr = Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns));
+        var reduction = Assert.IsType<SetReading>(expr.Expression);
+        Assert.Equal(SetOperation.Mean, reduction.Operation);
+        Assert.IsType<DomainMembers>(reduction.Source);
+
+        var incompatible = Source("""
+            input points: Points
+            typical(set group, measure m) = mean(m by finish in group)
+            answer = typical(points, volume)
+            """);
+        Assert.Contains("finish", Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(incompatible, binding, [new("answer")])).Message);
+    }
+
+    [Fact]
     public void TheInputPositionBreaksTiesAfterAllAuthoredOrderKeys()
     {
         var source = Source("""

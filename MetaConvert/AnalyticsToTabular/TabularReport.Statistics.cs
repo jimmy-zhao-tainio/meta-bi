@@ -64,8 +64,7 @@ public static partial class TabularReport
         vars += $"VAR __BySD = IF(__ByN > 1, SQRT(DIVIDE({Squares("Y")}, __ByN - 1))) ";
         if (reading.Statistic == SampleStatistic.Deviation) return Result("__BySD");
         if (reading.Statistic == SampleStatistic.ProbabilityAbove && reading.At != null)
-            return Result("IF(__BySD > 0 && NOT ISBLANK(__ByAt), " +
-                "NORM.S.DIST(DIVIDE(__ByMeanY - __ByAt, __BySD), TRUE()))");
+            return Result(NormalTail("__ByMeanY", "__BySD", "__ByAt", true));
         if (reading.Statistic is SampleStatistic.LowerBound or SampleStatistic.UpperBound)
         {
             if (reading.Parameter is not (> 0 and < 1)) return "BLANK()";
@@ -75,5 +74,14 @@ public static partial class TabularReport
             return Result($"IF(__ByN > 1, __ByMeanY {sign} __ByCritical * DIVIDE(__BySD, SQRT(__ByN)))");
         }
         throw new InvalidOperationException("Unsupported sample reading.");
+    }
+
+    private static string NormalTail(string centre, string spread, string threshold, bool above)
+    {
+        // Reflect the upper tail so small probabilities use the CDF directly.
+        var delta = above ? "__ByCentre - __ByThreshold" : "__ByThreshold - __ByCentre";
+        return $"(VAR __ByCentre = {centre} VAR __BySpread = {spread} VAR __ByThreshold = {threshold} " +
+            "RETURN IF(ISBLANK(__ByCentre) || ISBLANK(__BySpread) || __BySpread <= 0 || ISBLANK(__ByThreshold), " +
+            $"BLANK(), NORM.S.DIST(DIVIDE({delta}, __BySpread), TRUE())))";
     }
 }

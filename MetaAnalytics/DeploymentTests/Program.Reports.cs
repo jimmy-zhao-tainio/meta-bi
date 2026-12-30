@@ -57,6 +57,9 @@ internal static partial class Program
     private static string[] Labels(string name) => name switch
     {
         "Change" => Changes,
+        "Incidents" => ["together.size","overall.size","apart.size","together.total","overall.typical","share","apart.total","control","caption","fourth","eighth","adjusted"],
+        "Outlook" => ["sales.middle","sales.downside","outlook.above","outlook.below","outlook.check","collapsed"],
+        "Standing" => ["rider","race","bib","time","result.ahead","result.gap","result.doubled","result.size","result.typical","result.difference","result.typicalGap","result.raceGap"],
         "Comparison" => Comparisons,
         "Leaders" => ["rider", "name", "team", "age"],
         "Defending" => ["contest", "season", "performance"],
@@ -203,6 +206,9 @@ internal static partial class Program
         if (name == "Organisation") return changed ? OrganisationData.After : OrganisationData.Before;
         if (name == "CashFlows") return changed ? CashFlowsData.After : CashFlowsData.Before;
         if (name == "Catalogue") return changed ? CatalogueData.After : CatalogueData.Before;
+        if (name == "Incidents") return changed ? CompositionData.IncidentAfter : CompositionData.IncidentBefore;
+        if (name == "Outlook") return changed ? CompositionData.OutlookAfter : CompositionData.OutlookBefore;
+        if (name == "Standing") return changed ? CompositionData.StandingAfter : CompositionData.StandingBefore;
         if (name == "Catalogue-unused") return changed ? CatalogueData.UnusedAfter : CatalogueData.UnusedBefore;
         if (name == "Session-alternate") return changed ? SessionData.AlternateAfter : SessionData.AlternateBefore;
         if (name == "Session-summary") return [[new DateTime(2026,12,31),"SEK","sv-SE"]];

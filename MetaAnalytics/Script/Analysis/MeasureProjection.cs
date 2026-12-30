@@ -120,7 +120,7 @@ internal static partial class MeasureProjection
             }
             else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
                 or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
-                or Sequence or AtPosition or PickedField or MemberCount or RoleSequence or RoleSlice or PeriodSelection
+                or Sequence or AtPosition or MemberSeries or RoleSequence or RoleSlice or PeriodSelection
                 or Sample or NormalSample or Fit or KeySet or Instant or Offset or ParentMap or Family
                 or CashSeries or Roots)
                 aliases.Add(name);
@@ -200,7 +200,7 @@ internal static partial class MeasureProjection
                 return frame.TryGetValue(s.Name, out var local) ? local : Global(s.Name, depth);
             if (term is Property { Subject: Symbol axis } property && !frame.ContainsKey(axis.Name) && IsMemberAxis(axis.Name))
                 return AttributeValue(RowAttribute(Key(model, DomainTable(model, axis.Name)), property.Name));
-            if (members != null && term is TextValue text)
+            if (term is TextValue text)
                 return new TypedReading(CellKind.Text, _ => new MemberText(text.Value));
             if (term is Property p)
                 return Bind(p.Subject, frame, depth + 1) switch
@@ -280,13 +280,9 @@ internal static partial class MeasureProjection
                 var formal = args[i].Name is { } named
                     ? function.Parameters.Find(p => p.Name == named)
                     : function.Parameters[i];
-                if (formal == null || Bind(args[i].Value, caller, depth) is not { } argument) return null;
-                if (argument is Scalar scalar && formal.Type is "measure" or "Measure")
-                    argument = scalar.Fact == null ? scalar : Named(scalar);
-                else if (!(argument is Fields && formal.Type is "record" or "Record") &&
-                    !(argument is Window && formal.Type is "window" or "Window"))
-                    return null;
-                if (!locals.TryAdd(formal.Name, argument)) return null;
+                if (formal == null) return null;
+                var argument = BindArgument(formal.Type, Bind(args[i].Value, caller, depth));
+                if (argument == null || !locals.TryAdd(formal.Name, argument)) return null;
             }
             // Only formal names enter the callee. Free variables refer to the
             // declaration's module even if the caller has shadowed them.
@@ -295,6 +291,16 @@ internal static partial class MeasureProjection
             active.Remove(function.Name);
             return answer;
         }
+
+        private Value? BindArgument(string type, Value? value) => (type, value) switch
+        {
+            ("measure" or "Measure", Scalar scalar) => scalar.Fact == null ? scalar : Named(scalar),
+            ("measure" or "Measure", AxisCalculation cell) when IsNumeric(cell) => cell,
+            ("record" or "Record", Fields) => value,
+            ("set" or "Set", EntitySet or RoleSlice or Family) => value,
+            ("window" or "Window", Window or PeriodSelection) => value,
+            _ => null
+        };
 
         private static bool TryInteger(Term term, out int n)
         {

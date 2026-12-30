@@ -36,7 +36,7 @@ internal static partial class MeasureProjection
         : AxisCalculation(m => new SampleReading(Rows.Key.Id, Projection.MeasureId(m, Rows.Columns.Single().Measure),
             Statistic, Parameter: Parameter, At: At?.Resolve(m)));
 
-    private sealed record NormalSample(Sample Rows) : Value;
+    private sealed record NormalSample(AxisCalculation Centre, AxisCalculation Spread) : Value;
 
     private sealed partial class Projection
     {
@@ -52,7 +52,10 @@ internal static partial class MeasureProjection
                 var args = value.Value is Call { Operation: "tuple" } tuple ? tuple.Arguments : [value];
                 foreach (var column in args)
                 {
-                    if (Read(column.Value) is not Scalar { Fact: not null } amount) return null;
+                    var item = Read(column.Value);
+                    if (args.Count == 1 && item is AxisCalculation expression)
+                        return DomainSeries(key, expression);
+                    if (item is not Scalar { Fact: not null } amount) return null;
                     columns.Add((column.Value, ReadingOperand(amount, key)));
                 }
                 return new Sample(key, columns);
@@ -96,15 +99,20 @@ internal static partial class MeasureProjection
                         ["upper"] = new SampleValue(centre.Rows, SampleStatistic.UpperBound, fraction)
                     });
             }
-            if (call is { Operation: "normal", Arguments: [var mean, var spread] } &&
-                Read(mean.Value) is SampleValue { Statistic: SampleStatistic.Mean } location &&
-                Read(spread.Value) is SampleValue { Statistic: SampleStatistic.Deviation } scale &&
-                location.Rows == scale.Rows)
-                return new NormalSample(location.Rows);
+            if (call is { Operation: "normal", Arguments: [var mean, var spread] })
+                return new NormalSample(AsReading(Read(mean.Value)), AsReading(Read(spread.Value)));
             if (call is { Operation: "probability", Arguments: [
-                    { Value: Call { Operation: ">" or ">=", Arguments: [var left, var right] } }] } &&
-                Read(left.Value) is NormalSample normal)
-                return new SampleValue(normal.Rows, SampleStatistic.ProbabilityAbove, At: AsReading(Read(right.Value)));
+                    { Value: Call { Operation: ">" or ">=" or "<" or "<=", Arguments: [var left, var right] } test }] })
+            {
+                var (high, low) = (Read(left.Value), Read(right.Value));
+                if (test.Operation is "<" or "<=") (high, low) = (low, high);
+                var normal = high as NormalSample ?? low as NormalSample;
+                if (normal == null) return null;
+                var above = high is NormalSample;
+                var threshold = AsReading(above ? low : high);
+                return new AxisCalculation(m => new NormalProbability(normal.Centre.Resolve(m),
+                    normal.Spread.Resolve(m), threshold.Resolve(m), above));
+            }
             return null;
         }
     }

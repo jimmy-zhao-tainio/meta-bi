@@ -89,7 +89,53 @@ internal static partial class MeasureProjection
 
     // Resolve helper identities only after ScriptModelBuilder publishes the
     // measure dependencies. No generated name is part of the authored script.
-    internal sealed record PendingReport(Func<MetaAnalyticsModel, MeasureReport> Resolve, params string[] Details);
+    internal sealed record PendingReport(Func<MetaAnalyticsModel, MeasureReport> Build, params string[] Details)
+    {
+        // A definition can be reused by several reports. Each consumer has
+        // to provide the coordinates its expressions read, even inside a record.
+        internal MeasureReport Resolve(MetaAnalyticsModel model)
+        {
+            var report = Build(model);
+            var axes = report.Axes.Select(a => a.KeyAttributeId).ToHashSet();
+            void Require(string key)
+            {
+                if (!axes.Contains(key))
+                    throw new InvalidOperationException($"Report '{report.Name}' needs the '{model.AttributeList.Single(a => a.Id == key).Table.Name}' axis.");
+            }
+            void Check(MemberExpression e)
+            {
+                switch (e)
+                {
+                    case MemberAttribute a:
+                        Require(Key(model, model.AttributeList.Single(x => x.Id == a.AttributeId).Table).Id);
+                        break;
+                    case MemberInKeys k: Require(k.KeyId); break;
+                    case FamilyReading f: Require(f.KeyId); break;
+                    case ToDateReading t: Require(t.KeyId); break;
+                    case SetReading { Operand: { } inner } s:
+                        // The iterator supplies its key even on a report with no displayed axes.
+                        var supplied = axes.Add(s.Source.KeyId);
+                        Check(inner);
+                        if (supplied) axes.Remove(s.Source.KeyId);
+                        break;
+                    case OrderedWindowReading w:
+                        Require(w.KeyId);
+                        if (w.PartitionKeyId != null) Require(w.PartitionKeyId);
+                        if (axes.Count != (w.PartitionKeyId == null ? 1 : 2))
+                            throw new InvalidOperationException("Declare the partition for a two-axis order.");
+                        if (w.Operand != null) Check(w.Operand);
+                        break;
+                    case MemberFunction f: Check(f.Operand); if (f.Other != null) Check(f.Other); break;
+                    case MemberArithmetic a: Check(a.Left); Check(a.Right); break;
+                    case MemberRatio r: Check(r.Numerator); Check(r.Denominator); break;
+                    case SampleReading { At: { } at }: Check(at); break;
+                    case NormalProbability p: Check(p.Centre); Check(p.Spread); Check(p.Threshold); break;
+                }
+            }
+            foreach (var column in report.Columns.OfType<ExpressionColumn>()) Check(column.Expression);
+            return report;
+        }
+    }
 
     private sealed partial class Projection
     {
@@ -199,7 +245,7 @@ internal static partial class MeasureProjection
                     fields.Add(_ => new MemberColumn(label, property.Id));
                 else if (value is BoundGraph graph && graph.Nodes.Key == key && across == null && nested.Count == 0)
                     fields.Add(_ => new DependencyNames(label, graph.Layout));
-                else if (value is AxisCalculation calculation && members == null)
+                else if (value is AxisCalculation calculation)
                     fields.Add(m => new ExpressionColumn(label, calculation.Resolve(m)));
                 else if (value is Scalar { Fact: not null } scalar)
                 {

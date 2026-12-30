@@ -5,7 +5,7 @@ namespace MetaConvert.AnalyticsToTabular;
 public static partial class TabularReport
 {
     private static string WindowReading(OrderedWindowReading reading,
-        Func<string, string> column, Func<string, string> measure)
+        Func<string, string> column, Func<string, string> measure, Func<MemberExpression, string> operand)
     {
         var key = column(reading.KeyId);
         // Override just the display key on context transition. The partition
@@ -33,9 +33,9 @@ public static partial class TabularReport
             var better = $"NOT ISBLANK({peer}) && (ISBLANK({at}) || {peer} {(sort.Descending ? ">" : "<")} {at})";
             earlier = earlier == null ? better : $"({better}) || ({peer} == {at} && ({earlier}))";
         }
-        if (reading.MeasureId is { } id && value == null)
+        if (reading.Operand is { } cell && value == null)
         {
-            fields.Add($"\"@ByValue\", {AtPeer(measure(id))}");
+            fields.Add($"\"@ByValue\", {AtPeer(operand(cell))}");
             value = "[@ByValue]";
         }
         var rows = $"VAR __ByRows = ADDCOLUMNS(ALL({key}), {string.Join(", ", fields)})";

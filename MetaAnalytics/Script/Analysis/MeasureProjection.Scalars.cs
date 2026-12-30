@@ -8,14 +8,17 @@ internal static partial class MeasureProjection
 
     private sealed partial class Projection
     {
-        private bool IsMemberAxis(string role) => members != null && (members.Axis == role || members.Across == role)
-            && declarations.GetValueOrDefault(role)?.Kind == Kind.Role;
+        private bool IsMemberAxis(string role) => declarations.GetValueOrDefault(role)?.Kind == Kind.Role &&
+            model.AnalysisRoleDomainList.Any(r => r.AnalysisRole.AnalysisSymbol.Name == role);
 
         private static TypedReading AttributeValue(Attribute field)
+            => new(AttributeKind(field), _ => new MemberAttribute(field.Id));
+
+        internal static CellKind AttributeKind(Attribute field)
         {
             if (field.IsNullable == "true")
                 throw new InvalidOperationException($"Expected a non-null member property '{field.Name}'.");
-            var kind = field.DataTypeId switch
+            return field.DataTypeId switch
             {
                 "meta:type:String" => CellKind.Text,
                 "meta:type:Date" => CellKind.Date,
@@ -24,12 +27,11 @@ internal static partial class MeasureProjection
                 _ when ScriptModelBuilder.SupportsAggregate("sum", field) => CellKind.Number,
                 _ => throw new InvalidOperationException($"Unsupported member property '{field.Name}'.")
             };
-            return new(kind, _ => new MemberAttribute(field.Id));
         }
 
         private TypedReading? ScalarOperation(Call call, Frame frame, int depth)
         {
-            if (members == null || call.Arguments.Any(a => a.Name != null)) return null;
+            if (call.Arguments.Any(a => a.Name != null)) return null;
             if (call is { Operation: "today", Arguments.Count: 0 })
             {
                 var day = bindings?.Today ?? throw new InvalidOperationException("Bind today's date for this request.");
@@ -44,10 +46,15 @@ internal static partial class MeasureProjection
             }
             if (call.Operation is not ("trim" or "upper" or "text" or "years" or "round" or "&" or
                 "=" or "!=" or ">" or ">=" or "<" or "<=" or "and" or "or" or "not")) return null;
+            if (call.Arguments.Count is < 1 or > 2) return null;
+            var first = Bind(call.Arguments[0].Value, frame, depth + 1);
+            var second = call.Arguments.Count == 2 ? Bind(call.Arguments[1].Value, frame, depth + 1) : null;
+            // Plain comparisons between measures are publishable model definitions.
+            if (members == null && first is Scalar && second is Scalar &&
+                call.Operation is "=" or "!=" or ">" or ">=" or "<" or "<=") return null;
 
-            TypedReading? Read(Term term)
+            TypedReading? Read(Value? value)
             {
-                var value = Bind(term, frame, depth + 1);
                 return value switch
                 {
                     TypedReading typed => typed,
@@ -58,8 +65,8 @@ internal static partial class MeasureProjection
                 };
             }
 
-            if (call.Arguments.Count is < 1 or > 2 || Read(call.Arguments[0].Value) is not { } left) return null;
-            var right = call.Arguments.Count == 2 ? Read(call.Arguments[1].Value) : null;
+            if (Read(first) is not { } left) return null;
+            var right = Read(second);
             if (call.Arguments.Count == 2 && right == null) return null;
             TypedReading Apply(ScalarFunction op, CellKind kind = CellKind.Boolean) =>
                 new(kind, m => new MemberFunction(op, left.Resolve(m), right?.Resolve(m)));

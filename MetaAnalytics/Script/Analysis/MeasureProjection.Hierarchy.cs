@@ -9,14 +9,13 @@ internal static partial class MeasureProjection
     {
         private Value? FamilyOperation(Call call, Frame frame, int depth)
         {
-            if (members == null || bindings?.Hierarchies.Count is not > 0) return null;
-            var role = members.Axis;
+            if (bindings?.Hierarchies.Count is not > 0) return null;
             if (call is { Operation: "hierarchy", Arguments: [{ Value: Symbol node },
-                    { Value: Property { Subject: Symbol owner } field }] } && node.Name == role &&
-                owner.Name == role && !frame.ContainsKey(role))
+                    { Value: Property { Subject: Symbol owner } field }] } &&
+                owner.Name == node.Name && !frame.ContainsKey(node.Name))
             {
-                var storage = bindings.Hierarchies.Single(b => b.Role == role);
-                var key = Key(model, DomainTable(model, role));
+                var storage = bindings.Hierarchies.Single(b => b.Role == node.Name);
+                var key = Key(model, DomainTable(model, node.Name));
                 var parent = RowAttribute(key, field.Name);
                 if (key == parent || key.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64") ||
                     parent.DataTypeId != key.DataTypeId || storage.MaxDepth <= 0 || storage.MaxDepth > Expression.MaxDepth)
@@ -24,8 +23,9 @@ internal static partial class MeasureProjection
                 return new ParentMap(key, parent, storage);
             }
             if (call is { Operation: "ancestors" or "descendants" or "siblings", Arguments: [{ Value: Symbol axis }] }
-                && axis.Name == role && !frame.ContainsKey(role))
+                && !frame.ContainsKey(axis.Name))
             {
+                var role = axis.Name;
                 var declaration = declarations.Values.SingleOrDefault(d => d.Kind == Kind.Definition && d.Parameters.Count == 0
                     && d.Body is Call { Operation: "hierarchy", Arguments: [{ Value: Symbol a }, _] } && a.Name == role);
                 if (declaration == null || Global(declaration.Name, depth + 1) is not ParentMap map)
@@ -36,7 +36,7 @@ internal static partial class MeasureProjection
                 });
             }
             if (call is { Operation: "scope", Arguments: [var subject, { Name: { } dimension } selection] } &&
-                dimension == role && Bind(selection.Value, frame, depth + 1) is Family set &&
+                Bind(selection.Value, frame, depth + 1) is Family set && set.Map.Storage.Role == dimension &&
                 Bind(subject.Value, frame, depth + 1) is Scalar amount)
                 return ReadFamily(set, amount);
             return null;

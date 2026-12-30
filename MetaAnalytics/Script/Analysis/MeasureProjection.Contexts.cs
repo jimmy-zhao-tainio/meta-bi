@@ -121,7 +121,7 @@ internal static partial class MeasureProjection
             if (bindings.CalendarLevels.Count != 0)
             {
                 if (call is { Operation: "toDate", Arguments: [{ Value: Property level }] } &&
-                    Read(level) is PeriodSelection period && period.Role == members?.Axis)
+                    Read(level) is PeriodSelection period)
                     return period;
                 if (call is { Operation: "shifted", Arguments: [var from, var distance, { Value: Property target }, _, ..] } &&
                     Read(from.Value) is PeriodSelection { Shift: null } selection &&
@@ -157,13 +157,13 @@ internal static partial class MeasureProjection
                     return new AxisCalculation(m => new ToDateReading(MeasureId(m, operand), p.Key.Id, p.Period.Id, p.Shift));
                 }
             }
-            return members == null ? null : WindowOperation(call, frame, Read);
+            return WindowOperation(call, frame, Read);
         }
 
         private Value? WindowOperation(Call call, Frame frame, Func<Term, Value?> read)
         {
             if (call is { Operation: "ordered", Arguments: [{ Value: Symbol role }, _, ..] } &&
-                !frame.ContainsKey(role.Name) && role.Name == members!.Axis &&
+                !frame.ContainsKey(role.Name) &&
                 declarations.GetValueOrDefault(role.Name)?.Kind == Kind.Role)
             {
                 var key = Key(model, DomainTable(model, role.Name));
@@ -172,11 +172,10 @@ internal static partial class MeasureProjection
                 if (within)
                 {
                     if (call.Arguments[^1].Value is not Symbol other || frame.ContainsKey(other.Name) ||
-                        other.Name != members.Across || other.Name == role.Name)
+                        other.Name == role.Name)
                         throw new InvalidOperationException("The order partition needs its own report axis.");
                     partition = Key(model, DomainTable(model, other.Name));
                 }
-                else if (members.Across != null) throw new InvalidOperationException("Declare the partition for a two-axis order.");
                 List<Func<MetaAnalyticsModel, WindowSort>> keys = [];
                 foreach (var item in call.Arguments.Skip(1).Take(call.Arguments.Count - (within ? 2 : 1)))
                 {
@@ -210,26 +209,21 @@ internal static partial class MeasureProjection
 
                 if (at.Value is Call { Operation: "+" or "-", Arguments: [var sequence, var offset] } move &&
                     TryInteger(offset.Value, out var n) && read(sequence.Value) is RoleSequence from &&
-                    read(source.Value) is Scalar value)
+                    read(source.Value) is { } value)
                 {
                     var delta = move.Operation == "-" ? checked(-n) : n;
-                    return ReadSlice(new(from, delta, delta, true), WindowReduction.Sum, value);
+                    return ReadSlice(new(from, delta, delta, true), WindowReduction.Sum,
+                        IteratedReading(value, from.Key, from.Partition));
                 }
             }
-            if (call is { Operation: "mean" or "sum", Arguments: [{ Value: Call { Operation: "by",
-                    Arguments: [var measure, { Value: Call { Operation: "in", Arguments: [{ Value: Symbol subject }, var restriction] } }] } }] }
-                && read(restriction.Value) is RoleSlice slice && subject.Name == slice.Sequence.Axis &&
-                !frame.ContainsKey(subject.Name) && read(measure.Value) is Scalar reading)
-                return ReadSlice(slice, call.Operation == "mean" ? WindowReduction.Mean : WindowReduction.Sum, reading);
             return null;
         }
 
-        private AxisCalculation ReadSlice(RoleSlice slice, WindowReduction reduction, Scalar? value = null)
+        private static AxisCalculation ReadSlice(RoleSlice slice, WindowReduction reduction, AxisCalculation? value = null)
         {
             var order = slice.Sequence;
-            Token? operand = value == null ? null : ReadingOperand(value, order.Key, order.Partition);
             return new(m => new OrderedWindowReading(order.Key.Id, order.Partition?.Id, order.Resolve(m),
-                slice.Start, slice.End, slice.Relative, reduction, operand == null ? null : MeasureId(m, operand.Value)));
+                slice.Start, slice.End, slice.Relative, reduction, value?.Resolve(m)));
         }
     }
 }

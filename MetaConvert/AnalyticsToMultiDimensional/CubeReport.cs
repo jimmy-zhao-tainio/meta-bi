@@ -128,15 +128,40 @@ public static partial class CubeReport
             return $"Filter({MemberRows(repeats.Sequence.Source)}, " +
                 $"Rank({Hierarchy(repeats.KeyId)}.CurrentMember, {peers}) > {repeats.Skip})";
         }
-        string AtPosition(PositionColumn pick)
+        string AtSet(MemberSet source, string body) => report.Axes.Any(a => a.KeyAttributeId == source.KeyId)
+            ? $"({Intermediate("__BySetValue", body)}, {Hierarchy(source.KeyId)}.DefaultMember)" : body;
+        string IteratedValue(MemberExpression value) => value is MemberReading { Scope: MemberScope.Current } m
+            ? measures[m.MeasureId] : Intermediate("__ByCell", Expression(value));
+        string ReadSet(SetReading reading)
         {
+            var rows = MemberRows(reading.Source);
+            if (reading.Operation == SetOperation.Count && reading.Operand == null)
+            {
+                if (reading.DistinctAttributeId is { } attribute) rows = $"Exists({Members(attribute)}, {rows})";
+                return AtSet(reading.Source, $"Count({rows})");
+            }
+            if (reading.Operand == null || reading.DistinctAttributeId != null)
+                throw new InvalidOperationException("Expected one measure for a set reduction.");
+            var fold = reading.Operation switch
+            {
+                SetOperation.Sum => "Sum", SetOperation.Mean => "Avg",
+                _ => throw new InvalidOperationException("Unsupported set reduction.")
+            };
+            var value = IteratedValue(reading.Operand);
+            // Evaluate eligibility at each cell's remaining coordinates.
+            var present = $"NonEmpty({rows}, {{{value}}})";
+            return AtSet(reading.Source, $"IIF(Count({present}) > 0, {fold}({present}, {value}) HINT STRICT, NULL)");
+        }
+        string AtPosition(PositionReading pick)
+        {
+            if (pick.Index == 0) throw new InvalidOperationException("A member position cannot be zero.");
             var rows = Ordered(pick.Sequence);
             int n = Math.Abs(pick.Index);
             var prefix = pick.Index > 0 ? $"Head({rows}, {n})" : $"Tail({rows}, {n})";
             var one = pick.Index > 0 ? $"Tail({prefix}, 1)" : $"Head({prefix}, 1)";
             var cell = $"Exists({Members(pick.AttributeId)}, {one}).Item(0).Item(0).Properties(\"KEY0\", TYPED)";
             if (pick.DaysUntil is { } date) cell = $"VBA!DateDiff(\"d\", {cell}, {Day(date)})";
-            return $"IIF(Count({prefix}) = {n}, {cell} HINT STRICT, NULL)";
+            return AtSet(pick.Sequence.Source, $"IIF(Count({prefix}) = {n}, {cell} HINT STRICT, NULL)");
         }
         var axis = report.Rows?.KeyAttributeId ?? "";
         var set = report.Rows == null ? "" : report.RestrictRows is { } cut ? Ranked(cut, measures[cut.ScoreId]) : Members(axis);
@@ -155,10 +180,9 @@ public static partial class CubeReport
                 {
                     OrderedMeasureColumn pick => Pick(pick),
                     ExpressionColumn e => Expression(e.Expression),
-                    MemberCountColumn { DistinctAttributeId: { } attribute } count =>
-                        $"Count(Exists({Members(attribute)}, {MemberRows(count.Source)}))",
-                    MemberCountColumn count => $"Count({MemberRows(count.Source)})",
-                    PositionColumn pick => AtPosition(pick),
+                    MemberCountColumn count => ReadSet(new(count.Source, SetOperation.Count,
+                        DistinctAttributeId: count.DistinctAttributeId)),
+                    PositionColumn pick => AtPosition(new(pick.Sequence, pick.Index, pick.AttributeId, pick.DaysUntil)),
                     CardinalityColumn n => $"Count({Pairs(n.Set)})",
                     SetMeasureColumn m when model.MeasureList.Any(v => v.Id == m.MeasureId && v.AggregateFunction == "Sum")
                         => $"Sum({Pairs(m.Set)}, {measures[m.MeasureId]})",
@@ -214,15 +238,19 @@ public static partial class CubeReport
                 model.DimensionAttributeList.Single(c => c.Id == a.AttributeId).DataTypeId),
             MemberInKeys k => InKeys(k, Current(k.KeyId)),
             MemberFunction f => ScalarExpression(f, Expression, Intermediate),
+            SetReading s => ReadSet(s),
+            PositionReading p => AtPosition(p),
             FamilyReading f => Relatives(f, Hierarchy, Members, Current, measures, Intermediate),
             SeriesReading s when report.Rows == null => ReadSeries(s, Members, Current, Intermediate),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => "Sum(" + f.Coordinates.Select(c => FormattableString.Invariant(
                 $"Filter({Members(c.KeyId)}, {Current(c.KeyId)} = {c.Key})")).Aggregate((a,b) => $"CrossJoin({a}, {b})") +
                 $", {measures[f.MeasureId]})",
-            OrderedWindowReading w => WindowReading(w, Hierarchy, id => measures[id]),
+            OrderedWindowReading w => WindowReading(w, Hierarchy, id => measures[id], IteratedValue),
             ToDateReading t => Period(t),
             SampleReading s => StatisticReading(s, Members, id => measures[id], Expression, Intermediate),
+            NormalProbability p => NormalTail(Expression(p.Centre), Expression(p.Spread), Expression(p.Threshold),
+                p.Above, Intermediate),
             MemberReading { Scope: MemberScope.Current } m => measures[m.MeasureId],
             MemberReading { Scope: MemberScope.EntireDomain } m => $"({measures[m.MeasureId]}, {Hierarchy(axis)}.DefaultMember)",
             MemberReading { Scope: MemberScope.Selection } m when model.MeasureList.Any(v =>

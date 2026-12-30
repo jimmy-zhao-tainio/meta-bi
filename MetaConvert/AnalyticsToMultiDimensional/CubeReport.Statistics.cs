@@ -49,13 +49,7 @@ public static partial class CubeReport
         var sd = Bind("Deviation", $"IIF({n} > 1, Stdev({present}, {y}) HINT STRICT, NULL)");
         if (reading.Statistic == SampleStatistic.Deviation) return sd;
         if (reading.Statistic == SampleStatistic.ProbabilityAbove && reading.At != null)
-        {
-            var at = expression(reading.At);
-            var z = Bind("Z", $"Divide({at} - {mean}, {sd})");
-            var x = Bind("Distance", $"VBA!Abs({z})");
-            var tail = Bind("Tail", TailExpression(x));
-            return $"IIF({sd} > 0 AND NOT IsEmpty({at}), IIF({z} < 0, 1 - {tail}, {tail}), NULL)";
-        }
+            return NormalTail(mean, sd, expression(reading.At), true, define);
         if (reading.Statistic is SampleStatistic.LowerBound or SampleStatistic.UpperBound)
         {
             if (reading.Parameter is not (> 0 and < 1)) return "NULL";
@@ -64,6 +58,21 @@ public static partial class CubeReport
             return $"IIF({n} > 1, ({mean} {sign} {critical} * {sd} / VBA!Sqr({n})) HINT STRICT, NULL)";
         }
         throw new InvalidOperationException("Unsupported sample reading.");
+    }
+
+    private static string NormalTail(string centre, string spread, string threshold, bool above,
+        Func<string, string, string> define)
+    {
+        var mean = define("__ByCentre", centre);
+        var sd = define("__BySpread", spread);
+        var at = define("__ByThreshold", threshold);
+        var delta = above ? $"{mean} - {at}" : $"{at} - {mean}";
+        var z = define("__ByZ", $"Divide({delta}, {sd})");
+        var distance = define("__ByDistance", $"VBA!Abs({z})");
+        var tail = define("__ByTail", TailExpression(distance));
+        // TailExpression gives the smaller tail. Complement only the larger one.
+        var valid = $"NOT IsEmpty({mean}) AND NOT IsEmpty({sd}) AND {sd} > 0 AND NOT IsEmpty({at})";
+        return $"IIF({valid}, IIF({z} > 0, 1 - {tail}, {tail}) HINT STRICT, NULL)";
     }
 
     // SSAS Multidimensional has no Excel normal quantile. Only the authored

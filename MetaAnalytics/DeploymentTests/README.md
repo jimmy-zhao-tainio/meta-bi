@@ -498,3 +498,31 @@ to four. Moving one customer into the other group keeps the total at 502
 but invalidates the declared 251/251 frame. Both requests must reject it.
 The test restores the original split and checks all values again. A new
 frame size requires a new projection.
+
+## Composing analytical definitions
+
+Use `prepare-composition`, `run-composition` and `check-composition` with
+the same fresh directory. The three analyses share a relational fixture.
+
+[Standing](Standing.mas) calculates each rider's gap to the rider ahead.
+`localMean` works on elapsed times and on gaps. Each neighbour has their
+own predecessor, who can be outside the window. A tied rider contributes
+zero. The race leader contributes no gap. On the same row, `mean(gap by rider)`
+includes the entire race and keeps the races separate.
+
+[Incidents](Incidents.mas) passes three groups of buyers through one
+definition. An order that is both late and damaged qualifies for the
+narrowest group. Two different orders can qualify a buyer for the wider
+group. The share of the wider group in the narrowest changes from one
+half to two thirds after refresh.
+
+[Outlook](Outlook.mas) passes a record containing a centre and spread
+to a probability calculation. The analyst chooses the median and its
+distance from the minimum. The test checks both tails against standard
+normal table values and requires a missing result for zero spread.
+
+[Model bindings](Program.Composition.cs) supply the source relationships,
+the base sums, properties and stable ordering. The client requests the
+summary fields for Incidents and Outlook. Standing declares its own
+`show` report. [Expected values](CompositionData.cs) are used only for
+comparison.

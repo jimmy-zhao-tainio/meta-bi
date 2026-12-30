@@ -5,6 +5,7 @@ internal static partial class MeasureProjection
     private sealed record EntitySet(Attribute Key, Table? Fact, Func<MetaAnalyticsModel, MemberSet> Resolve,
         string Input) : Value;
     private sealed record MemberField(Attribute Attribute) : Value;
+    private sealed record MemberSeries(Func<SetOperation, AxisCalculation> Reduce) : Value;
     private record AxisCalculation(Func<MetaAnalyticsModel, MemberExpression> Resolve) : Value;
 
     private sealed partial class Projection
@@ -54,11 +55,45 @@ internal static partial class MeasureProjection
 
         private Value? MemberOperation(Call call, Frame frame, int depth)
         {
+            Value? Read(Term v) => Bind(v, frame, depth + 1);
+            if (call is { Operation: "count", Arguments: [{ Name: null } counted] })
+            {
+                var rows = Read(counted.Value);
+                if (rows is RoleSlice slice) return ReadSlice(slice, WindowReduction.Count);
+                if (rows is Family family) return ReadFamily(family, null);
+                if (rows is EntitySet { Fact: null } set) return new MemberCount(set);
+            }
+            if (call is { Operation: "by", Arguments: [var amount, { Value: Call { Operation: "in",
+                    Arguments: [{ Value: Symbol role }, var domain] } }] } &&
+                !frame.ContainsKey(role.Name) && Read(domain.Value) is { } rowsToRead)
+            {
+                if (rowsToRead is RoleSlice window)
+                {
+                    if (role.Name != window.Sequence.Axis)
+                        throw new InvalidOperationException($"The window does not supply members of '{role.Name}'.");
+                    var operand = IteratedReading(Read(amount.Value), window.Sequence.Key, window.Sequence.Partition);
+                    return new MemberSeries(op => ReadSlice(window,
+                        op == SetOperation.Mean ? WindowReduction.Mean : WindowReduction.Sum, operand));
+                }
+                if (rowsToRead is EntitySet eligible)
+                {
+                    if (eligible.Key != Key(model, DomainTable(model, role.Name)))
+                        throw new InvalidOperationException($"The set does not supply members of '{role.Name}'.");
+                    var operand = IteratedReading(Read(amount.Value), eligible.Key);
+                    return new MemberSeries(op => new(m => new SetReading(eligible.Resolve(m), op, operand.Resolve(m))));
+                }
+            }
+            // A plain role reduction belongs to RoleOperation. Only bind
+            // expressions that can supply an explicitly restricted series here.
+            if (call is { Operation: "sum" or "mean", Arguments: [var values] } &&
+                (values.Value is Symbol or Property or Call { Operation: "by", Arguments: [_, { Value: Call { Operation: "in" } }] }
+                    || values.Value is Call f && declarations.ContainsKey(f.Operation)) &&
+                Read(values.Value) is MemberSeries series)
+                return series.Reduce(call.Operation == "mean" ? SetOperation.Mean : SetOperation.Sum);
             if (call is { Operation: "dependencies", Arguments: [var sourceSet] } &&
                 Bind(sourceSet.Value, frame, depth + 1) is GraphRoots roots)
                 return roots.Graph.Nodes with { Resolve = _ => new ReachableMembers(roots.Graph.Layout) };
             if (call.Arguments is not [var first, var second]) return null;
-            Value? Read(Term v) => Bind(v, frame, depth + 1);
             if (members != null && call.Operation == "scope" && second.Name == members.Axis &&
                 second.Value is Symbol { Name: "selected" or "all" } marker &&
                 !frame.ContainsKey(marker.Name) && model.AnalysisIntrinsicList.Any(i => i.AnalysisSymbol.Name == marker.Name) &&
@@ -110,17 +145,33 @@ internal static partial class MeasureProjection
             return null;
         }
 
+        private MemberSeries DomainSeries(Attribute key, AxisCalculation value)
+        {
+            var operand = AsReading(value);
+            return new(op => new(m => new SetReading(new DomainMembers(key.Id), op, operand.Resolve(m))));
+        }
+
+        private AxisCalculation IteratedReading(Value? value, params Attribute?[] keys)
+        {
+            if (value is not Scalar { Fact: not null } scalar || scalar.Body is Integer)
+                return AsReading(value);
+            var operand = ReadingOperand(scalar, keys);
+            return new(m => new MemberReading(MeasureId(m, operand), MemberScope.Current));
+        }
+
+        private static bool IsNumeric(AxisCalculation cell) =>
+            cell is not TypedReading typed || typed.Kind is CellKind.Integer or CellKind.Number;
+
         private AxisCalculation AsReading(Value? v) => v switch
         {
-            AxisCalculation c => c,
+            AxisCalculation c when IsNumeric(c) => c,
             Scalar { Body: Integer n } => new(_ => new MemberInteger(int.Parse(n.Value.Text, System.Globalization.CultureInfo.InvariantCulture))),
             Scalar s => members == null ? CurrentReading(s) : AtAxis(s, MemberScope.Current),
             _ => throw new InvalidOperationException("Expected a numeric member reading.")
         };
         private AxisCalculation MemberArithmeticValue(string operation, Value? left, Value? right)
         {
-            if (left is TypedReading { Kind: not (CellKind.Integer or CellKind.Number) } ||
-                right is TypedReading { Kind: not (CellKind.Integer or CellKind.Number) })
+            if (left is AxisCalculation x && !IsNumeric(x) || right is AxisCalculation y && !IsNumeric(y))
                 throw new InvalidOperationException("Arithmetic requires numeric operands.");
             var a = AsReading(left);
             var b = AsReading(right);
