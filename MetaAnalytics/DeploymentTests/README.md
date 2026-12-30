@@ -360,3 +360,17 @@ The client supplies the day axis, the requested outputs and base sums.
 The model has at most one observation from each series per key and a
 single threshold row. The fit is univariate with an intercept. The
 probability reading assumes a normal distribution fitted to one sample.
+
+## Drill through
+
+Run `"$step-detail"` with a fresh directory. [InvoiceData](InvoiceData.cs)
+includes two identical items on invoice 70, a full refund and a sale
+whose recorded amount differs from quantity times price. The line view
+exposes raw columns and a unique key. Customer and product come from
+the relationships on the fact.
+
+The client requests region and shop coordinates with
+`report.Drill("revenue", region, shop)`. Each engine queries the declared
+detail at that coordinate, including the line identity so repeated rows
+remain distinguishable. Moving line 5 changes both sets of detail after
+refresh. A coordinate with no transactions yields an empty result.

@@ -38,6 +38,53 @@ public sealed class AnalysisCoordinateTests
     }
 
     [Fact]
+    public void DetailRequiresAnExposedSubjectAndAllCoordinatesInDeclaredOrder()
+    {
+        var script = new AnalyticsScriptService();
+        var model = MetaAnalyticsModel.CreateEmpty();
+        script.ImportCode(model, """
+            module Work
+            domain Event(key id: Int32, ref: Int32)
+            domain Day(key id: Int32)
+            domain Site(key id: Int32)
+            role row: Event
+            role day: Day
+            role site: Site
+            source Hours(key eventId: Event, whenId: Day, whereId: Site, effort: Int64)
+                by row = eventId, day = whenId, site = whereId
+            analysis Work
+            role day: Day
+            role site: Site
+            input events: Hours
+            input reference: Number
+            duration = sum(events.effort)
+            detail duration = { reference, site } for entry in events
+            show duration by site, day drill through detail
+            show duration by day across site
+            """);
+        var source = new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
+        var binding = new ReportBindings([new("reference","events","ref")], [])
+        {
+            Facts = [new("events","Hours")], Members = [new("events","Event")]
+        };
+        var requests = AnalysisConversion.Project(source, binding).Reports;
+        var nested = requests[0];
+        Assert.Null(nested.Across);
+        Assert.Equal("day", Assert.Single(nested.AdditionalRows).Name);
+        var drill = nested.Drill("duration", 7, 42);
+        Assert.Equal("events", drill.Axis);
+        Assert.IsType<MemberColumn>(drill.Columns[0]);
+        var lookup = Assert.IsType<RelatedKeyColumn>(drill.Columns[1]);
+        Assert.Equal(nested.KeyAttributeId, lookup.KeyId);
+        Assert.Equal(lookup.CountId, drill.DetailRows!.CountId);
+        Assert.Equal([7,42], drill.DetailRows.Coordinates.Select(c => c.Key).ToArray());
+        Assert.Throws<InvalidOperationException>(() => nested.Drill("duration", 7));
+        Assert.Throws<InvalidOperationException>(() => requests[1].Drill("duration", 42, 7));
+        Assert.Throws<InvalidOperationException>(() => nested.Drill("effort", 7, 42));
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source, binding with { Members = [] }));
+    }
+
+    [Fact]
     public void WindowKeepsPartitionOrderAndSignedOffsets()
     {
         var source = Source("""

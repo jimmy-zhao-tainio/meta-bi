@@ -42,6 +42,10 @@ public sealed record ReportRanking(string KeyAttributeId, string ScoreId, int Co
 }
 public abstract record ReportColumn(string Label);
 public sealed record MemberColumn(string Label, string AttributeId) : ReportColumn(Label);
+public sealed record RelatedKeyColumn(string Label, string KeyId, string CountId) : ReportColumn(Label);
+public sealed record ReportDetail(string Subject, ReportAxis Identity, string CountId, IReadOnlyList<ReportColumn> Columns);
+public sealed record ReportCoordinate(string KeyId, int Key);
+public sealed record DetailSelection(string CountId, IReadOnlyList<ReportCoordinate> Coordinates);
 public sealed record MeasureColumn(string Label, string MeasureId, ReportRanking? EvaluateAtRow = null) : ReportColumn(Label);
 public sealed record RoutedColumn(string Label, string MeasureId, string TargetKeyId, bool ReplaceRow) : ReportColumn(Label);
 public sealed record CoordinateTest(string LeftAttributeId, string RightAttributeId, bool Equal);
@@ -60,6 +64,31 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
     ReportRanking? RestrictRows = null, ReportAxis? Across = null)
 {
     public IReadOnlyList<int>? SelectedKeys { get; init; }
+    public IReadOnlyList<ReportAxis> AdditionalRows { get; init; } = [];
+    public IReadOnlyList<ReportDetail> Details { get; init; } = [];
+    public DetailSelection? DetailRows { get; private init; }
+    public IEnumerable<ReportAxis> Axes
+    {
+        get
+        {
+            if (Rows != null) yield return Rows;
+            foreach (var row in AdditionalRows) yield return row;
+            if (Across != null) yield return Across;
+        }
+    }
+
+    public MeasureReport Drill(string subject, params int[] keys)
+    {
+        var source = Details.SingleOrDefault(d => d.Subject == subject)
+            ?? throw new InvalidOperationException($"No detail for '{subject}' in '{Name}'.");
+        var axes = Axes.ToArray();
+        if (axes.Length != keys.Length || SelectedKeys != null && !SelectedKeys.Contains(keys[0]))
+            throw new InvalidOperationException("Expected a complete coordinate in the report selection.");
+        return new("detail", source.Identity, source.Columns)
+        {
+            DetailRows = new(source.CountId, axes.Select((a,i) => new ReportCoordinate(a.KeyAttributeId, keys[i])).ToArray())
+        };
+    }
     public MeasureReport(string name, string axis, string keyAttributeId, IReadOnlyList<ReportColumn> columns,
         ReportRanking? restrictRows = null, ReportAxis? across = null)
         : this(name, new ReportAxis(axis, keyAttributeId), columns, restrictRows, across) { }
@@ -108,6 +137,7 @@ public static class AnalysisConversion
         {
             Kind.Definition when d.Parameters.Count > 0 => false,
             Kind.Report => !includeReports,
+            Kind.Detail => !requests.Any(r => r.Details.Contains(d.Name)),
             Kind.Input => !properties.ContainsKey(d.Name) && bindings?.Facts.Any(f => f.Input == d.Name) != true &&
                 bindings?.Dates.Any(b => b.Input == d.Name) != true &&
                 bindings?.ModelMeasures.Any(b => b.Input == d.Name) != true &&

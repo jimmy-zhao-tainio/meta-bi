@@ -87,7 +87,7 @@ public static partial class TabularReport
         var rows = report.RestrictRows is { } cut ? Ranked(cut, Measure(cut.ScoreId)) : $"VALUES({axis})";
         if (report.SelectedKeys is { } keys)
         {
-            if (report.RestrictRows != null || report.Across != null)
+            if (report.RestrictRows != null || report.Across != null || report.AdditionalRows.Count > 0)
                 throw new InvalidOperationException("Explicit member selections require one unranked axis.");
             var literals = string.Join(", ", keys.Distinct().Select(k => k.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             rows = selected = keys.Count == 0 ? $"FILTER(ALL({axis}), FALSE())"
@@ -166,7 +166,9 @@ public static partial class TabularReport
         };
         var columns = new List<string> { $"{Label(report.Axis)}, {axis}" };
         var order = Identifier(report.Axis) + " ASC";
-        if (report.Across is { } other)
+        if (report.DetailRows is { } detail)
+            rows = $"FILTER({rows}, {Measure(detail.CountId)} > 0)";
+        foreach (var other in report.Axes.Skip(1))
         {
             var across = Column(other.KeyAttributeId);
             rows = $"CROSSJOIN({rows}, VALUES({across}))";
@@ -203,6 +205,8 @@ public static partial class TabularReport
                 RoutedColumn m => $"VAR __ByAt = {axis} RETURN CALCULATE({Measure(m.MeasureId)}, ALL({axis}), {Column(m.TargetKeyId)} = __ByAt)",
                 ConditionalColumn m => $"IF({Test(m.Test, new(report.KeyAttributeId, report.Across!.KeyAttributeId))}, {Measure(m.MeasureId)}, BLANK())",
                 MemberColumn member => $"CALCULATE(SELECTEDVALUE({Column(member.AttributeId)}))",
+                RelatedKeyColumn r => $"CALCULATE(SELECTEDVALUE({Column(r.KeyId)}), " +
+                    $"FILTER(VALUES({Column(r.KeyId)}), {Measure(r.CountId)} > 0))",
                 MeasureColumn { EvaluateAtRow: { } rank } m => Captured(rank, Measure(m.MeasureId)),
                 MeasureColumn m => Measure(m.MeasureId),
                 _ => throw new InvalidOperationException("Unsupported report field.")
@@ -210,6 +214,12 @@ public static partial class TabularReport
             columns.Add($"{Label(column.Label)}, {expression}");
         }
         var prefix = populations.Count == 0 ? "" : string.Join("\n", populations) + "\nRETURN ";
-        return $"EVALUATE {prefix}SELECTCOLUMNS({rows},\n  {string.Join(",\n  ", columns)})\nORDER BY {order}";
+        var result = $"SELECTCOLUMNS({rows},\n  {string.Join(",\n  ", columns)})";
+        if (report.DetailRows is { } selection)
+        {
+            var filters = selection.Coordinates.Select(c => FormattableString.Invariant($"{Column(c.KeyId)} = {c.Key}"));
+            result = $"CALCULATETABLE({result}, {string.Join(", ", filters)})";
+        }
+        return $"EVALUATE {prefix}{result}\nORDER BY {order}";
     }
 }

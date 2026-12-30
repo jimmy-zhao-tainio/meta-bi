@@ -88,7 +88,7 @@ internal static partial class MeasureProjection
 
     // Resolve helper identities only after ScriptModelBuilder publishes the
     // measure dependencies. No generated name is part of the authored script.
-    internal sealed record PendingReport(Func<MetaAnalyticsModel, MeasureReport> Resolve);
+    internal sealed record PendingReport(Func<MetaAnalyticsModel, MeasureReport> Resolve, params string[] Details);
 
     private sealed partial class Projection
     {
@@ -104,7 +104,8 @@ internal static partial class MeasureProjection
         {
             if (request.Body is not Call { Operation: "show", Arguments: [
                     { Value: Call { Operation: "values" } values }, { Name: "by" } rows, ..] } show ||
-                (show.Arguments.Count != 2 && show.Arguments is not [_, _, { Name: "across", Value: Symbol }]))
+                show.Arguments.Skip(2).Any(a => a is not ({ Name: "across", Value: Symbol } or
+                    { Name: "drill", Value: Symbol("detail") })))
                 throw new InvalidOperationException($"Unsupported axes or clauses in '{request.Name}'.");
 
             Value? Consume(Symbol symbol)
@@ -114,7 +115,8 @@ internal static partial class MeasureProjection
                 return value;
             }
 
-            var (axis, cut) = rows.Value switch
+            var groups = rows.Value is Call { Operation: "tuple" } tuple ? tuple.Arguments : [rows];
+            var (axis, cut) = groups[0].Value switch
             {
                 Symbol s => (s.Name, (RankedDomain?)null),
                 Call {Operation: "in", Arguments: [{Value: Symbol s}, {Value: Symbol set}]} when
@@ -124,8 +126,15 @@ internal static partial class MeasureProjection
             var dimension = DomainTable(model, axis);
             var key = Key(model, dimension);
             var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { axis };
+            List<ReportAxis> nested = [];
+            foreach (var group in groups.Skip(1))
+            {
+                if (group.Value is not Symbol inner || !labels.Add(inner.Name) || cut != null)
+                    throw new InvalidOperationException("Expected distinct unranked row roles.");
+                nested.Add(new(inner.Name, Key(model, DomainTable(model, inner.Name)).Id));
+            }
             ReportAxis? across = null;
-            if (show.Arguments is [_, _, {Value: Symbol second}])
+            if (show.Arguments.SingleOrDefault(a => a.Name == "across")?.Value is Symbol second)
             {
                 var target = DomainTable(model, second.Name);
                 if (!labels.Add(second.Name) || cut != null)
@@ -173,7 +182,8 @@ internal static partial class MeasureProjection
                     fields.Add(m => new ExpressionColumn(label, calculation.Resolve(m)));
                 else if (value is Scalar { Fact: not null } scalar)
                 {
-                    string measure = across == null ? Use(scalar, axis) : Use(scalar, axis, across.Name);
+                    var axes = nested.Select(a => a.Name).Prepend(axis);
+                    string measure = Use(scalar, (across == null ? axes : axes.Append(across.Name)).ToArray());
                     fields.Add(m => new MeasureColumn(label, Id(m, measure)));
                 }
                 else if (across == null && value is Routed route && route.Role == axis)
@@ -206,9 +216,68 @@ internal static partial class MeasureProjection
                     throw new InvalidOperationException($"Report '{request.Name}' expects named measures or records.");
                 Expand(symbol.Name, Consume(symbol));
             }
+            Dictionary<string, Func<MetaAnalyticsModel, ReportDetail>> details = [];
+            if (show.Arguments.Any(a => a.Name == "drill"))
+            {
+                if (cut != null) throw new InvalidOperationException("Detail needs unrestricted role axes.");
+                foreach (var field in values.Arguments)
+                {
+                    var name = ((Symbol)field.Value).Name;
+                    if (plan.Declarations.SingleOrDefault(d => d.Kind == Kind.Detail && d.Name == name) is { } definition)
+                        details.Add(name, Detail(definition, key, nested, across));
+                }
+                if (details.Count == 0) throw new InvalidOperationException("No displayed measure exposes detail.");
+            }
             var sort = cut == null ? null : Use(cut.Score, axis);
             return new(m => new MeasureReport(request.Name, axis, key.Id, fields.Select(field => field(m)).ToArray(),
-                cut == null ? null : Ranking(cut, Id(m, sort!)), across));
+                cut == null ? null : Ranking(cut, Id(m, sort!)), across)
+            {
+                AdditionalRows = nested.ToArray(),
+                Details = details.Values.Select(resolve => resolve(m)).ToArray()
+            }, details.Keys.ToArray());
+        }
+
+        private Func<MetaAnalyticsModel, ReportDetail> Detail(Declaration declaration, Attribute first,
+            IReadOnlyList<ReportAxis> nested, ReportAxis? across)
+        {
+            if (declaration.Body is not Call { Operation: "for", Arguments: [
+                    { Value: Symbol variable }, { Value: Symbol input }, { Value: Call { Operation: "record" } fields }] } ||
+                globals.GetValueOrDefault(input.Name) is not EntitySet { Fact: { } source } rows ||
+                Global(declaration.Name, 0) is not Scalar { Body: Reference reference } amount ||
+                source.Name != amount.Fact)
+                throw new InvalidOperationException("Detail requires a measured fact with a bound row identity.");
+            var axes = nested.Select(a => a.KeyAttributeId).Prepend(first.Id);
+            foreach (var id in across == null ? axes : axes.Append(across.KeyAttributeId))
+            {
+                var axis = model.AttributeList.Single(a => a.Id == id);
+                if (axis == rows.Key || axis.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64") ||
+                    DirectLink(amount, axis.Table).ToAttribute != axis)
+                    throw new InvalidOperationException("Expected a distinct integer coordinate on the detail fact.");
+            }
+            var count = Occurrences(source);
+            List<Func<MetaAnalyticsModel, ReportColumn>> columns = [];
+            HashSet<string> labels = new(StringComparer.OrdinalIgnoreCase) { input.Name };
+            foreach (var field in fields.Arguments)
+            {
+                if (field.Value is not Symbol name || name.Name == variable.Name || !labels.Add(field.Name ?? name.Name))
+                    throw new InvalidOperationException("Expected distinct named detail fields.");
+                var label = field.Name ?? name.Name;
+                if (globals.GetValueOrDefault(name.Name) is MemberField property && property.Attribute.Table == rows.Key.Table)
+                    columns.Add(_ => new MemberColumn(label, property.Attribute.Id));
+                else if (declarations.GetValueOrDefault(name.Name)?.Kind == Kind.Role)
+                {
+                    var link = DirectLink(amount, DomainTable(model, name.Name));
+                    columns.Add(m => new RelatedKeyColumn(label, link.ToAttribute.Id, MeasureId(m, count)));
+                }
+                else throw new InvalidOperationException($"'{label}' must be an attribute or a related role of the detail row.");
+            }
+            return m =>
+            {
+                var measure = m.MeasureList.Single(v => v.Name == reference.Name.Text);
+                if (measure.SourceAttribute?.Table != source)
+                    throw new InvalidOperationException("Expected a direct base measure for fact detail.");
+                return new(declaration.Name, new(input.Name, rows.Key.Id), MeasureId(m, count), columns.Select(c => c(m)).ToArray());
+            };
         }
     }
 }

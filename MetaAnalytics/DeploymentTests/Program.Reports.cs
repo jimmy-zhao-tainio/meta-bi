@@ -74,6 +74,8 @@ internal static partial class Program
         "Observations" => ["temperature", "pressure", "age"],
         "Race" => ["rider", "race", "time", "podium", "ahead", "gap", "neighbours", "localPace"],
         "Comparable" => ["day", "current", "prior", "growth"],
+        "Invoice" => ["region", "shop", "revenue"],
+        "Invoice-detail" or "Invoice-other" or "Invoice-empty" => ["lines", "invoice", "customer", "product", "quantity", "price", "amount"],
         "Regression" => ["day", "sensitivity", "explained", "expected", "residual"],
         "Uncertainty" => ["typical", "slow", "spread", "interval.lower", "interval.upper", "lateRisk"],
         "Revisions" => ["actual", "budget", "forecast", "variance", "revision", "adjusted"],
@@ -100,11 +102,21 @@ internal static partial class Program
                 Changes.Skip(1).Select(label => new MeasureColumn(label,
                     measures.MeasureList.Single(m => m.Name == label).Id)).ToArray())
             : reports.Single();
-        string[] axes = request.Rows == null ? [] : request.Across == null ? [request.Axis] : [request.Axis, request.Across.Name];
-        var columns = axes.Concat(request.Columns.Select(c => c.Label)).ToArray();
+        var columns = request.Axes.Select(a => a.Name).Concat(request.Columns.Select(c => c.Label)).ToArray();
         if (!columns.SequenceEqual(Labels(name)))
             throw new InvalidDataException("Unexpected report layout " + string.Join(", ", columns));
         File.WriteAllLines(FileAt("columns.txt"), columns);
+        if (name == "Invoice")
+        {
+            foreach (var (file, region, shop) in new[] { ("detail",1,1), ("other",2,1), ("empty",2,2) })
+            {
+                var drill = request.Drill("revenue", region, shop);
+                if (!drill.Axes.Select(a => a.Name).Concat(drill.Columns.Select(c => c.Label)).SequenceEqual(Labels(name + "-" + file)))
+                    throw new InvalidDataException("Unexpected detail layout.");
+                File.WriteAllText(FileAt(file + ".dax"), TabularReport.Write(tab, drill));
+                File.WriteAllText(FileAt(file + ".mdx"), CubeReport.Write(cube, drill));
+            }
+        }
         if (name == "Shares")
         {
             var other = request with { SelectedKeys = [2,6] };
@@ -137,6 +149,10 @@ internal static partial class Program
         if (name == "Race") return changed ? Contexts.RaceAfter : Contexts.RaceBefore;
         if (name == "Comparable") return changed ? Contexts.ComparableAfter : Contexts.ComparableBefore;
         if (name == "Regression") return changed ? StatisticsData.RegressionAfter : StatisticsData.RegressionBefore;
+        if (name == "Invoice") return changed ? InvoiceData.After : InvoiceData.Before;
+        if (name == "Invoice-detail") return changed ? InvoiceData.DetailAfter : InvoiceData.DetailBefore;
+        if (name == "Invoice-other") return changed ? InvoiceData.OtherAfter : InvoiceData.OtherBefore;
+        if (name == "Invoice-empty") return [];
         if (name == "Uncertainty") return changed ? StatisticsData.UncertaintyAfter : StatisticsData.UncertaintyBefore;
         if (name == "Revisions") return changed ? Contexts.RevisionsAfter : Contexts.RevisionsBefore;
         if (name == "Revisions-alternate") return changed ? Contexts.ReassignedAfter : Contexts.ReassignedBefore;
@@ -196,6 +212,7 @@ internal static partial class Program
         {
             "Shares" or "Revisions" => new[] { "request", "alternate" },
             "Visits" => new[] { "request", "members" },
+            "Invoice" => new[] { "request", "detail", "other", "empty" },
             _ => new[] { "request" }
         })
         foreach (var dax in new[]{true, false})
@@ -203,7 +220,7 @@ internal static partial class Program
             var ext = dax ? "dax" : "mdx";
             string example = request == "request" ? name : name + "-" + request;
             var sql = File.ReadAllText(FileAt($"{name}/{request}.{ext}"));
-            var labels = Labels(request == "members" ? example : name);
+            var labels = Labels(request == "alternate" ? name : example);
             var source = variant ?? ExpectedRows(example, changed);
             var server = dax ? TabServer : CubeServer;
             try

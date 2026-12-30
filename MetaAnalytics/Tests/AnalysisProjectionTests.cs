@@ -196,11 +196,26 @@ public sealed class AnalysisProjectionTests
     [Theory]
     [InlineData("show revenue by area keep revenue > 0")]
     [InlineData("show revenue by area across run keep revenue > 0")]
-    [InlineData("show revenue by area, run")]
+    [InlineData("show revenue by area, run keep revenue > 0")]
+    [InlineData("show revenue by area, area")]
     public void AReportCannotLoseAnUnsupportedClause(string request)
     {
         var source = Source($"analysis Trial\nrole area: Regions\nrole run: Batches\n{request}");
         Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source));
+    }
+
+    [Fact]
+    public void NestedRolesKeepBothKeysOnTheRowAxis()
+    {
+        var source = Source("analysis Trial\nrole area: Regions\nrole run: Batches\nshow revenue by area, run");
+        var projection = AnalysisConversion.Project(source);
+        var report = Assert.Single(projection.Reports);
+        Assert.Null(report.Across);
+        Assert.Equal("run", Assert.Single(report.AdditionalRows).Name);
+        Assert.Equal(new[] { "area", "run" }, report.Axes.Select(a => a.Name));
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        Assert.Equal(new[] { "Regions", "Batches" },
+            report.Axes.Select(axis => model.AttributeList.Single(a => a.Id == axis.KeyAttributeId).Table.Name));
     }
 
     [Fact]

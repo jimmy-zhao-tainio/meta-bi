@@ -132,7 +132,7 @@ public static partial class CubeReport
         }
         if (report.SelectedKeys is { } keys)
         {
-            if (report.RestrictRows != null || report.Across != null)
+            if (report.RestrictRows != null || report.Across != null || report.AdditionalRows.Count > 0)
                 throw new InvalidOperationException("Explicit member selections require one unranked axis.");
             var test = string.Join(" OR ", keys.Distinct().Select(k =>
                 $"{Current(axis)} = {k.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
@@ -205,9 +205,16 @@ public static partial class CubeReport
             RelatedMembers r => $"Filter({Members(r.KeyId)}, Sum({MemberRows(r.Source)}, {measures[r.CountId]}) > 0)",
             _ => throw new InvalidOperationException("Unsupported member set.")
         };
+        var slicer = "";
+        if (report.DetailRows is { } detail)
+        {
+            set = $"Filter({set}, {measures[detail.CountId]} > 0)";
+            var coordinates = detail.Coordinates.Select(c => FormattableString.Invariant($"{Hierarchy(c.KeyId)}.&[{c.Key}]"));
+            slicer = "\nWHERE (" + string.Join(", ", coordinates) + ")";
+        }
         var rows = $"Order({set}, {Current(axis)}, BASC)";
         outputs.Add(Define(report.Axis, Current(axis)));
-        if (report.Across is { } other)
+        foreach (var other in report.Axes.Skip(1))
         {
             var second = other.KeyAttributeId;
             rows = $"CrossJoin({rows}, Order({Members(second)}, {Current(second)}, BASC))";
@@ -233,6 +240,8 @@ public static partial class CubeReport
                 RoutedColumn m => $"({measures[m.MeasureId]}, {Hierarchy(axis)}.DefaultMember, LinkMember({Hierarchy(axis)}.CurrentMember, {Hierarchy(m.TargetKeyId)}))",
                 ConditionalColumn m => $"IIF({Test(m.Test)}, {measures[m.MeasureId]}, NULL)",
                 MemberColumn member => Current(member.AttributeId),
+                RelatedKeyColumn r => $"Filter({Members(r.KeyId)}, {measures[r.CountId]} > 0)" +
+                    ".Item(0).Item(0).Properties(\"KEY0\", TYPED)",
                 MeasureColumn { EvaluateAtRow: { } rank } m => Captured(rank, m.MeasureId),
                 MeasureColumn m => measures[m.MeasureId],
                 _ => throw new InvalidOperationException("Unsupported report field.")
@@ -241,6 +250,6 @@ public static partial class CubeReport
         }
         return "WITH\n" + string.Join("\n", definitions) +
             "\nSELECT {" + string.Join(", ", outputs) + "} ON 0,\n" +
-            $"{rows} ON 1\nFROM {Identifier(cube.Name)}";
+            $"{rows} ON 1\nFROM {Identifier(cube.Name)}{slicer}";
     }
 }

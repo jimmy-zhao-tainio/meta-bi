@@ -105,6 +105,9 @@ internal static partial class Program
                     new InitialVariant("Missing", Readings.MissingUnknown, Readings.PopulateSql, "all-null", "populate")); break;
                 case "check-readings": CheckReports(ReadingExamples, "recheck-after", ReadDatabase(), true); break;
                 case "prepare-statistics": await PrepareStatistics(); break;
+                case "prepare-detail": await PrepareDetail(); break;
+                case "run-detail": await RunReports(["Invoice"], InvoiceData.InitialSql, InvoiceData.ChangeSql); break;
+                case "check-detail": CheckReports(["Invoice"], "recheck-after", ReadDatabase(), true); break;
                 case "run-statistics": await RunReports(StatisticalExamples, StatisticsData.InitialSql, StatisticsData.ChangeSql,
                     new InitialVariant("Regression", StatisticsData.FlatPredictor, StatisticsData.VaryPredictorSql, "flat-x", "vary-x"),
                     new InitialVariant("Regression", StatisticsData.FlatResponse, StatisticsData.VaryResponseSql, "flat-y", "vary-y")); break;
