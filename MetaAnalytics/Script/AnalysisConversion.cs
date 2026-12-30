@@ -43,6 +43,8 @@ public sealed record ObservedPairs(PairAxes Axes, string OccurrencesId) : PairSe
 public sealed record PairDifference(PairSet Left, PairSet Right) : PairSet(Left.Axes);
 public sealed record CardinalityColumn(string Label, PairSet Set) : ReportColumn(Label);
 public sealed record SetMeasureColumn(string Label, PairSet Set, string MeasureId) : ReportColumn(Label);
+public sealed record OrderedMeasureColumn(string Label, string MeasureId, string KeyAttributeId,
+    string OrderAttributeId, bool Last) : ReportColumn(Label);
 public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<ReportColumn> Columns,
     ReportRanking? RestrictRows = null, ReportAxis? Across = null)
 {

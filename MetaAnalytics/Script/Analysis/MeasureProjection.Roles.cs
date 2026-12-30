@@ -19,20 +19,15 @@ internal static partial class MeasureProjection
                 Bind(key.Value, frame, depth + 1) is Scalar { Fact: not null } score)
                 return new RankedDomain(role.Name, score, limit, call.Arguments.Count == 4);
 
-            Value? Read(Term operand, string axis, RoleOperationKind operation, RankedDomain? ranked = null)
+            Scalar? Read(Term operand, string axis, RoleOperationKind operation, RankedDomain? ranked = null)
             {
-                if (Domain(axis) is not { } target ||
-                    Bind(operand, frame, depth + 1) is not Scalar { Fact: not null } value ||
-                    !facts.TryGetValue(value.Fact, out var fact)) return null;
+                var target = Domain(axis);
+                if (target == null && operation is RoleOperationKind.Sum or RoleOperationKind.Mean &&
+                    !frame.ContainsKey(axis) && globals.GetValueOrDefault(axis) is EntitySet { Fact: null } entity)
+                    target = entity.Key.Table;
+                if (target == null || Bind(operand, frame, depth + 1) is not Scalar { Fact: not null } value) return null;
                 if (ranked != null && (!ranked.WithTies || ranked.Role != axis || ranked.Score.Fact != value.Fact)) return null;
-                var links = model.RelationshipList.Where(r => r.FromTable == fact && r.ToTable == target &&
-                    ScriptRelationships.IsDirect(model, r)).ToArray();
-                if (links.Length != 1) throw new InvalidOperationException(
-                    $"Role '{axis}' requires one regular key relationship from '{fact.Name}' to '{target.Name}'.");
-                if (operation == RoleOperationKind.Previous && links[0].ToAttribute.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64"))
-                    throw new InvalidOperationException($"Previous requires an ordered integer key on '{axis}'.");
-                return new Scalar(new DomainReading(Operand(value), links[0], operation,
-                    ranked == null ? null : Operand(ranked.Score), ranked?.Count), value.Fact);
+                return ReduceAt(value, target, operation, ranked);
             }
 
             if (call is { Operation: "scope", Arguments: [var source, { Name: { } axis } selector] })
@@ -55,6 +50,8 @@ internal static partial class MeasureProjection
                     { Value: Call { Operation: "by", Arguments: [var value, var population] } }] })
             {
                 var reduction = call.Operation == "mean" ? RoleOperationKind.Mean : RoleOperationKind.Sum;
+                if (population.Value is Symbol member)
+                    return Read(value.Value, member.Name, reduction);
                 if (population.Value is Call { Operation: "selected", Arguments: [{ Value: Symbol dimension }] })
                     return Read(value.Value, dimension.Name, reduction);
                 if (population.Value is Call { Operation: "in", Arguments: [{ Value: Symbol subject }, var restriction] } &&

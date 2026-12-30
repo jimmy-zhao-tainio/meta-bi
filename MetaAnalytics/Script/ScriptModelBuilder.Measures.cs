@@ -34,8 +34,6 @@ internal sealed partial class ScriptModelBuilder
     private void AddAggregate(Measure measure, Aggregate aggregate, Attribute field)
     {
         var function = aggregate.Function;
-        if (aggregate.Known && function.Text == "count")
-            throw function.Error("Counting known values requires a separate count policy.");
         if (string.Equals(field.IsNullable, "true", StringComparison.OrdinalIgnoreCase) && !aggregate.Known)
             throw aggregate.Column.Error($"'{field.Name}' is nullable. Use known(...) for an aggregate over present values.");
         if (!SupportsAggregate(function.Text, field))

@@ -225,6 +225,25 @@ public sealed class ScriptServiceTests
     }
 
     [Fact]
+    public void CountKnownKeepsItsNullableSourceAndZeroOnEmpty()
+    {
+        var first = MetaAnalyticsModel.CreateEmpty();
+        script.ImportCode(first, "module Events\nsource readings(v: Int64?)\nn = count(known(readings.v))");
+        var count = Assert.Single(first.MeasureArithmeticList);
+        Assert.Equal("v", count.LeftMeasure.SourceAttribute!.Name);
+        Assert.Equal("true", count.LeftMeasure.SourceAttribute.IsNullable);
+        Assert.Same(count.LeftMeasure.AggregateFunction, Assert.Single(first.CountAggregateFunctionList).AggregateFunction);
+        Assert.Same(count.MissingOperandPolicy, Assert.Single(first.TreatMissingOperandsAsZeroList).MissingOperandPolicy);
+        var code = script.ExportCode(first);
+        Assert.Contains("count(known(readings.v))", code);
+        var second = MetaAnalyticsModel.CreateEmpty();
+        script.ImportCode(second, code);
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(State(first), State(second)));
+        Assert.Throws<InvalidOperationException>(() => script.ImportCode(MetaAnalyticsModel.CreateEmpty(),
+            "module Events\nsource readings(v: Int64?)\nn = count(readings.v)"));
+    }
+
+    [Fact]
     public void MissingValues_RequireAnExplicitChoiceAndSurviveExport()
     {
         var model = MetaAnalyticsModel.CreateEmpty();

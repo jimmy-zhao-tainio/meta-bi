@@ -86,6 +86,13 @@ internal static partial class MeasureProjection
 
     private sealed partial class Projection
     {
+        private Attribute InputOrder(string role, Table table, string operation)
+        {
+            var order = bindings?.InputOrders.SingleOrDefault(b => b.Role == role)
+                ?? throw new InvalidOperationException($"{operation} on '{role}' requires a declared input order.");
+            return model.AttributeList.Single(a => a.Table == table && a.Name == order.Attribute);
+        }
+
         internal PendingReport Report(Declaration request, Stack<string> pending, HashSet<string> consumed,
             IReadOnlyDictionary<string, Attribute>? properties)
         {
@@ -141,9 +148,7 @@ internal static partial class MeasureProjection
                 var table = DomainTable(model, rank.Role);
                 var keyId = Key(model, table).Id;
                 if (rank.WithTies) return new(keyId, scoreId, rank.Count);
-                var order = bindings?.InputOrders.SingleOrDefault(b => b.Role == rank.Role)
-                    ?? throw new InvalidOperationException($"Exact top on '{rank.Role}' requires a declared input order.");
-                var position = model.AttributeList.Single(a => a.Table == table && a.Name == order.Attribute);
+                var position = InputOrder(rank.Role, table, "Exact top");
                 return new(keyId, scoreId, rank.Count, position.Id);
             }
 

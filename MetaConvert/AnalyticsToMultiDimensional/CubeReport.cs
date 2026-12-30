@@ -69,10 +69,18 @@ public static class CubeReport
         };
         if (report.Rows == null)
         {
+            string Pick(OrderedMeasureColumn pick)
+            {
+                var measure = measures[pick.MeasureId];
+                var present = $"NonEmpty({Members(pick.KeyAttributeId)}, {{{measure}}})";
+                var first = $"Head(Order({present}, {Current(pick.OrderAttributeId)}, {(pick.Last ? "BDESC" : "BASC")}), 1)";
+                return $"Sum({first}, {measure})";
+            }
             foreach (var column in report.Columns)
             {
                 var expression = column switch
                 {
+                    OrderedMeasureColumn pick => Pick(pick),
                     CardinalityColumn n => $"Count({Pairs(n.Set)})",
                     SetMeasureColumn m when model.MeasureList.Any(v => v.Id == m.MeasureId && v.AggregateFunction == "Sum")
                         => $"Sum({Pairs(m.Set)}, {measures[m.MeasureId]})",

@@ -217,7 +217,7 @@ internal sealed partial class ScriptEmitter(MetaAnalyticsModel model)
         var arg = $"{Name(m.Table.Name)}.{Name(field.Name)}";
         if (Flag(field.IsNullable))
         {
-            if (function is "count" or "distinct") throw Unsupported(m, "count over a nullable input");
+            if (function == "distinct") throw Unsupported(m, "distinct count over a nullable input");
             arg = $"known({arg})";
         }
         return function == "distinct" ? $"count(distinct({arg}))" : $"{function}({arg})";

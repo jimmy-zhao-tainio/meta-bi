@@ -43,6 +43,29 @@ public sealed class AnalysisProjectionTests
     }
 
     [Fact]
+    public void SelectionDistributesThroughArithmeticButAveragesKeepTheWholeExpression()
+    {
+        var m = Project("""
+            analysis Trial
+            role area: Regions
+            rate = profit / revenue
+            weighted = rate[area: selected]
+            typical = mean(rate by selected area)
+            """);
+        var weighted = m.RatioMeasureList.Single(r => r.Measure.Name == "weighted");
+        var profit = m.MeasureArithmeticList.Single(a => a.Measure == weighted.NumeratorMeasure);
+        Assert.Same(profit.LeftMeasure, weighted.DenominatorMeasure);
+        Assert.Contains(m.SubtractionList, p => p.ArithmeticOperation == profit.ArithmeticOperation);
+        var selected = m.SelectedRoleMeasureList.Select(x => x.RoleReading).ToDictionary(x => x.Measure);
+        Assert.Equal(2, selected.Count);
+        Assert.Equal("revenue", selected[profit.LeftMeasure].SourceMeasure.Name);
+        Assert.Equal("expense", selected[profit.RightMeasure].SourceMeasure.Name);
+        var typical = Assert.Single(m.RoleReductionList);
+        Assert.Equal("rate", typical.RoleReading.SourceMeasure.Name);
+        Assert.Contains(m.AverageAggregateFunctionList, a => a.AggregateFunction == typical.AggregateFunction);
+    }
+
+    [Fact]
     public void ReportsReuseExistingMeasuresAndKeepTheirOwnOrderedRecordFields()
     {
         var source = Source("""

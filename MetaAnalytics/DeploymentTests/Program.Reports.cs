@@ -66,6 +66,9 @@ internal static partial class Program
         "Buyers" => ["buyers", "sameOrder", "eitherOrder"],
         "Shares" => ["shop", "local", "market", "world", "marketShare", "globalShare"],
         "Performance" => ["shop", "performance.volume", "performance.revenue", "performance.profit", "performance.margin"],
+        "Grain" => ["revenue", "perOrder", "perCustomer", "perDay"],
+        "Missing" => ["sales", "reported", "complete"],
+        "Totals" => ["stock", "overall", "typical"],
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
 
@@ -108,6 +111,9 @@ internal static partial class Program
         if (name == "Shares") return changed ? Portfolio.SharesAfter : Portfolio.SharesBefore;
         if (name == "Shares-alternate") return changed ? Portfolio.AlternateAfter : Portfolio.AlternateBefore;
         if (name == "Performance") return changed ? Portfolio.PerformanceAfter : Portfolio.PerformanceBefore;
+        if (name == "Grain") return changed ? Readings.GrainAfter : Readings.GrainBefore;
+        if (name == "Missing") return changed ? Readings.MissingAfter : Readings.MissingBefore;
+        if (name == "Totals") return changed ? Readings.TotalsAfter : Readings.TotalsBefore;
         if (name is not ("Change" or "Comparison")) throw new ArgumentOutOfRangeException(nameof(name));
         return (changed ? Annual.After : Annual.Before).Select(item => name == "Change"
             ? new object?[] {item.Year, item.Margin, item.MarginChange, item.IncrementalMargin}
@@ -115,9 +121,10 @@ internal static partial class Program
                 item.Profit, item.PriorProfit, item.ProfitChange, item.ProfitGrowth}).ToArray();
     }
 
-    private sealed record InitialVariant(string Example, object?[][] Rows, string Change);
+    private sealed record InitialVariant(string Example, object?[][] Rows, string Change,
+        string Initial = "original-order", string Action = "reorder");
 
-    private static async Task RunReports(string[] examples, string initialSql, string mutation, InitialVariant? variant = null)
+    private static async Task RunReports(string[] examples, string initialSql, string mutation, params InitialVariant[] variants)
     {
         var parent = root;
         string db = CreateFixture(initialSql, mutation);
@@ -130,14 +137,14 @@ internal static partial class Program
             originals[name] = Snapshot(catalog, "before");
         }
         root = parent;
-        if (variant != null)
+        foreach (var variant in variants)
         {
-            File.WriteAllText(FileAt("reorder.sql"), variant.Change);
-            CheckReports([variant.Example], "original-order", db, false, variant.Rows);
+            File.WriteAllText(FileAt(variant.Action + ".sql"), variant.Change);
+            CheckReports([variant.Example], variant.Initial, db, false, variant.Rows);
             Fixture.Change(db, variant.Change);
-            CheckReports([variant.Example], "reorder-stale", db, false, variant.Rows);
+            CheckReports([variant.Example], variant.Action + "-stale", db, false, variant.Rows);
             root = Path.Combine(parent, variant.Example);
-            await Refresh(db + "_" + variant.Example, originals[variant.Example], "reordered");
+            await Refresh(db + "_" + variant.Example, originals[variant.Example], variant.Action + "-refreshed");
             root = parent;
         }
         CheckReports(examples, "before", db, false);
@@ -186,7 +193,7 @@ internal static partial class Program
                         {
                             null => value is null or DBNull,
                             string text => value is string actualText && actualText == text,
-                            var number => value is double or float or decimal or long or int &&
+                            var number => value is double or float or decimal or long or int or short &&
                                 Math.Abs(Convert.ToDouble(value,CultureInfo.InvariantCulture) -
                                          Convert.ToDouble(number,CultureInfo.InvariantCulture)) <= 1e-10
                         };

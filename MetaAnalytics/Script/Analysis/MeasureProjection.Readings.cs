@@ -20,7 +20,7 @@ internal static partial class MeasureProjection
             if (operand is Call { Arguments: [{ Name: null } wrapped] } unary)
             {
                 if (op == "count" && unary.Operation == "distinct") op = "distinct";
-                else if (op != "count" && unary.Operation == "known") known = true;
+                else if (unary.Operation == "known") known = true;
                 else return null;
                 operand = wrapped.Value;
             }
@@ -35,6 +35,7 @@ internal static partial class MeasureProjection
             {
                 if (!facts.TryGetValue(table.Name, out var fact)) return null;
                 var field = model.AttributeList.SingleOrDefault(a => a.Table == fact && a.Name == column.Name);
+                if (field != null && op != "distinct" && frame.Present.Contains(field)) known = true;
                 if (field == null || !ScriptModelBuilder.SupportsAggregate(op, field) ||
                     (!known && string.Equals(field.IsNullable, "true", StringComparison.OrdinalIgnoreCase)))
                     return null;

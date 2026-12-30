@@ -21,8 +21,6 @@ internal static partial class MeasureProjection
                 call.Arguments is not [{ Name: null } first, { Name: null } second]) return null;
 
             Value? Read(Term v) => Bind(v, frame, depth + 1);
-            Table? Fact(string input) => !frame.ContainsKey(input) &&
-                bindings?.Facts.SingleOrDefault(f => f.Input == input) is { } binding ? facts[binding.Table] : null;
             AnalysisRoleDomain? Role(string name) => frame.ContainsKey(name) ? null :
                 model.AnalysisRoleDomainList.SingleOrDefault(r => r.AnalysisRole.AnalysisSymbol.Name == name);
             PairAxes? Axes(string left, string right) =>
@@ -35,7 +33,7 @@ internal static partial class MeasureProjection
 
             if (call.Operation == "in" && first.Value is Call { Operation: "distinct", Arguments: [
                     { Value: Call { Operation: "tuple", Arguments: [{ Value: Symbol a }, { Value: Symbol b }] } }] }
-                && second.Value is Symbol input && Fact(input.Name) is { } source &&
+                && second.Value is Symbol input && BoundFact(input.Name, frame) is { } source &&
                 Axes(a.Name, b.Name) is { } observed)
             {
                 RequirePaths(source, observed);
@@ -84,7 +82,7 @@ internal static partial class MeasureProjection
             if (call.Operation != "scope") return null;
             if (second.Value is Call { Operation: "via", Arguments: [
                     { Value: Symbol axis }, { Value: Property { Subject: Symbol owner } path }] } &&
-                Role(axis.Name) is { } current && Fact(owner.Name) is { } fact &&
+                Role(axis.Name) is { } current && BoundFact(owner.Name, frame) is { } fact &&
                 bindings?.Routes.SingleOrDefault(p => p.Input == owner.Name && p.Property == path.Name &&
                     p.Role == axis.Name) is { } route && Read(first.Value) is Scalar amountAtRole)
             {
@@ -161,6 +159,13 @@ internal static partial class MeasureProjection
                 if (!labels.Add(label)) throw new InvalidOperationException($"Duplicate field '{label}'.");
                 if (item.Count && value is Pairs pairs)
                     columns.Add(m => new CardinalityColumn(label, pairs.Resolve(m)));
+                else if (!item.Count && value is OrderedReading pick)
+                {
+                    var operand = Operand(pick.Amount);
+                    RequireName(operand);
+                    columns.Add(m => new OrderedMeasureColumn(label, MeasureId(m, operand),
+                        pick.Key.Id, pick.Position.Id, pick.Last));
+                }
                 else if (!item.Count && value is Restricted selected)
                 {
                     var operand = Operand(selected.Amount);

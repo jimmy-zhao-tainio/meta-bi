@@ -38,8 +38,16 @@ public static class TabularReport
         };
         if (report.Rows == null)
         {
+            string Pick(OrderedMeasureColumn pick)
+            {
+                var measure = Measure(pick.MeasureId);
+                var present = $"FILTER(VALUES({Column(pick.KeyAttributeId)}), NOT ISBLANK({measure}))";
+                var position = $"CALCULATE(SELECTEDVALUE({Column(pick.OrderAttributeId)}))";
+                return $"MAXX(TOPN(1, {present}, {position}, {(pick.Last ? "DESC" : "ASC")}), {measure})";
+            }
             string Summary(ReportColumn c) => c switch
             {
+                OrderedMeasureColumn pick => Pick(pick),
                 CardinalityColumn n => $"COUNTROWS({Pairs(n.Set)}) + 0",
                 SetMeasureColumn m => $"CALCULATE({Measure(m.MeasureId)}, {Pairs(m.Set)})",
                 MeasureColumn { EvaluateAtRow: null } m => Measure(m.MeasureId),

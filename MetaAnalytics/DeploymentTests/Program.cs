@@ -90,6 +90,11 @@ internal static partial class Program
                 case "run-portfolio": await RunReports(PortfolioExamples, Portfolio.InitialSql, Portfolio.ChangeSql,
                     new InitialVariant("Performance", Portfolio.PerformanceInitial, Portfolio.ReorderSql)); break;
                 case "check-portfolio": CheckReports(PortfolioExamples, "recheck-after", ReadDatabase(), true); break;
+                case "prepare-readings": await PrepareReadings(); break;
+                case "run-readings": await RunReports(ReadingExamples, Readings.InitialSql, Readings.MutationSql,
+                    new InitialVariant("Missing", Readings.MissingEmpty, Readings.UnknownSql, "empty", "unknown"),
+                    new InitialVariant("Missing", Readings.MissingUnknown, Readings.PopulateSql, "all-null", "populate")); break;
+                case "check-readings": CheckReports(ReadingExamples, "recheck-after", ReadDatabase(), true); break;
                 case "check-before": Check("recheck-before", ReadDatabase(), Before); break;
                 case "check-after": Check("recheck-after", ReadDatabase(), After); break;
                 default: throw new ArgumentException("Unknown operation.");

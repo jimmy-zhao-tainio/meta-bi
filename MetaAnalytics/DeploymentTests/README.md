@@ -262,3 +262,35 @@ and drops shop 1. The report displays the chosen members in key order.
 The binding module and its original analysis are imported together. This
 allows a module such as Buyers to provide only relationships and attributes.
 The analysis, bindings, generated queries and answers remain separate files.
+
+## Grain, missing values and totals
+
+Run the three original scripts against the shared [SQL fixture](Readings.cs)
+with a fresh directory and the same servers as above.
+
+```powershell
+$project = "MetaAnalytics/DeploymentTests"
+$dir = "artifacts/readings"
+dotnet build $project
+foreach ($step in "prepare", "run", "check") {
+    dotnet run --no-build --project $project -- "$step-readings" $dir
+    if ($LASTEXITCODE) { throw "$step failed" }
+}
+```
+
+The client supplies source bindings and requests named results. The only
+view exposes line identities. All prices, quantities and amounts come from
+the tables. Each refresh checks the original deployed definitions.
+
+* **Grain** multiplies at line identity, then averages totals over observed
+  orders, customers and days. The added free order participates in all
+  three means. Unused dimension keys participate in none.
+* **Missing** starts with no rows. The next three readings contain only
+  unknown amounts, a mix of known and unknown amounts, and two amounts
+  that cancel. The script decides when sales are zero or missing.
+  Completeness is returned as 1 or 0.
+* **Totals** sums across warehouses and products, then picks the last
+  populated day in the bound day order. The query selects the day.
+  The deployed measures calculate stock and both margins. Overall margin
+  divides total profit by total revenue. Typical margin averages the
+  individual shop margins. The fixture selects all shops.

@@ -41,8 +41,9 @@ internal static partial class MeasureProjection
     private sealed record ReadingAt(Scalar ValueAtMember, Captured Selection) : Value;
     private sealed class Frame : Dictionary<string, Value?>
     {
+        internal HashSet<Attribute> Present { get; } = [];
         public Frame() : base(StringComparer.Ordinal) { }
-        public Frame(Frame parent) : base(parent, StringComparer.Ordinal) { }
+        public Frame(Frame parent) : base(parent, StringComparer.Ordinal) => Present.UnionWith(parent.Present);
     }
 
     private sealed partial class Projection(Plan plan, MetaAnalyticsModel model, Module result, HashSet<string> names,
@@ -114,7 +115,7 @@ internal static partial class MeasureProjection
                 value = new Scalar(new Reference(Name(name)), scalar.Fact);
             }
             else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
-                or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation)
+                or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading)
                 aliases.Add(name);
             return globals[name] = value;
         }
@@ -191,7 +192,12 @@ internal static partial class MeasureProjection
             if (term is Symbol s)
                 return frame.TryGetValue(s.Name, out var local) ? local : Global(s.Name, depth);
             if (term is Property p)
-                return Bind(p.Subject, frame, depth + 1) is Fields fields ? fields.Members.GetValueOrDefault(p.Name) : null;
+                return Bind(p.Subject, frame, depth + 1) switch
+                {
+                    Fields fields => fields.Members.GetValueOrDefault(p.Name),
+                    FactRow row => RowField(row.Fact, p.Name),
+                    _ => null
+                };
             if (TryInteger(term, out var n))
                 return new Scalar(new Integer(Name(n.ToString(CultureInfo.InvariantCulture))),
                     facts.Count == 1 ? facts.Keys.Single() : null);
@@ -217,10 +223,10 @@ internal static partial class MeasureProjection
                 return new Fields(values);
             }
             if (MemberOperation(call, frame, depth) is { } memberValue) return memberValue;
+            if (GrainOperation(call, frame, depth) is { } reduced) return reduced;
             if (RoleOperation(call, frame, depth) is { } roleValue) return roleValue;
             if (CoordinateOperation(call, frame, depth) is { } coordinate) return coordinate;
             if (call.Arguments.Any(a => a.Name != null)) return null;
-            Scalar? Read(Term v) => Bind(v, frame, depth + 1) as Scalar;
             var args = call.Arguments;
             if (call.Operation is "+" or "-" or "*" or "/" && args.Count == 2)
             {
@@ -231,16 +237,10 @@ internal static partial class MeasureProjection
                 if (a is not Scalar left || b is not Scalar right) return null;
                 return new Scalar(new Arithmetic(Name(call.Operation), left.Body, right.Body), left.Fact ?? right.Fact);
             }
-            if (call.Operation == "if" && args.Count == 3 && args[0].Value is Call compare &&
-                compare.Operation is "=" or "!=" or "<" or ">" or "<=" or ">=" &&
-                compare.Arguments is [{ Name: null } x, { Name: null } y] &&
-                Read(x.Value) is { } a1 && Read(y.Value) is { } a2 && Read(args[1].Value) is { } yes)
-            {
-                var no = Read(args[2].Value);
-                if (no == null && args[2].Value is not Symbol { Name: "missing" }) return null;
-                return new Scalar(new Choice(Name(compare.Operation), a1.Body, a2.Body, yes.Body, no?.Body),
-                    yes.Fact ?? no?.Fact ?? a1.Fact ?? a2.Fact);
-            }
+            if (call is { Operation: "count", Arguments: [{ Value: Symbol input }] } &&
+                BoundFact(input.Name, frame) is { } fact)
+                return RowCountOf(fact);
+            if (Condition(call, frame, depth) is { } choice) return choice;
 
             return (Value?)CalendarWindow(call, frame) ?? AggregateColumn(call, frame) ?? Reading(call, frame, depth);
         }

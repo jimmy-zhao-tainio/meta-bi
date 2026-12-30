@@ -22,7 +22,7 @@ public sealed class AnalysisCoordinateTests
             domain Ending(key id: Int32, zone: Int32)
             role startAt: Point
             role endAt: Ending
-            source Events(key eventId: Int32, a: Point, b: Ending, amount: Int64)
+            source Events(key eventId: Int32, a: Point, b: Ending, amount: Int64, fee: Int64?, tax: Int64?)
                 by startAt = a, endAt = b
             volume = sum(Events.amount)
             """);
@@ -97,6 +97,57 @@ public sealed class AnalysisCoordinateTests
         Reject(new RoleOrderBinding("finish", "id"));
         Reject(new RoleOrderBinding("start", "missing"));
         Reject(new("start", "id"), new("start", "feed"));
+    }
+
+    [Fact]
+    public void MissingGuardOnlyProvesTheTestedColumnInItsCompleteBranch()
+    {
+        var source = Source("net = if any missing entries.fee then missing else sum(entries.fee)");
+        var projection = AnalysisConversion.Project(source, Both, [new("net")]);
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        var choice = Assert.Single(model.ConditionalMeasureList);
+        Assert.Equal("fee", choice.WhenTrue.SourceAttribute!.Name);
+        Assert.Null(choice.WhenFalse);
+        Assert.Same(choice.MeasureComparison!.ComparisonOperator, Assert.Single(model.NumericEqualityList).ComparisonOperator);
+        foreach (var definition in new[]
+        {
+            "net = if any missing entries.fee then missing else sum(entries.tax)",
+            "net = if any missing entries.fee then sum(entries.fee) else missing",
+            "ok = if any missing entries.fee then missing else sum(entries.fee)\nnet = sum(entries.fee)"
+        })
+            Assert.Throws<InvalidOperationException>(() =>
+                AnalysisConversion.Project(Source(definition), Both, [new("net")]));
+    }
+
+    [Fact]
+    public void IterationRequiresARealIdentityEvenWhenTwoGroupingKeysAreAvailable()
+    {
+        var source = Source("""
+            total = sum(e.amount * e.amount for e in entries)
+            """);
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(source, Both, [new("total")]));
+        Assert.Contains("row identity", error.Message);
+    }
+
+    [Theory]
+    [InlineData("first known", false)]
+    [InlineData("last known", true)]
+    public void PositionIsIndependentOfTheMeasureAndKey(string direction, bool last)
+    {
+        var source = Source($"""
+            reading = volume over start {direction}
+            """);
+        Assert.Contains("declared input order", Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(source, Both, [new("reading")])).Message);
+        var projection = AnalysisConversion.Project(source,
+            Both with { InputOrders = [new("start", "feed")] }, [new("reading")]);
+        var column = Assert.IsType<OrderedMeasureColumn>(Assert.Single(Assert.Single(projection.Reports).Columns));
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        Assert.Equal(last, column.Last);
+        Assert.Equal("feed", model.AttributeList.Single(a => a.Id == column.OrderAttributeId).Name);
+        Assert.Equal("id", model.AttributeList.Single(a => a.Id == column.KeyAttributeId).Name);
+        Assert.Equal("volume", model.MeasureList.Single(m => m.Id == column.MeasureId).Name);
     }
 
     [Fact]
