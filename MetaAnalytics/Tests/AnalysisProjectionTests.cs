@@ -635,6 +635,35 @@ public sealed class AnalysisProjectionTests
     }
 
     [Fact]
+    public void SampleAllocatesTheRemainderInFirstAppearanceOrderWithoutKnowingMemberKeys()
+    {
+        var source = Source("""
+            analysis Trial
+            role date: Dates
+            role groupKey: Batches
+            draw = sample 5 date stratified by groupKey without replacement seed 19
+            """);
+        SampledMembers Draw(params int[] sizes)
+        {
+            var bindings = new ReportBindings([], [])
+            {
+                InputOrders = [new("date","Year")],
+                SampleFrames = [new("date","groupKey","Month",sizes)]
+            };
+            var report = AnalysisConversion.Project(source, bindings, [new("draw", Count: true)]).Reports.Single();
+            return Assert.IsType<SampledMembers>(Assert.IsType<MemberCountColumn>(report.Columns.Single()).Source);
+        }
+        static int[] Quotas(SampledMembers draw) => draw.Groups
+            .Select(g => g.Exclude ? g.Size - g.Positions.Count : g.Positions.Count).ToArray();
+
+        Assert.Equal([1,2,2], Quotas(Draw(2,3,4)));
+        Assert.Equal([2,2,1], Quotas(Draw(2,2,2)));
+        Assert.Equal([2,3], Quotas(Draw(2,3)));
+        Assert.Throws<InvalidOperationException>(() => Draw(2,2));
+        Assert.Throws<InvalidOperationException>(() => Draw(6,0));
+    }
+
+    [Fact]
     public void RejectARoleReboundToAnotherValidDimensionInTheSavedModel()
     {
         var source = Source("""

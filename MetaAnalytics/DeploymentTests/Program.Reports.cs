@@ -71,6 +71,8 @@ internal static partial class Program
         "Totals" => ["stock", "overall", "typical"],
         "Visits" => ["visits", "stations", "secondStop", "count(revisited)"],
         "Visits-members" => ["stops", "revisited"],
+        "Sampling" => ["count(survey)", "reach"],
+        "Sampling-members" => ["customer", "survey"],
         "Observations" => ["temperature", "pressure", "age"],
         "Race" => ["rider", "race", "time", "podium", "ahead", "gap", "neighbours", "localPace"],
         "Comparable" => ["day", "current", "prior", "growth"],
@@ -187,6 +189,8 @@ internal static partial class Program
         if (name == "Missing") return changed ? Readings.MissingAfter : Readings.MissingBefore;
         if (name == "Totals") return changed ? Readings.TotalsAfter : Readings.TotalsBefore;
         if (name == "Visits") return changed ? Sequences.VisitsAfter : Sequences.VisitsBefore;
+        if (name == "Sampling") return changed ? SamplingData.SummaryAfter : SamplingData.SummaryBefore;
+        if (name == "Sampling-members") return changed ? SamplingData.MembersAfter : SamplingData.MembersBefore;
         if (name == "Visits-members") return changed ? Sequences.RepeatsAfter : Sequences.RepeatsBefore;
         if (name == "Observations") return changed ? Sequences.ObservationsAfter : Sequences.ObservationsBefore;
         if (name == "Race") return changed ? Contexts.RaceAfter : Contexts.RaceBefore;
@@ -268,7 +272,7 @@ internal static partial class Program
             "Shares" or "Revisions" => new[] { "request", "alternate" },
             "Session" => new[] { "request", "alternate", "summary", "alternate-summary" },
             "Catalogue" => new[] { "request", "unused" },
-            "Visits" => new[] { "request", "members" },
+            "Visits" or "Sampling" => new[] { "request", "members" },
             "Expansion" => new[] { "request", "proposal" },
             "Invoice" => new[] { "request", "detail", "other", "empty" },
             _ => new[] { "request" }

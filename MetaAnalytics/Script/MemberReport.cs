@@ -21,6 +21,10 @@ public sealed record FilteredMembers(MemberSet Source, string LeftId, string Ope
     : MemberSet(Source.KeyId);
 public sealed record MembershipColumn(string Label, MemberSet Set) : ReportColumn(Label);
 public sealed record ObservedMembers(string KeyId, string CountId) : MemberSet(KeyId);
+// Zero-based positions in the ordered stratum. Store the shorter side of the draw.
+public sealed record SampleGroup(int Size, bool Exclude, IReadOnlyList<int> Positions);
+public sealed record SampledMembers(string KeyId, string PositionId, string? StratumId,
+    IReadOnlyList<SampleGroup> Groups) : MemberSet(KeyId);
 public sealed record MemberSort(string AttributeId, bool Descending);
 public sealed record MemberSequence(MemberSet Source, IReadOnlyList<MemberSort> Keys);
 public sealed record LaterOccurrences(MemberSequence Sequence, string GroupId, int Skip) : MemberSet(Sequence.Source.KeyId);

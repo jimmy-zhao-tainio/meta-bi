@@ -240,6 +240,7 @@ internal static partial class MeasureProjection
                 return new Fields(values);
             }
             if (ScenarioOperation(call, frame, depth) is { } changed) return changed;
+            if (SamplingOperation(call, frame, depth) is { } draw) return draw;
             if (FamilyOperation(call, frame, depth) is { } relative) return relative;
             if (SeriesOperation(call, frame, depth) is { } series) return series;
             if (StatisticalOperation(call, frame, depth) is { } statistic) return statistic;

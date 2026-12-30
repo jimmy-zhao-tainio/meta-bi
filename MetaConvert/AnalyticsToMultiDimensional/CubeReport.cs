@@ -251,6 +251,7 @@ public static partial class CubeReport
         string MemberRows(MemberSet s) => s switch
         {
             DomainMembers d => Members(d.KeyId),
+            SampledMembers sample => SampleRows(sample, Hierarchy, Members, Current, Named),
             ObservedMembers m => $"Filter({Members(m.KeyId)}, {measures[m.CountId]} > 0)",
             LaterOccurrences r => Repeats(r),
             FilteredMembers f => $"Filter({MemberRows(f.Source)}, {Predicate(f)})",

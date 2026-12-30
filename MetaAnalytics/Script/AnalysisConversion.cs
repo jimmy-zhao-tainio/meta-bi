@@ -13,6 +13,11 @@ public sealed record RelatedRoleBinding(string Role, string Table);
 public sealed record RoleOrderBinding(string Role, string Attribute);
 public sealed record HierarchyBinding(string Role, int RootMarker, int MaxDepth);
 public sealed record SeriesBinding(string Input, int Capacity);
+// Only cardinalities are fixed. The engines resolve group identities in order
+// of first appearance and assign positions from the current input order.
+public sealed record SampleFrameBinding(string Role, string? StratumRole, string? StratumAttribute,
+    IReadOnlyList<int> Sizes);
+public sealed record ObservedRoleBinding(string Role, string Fact);
 public sealed record TextInputBinding(string Input, string Value);
 public sealed record DependencyBinding(string Nodes, string Roots, string Direct, string Consumers,
     string RootFlag, string LinkCount, string Label, int Capacity);
@@ -34,6 +39,8 @@ public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Propert
     public IReadOnlyList<RoleOrderBinding> InputOrders { get; init; } = [];
     public IReadOnlyList<HierarchyBinding> Hierarchies { get; init; } = [];
     public IReadOnlyList<SeriesBinding> Series { get; init; } = [];
+    public IReadOnlyList<SampleFrameBinding> SampleFrames { get; init; } = [];
+    public IReadOnlyList<ObservedRoleBinding> ObservedRoles { get; init; } = [];
     public IReadOnlyList<TextInputBinding> Texts { get; init; } = [];
     public DependencyBinding? Dependencies { get; init; }
     public IReadOnlyList<DateInputBinding> Dates { get; init; } = [];

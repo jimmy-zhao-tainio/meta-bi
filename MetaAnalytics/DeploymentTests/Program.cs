@@ -112,6 +112,9 @@ internal static partial class Program
                 case "prepare-organisation": await PrepareOrganisation(); break;
                 case "prepare-cash": await PrepareCash(); break;
                 case "prepare-catalogue": await PrepareCatalogue(); break;
+                case "prepare-sampling": await PrepareSampling(); break;
+                case "run-sampling": await RunSampling(); break;
+                case "check-sampling": CheckReports(["Sampling"], "recheck-after", ReadDatabase(), true); break;
                 case "run-catalogue": await RunReports(["Catalogue"], CatalogueData.InitialSql, CatalogueData.ChangeSql); break;
                 case "check-catalogue": CheckReports(["Catalogue"], "recheck-after", ReadDatabase(), true); break;
                 case "run-cash": await RunReports(["CashFlows"], CashFlowsData.InitialSql, CashFlowsData.ChangeSql,

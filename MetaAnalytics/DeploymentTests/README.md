@@ -476,3 +476,25 @@ After refresh one report enters that cycle and both of its measures disappear
 from the unused list. The same refresh changes a formula, a unit, a link
 and display order. Traversal covers simple paths up to the bound of eight
 nodes. Both queries check the bound against the node population.
+
+## Stratified sampling
+
+Use `"$step-sampling"` with a fresh directory. [Sampling](../Script/Examples/Analysis/Sampling.mas)
+requests 500 customers without replacement and a distinct visitor count.
+[The binding](Program.Sampling.cs) supplies the grouping column, a unique
+feed order, the two frame sizes and the fact that records visits.
+[The SQL fixture](SamplingData.cs) exposes enrolment as a projection of
+the customer keys and their region keys.
+
+The compiler allocates the draw proportionally by largest remainder and
+shuffles positions using the specified seed. Equal remainders follow first
+appearance. The native queries identify the groups in that order and
+resolve the positions against current members. They count observed visitors
+exactly, which satisfies the requested tolerance.
+
+Both engines check all 502 memberships. Exclusions change from 162 and
+177 to 178 and 179 after feed positions change. Reach rises from three
+to four. Moving one customer into the other group keeps the total at 502
+but invalidates the declared 251/251 frame. Both requests must reject it.
+The test restores the original split and checks all values again. A new
+frame size requires a new projection.

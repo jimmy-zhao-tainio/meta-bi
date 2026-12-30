@@ -36,7 +36,7 @@ internal sealed partial class QueryBinder
             column = data.Paths.GetValueOrDefault((role.Table, strata.Name)) ?? binding.Key;
         }
         var key = (axis.Name, column, size, seed);
-        if (draws.TryGetValue(key, out var draw)) return draw;
+        if (draws.TryGetValue(key, out var cached)) return cached;
         var bag = Domain(axis.Name, f);
         var rows = bag.Rows.ToArray();
         if (rows.Any(r => r.Keep != True))
@@ -47,29 +47,10 @@ internal sealed partial class QueryBinder
         object Stratum(int i) => column == null ? 0 : Cell(Field(rows[i].Value, column)).Literal
             ?? throw Fail($"Missing stratum in '{column}'.");
         var groups = Enumerable.Range(0, rows.Length).GroupBy(Stratum).Select(g => g.ToArray()).ToArray();
-        // Proportional allocation by largest remainder. Ties follow the first
-        // occurrence of each group, as does the order of the random streams.
-        var products = groups.Select(g => (long)size * g.Length).ToArray();
-        var quotas = products.Select(n => (int)(n / rows.Length)).ToArray();
-        foreach (var i in Enumerable.Range(0, groups.Length)
-            .OrderByDescending(i => products[i] % rows.Length).Take(size - quotas.Sum()))
-            quotas[i]++;
-
-        // Supply a Fisher-Yates permutation of distinct priorities per stratum.
-        // Membership stays a native comparison, shared by every use of the draw.
-        var random = new Random(seed);
-        for (int i = 0; i < groups.Length; i++)
-        {
-            var group = groups[i];
-            var priorities = Enumerable.Range(0, group.Length).ToArray();
-            for (int j = priorities.Length - 1; j > 0; j--)
-            {
-                var k = random.Next(j + 1);
-                (priorities[j], priorities[k]) = (priorities[k], priorities[j]);
-            }
+        var plan = SamplingPlan.Draw(groups.Select(g => g.Length).ToArray(), size, seed);
+        foreach (var (group, draw) in groups.Zip(plan))
             for (int j = 0; j < group.Length; j++)
-                rows[group[j]] = rows[group[j]] with { Keep = ((Expr)priorities[j]).Lt(quotas[i]) };
-        }
+                rows[group[j]] = rows[group[j]] with { Keep = ((Expr)draw.Priorities[j]).Lt(draw.Quota) };
         return draws[key] = bag with { Rows = rows };
 
         double Percentage(Term term) =>

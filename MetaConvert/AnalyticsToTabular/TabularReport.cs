@@ -192,6 +192,7 @@ public static partial class TabularReport
         string Members(MemberSet s) => s switch
         {
             DomainMembers d => $"VALUES({Column(d.KeyId)})",
+            SampledMembers sample => SampleRows(sample, Column, Population),
             ObservedMembers m => $"FILTER(VALUES({Column(m.KeyId)}), {Measure(m.CountId)} > 0)",
             LaterOccurrences r => Repeats(r),
             FilteredMembers f => $"FILTER({Members(f.Source)}, {Predicate(f)})",

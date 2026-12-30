@@ -20,6 +20,7 @@
     <None Include="../Script/Examples/Analysis/Organisation.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/CashFlows.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Catalogue.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Script/Examples/Analysis/Sampling.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Invoice.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Regression.mas;../Script/Examples/Analysis/Uncertainty.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Race.mas;../Script/Examples/Analysis/Revisions.mas;../Script/Examples/Analysis/Comparable.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
