@@ -117,6 +117,39 @@ public sealed class AnalysisCoordinateTests
     }
 
     [Fact]
+    public void NavigationUsesTheDeclaredParentAndCarriesTheTraversalLimit()
+    {
+        var source = Source("""
+            network = hierarchy start under start.zone
+            children = descendants(start)
+            lineage = ancestors(start)
+            others = siblings(start)
+            sumInBranch = volume[start: children]
+            """);
+        var request = new MemberRequest("start", ["children","lineage","others","sumInBranch"])
+        {
+            Counts = ["children","lineage","others"]
+        };
+        AnalysisProjection Project(int depth) => AnalysisConversion.Project(source, Both with
+        {
+            Hierarchies = [new("start", -1, depth)]
+        }, members: request);
+        Assert.Throws<InvalidOperationException>(() => Project(0));
+        var projected = Project(8);
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projected.Measures);
+        var values = projected.Reports.Single().Columns.Cast<ExpressionColumn>()
+            .Select(c => Assert.IsType<FamilyReading>(c.Expression)).ToArray();
+        Assert.Equal([Kin.Descendants, Kin.Ancestors, Kin.Siblings, Kin.Descendants], values.Select(v => v.Relation));
+        Assert.All(values, v =>
+        {
+            Assert.Equal((-1, 8), (v.RootMarker, v.MaxDepth));
+            Assert.Equal("zone", model.AttributeList.Single(a => a.Id == v.ParentId).Name);
+        });
+        Assert.All(values.Take(3), v => Assert.Null(v.MeasureId));
+        Assert.Equal(model.MeasureList.Single(m => m.Name == "volume").Id, values[3].MeasureId);
+    }
+
+    [Fact]
     public void SessionSelectionAndLocalCalendarBelongToTheRequest()
     {
         var source = Source("""

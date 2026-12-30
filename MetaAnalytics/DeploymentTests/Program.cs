@@ -109,6 +109,9 @@ internal static partial class Program
                 case "prepare-labels": await PrepareLabels(); break;
                 case "prepare-session": await PrepareSession(); break;
                 case "prepare-regional": await PrepareRegional(); break;
+                case "prepare-organisation": await PrepareOrganisation(); break;
+                case "run-organisation": await RunOrganisation(); break;
+                case "check-organisation": CheckReports(["Organisation"], "recheck-after", ReadDatabase(), true); break;
                 case "run-regional": await RunReports(["Regional"], RegionalData.InitialSql, RegionalData.ChangeSql); break;
                 case "check-regional": CheckReports(["Regional"], "recheck-after", ReadDatabase(), true); break;
                 case "run-session": await RunReports(["Session"], SessionData.InitialSql, SessionData.ChangeSql); break;

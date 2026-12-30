@@ -60,6 +60,20 @@ public static partial class TabularReport
             return $"VAR __prefix = TOPN({n}, {Members(pick.Sequence.Source)}, {order}) " +
                 $"RETURN IF(COUNTROWS(__prefix) = {n}, {cell}, BLANK())";
         }
+        // Build shared populations before iterating display rows, where
+        // context transition can reduce a member's peers to itself.
+        var populations = new List<string>();
+        var populationNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Population(string source)
+        {
+            if (populationNames.TryGetValue(source, out var existing)) return existing;
+            var name = $"__BySet{populations.Count}";
+            while (model.TabularTableList.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+                name += "_";
+            populationNames.Add(source, name);
+            populations.Add($"VAR {name} = {source}");
+            return name;
+        }
         var axis = report.Rows == null ? "" : Column(report.KeyAttributeId);
         string selected = $"ALL({axis})";
         if (report.Rows == null)
@@ -134,6 +148,7 @@ public static partial class TabularReport
                 model.TabularColumnList.Single(c => c.Id == a.AttributeId).DataTypeId),
             MemberInKeys k => InKeys(k, Column(k.KeyId)),
             MemberFunction f => ScalarExpression(f, Expression),
+            FamilyReading f => ReadFamily(f, Column, Measure, Population),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => $"CALCULATE({Measure(f.MeasureId)}, " + string.Join(", ",
                 f.Coordinates.Select(c => FormattableString.Invariant($"{Column(c.KeyId)} = {c.Key}"))) + ")",
@@ -193,22 +208,11 @@ public static partial class TabularReport
             return $"VAR __ByAt = {axis} VAR __ByMembers = {Ranked(rank, score)} RETURN CALCULATE({value}, __ByMembers)";
         }
 
-        // Establish each population before iterating display rows. Otherwise
-        // context transition inside an iterator can reduce its peers to itself.
-        var populations = new List<string>();
-        string Contains(MemberSet set)
-        {
-            var name = $"__BySet{populations.Count}";
-            while (model.TabularTableList.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
-                name += "_";
-            populations.Add($"VAR {name} = {Members(set)}");
-            return $"IF(CONTAINS({name}, {axis}, {axis}), 1, 0)";
-        }
         foreach (var column in report.Columns)
         {
             var expression = column switch
             {
-                MembershipColumn m => Contains(m.Set),
+                MembershipColumn m => $"IF(CONTAINS({Population(Members(m.Set))}, {axis}, {axis}), 1, 0)",
                 ExpressionColumn c => Expression(c.Expression),
                 RoutedColumn m when m.TargetKeyId == report.KeyAttributeId => Measure(m.MeasureId),
                 RoutedColumn { ReplaceRow: false } m => $"VAR __ByAt = {axis} RETURN CALCULATE({Measure(m.MeasureId)}, {Column(m.TargetKeyId)} = __ByAt)",

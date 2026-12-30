@@ -24,6 +24,9 @@ public sealed record PositionColumn(string Label, MemberSequence Sequence, int I
 
 public enum MemberScope { Current, Selection, EntireDomain }
 public abstract record MemberExpression;
+public enum Kin { Descendants, Ancestors, Siblings }
+public sealed record FamilyReading(string KeyId, string ParentId, int RootMarker, int MaxDepth,
+    Kin Relation, string? MeasureId) : MemberExpression;
 public sealed record MemberAttribute(string AttributeId) : MemberExpression;
 public sealed record MemberText(string Value) : MemberExpression;
 public sealed record MemberDate(DateOnly Value) : MemberExpression;

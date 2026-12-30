@@ -430,3 +430,20 @@ The first region shows no shops in 2020 Q2 and still reports a loss of 5.
 After refresh another region offsets it exactly. Both engines must report
 a zero margin for the quarter and an empty margin for a period with no
 sales. Each expected row specifies all four coordinates in order.
+
+## Parent hierarchies
+
+Use `"$step-organisation"` with a fresh directory. [OrganisationData](OrganisationData.cs)
+stores employee keys, immediate manager keys and individual payments.
+The model binding declares 0 as the root marker and a maximum depth of
+six links. The query checks one more link. Roots have no peers. Neither
+the current employee nor their own pay belongs to their team.
+
+The client requests counts of descendants, siblings and ancestors, plus
+payroll over descendants. Employee 20 moves between roots, taking three
+employees along. Two payments to one employee contribute to the sum.
+Zero pay and a missing payment have different results.
+
+The test then changes a parent to create an excessive depth, a cycle
+and an orphan in turn. It restores the valid data, refreshes the same
+models and checks the final values again.

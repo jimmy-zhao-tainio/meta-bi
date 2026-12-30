@@ -121,7 +121,7 @@ internal static partial class MeasureProjection
             else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
                 or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
                 or Sequence or AtPosition or PickedField or MemberCount or RoleSequence or RoleSlice or PeriodSelection
-                or Sample or NormalSample or Fit or KeySet or Instant or Offset)
+                or Sample or NormalSample or Fit or KeySet or Instant or Offset or ParentMap or Family)
                 aliases.Add(name);
             return globals[name] = value;
         }
@@ -239,6 +239,7 @@ internal static partial class MeasureProjection
                 return new Fields(values);
             }
             if (ScenarioOperation(call, frame, depth) is { } changed) return changed;
+            if (FamilyOperation(call, frame, depth) is { } relative) return relative;
             if (StatisticalOperation(call, frame, depth) is { } statistic) return statistic;
             if (ScalarOperation(call, frame, depth) is { } scalarResult) return scalarResult;
             if (ContextOperation(call, frame, depth) is { } context) return context;

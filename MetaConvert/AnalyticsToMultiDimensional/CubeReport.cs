@@ -193,6 +193,7 @@ public static partial class CubeReport
                 model.DimensionAttributeList.Single(c => c.Id == a.AttributeId).DataTypeId),
             MemberInKeys k => InKeys(k, Current(k.KeyId)),
             MemberFunction f => ScalarExpression(f, Expression, Intermediate),
+            FamilyReading f => Relatives(f, Hierarchy, Members, Current, measures, Intermediate),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => "Sum(" + f.Coordinates.Select(c => FormattableString.Invariant(
                 $"Filter({Members(c.KeyId)}, {Current(c.KeyId)} = {c.Key})")).Aggregate((a,b) => $"CrossJoin({a}, {b})") +

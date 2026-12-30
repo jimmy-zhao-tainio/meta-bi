@@ -158,6 +158,8 @@ internal static partial class MeasureProjection
                 var count = request.Counts.Contains(name);
                 if (value is RoleSlice slice)
                     value = ReadSlice(slice, count ? WindowReduction.Count : WindowReduction.Member);
+                else if (count && value is Family family)
+                    value = ReadFamily(family, null);
                 else if (count) throw new InvalidOperationException($"Expected an ordered set for '{name}'.");
                 if (value is Scalar scalar) value = AtAxis(scalar, MemberScope.Current);
                 if (value is EntitySet set && set.Key == key)
