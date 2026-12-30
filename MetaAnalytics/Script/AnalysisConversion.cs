@@ -45,6 +45,12 @@ public sealed record MemberRequest(string Axis, IReadOnlyList<string> Fields, st
     public IReadOnlyList<string> Counts { get; init; } = [];
 }
 public sealed record ReportAxis(string Name, string KeyAttributeId);
+public sealed record MatrixRange(string KeyId, int Low, int High);
+public sealed record MatrixTest(string MeasureId, string Operator, decimal Value);
+public sealed record MatrixOrder(string MeasureId, bool Descending, string InputOrderId);
+// A depth of n retains the first n row coordinates. Zero is the grand total.
+public sealed record MatrixLayout(IReadOnlyList<ReportAxis> Columns, MatrixRange? Range, MatrixTest? Keep,
+    MatrixOrder? Order, IReadOnlyList<int> TotalDepths);
 public sealed record ReportRanking(string KeyAttributeId, string ScoreId, int Count, string? InputOrderAttributeId = null)
 {
     public bool WithTies => InputOrderAttributeId == null;
@@ -75,6 +81,7 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
 {
     public IReadOnlyList<int>? SelectedKeys { get; init; }
     public IReadOnlyList<ReportAxis> AdditionalRows { get; init; } = [];
+    public MatrixLayout? Matrix { get; init; }
     public IReadOnlyList<ReportDetail> Details { get; init; } = [];
     public PublicationTarget? Destination { get; init; }
     public DetailSelection? DetailRows { get; private init; }
@@ -85,6 +92,8 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
             if (Rows != null) yield return Rows;
             foreach (var row in AdditionalRows) yield return row;
             if (Across != null) yield return Across;
+            if (Matrix != null)
+                foreach (var column in Matrix.Columns) yield return column;
         }
     }
 

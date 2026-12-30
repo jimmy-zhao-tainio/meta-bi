@@ -78,6 +78,7 @@ internal static partial class Program
         "Expansion-proposal" => ["year", "region", "price", "volume"],
         "Labels" => ["customer", "country", "name", "age", "amount", "eligible", "label"],
         "Session" => ["region", "localRevenue"],
+        "Regional" => ["region", "shop", "year", "quarter", "revenue", "profit", "margin"],
         "Session-summary" or "Session-alternate-summary" => ["today", "currency", "language"],
         "Invoice" => ["region", "shop", "revenue"],
         "Invoice-detail" or "Invoice-other" or "Invoice-empty" => ["lines", "invoice", "customer", "product", "quantity", "price", "amount"],
@@ -181,6 +182,7 @@ internal static partial class Program
         if (name == "Expansion") return changed ? ProposalData.After : ProposalData.Before;
         if (name == "Labels") return changed ? LabelsData.After : LabelsData.Before;
         if (name == "Session") return changed ? SessionData.After : SessionData.Before;
+        if (name == "Regional") return changed ? RegionalData.After : RegionalData.Before;
         if (name == "Session-alternate") return changed ? SessionData.AlternateAfter : SessionData.AlternateBefore;
         if (name == "Session-summary") return [[new DateTime(2026,12,31),"SEK","sv-SE"]];
         if (name == "Session-alternate-summary") return [[new DateTime(2026,12,30),"EUR","fr-CA"]];

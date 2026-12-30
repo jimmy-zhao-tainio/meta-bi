@@ -16,6 +16,8 @@ public static partial class TabularReport
             return "'" + key.TabularTable.Name.Replace("'", "''") + "'" + Identifier(key.Name);
         }
         string Measure(string id) => Identifier(model.TabularMeasureList.Single(m => m.Id == id).Name);
+        if (report.Matrix is { } matrix) return WriteMatrix(report, matrix, Column, Measure, Label, Identifier);
+
         string Ranked(ReportRanking rank, string score) =>
             $"TOPN({rank.Count}, VALUES({Column(rank.KeyAttributeId)}), IF(ISBLANK({score}), 1, 0), ASC, {score}, DESC" +
             (rank.WithTies ? ")" : $", CALCULATE(SELECTEDVALUE({Column(rank.InputOrderAttributeId!)})), ASC)");

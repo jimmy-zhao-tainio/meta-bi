@@ -104,9 +104,7 @@ internal static partial class MeasureProjection
             IReadOnlyDictionary<string, Attribute>? properties)
         {
             if (request.Body is not Call { Operation: "show", Arguments: [
-                    { Value: Call { Operation: "values" } values }, { Name: "by" } rows, ..] } show ||
-                show.Arguments.Skip(2).Any(a => a is not ({ Name: "across", Value: Symbol } or
-                    { Name: "drill", Value: Symbol("detail") })))
+                    { Value: Call { Operation: "values" } values }, { Name: "by" } rows, ..] } show)
                 throw new InvalidOperationException($"Unsupported axes or clauses in '{request.Name}'.");
 
             Value? Consume(Symbol symbol)
@@ -115,6 +113,10 @@ internal static partial class MeasureProjection
                 if (aliases.Contains(symbol.Name) && consumed.Add(symbol.Name)) pending.Push(symbol.Name);
                 return value;
             }
+
+            if (show.Arguments.Skip(2).Any(a => a is not ({ Name: "across", Value: Symbol } or
+                { Name: "drill", Value: Symbol("detail") })))
+                return MatrixReport(request.Name, show, rows.Value, values, Consume);
 
             var groups = rows.Value is Call { Operation: "tuple" } tuple ? tuple.Arguments : [rows];
             IReadOnlyList<int>? selected = null;

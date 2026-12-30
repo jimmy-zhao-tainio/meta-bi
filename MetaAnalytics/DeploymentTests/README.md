@@ -416,3 +416,17 @@ the selected day and multiply by the quote for that day and currency.
 The two users see 31 and 30 December respectively. Removing the EUR quote
 leaves both selected regions in the second report with empty amounts.
 The region selection is a report filter. It provides no access control.
+
+## Regional matrix
+
+Use `"$step-regional"` with a fresh directory. [RegionalData](RegionalData.cs)
+includes sales either side of the year range. The model supplies revenue,
+profit and their ratio. Within each region and quarter the report keeps
+profitable shops and sorts them by revenue, with declared feed order
+breaking ties. The subtotal and grand total read the underlying facts
+again at their own coordinates. They include losses hidden by `keep`.
+
+The first region shows no shops in 2020 Q2 and still reports a loss of 5.
+After refresh another region offsets it exactly. Both engines must report
+a zero margin for the quarter and an empty margin for a period with no
+sales. Each expected row specifies all four coordinates in order.

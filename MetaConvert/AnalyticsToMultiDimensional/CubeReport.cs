@@ -63,6 +63,26 @@ public static partial class CubeReport
             return target;
         }
 
+        if (report.Matrix is { } matrix)
+        {
+            if (report.Rows == null || report.Across != null || report.SelectedKeys != null ||
+                report.DetailRows != null || report.RestrictRows != null)
+                throw new InvalidOperationException("Incompatible matrix selection.");
+            var group = report.AdditionalRows.Prepend(report.Rows).ToArray();
+            var matrixRows = MatrixRows(group, matrix, Hierarchy, Members, Current, measures);
+            foreach (var a in report.Axes)
+            {
+                var h = Hierarchy(a.KeyAttributeId);
+                outputs.Add(Define(a.Name,
+                    $"IIF({h}.CurrentMember IS {h}.DefaultMember, NULL, {Current(a.KeyAttributeId)})"));
+            }
+            foreach (var field in report.Columns.Cast<MeasureColumn>())
+                outputs.Add(Define(field.Label, measures[field.MeasureId]));
+            return "WITH\n" + string.Join("\n", definitions) +
+                "\nSELECT {" + string.Join(", ", outputs) + "} ON 0,\n" +
+                $"{matrixRows} ON 1\nFROM {Identifier(cube.Name)}";
+        }
+
         string Test(CoordinateTest test) =>
             $"{Current(test.LeftAttributeId)} {(test.Equal ? "=" : "<>")} {Current(test.RightAttributeId)}";
         string Product(PairAxes axes) => $"CrossJoin({Members(axes.LeftKeyId)}, {Members(axes.RightKeyId)})";

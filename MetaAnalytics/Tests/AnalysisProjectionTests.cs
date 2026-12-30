@@ -273,6 +273,44 @@ public sealed class AnalysisProjectionTests
     [InlineData("show revenue by area keep revenue > 0")]
     [InlineData("show revenue by area across run keep revenue > 0")]
     [InlineData("show revenue by area, run keep revenue > 0")]
+    public void KeepIsBoundAsADetailPredicateOnTheDisplayedMeasure(string request)
+    {
+        var source = Source($"analysis Trial\nrole area: Regions\nrole run: Batches\n{request}");
+        var report = Assert.Single(AnalysisConversion.Project(source).Reports);
+        var measure = Assert.IsType<MeasureColumn>(Assert.Single(report.Columns));
+        Assert.Equal(new MatrixTest(measure.MeasureId, ">", 0), report.Matrix!.Keep);
+        Assert.Equal(request.Contains("across") ? 1 : 0, report.Matrix.Columns.Count);
+        Assert.Equal(request.Contains("area, run") ? 1 : 0, report.AdditionalRows.Count);
+    }
+
+    [Fact]
+    public void ASubtotalDropsOnlyTheInnerAxesAndOrderingNeedsAnExplicitTieBreaker()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            role run: Batches
+            show revenue by run, area
+                keep revenue > 0
+                order area by revenue desc within run
+                subtotal run
+                total
+            """);
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source));
+        var report = Assert.Single(AnalysisConversion.Project(source, new ReportBindings([], [])
+        {
+            InputOrders = [new("area","position")]
+        }).Reports);
+        var layout = report.Matrix!;
+        Assert.Equal([1,0], layout.TotalDepths);
+        Assert.Equal(layout.Keep!.MeasureId, layout.Order!.MeasureId);
+        Assert.True(layout.Order.Descending);
+    }
+
+    [Theory]
+    [InlineData("show revenue by area keep revenue > expense")]
+    [InlineData("show revenue by area across run where area in 1..5")]
+    [InlineData("show revenue by area, run subtotal run")]
     [InlineData("show revenue by area, area")]
     public void AReportCannotLoseAnUnsupportedClause(string request)
     {
