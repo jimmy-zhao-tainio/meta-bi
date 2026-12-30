@@ -169,6 +169,8 @@ internal static partial class MeasureProjection
                 if (across == null && properties != null && properties.TryGetValue(label, out var property)
                     && property.Table == dimension)
                     fields.Add(_ => new MemberColumn(label, property.Id));
+                else if (value is AxisCalculation calculation && members == null)
+                    fields.Add(m => new ExpressionColumn(label, calculation.Resolve(m)));
                 else if (value is Scalar { Fact: not null } scalar)
                 {
                     string measure = across == null ? Use(scalar, axis) : Use(scalar, axis, across.Name);

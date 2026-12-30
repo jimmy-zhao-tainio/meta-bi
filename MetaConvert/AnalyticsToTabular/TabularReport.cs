@@ -129,6 +129,7 @@ public static partial class TabularReport
             FixedMemberReading f => FormattableString.Invariant($"CALCULATE({Measure(f.MeasureId)}, {Column(f.KeyId)} = {f.Key})"),
             OrderedWindowReading w => WindowReading(w, Column, Measure),
             ToDateReading t => Period(t),
+            SampleReading s => StatisticReading(s, Column, Measure, Expression),
             MemberReading { Scope: MemberScope.Current } m => Measure(m.MeasureId),
             MemberReading { Scope: MemberScope.Selection } m => $"CALCULATE({Measure(m.MeasureId)}, {selected})",
             MemberReading { Scope: MemberScope.EntireDomain } m => $"CALCULATE({Measure(m.MeasureId)}, ALL({axis}))",

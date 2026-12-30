@@ -36,4 +36,7 @@ public sealed record WindowSort(string Id, bool IsMeasure, bool Descending);
 public enum WindowReduction { Member, Count, Sum, Mean }
 public sealed record OrderedWindowReading(string KeyId, string? PartitionKeyId, IReadOnlyList<WindowSort> Sorts,
     int Start, int End, bool Relative, WindowReduction Reduction, string? MeasureId = null) : MemberExpression;
+public enum SampleStatistic { Slope, Intercept, RSquared, Prediction, Percentile, Deviation, Mean, LowerBound, UpperBound, ProbabilityAbove }
+public sealed record SampleReading(string KeyId, string ValueId, SampleStatistic Statistic, string? PredictorId = null,
+    double? Parameter = null, MemberExpression? At = null) : MemberExpression;
 public sealed record ExpressionColumn(string Label, MemberExpression Expression) : ReportColumn(Label);

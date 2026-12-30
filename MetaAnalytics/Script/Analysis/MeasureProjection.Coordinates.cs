@@ -144,7 +144,7 @@ internal static partial class MeasureProjection
                     throw new InvalidOperationException($"Expected one direct relationship on '{fact.Name}' for each endpoint.");
         }
 
-        private static string MeasureId(MetaAnalyticsModel m, Token name) =>
+        internal static string MeasureId(MetaAnalyticsModel m, Token name) =>
             m.MeasureList.Single(v => v.Name == name.Text).Id;
 
         internal PendingReport Summary(IReadOnlyList<SummaryItem> items, Stack<string> pending, HashSet<string> consumed)
@@ -153,8 +153,16 @@ internal static partial class MeasureProjection
             var columns = new List<Func<MetaAnalyticsModel, ReportColumn>>();
             foreach (var item in items)
             {
-                var value = Global(item.Name, 0);
-                if (aliases.Contains(item.Name) && consumed.Add(item.Name)) pending.Push(item.Name);
+                var path = item.Name.Split('.');
+                var value = Global(path[0], 0);
+                foreach (var field in path.Skip(1))
+                    value = value switch
+                    {
+                        Fields record => record.Members.GetValueOrDefault(field),
+                        Fit fit => fit.Property(field),
+                        _ => null
+                    };
+                if (aliases.Contains(path[0]) && consumed.Add(path[0])) pending.Push(path[0]);
                 var label = item.Count ? $"count({item.Name})" : item.Name;
                 if (!labels.Add(label)) throw new InvalidOperationException($"Duplicate field '{label}'.");
                 if (item.Count && value is Pairs pairs)

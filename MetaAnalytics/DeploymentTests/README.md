@@ -335,3 +335,28 @@ The generated queries implement navigation, matched period sets and
 version selection. The fixture supplies dimension identities, base sums,
 the calendar level mapping and the requested axes. The cube requires an
 additive measure for the matched day sets.
+
+## Statistical readings
+
+Use the same commands with `"$step-statistics"` and a fresh directory.
+[StatisticsData](StatisticsData.cs) supplies the raw series and expected
+values. Both clients request the same fields from the original scripts.
+
+* **Regression** pairs measurements from separate tables by day. Only
+  complete pairs enter the fit. Zero is a reading. Constant temperature
+  leaves the slope undefined. Constant consumption at varying temperatures
+  gives slope zero and an undefined R². Further refreshes change the slope
+  from 0.38 to −0.41. The prediction at 25 is shared by all rows, while
+  the residual uses each day's temperature and consumption.
+* **Uncertainty** uses inclusive interpolated percentiles, the sample
+  standard deviation and a two-sided normal interval for the mean.
+  The threshold moves from one standard deviation above the mean to one
+  below. Missing shipments contribute no duration. The interval level
+  is a literal. For MDX the writer computes its normal quantile once.
+  Both engines evaluate the sample statistics and tail probability from
+  the deployed data.
+
+The client supplies the day axis, the requested outputs and base sums.
+The model has at most one observation from each series per key and a
+single threshold row. The fit is univariate with an intercept. The
+probability reading assumes a normal distribution fitted to one sample.

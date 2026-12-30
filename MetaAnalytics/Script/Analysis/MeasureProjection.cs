@@ -117,7 +117,8 @@ internal static partial class MeasureProjection
             }
             else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
                 or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
-                or Sequence or AtPosition or PickedField or MemberCount or RoleSequence or RoleSlice or PeriodSelection)
+                or Sequence or AtPosition or PickedField or MemberCount or RoleSequence or RoleSlice or PeriodSelection
+                or Sample or NormalSample or Fit)
                 aliases.Add(name);
             return globals[name] = value;
         }
@@ -197,6 +198,7 @@ internal static partial class MeasureProjection
                 return Bind(p.Subject, frame, depth + 1) switch
                 {
                     Fields fields => fields.Members.GetValueOrDefault(p.Name),
+                    Fit fit => fit.Property(p.Name),
                     FactRow row => RowField(row.Fact, p.Name),
                     MemberRow row => new MemberField(RowAttribute(row.Key, p.Name)),
                     AtPosition pick => new PickedField(pick, RowAttribute(pick.Source.Rows.Key, p.Name)),
@@ -226,6 +228,7 @@ internal static partial class MeasureProjection
                 }
                 return new Fields(values);
             }
+            if (StatisticalOperation(call, frame, depth) is { } statistic) return statistic;
             if (ContextOperation(call, frame, depth) is { } context) return context;
             if (MemberOperation(call, frame, depth) is { } memberValue) return memberValue;
             if (SequenceOperation(call, frame, depth) is { } sequenceValue) return sequenceValue;

@@ -44,6 +44,13 @@ public static partial class CubeReport
         var reserved = measures.Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var definitions = new List<string>();
         var outputs = new List<string>();
+        var intermediates = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Intermediate(string label, string body)
+        {
+            if (!intermediates.TryGetValue(body, out var name))
+                intermediates[body] = name = Define(label, body);
+            return name;
+        }
         string Define(string label, string expression)
         {
             string target = Member(label);
@@ -152,8 +159,8 @@ public static partial class CubeReport
         {
             var op = a.Operator switch { MemberOperator.Add => "+", MemberOperator.Subtract => "-",
                 MemberOperator.Multiply => "*", _ => throw new InvalidOperationException() };
-            var left = Define("__ByLeft", Expression(a.Left));
-            var right = Define("__ByRight", Expression(a.Right));
+            var left = Intermediate("__ByLeft", Expression(a.Left));
+            var right = Intermediate("__ByRight", Expression(a.Right));
             return $"IIF(IsEmpty({left}) OR IsEmpty({right}), NULL, {left} {op} {right})";
         }
         string Expression(MemberExpression expr) => expr switch
@@ -163,6 +170,7 @@ public static partial class CubeReport
             FixedMemberReading f => FormattableString.Invariant($"Sum(Filter({Members(f.KeyId)}, {Current(f.KeyId)} = {f.Key}), {measures[f.MeasureId]})"),
             OrderedWindowReading w => WindowReading(w, Hierarchy, id => measures[id]),
             ToDateReading t => Period(t),
+            SampleReading s => StatisticReading(s, Members, id => measures[id], Expression, Intermediate),
             MemberReading { Scope: MemberScope.Current } m => measures[m.MeasureId],
             MemberReading { Scope: MemberScope.EntireDomain } m => $"({measures[m.MeasureId]}, {Hierarchy(axis)}.DefaultMember)",
             MemberReading { Scope: MemberScope.Selection } m when model.MeasureList.Any(v =>

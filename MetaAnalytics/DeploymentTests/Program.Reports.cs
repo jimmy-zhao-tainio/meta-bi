@@ -74,6 +74,8 @@ internal static partial class Program
         "Observations" => ["temperature", "pressure", "age"],
         "Race" => ["rider", "race", "time", "podium", "ahead", "gap", "neighbours", "localPace"],
         "Comparable" => ["day", "current", "prior", "growth"],
+        "Regression" => ["day", "sensitivity", "explained", "expected", "residual"],
+        "Uncertainty" => ["typical", "slow", "spread", "interval.lower", "interval.upper", "lateRisk"],
         "Revisions" => ["actual", "budget", "forecast", "variance", "revision", "adjusted"],
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
@@ -134,6 +136,8 @@ internal static partial class Program
         if (name == "Observations") return changed ? Sequences.ObservationsAfter : Sequences.ObservationsBefore;
         if (name == "Race") return changed ? Contexts.RaceAfter : Contexts.RaceBefore;
         if (name == "Comparable") return changed ? Contexts.ComparableAfter : Contexts.ComparableBefore;
+        if (name == "Regression") return changed ? StatisticsData.RegressionAfter : StatisticsData.RegressionBefore;
+        if (name == "Uncertainty") return changed ? StatisticsData.UncertaintyAfter : StatisticsData.UncertaintyBefore;
         if (name == "Revisions") return changed ? Contexts.RevisionsAfter : Contexts.RevisionsBefore;
         if (name == "Revisions-alternate") return changed ? Contexts.ReassignedAfter : Contexts.ReassignedBefore;
         if (name is not ("Change" or "Comparison")) throw new ArgumentOutOfRangeException(nameof(name));

@@ -5,7 +5,7 @@ internal static partial class MeasureProjection
     private sealed record EntitySet(Attribute Key, Table? Fact, Func<MetaAnalyticsModel, MemberSet> Resolve,
         string Input) : Value;
     private sealed record MemberField(Attribute Attribute) : Value;
-    private sealed record AxisCalculation(Func<MetaAnalyticsModel, MemberExpression> Resolve) : Value;
+    private record AxisCalculation(Func<MetaAnalyticsModel, MemberExpression> Resolve) : Value;
 
     private sealed partial class Projection
     {
@@ -101,15 +101,15 @@ internal static partial class MeasureProjection
             return null;
         }
 
+        private AxisCalculation AsReading(Value? v) => v switch
+        {
+            AxisCalculation c => c,
+            Scalar { Body: Integer n } => new(_ => new MemberInteger(int.Parse(n.Value.Text, System.Globalization.CultureInfo.InvariantCulture))),
+            Scalar s => members == null ? CurrentReading(s) : AtAxis(s, MemberScope.Current),
+            _ => throw new InvalidOperationException("Expected a numeric member reading.")
+        };
         private AxisCalculation MemberArithmeticValue(string operation, Value? left, Value? right)
         {
-            AxisCalculation AsReading(Value? v) => v switch
-            {
-                AxisCalculation c => c,
-                Scalar { Body: Integer n } => new(_ => new MemberInteger(int.Parse(n.Value.Text, System.Globalization.CultureInfo.InvariantCulture))),
-                Scalar s => members == null ? CurrentReading(s) : AtAxis(s, MemberScope.Current),
-                _ => throw new InvalidOperationException("Expected a numeric member reading.")
-            };
             var a = AsReading(left);
             var b = AsReading(right);
             if (operation == "/") return new(m => new MemberRatio(a.Resolve(m), b.Resolve(m)));

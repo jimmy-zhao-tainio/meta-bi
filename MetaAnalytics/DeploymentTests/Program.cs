@@ -104,10 +104,15 @@ internal static partial class Program
                     new InitialVariant("Missing", Readings.MissingEmpty, Readings.UnknownSql, "empty", "unknown"),
                     new InitialVariant("Missing", Readings.MissingUnknown, Readings.PopulateSql, "all-null", "populate")); break;
                 case "check-readings": CheckReports(ReadingExamples, "recheck-after", ReadDatabase(), true); break;
-                case "prepare-sequences": await PrepareSequences(); break;
+                case "prepare-statistics": await PrepareStatistics(); break;
+                case "run-statistics": await RunReports(StatisticalExamples, StatisticsData.InitialSql, StatisticsData.ChangeSql,
+                    new InitialVariant("Regression", StatisticsData.FlatPredictor, StatisticsData.VaryPredictorSql, "flat-x", "vary-x"),
+                    new InitialVariant("Regression", StatisticsData.FlatResponse, StatisticsData.VaryResponseSql, "flat-y", "vary-y")); break;
+                case "check-statistics": CheckReports(StatisticalExamples, "recheck-after", ReadDatabase(), true); break;
                 case "prepare-contexts": await PrepareContexts(); break;
                 case "run-contexts": await RunReports(ContextExamples, Contexts.InitialSql, Contexts.ChangeSql); break;
                 case "check-contexts": CheckReports(ContextExamples, "recheck-after", ReadDatabase(), true); break;
+                case "prepare-sequences": await PrepareSequences(); break;
                 case "run-sequences": await RunReports(SequenceExamples, Sequences.InitialSql, Sequences.ChangeSql,
                     new InitialVariant("Observations", Sequences.NoObservation, Sequences.ApproveSql, "no-reading", "approve")); break;
                 case "check-sequences": CheckReports(SequenceExamples, "recheck-after", ReadDatabase(), true); break;

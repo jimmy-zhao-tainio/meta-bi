@@ -43,6 +43,85 @@ public sealed class AnalysisProjectionTests
     }
 
     [Fact]
+    public void FittedReadingsCanAlsoBeRequestedInScript()
+    {
+        var source = Source("""
+            analysis Trial
+            role region: Regions
+            points = (revenue, expense) by region
+            fit = regress expense on revenue in points
+            predicted = fit(revenue)
+            difference = expense - predicted
+            show predicted, difference by region
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source).Reports);
+        Assert.Equal("region", report.Axis);
+        var forecast = Assert.IsType<SampleReading>(Assert.IsType<ExpressionColumn>(report.Columns[0]).Expression);
+        var difference = Assert.IsType<MemberArithmetic>(Assert.IsType<ExpressionColumn>(report.Columns[1]).Expression);
+        Assert.Equal(forecast, difference.Right);
+        Assert.Equal(forecast.PredictorId, Assert.IsType<MemberReading>(forecast.At).MeasureId);
+    }
+
+    [Fact]
+    public void RegressionUsesObservationLabelsAndKeepsThePredictionCoordinate()
+    {
+        var source = Source("""
+            analysis Trial
+            role region: Regions
+            input revenue: Number
+            input expense: Number
+            points = (expense, revenue) by region
+            fit = regress expense on revenue in points
+            estimate = fit(revenue: 17)
+            """);
+        var projection = AnalysisConversion.Project(source, summary: [new("fit.slope"), new("fit.intercept"), new("estimate")]);
+        var m = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        var values = Assert.Single(projection.Reports).Columns.Select(c =>
+            Assert.IsType<SampleReading>(Assert.IsType<ExpressionColumn>(c).Expression)).ToArray();
+        Assert.All(values, r =>
+        {
+            Assert.Equal("expense", m.MeasureList.Single(v => v.Id == r.ValueId).Name);
+            Assert.Equal("revenue", m.MeasureList.Single(v => v.Id == r.PredictorId).Name);
+        });
+        Assert.Equal(SampleStatistic.Slope, values[0].Statistic);
+        Assert.Equal(SampleStatistic.Intercept, values[1].Statistic);
+        Assert.Equal(17, Assert.IsType<MemberInteger>(values[2].At).Value);
+    }
+
+    [Theory]
+    [InlineData("revenue, revenue, expense")]
+    [InlineData("revenue, profit")]
+    public void AmbiguousOrAbsentRegressionColumnsAreRejected(string tuple)
+    {
+        var source = Source($"""
+            analysis Trial
+            role region: Regions
+            points = ({tuple}) by region
+            fit = regress expense on revenue in points
+            """);
+        Assert.Contains("observation column", Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(source, summary: [new("fit.slope")])).Message);
+    }
+
+    [Fact]
+    public void IntervalRetainsSampleAndAuthoredConfidenceLevel()
+    {
+        var source = Source("""
+            analysis Trial
+            role region: Regions
+            population = expense by region
+            bounds = confidence(mean(population), 90%)
+            """);
+        var projection = AnalysisConversion.Project(source, summary: [new("bounds.lower"), new("bounds.upper")]);
+        var columns = Assert.Single(projection.Reports).Columns;
+        var lower = Assert.IsType<SampleReading>(Assert.IsType<ExpressionColumn>(columns[0]).Expression);
+        var upper = Assert.IsType<SampleReading>(Assert.IsType<ExpressionColumn>(columns[1]).Expression);
+        Assert.Equal(.9, lower.Parameter);
+        Assert.Equal(SampleStatistic.LowerBound, lower.Statistic);
+        Assert.Equal(lower with { Statistic = SampleStatistic.UpperBound }, upper);
+    }
+
+    [Fact]
     public void SelectionDistributesThroughArithmeticButAveragesKeepTheWholeExpression()
     {
         var m = Project("""
