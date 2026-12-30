@@ -51,13 +51,13 @@ internal static partial class Program
         await Multi.DeployAsync(FileAt("Multi"), CubeServer, db, "localhost", sql);
     }
 
-    private static async Task Refresh(string db, string original)
+    private static async Task Refresh(string db, string original, string phase = "after")
     {
         Log($"Refresh data on {TabServer}.");
         await Tabular.ProcessAsync(TabServer, db);
         Log($"Process full on {CubeServer}.");
         Multi.Refresh(CubeServer, db);
-        var current = Snapshot(db, "after");
+        var current = Snapshot(db, phase);
         if (original != current)
             throw new InvalidOperationException("The identities or deployed definitions changed.");
         Log("Unchanged deployed definitions and database identities verified.");

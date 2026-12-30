@@ -11,7 +11,7 @@ public sealed class AnalysisProjectionTests
         domain Dates(key Day: Date, Month: Int32, Year: Int32)
         role day: Dates
         calendar fiscal on day (Year, Month, Day)
-        domain Regions(key RegionKey: Int64)
+        domain Regions(key RegionKey: Int64, position: Int64)
         role region: Regions
         domain Batches(key BatchKey: Int32)
         role batch: Batches
@@ -116,15 +116,17 @@ public sealed class AnalysisProjectionTests
             AnalysisConversion.Project(source, new ReportBindings([], [new("run","Detached")])));
     }
 
-    [Fact]
-    public void CaptureAndReadingRetainIndependentCoordinatesAndDifferentMeasures()
+    [Theory]
+    [InlineData("")]
+    [InlineData(" with ties")]
+    public void CaptureAndReadingRetainIndependentCoordinatesAndDifferentMeasures(string clause)
     {
-        var source = Source("""
+        var source = Source($"""
             analysis Trial
             role area: Regions
             role run: Batches
             role reference: Batches
-            chosen = top 2 area by revenue with ties
+            chosen = top 2 area by revenue{clause}
             original = chosen[run: reference]
             costs = expense[area: original]
             show costs by reference across run
@@ -133,7 +135,10 @@ public sealed class AnalysisProjectionTests
         Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source));
         Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source,
             new ReportBindings([], [new("reference", "Batches")])));
-        var projection = AnalysisConversion.Project(source, new ReportBindings([], [new("reference", "Periods")]));
+        var projection = AnalysisConversion.Project(source, new ReportBindings([], [new("reference", "Periods")])
+        {
+            InputOrders = [new("area", "position")]
+        });
         var report = Assert.Single(projection.Reports);
         var m = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
         string TableOf(string id) => m.AttributeList.Single(a => a.Id == id).Table.Name;
@@ -142,6 +147,8 @@ public sealed class AnalysisProjectionTests
         var field = Assert.IsType<MeasureColumn>(Assert.Single(report.Columns));
         var rank = field.EvaluateAtRow!;
         Assert.Equal("Regions", TableOf(rank.KeyAttributeId));
+        var position = m.AttributeList.Single(a => a.Table.Name == "Regions" && a.Name == "position");
+        Assert.Equal(clause == "" ? position.Id : null, rank.InputOrderAttributeId);
         Assert.Equal(2, rank.Count);
         Assert.Equal("revenue", m.MeasureList.Single(v => v.Id == rank.ScoreId).Name);
         Assert.Equal("expense", m.MeasureList.Single(v => v.Id == field.MeasureId).Name);

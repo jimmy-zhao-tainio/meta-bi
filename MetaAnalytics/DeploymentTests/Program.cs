@@ -87,7 +87,8 @@ internal static partial class Program
                 case "run-routes": await RunReports(RouteExamples, Routes.InitialSql, Routes.ChangeSql); break;
                 case "check-routes": CheckReports(RouteExamples, "recheck-after", ReadDatabase(), true); break;
                 case "prepare-portfolio": await PreparePortfolio(); break;
-                case "run-portfolio": await RunReports(PortfolioExamples, Portfolio.InitialSql, Portfolio.ChangeSql); break;
+                case "run-portfolio": await RunReports(PortfolioExamples, Portfolio.InitialSql, Portfolio.ChangeSql,
+                    new InitialVariant("Performance", Portfolio.PerformanceInitial, Portfolio.ReorderSql)); break;
                 case "check-portfolio": CheckReports(PortfolioExamples, "recheck-after", ReadDatabase(), true); break;
                 case "check-before": Check("recheck-before", ReadDatabase(), Before); break;
                 case "check-after": Check("recheck-after", ReadDatabase(), After); break;

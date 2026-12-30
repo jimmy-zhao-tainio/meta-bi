@@ -26,7 +26,7 @@ internal static partial class Program
             }, members: new("buyers", ["sameOrder", "eitherOrder"]));
 
         const string sales = """
-            domain Shop(key ShopKey: Int32)
+            domain Shop(key ShopKey: Int32, FeedPosition: Int32)
             role store: Shop
             source Lines(key id: Int32, shop: Shop, quantity: Int64, amount: Int64, lineCost: Int64)
                 by store = shop
@@ -43,7 +43,11 @@ internal static partial class Program
             module Performance
             {sales}
             cost = sum(Lines.lineCost)
-            """, new ReportBindings([], []) { Facts = [new("lines","Lines")] });
+            """, new ReportBindings([], [])
+            {
+                Facts = [new("lines","Lines")],
+                InputOrders = [new("shop","FeedPosition")]
+            });
         root = parent;
     }
 }

@@ -26,9 +26,9 @@ public static class CubeReport
             var present = $"NonEmpty({members}, {{{score}}})";
             if (!rank.WithTies)
             {
-                var key = Current(rank.KeyAttributeId);
-                var scored = $"Order(Order({present}, {key}, BASC), {score}, BDESC)";
-                var empty = $"Order(Except({members}, {present}), {key}, BASC)";
+                var position = Current(rank.InputOrderAttributeId!);
+                var scored = $"Order(Order({present}, {position}, BASC), {score}, BDESC)";
+                var empty = $"Order(Except({members}, {present}), {position}, BASC)";
                 return $"Head(Union({scored}, {empty}), {rank.Count})";
             }
             return $"Filter({members}, IIF(IsEmpty({score}), Count({present}) < {rank.Count}, " +

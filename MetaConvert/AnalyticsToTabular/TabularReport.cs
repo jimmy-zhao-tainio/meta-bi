@@ -18,7 +18,7 @@ public static class TabularReport
         string Measure(string id) => Identifier(model.TabularMeasureList.Single(m => m.Id == id).Name);
         string Ranked(ReportRanking rank, string score) =>
             $"TOPN({rank.Count}, VALUES({Column(rank.KeyAttributeId)}), IF(ISBLANK({score}), 1, 0), ASC, {score}, DESC" +
-            (rank.WithTies ? ")" : $", {Column(rank.KeyAttributeId)}, ASC)");
+            (rank.WithTies ? ")" : $", CALCULATE(SELECTEDVALUE({Column(rank.InputOrderAttributeId!)})), ASC)");
 
         string Test(CoordinateTest test, PairAxes axes)
         {

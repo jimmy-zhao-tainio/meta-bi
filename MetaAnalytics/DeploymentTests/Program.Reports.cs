@@ -115,7 +115,9 @@ internal static partial class Program
                 item.Profit, item.PriorProfit, item.ProfitChange, item.ProfitGrowth}).ToArray();
     }
 
-    private static async Task RunReports(string[] examples, string initialSql, string mutation)
+    private sealed record InitialVariant(string Example, object?[][] Rows, string Change);
+
+    private static async Task RunReports(string[] examples, string initialSql, string mutation, InitialVariant? variant = null)
     {
         var parent = root;
         string db = CreateFixture(initialSql, mutation);
@@ -128,6 +130,16 @@ internal static partial class Program
             originals[name] = Snapshot(catalog, "before");
         }
         root = parent;
+        if (variant != null)
+        {
+            File.WriteAllText(FileAt("reorder.sql"), variant.Change);
+            CheckReports([variant.Example], "original-order", db, false, variant.Rows);
+            Fixture.Change(db, variant.Change);
+            CheckReports([variant.Example], "reorder-stale", db, false, variant.Rows);
+            root = Path.Combine(parent, variant.Example);
+            await Refresh(db + "_" + variant.Example, originals[variant.Example], "reordered");
+            root = parent;
+        }
         CheckReports(examples, "before", db, false);
         Log("Changing the shared data.");
         Fixture.Change(db, mutation);
@@ -141,7 +153,7 @@ internal static partial class Program
         CheckReports(examples, "after", db, true);
     }
 
-    private static void CheckReports(string[] examples, string phase, string db, bool changed)
+    private static void CheckReports(string[] examples, string phase, string db, bool changed, object?[][]? variant = null)
     {
         using var output = new StreamWriter(FileAt(phase + ".tsv"));
         output.WriteLine("example\ttarget\trow\tcolumn\texpected\tactual\ttype\tstatus");
@@ -154,7 +166,7 @@ internal static partial class Program
             string example = request == "request" ? name : name + "-" + request;
             var sql = File.ReadAllText(FileAt($"{name}/{request}.{ext}"));
             var labels = Labels(name);
-            var source = ExpectedRows(example, changed);
+            var source = variant ?? ExpectedRows(example, changed);
             var server = dax ? TabServer : CubeServer;
             try
             {

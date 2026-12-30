@@ -18,7 +18,7 @@ public sealed class AnalysisCoordinateTests
         var model = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(model, """
             module Trial
-            domain Point(key id: Int32, zone: Int32)
+            domain Point(key id: Int32, zone: Int32, feed: Int32)
             domain Ending(key id: Int32, zone: Int32)
             role startAt: Point
             role endAt: Ending
@@ -69,10 +69,34 @@ public sealed class AnalysisCoordinateTests
             leaders = top 2 start by detail.total{{clause}}
             show detail by start in leaders
             """);
-        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        var bound = Both with { InputOrders = [new("start", "feed")] };
+        var projection = AnalysisConversion.Project(source, bound);
+        var report = Assert.Single(projection.Reports);
         var field = Assert.IsType<MeasureColumn>(Assert.Single(report.Columns));
         Assert.Equal("detail.total", field.Label);
-        Assert.Equal(new ReportRanking(report.KeyAttributeId, field.MeasureId, 2, withTies), report.RestrictRows);
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        var position = model.AttributeList.Single(a => a.Table.Name == "Point" && a.Name == "feed");
+        Assert.Equal(new ReportRanking(report.KeyAttributeId, field.MeasureId, 2, withTies ? null : position.Id), report.RestrictRows);
+        if (withTies)
+            Assert.Equal(report.RestrictRows, Assert.Single(AnalysisConversion.Project(source, Both).Reports).RestrictRows);
+        else
+            Assert.Contains("declared input order", Assert.Throws<InvalidOperationException>(
+                () => AnalysisConversion.Project(source, Both)).Message);
+    }
+
+    [Fact]
+    public void InputOrderMustResolveOnceOnTheBoundRole()
+    {
+        var source = Source("""
+            leaders = top 2 start by volume
+            show volume by start in leaders
+            """);
+        void Reject(params RoleOrderBinding[] orders) =>
+            Assert.Contains("input order", Assert.Throws<InvalidOperationException>(
+                () => AnalysisConversion.Project(source, Both with { InputOrders = orders })).Message);
+        Reject(new RoleOrderBinding("finish", "id"));
+        Reject(new RoleOrderBinding("start", "missing"));
+        Reject(new("start", "id"), new("start", "feed"));
     }
 
     [Fact]

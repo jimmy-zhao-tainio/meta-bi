@@ -56,6 +56,14 @@ internal static partial class MeasureProjection
             });
             role.Table = independent;
         }
+        HashSet<string> ordered = [];
+        foreach (var order in bindings.InputOrders)
+        {
+            var table = DomainTable(m, order.Role);
+            if (!ordered.Add(order.Role) || !m.AttributeList.Any(a => a.Table == table && a.Name == order.Attribute &&
+                    a.IsNullable == "false" && a.DataTypeId is "meta:type:Int32" or "meta:type:Int64"))
+                throw new InvalidOperationException($"Expected one non-null integer input order attribute on '{order.Role}'.");
+        }
         foreach (var binding in bindings.Properties)
         {
             var input = m.AnalysisInputList.Single(i => i.AnalysisSymbol.Name == binding.Input);
@@ -128,6 +136,17 @@ internal static partial class MeasureProjection
 
             List<Func<MetaAnalyticsModel, ReportColumn>> fields = [];
             string Id(MetaAnalyticsModel m, string name) => m.MeasureList.Single(v => v.Name == name).Id;
+            ReportRanking Ranking(RankedDomain rank, string scoreId)
+            {
+                var table = DomainTable(model, rank.Role);
+                var keyId = Key(model, table).Id;
+                if (rank.WithTies) return new(keyId, scoreId, rank.Count);
+                var order = bindings?.InputOrders.SingleOrDefault(b => b.Role == rank.Role)
+                    ?? throw new InvalidOperationException($"Exact top on '{rank.Role}' requires a declared input order.");
+                var position = model.AttributeList.Single(a => a.Table == table && a.Name == order.Attribute);
+                return new(keyId, scoreId, rank.Count, position.Id);
+            }
+
             void Expand(string label, Value? value)
             {
                 if (value is Fields record && record.Members.Count > 0)
@@ -161,11 +180,9 @@ internal static partial class MeasureProjection
                     if (roles[axis] != roles[across.Name] || model.RelationshipList.Any(r => r.ToTable == dimension))
                         throw new InvalidOperationException("An independent coordinate is required for the captured selection.");
                     var population = reading.Selection.Population;
-                    var memberKey = Key(model, DomainTable(model, population.Role));
                     var score = Use(population.Score, population.Role, across.Name);
                     var measure = Use(reading.ValueAtMember, population.Role, across.Name);
-                    fields.Add(m => new MeasureColumn(label, Id(m, measure),
-                        new ReportRanking(memberKey.Id, Id(m, score), population.Count, population.WithTies)));
+                    fields.Add(m => new MeasureColumn(label, Id(m, measure), Ranking(population, Id(m, score))));
                 }
                 else throw new InvalidOperationException($"Unsupported field '{label}' in '{request.Name}'.");
             }
@@ -178,7 +195,7 @@ internal static partial class MeasureProjection
             }
             var sort = cut == null ? null : Use(cut.Score, axis);
             return new(m => new MeasureReport(request.Name, axis, key.Id, fields.Select(field => field(m)).ToArray(),
-                cut == null ? null : new ReportRanking(key.Id, Id(m, sort!), cut.Count, cut.WithTies), across));
+                cut == null ? null : Ranking(cut, Id(m, sort!)), across));
         }
     }
 }

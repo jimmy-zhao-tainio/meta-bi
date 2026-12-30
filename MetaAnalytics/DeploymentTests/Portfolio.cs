@@ -15,7 +15,10 @@ internal static class Portfolio
                    damage, CONVERT(nvarchar(32), damage) AS damage_Name
             FROM dbo.Orders');
 
-        CREATE TABLE dbo.Shop (ShopKey int NOT NULL PRIMARY KEY, ShopKey_Name nvarchar(32) NOT NULL);
+        CREATE TABLE dbo.Shop (
+            ShopKey int NOT NULL PRIMARY KEY, ShopKey_Name nvarchar(32) NOT NULL,
+            FeedPosition int NOT NULL UNIQUE, FeedPosition_Name AS CONVERT(nvarchar(32), FeedPosition)
+        );
         CREATE TABLE dbo.Lines (
             id int NOT NULL CONSTRAINT PK_MetaBiBy20_Lines PRIMARY KEY,
             shop int NOT NULL REFERENCES dbo.Shop(ShopKey),
@@ -28,7 +31,8 @@ internal static class Portfolio
             (3,2,'2025-02-01','2025-01-31',2),(4,2,'2025-02-01','2025-01-31',2),
             (5,3,'2025-01-09','2025-01-08',0),(6,4,'2025-01-10','2025-01-10',1),
             (7,6,'2025-01-03','2025-01-05',0);
-        INSERT dbo.Shop VALUES (1,N'1'),(2,N'2'),(3,N'3'),(4,N'4'),(5,N'5'),(6,N'6');
+        INSERT dbo.Shop (ShopKey,ShopKey_Name,FeedPosition) VALUES
+            (1,N'1',10),(2,N'2',50),(3,N'3',30),(4,N'4',40),(5,N'5',45),(6,N'6',60);
         INSERT dbo.Lines VALUES
             (1,1,2,30,24),(2,1,4,50,16),(3,2,3,120,96),(4,3,8,200,50),
             (5,4,5,150,90),(6,5,4,100,80),(7,6,9,350,140);
@@ -42,13 +46,19 @@ internal static class Portfolio
         GRANT SELECT ON OBJECT::dbo.Lines       TO [NT SERVICE\MSOLAP$TABULAR], [NT SERVICE\MSOLAP$MULTI];
         """;
 
+    internal const string ReorderSql = """
+        IF OBJECT_ID(N'dbo.PK_MetaBiBy20_Lines', N'PK') IS NULL
+            THROW 51001, 'Missing portfolio fixture key.', 1;
+        UPDATE dbo.Shop SET FeedPosition = 20 WHERE ShopKey = 2;
+        """;
+
     internal const string ChangeSql = """
         IF OBJECT_ID(N'dbo.PK_MetaBiBy20_Lines', N'PK') IS NULL
             THROW 51001, 'Missing portfolio fixture key.', 1;
         UPDATE dbo.Orders SET delivered = '2025-01-05' WHERE id = 1;
         UPDATE dbo.Orders SET delivered = '2025-01-11' WHERE id = 6;
         INSERT dbo.Orders VALUES (8,3,'2025-01-07','2025-01-08',1);
-        INSERT dbo.Shop VALUES (7,N'7');
+        INSERT dbo.Shop (ShopKey,ShopKey_Name,FeedPosition) VALUES (7,N'7',70);
         UPDATE dbo.Lines SET lineCost = 12 WHERE id = 3;
         INSERT dbo.Lines VALUES (8,1,3,100,95),(9,7,2,65,20),(10,7,5,85,10);
         """;
@@ -71,7 +81,14 @@ internal static class Portfolio
     internal static readonly object?[][] AlternateAfter =
         [[2,120,470,1250,12d/47,.096], [6,350,470,1250,35d/47,.28]];
 
-    // Shops 2 and 5 tie at 20% for fifth place. Only the lower shop key qualifies.
+    // Both shops score 20%. Shop 5 precedes shop 2 in the feed, then only
+    // position changes. The rows below are displayed in shop key order.
+    internal static readonly object?[][] PerformanceInitial =
+    [
+        [1,6,80,40,.5], [3,8,200,150,.75], [4,5,150,60,.4],
+        [5,4,100,20,.2], [6,9,350,210,.6]
+    ];
+
     internal static readonly object?[][] PerformanceBefore =
     [
         [1,6,80,40,.5], [2,3,120,24,.2], [3,8,200,150,.75],

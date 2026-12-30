@@ -9,12 +9,15 @@ namespace MetaAnalytics.Script;
 public sealed record MemberPropertyBinding(string Input, string Role, string Attribute);
 public sealed record IndependentRoleBinding(string Role, string Table);
 public sealed record RelatedRoleBinding(string Role, string Table);
+// The supplier provides one distinct, non-null position for every member.
+public sealed record RoleOrderBinding(string Role, string Attribute);
 public sealed record FactInputBinding(string Input, string Table);
 public sealed record MemberInputBinding(string Input, string Dimension);
 public sealed record RouteBinding(string Role, string Input, string Property, string ForeignKey);
 public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Properties, IReadOnlyList<IndependentRoleBinding> IndependentRoles)
 {
     public IReadOnlyList<RelatedRoleBinding> RelatedRoles { get; init; } = [];
+    public IReadOnlyList<RoleOrderBinding> InputOrders { get; init; } = [];
     public IReadOnlyList<FactInputBinding> Facts { get; init; } = [];
     public IReadOnlyList<MemberInputBinding> Members { get; init; } = [];
     public IReadOnlyList<RouteBinding> Routes { get; init; } = [];
@@ -22,7 +25,10 @@ public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Propert
 public sealed record SummaryItem(string Name, bool Count = false);
 public sealed record MemberRequest(string Axis, IReadOnlyList<string> Fields);
 public sealed record ReportAxis(string Name, string KeyAttributeId);
-public sealed record ReportRanking(string KeyAttributeId, string ScoreId, int Count, bool WithTies = true);
+public sealed record ReportRanking(string KeyAttributeId, string ScoreId, int Count, string? InputOrderAttributeId = null)
+{
+    public bool WithTies => InputOrderAttributeId == null;
+}
 public abstract record ReportColumn(string Label);
 public sealed record MemberColumn(string Label, string AttributeId) : ReportColumn(Label);
 public sealed record MeasureColumn(string Label, string MeasureId, ReportRanking? EvaluateAtRow = null) : ReportColumn(Label);

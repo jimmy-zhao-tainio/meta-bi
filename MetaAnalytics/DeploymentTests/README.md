@@ -249,11 +249,15 @@ is the dimension available to the query under the current permissions.
 
 **Performance** specifies its own report. The binding supplies the line
 table and cost measure. The script calculates volume, revenue, profit and
-margin. The ranking uses margin after aggregation. Without `with ties`, the
-ascending member key breaks ties because the relational source has no
-defined insertion order. Shops 2 and 5 tie at 20% for fifth place. Only
-shop 2 appears. After refresh shop 7 enters the result and shop 1 drops out.
-The output displays the chosen members in key order.
+margin. The ranking uses margin after aggregation. An exact `top` keeps
+the earlier input member at a tie. The role binding declares the input
+order using a unique, non-null integer position. An exact cut requires
+that binding. With `with ties`, every member at the cutoff qualifies.
+
+Shops 2 and 5 tie at 20% for fifth place. Shop 5 precedes shop 2 in
+`FeedPosition` and takes the last place. Changing only shop 2's position
+moves it ahead of shop 5 after refresh. A second refresh admits shop 7
+and drops shop 1. The report displays the chosen members in key order.
 
 The binding module and its original analysis are imported together. This
 allows a module such as Buyers to provide only relationships and attributes.
