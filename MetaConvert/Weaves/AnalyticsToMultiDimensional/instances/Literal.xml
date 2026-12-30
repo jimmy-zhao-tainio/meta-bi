@@ -1144,63 +1144,6 @@
     <Literal Id="Literal:1751" ValueExpressionId="ValueExpression:1751">
       <Value>]</Value>
     </Literal>
-    <Literal Id="Literal:1822" ValueExpressionId="ValueExpression:1822">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:1823" ValueExpressionId="ValueExpression:1823">
-      <Value>Sum</Value>
-    </Literal>
-    <Literal Id="Literal:1824" ValueExpressionId="ValueExpression:1824">
-      <Value>Preserve</Value>
-    </Literal>
-    <Literal Id="Literal:1825" ValueExpressionId="ValueExpression:1825">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:1826" ValueExpressionId="ValueExpression:1826">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:1827" ValueExpressionId="ValueExpression:1827">
-      <Value>Average</Value>
-    </Literal>
-    <Literal Id="Literal:1828" ValueExpressionId="ValueExpression:1828">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:1829" ValueExpressionId="ValueExpression:1829">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:1830" ValueExpressionId="ValueExpression:1830">
-      <Value>Count</Value>
-    </Literal>
-    <Literal Id="Literal:1831" ValueExpressionId="ValueExpression:1831">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:1832" ValueExpressionId="ValueExpression:1832">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:1833" ValueExpressionId="ValueExpression:1833">
-      <Value>DistinctCount</Value>
-    </Literal>
-    <Literal Id="Literal:1834" ValueExpressionId="ValueExpression:1834">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:1835" ValueExpressionId="ValueExpression:1835">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:1836" ValueExpressionId="ValueExpression:1836">
-      <Value>Min</Value>
-    </Literal>
-    <Literal Id="Literal:1837" ValueExpressionId="ValueExpression:1837">
-      <Value></Value>
-    </Literal>
-    <Literal Id="Literal:1838" ValueExpressionId="ValueExpression:1838">
-      <Value>:measure-group</Value>
-    </Literal>
-    <Literal Id="Literal:1839" ValueExpressionId="ValueExpression:1839">
-      <Value>Max</Value>
-    </Literal>
-    <Literal Id="Literal:1840" ValueExpressionId="ValueExpression:1840">
-      <Value></Value>
-    </Literal>
     <Literal Id="Literal:1841" ValueExpressionId="ValueExpression:1841">
       <Value></Value>
     </Literal>
@@ -2094,6 +2037,66 @@
     </Literal>
     <Literal Id="Literal:2363" ValueExpressionId="ValueExpression:2363">
       <Value>)</Value>
+    </Literal>
+    <Literal Id="Literal:2364" ValueExpressionId="ValueExpression:2364">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:2365" ValueExpressionId="ValueExpression:2365">
+      <Value>Sum</Value>
+    </Literal>
+    <Literal Id="Literal:2366" ValueExpressionId="ValueExpression:2366">
+      <Value>true</Value>
+    </Literal>
+    <Literal Id="Literal:2367" ValueExpressionId="ValueExpression:2367">
+      <Value>Preserve</Value>
+    </Literal>
+    <Literal Id="Literal:2368" ValueExpressionId="ValueExpression:2368">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:2369" ValueExpressionId="ValueExpression:2369">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:2370" ValueExpressionId="ValueExpression:2370">
+      <Value>Average</Value>
+    </Literal>
+    <Literal Id="Literal:2371" ValueExpressionId="ValueExpression:2371">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:2372" ValueExpressionId="ValueExpression:2372">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:2373" ValueExpressionId="ValueExpression:2373">
+      <Value>Count</Value>
+    </Literal>
+    <Literal Id="Literal:2374" ValueExpressionId="ValueExpression:2374">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:2375" ValueExpressionId="ValueExpression:2375">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:2376" ValueExpressionId="ValueExpression:2376">
+      <Value>DistinctCount</Value>
+    </Literal>
+    <Literal Id="Literal:2377" ValueExpressionId="ValueExpression:2377">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:2378" ValueExpressionId="ValueExpression:2378">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:2379" ValueExpressionId="ValueExpression:2379">
+      <Value>Min</Value>
+    </Literal>
+    <Literal Id="Literal:2380" ValueExpressionId="ValueExpression:2380">
+      <Value></Value>
+    </Literal>
+    <Literal Id="Literal:2381" ValueExpressionId="ValueExpression:2381">
+      <Value>:measure-group</Value>
+    </Literal>
+    <Literal Id="Literal:2382" ValueExpressionId="ValueExpression:2382">
+      <Value>Max</Value>
+    </Literal>
+    <Literal Id="Literal:2383" ValueExpressionId="ValueExpression:2383">
+      <Value></Value>
     </Literal>
     <Literal Id="Literal:29" ValueExpressionId="ValueExpression:29">
       <Value>:cube</Value>

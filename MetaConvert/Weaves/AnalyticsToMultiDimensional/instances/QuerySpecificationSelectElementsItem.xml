@@ -1813,203 +1813,20 @@
     <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2152" QuerySpecificationId="QuerySpecification:616" SelectElementId="SelectElement:2152">
       <Ordinal>3</Ordinal>
     </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2186" QuerySpecificationId="QuerySpecification:628" SelectElementId="SelectElement:2195">
-      <Ordinal>0</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2187" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2186">
-      <Ordinal>0</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2188" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2187">
-      <Ordinal>1</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2189" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2188">
-      <Ordinal>2</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2190" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2189">
-      <Ordinal>3</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2191" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2190">
-      <Ordinal>4</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2192" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2191">
-      <Ordinal>5</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2193" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2192">
-      <Ordinal>6</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2194" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2193">
-      <Ordinal>7</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2195" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2194">
-      <Ordinal>8</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2196" QuerySpecificationId="QuerySpecification:629" SelectElementId="SelectElement:2196">
-      <Ordinal>9</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2197" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2197">
-      <Ordinal>0</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2198" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2198">
-      <Ordinal>1</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2199" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2199">
-      <Ordinal>2</Ordinal>
-    </QuerySpecificationSelectElementsItem>
     <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:22" QuerySpecificationId="QuerySpecification:12" SelectElementId="SelectElement:22">
       <Ordinal>3</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2200" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2200">
-      <Ordinal>3</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2201" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2201">
-      <Ordinal>4</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2202" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2202">
-      <Ordinal>5</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2203" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2203">
-      <Ordinal>6</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2204" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2204">
-      <Ordinal>7</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2205" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2205">
-      <Ordinal>8</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2206" QuerySpecificationId="QuerySpecification:630" SelectElementId="SelectElement:2206">
-      <Ordinal>9</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2207" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2207">
-      <Ordinal>0</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2208" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2208">
-      <Ordinal>1</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2209" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2209">
-      <Ordinal>2</Ordinal>
     </QuerySpecificationSelectElementsItem>
     <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:221" QuerySpecificationId="QuerySpecification:67" SelectElementId="SelectElement:225">
       <Ordinal>0</Ordinal>
     </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2210" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2210">
-      <Ordinal>3</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2211" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2211">
-      <Ordinal>4</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2212" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2212">
-      <Ordinal>5</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2213" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2213">
-      <Ordinal>6</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2214" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2214">
-      <Ordinal>7</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2215" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2215">
-      <Ordinal>8</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2216" QuerySpecificationId="QuerySpecification:631" SelectElementId="SelectElement:2216">
-      <Ordinal>9</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2217" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2217">
-      <Ordinal>0</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2218" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2218">
-      <Ordinal>1</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2219" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2219">
-      <Ordinal>2</Ordinal>
-    </QuerySpecificationSelectElementsItem>
     <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:222" QuerySpecificationId="QuerySpecification:68" SelectElementId="SelectElement:226">
       <Ordinal>0</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2220" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2220">
-      <Ordinal>3</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2221" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2221">
-      <Ordinal>4</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2222" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2222">
-      <Ordinal>5</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2223" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2223">
-      <Ordinal>6</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2224" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2224">
-      <Ordinal>7</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2225" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2225">
-      <Ordinal>8</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2226" QuerySpecificationId="QuerySpecification:632" SelectElementId="SelectElement:2226">
-      <Ordinal>9</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2227" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2227">
-      <Ordinal>0</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2228" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2228">
-      <Ordinal>1</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2229" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2229">
-      <Ordinal>2</Ordinal>
     </QuerySpecificationSelectElementsItem>
     <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:223" QuerySpecificationId="QuerySpecification:69" SelectElementId="SelectElement:227">
       <Ordinal>0</Ordinal>
     </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2230" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2230">
-      <Ordinal>3</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2231" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2231">
-      <Ordinal>4</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2232" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2232">
-      <Ordinal>5</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2233" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2233">
-      <Ordinal>6</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2234" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2234">
-      <Ordinal>7</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2235" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2235">
-      <Ordinal>8</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2236" QuerySpecificationId="QuerySpecification:633" SelectElementId="SelectElement:2236">
-      <Ordinal>9</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2237" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2237">
-      <Ordinal>0</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2238" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2238">
-      <Ordinal>1</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2239" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2239">
-      <Ordinal>2</Ordinal>
-    </QuerySpecificationSelectElementsItem>
     <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:224" QuerySpecificationId="QuerySpecification:70" SelectElementId="SelectElement:228">
       <Ordinal>0</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2240" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2240">
-      <Ordinal>3</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2241" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2241">
-      <Ordinal>4</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2242" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2242">
-      <Ordinal>5</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2243" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2243">
-      <Ordinal>6</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2244" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2244">
-      <Ordinal>7</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2245" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2245">
-      <Ordinal>8</Ordinal>
-    </QuerySpecificationSelectElementsItem>
-    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2246" QuerySpecificationId="QuerySpecification:634" SelectElementId="SelectElement:2246">
-      <Ordinal>9</Ordinal>
     </QuerySpecificationSelectElementsItem>
     <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2247" QuerySpecificationId="QuerySpecification:635" SelectElementId="SelectElement:2247">
       <Ordinal>0</Ordinal>
@@ -2946,6 +2763,189 @@
     </QuerySpecificationSelectElementsItem>
     <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2712" QuerySpecificationId="QuerySpecification:772" SelectElementId="SelectElement:2712">
       <Ordinal>5</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2713" QuerySpecificationId="QuerySpecification:773" SelectElementId="SelectElement:2722">
+      <Ordinal>0</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2714" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2713">
+      <Ordinal>0</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2715" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2714">
+      <Ordinal>1</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2716" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2715">
+      <Ordinal>2</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2717" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2716">
+      <Ordinal>3</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2718" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2717">
+      <Ordinal>4</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2719" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2718">
+      <Ordinal>5</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2720" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2719">
+      <Ordinal>6</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2721" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2720">
+      <Ordinal>7</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2722" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2721">
+      <Ordinal>8</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2723" QuerySpecificationId="QuerySpecification:774" SelectElementId="SelectElement:2723">
+      <Ordinal>9</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2724" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2724">
+      <Ordinal>0</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2725" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2725">
+      <Ordinal>1</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2726" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2726">
+      <Ordinal>2</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2727" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2727">
+      <Ordinal>3</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2728" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2728">
+      <Ordinal>4</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2729" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2729">
+      <Ordinal>5</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2730" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2730">
+      <Ordinal>6</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2731" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2731">
+      <Ordinal>7</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2732" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2732">
+      <Ordinal>8</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2733" QuerySpecificationId="QuerySpecification:775" SelectElementId="SelectElement:2733">
+      <Ordinal>9</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2734" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2734">
+      <Ordinal>0</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2735" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2735">
+      <Ordinal>1</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2736" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2736">
+      <Ordinal>2</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2737" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2737">
+      <Ordinal>3</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2738" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2738">
+      <Ordinal>4</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2739" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2739">
+      <Ordinal>5</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2740" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2740">
+      <Ordinal>6</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2741" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2741">
+      <Ordinal>7</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2742" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2742">
+      <Ordinal>8</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2743" QuerySpecificationId="QuerySpecification:776" SelectElementId="SelectElement:2743">
+      <Ordinal>9</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2744" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2744">
+      <Ordinal>0</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2745" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2745">
+      <Ordinal>1</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2746" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2746">
+      <Ordinal>2</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2747" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2747">
+      <Ordinal>3</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2748" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2748">
+      <Ordinal>4</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2749" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2749">
+      <Ordinal>5</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2750" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2750">
+      <Ordinal>6</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2751" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2751">
+      <Ordinal>7</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2752" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2752">
+      <Ordinal>8</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2753" QuerySpecificationId="QuerySpecification:777" SelectElementId="SelectElement:2753">
+      <Ordinal>9</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2754" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2754">
+      <Ordinal>0</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2755" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2755">
+      <Ordinal>1</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2756" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2756">
+      <Ordinal>2</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2757" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2757">
+      <Ordinal>3</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2758" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2758">
+      <Ordinal>4</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2759" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2759">
+      <Ordinal>5</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2760" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2760">
+      <Ordinal>6</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2761" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2761">
+      <Ordinal>7</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2762" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2762">
+      <Ordinal>8</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2763" QuerySpecificationId="QuerySpecification:778" SelectElementId="SelectElement:2763">
+      <Ordinal>9</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2764" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2764">
+      <Ordinal>0</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2765" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2765">
+      <Ordinal>1</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2766" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2766">
+      <Ordinal>2</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2767" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2767">
+      <Ordinal>3</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2768" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2768">
+      <Ordinal>4</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2769" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2769">
+      <Ordinal>5</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2770" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2770">
+      <Ordinal>6</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2771" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2771">
+      <Ordinal>7</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2772" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2772">
+      <Ordinal>8</Ordinal>
+    </QuerySpecificationSelectElementsItem>
+    <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:2773" QuerySpecificationId="QuerySpecification:779" SelectElementId="SelectElement:2773">
+      <Ordinal>9</Ordinal>
     </QuerySpecificationSelectElementsItem>
     <QuerySpecificationSelectElementsItem Id="QuerySpecificationSelectElementsItem:28" QuerySpecificationId="QuerySpecification:13" SelectElementId="SelectElement:28">
       <Ordinal>5</Ordinal>

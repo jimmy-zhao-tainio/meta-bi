@@ -40,7 +40,7 @@
     <Transformation Id="forward/KeyedMeasurePeerSet" DirectionId="forward" SelectStatementId="SelectStatement:208">
       <TargetEntityName>NamedSet</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/Measure" DirectionId="forward" SelectStatementId="SelectStatement:186">
+    <Transformation Id="forward/Measure" DirectionId="forward" SelectStatementId="SelectStatement:211">
       <TargetEntityName>Measure</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/MeasureGroup" DirectionId="forward" SelectStatementId="SelectStatement:12">

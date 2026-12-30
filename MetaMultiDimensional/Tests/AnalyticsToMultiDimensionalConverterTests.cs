@@ -17,6 +17,24 @@ namespace MetaMultiDimensional.Tests;
 public sealed class AnalyticsToMultiDimensionalConverterTests
 {
     [Fact]
+    public void NullableSumsPreserveAbsenceWhetherReferencedOrExposedAlone()
+    {
+        var source = MetaAnalyticsModel.CreateEmpty();
+        new AnalyticsScriptService().ImportCode(source, """
+            module Stock
+            domain Places(key PlaceKey: Int32)
+            role place: Places
+            source balances(key id: Int32, location: Places, quantity: Int64?) by place = location
+            published = sum(known(balances.quantity))
+            operand = sum(known(balances.quantity))
+            doubled = operand + operand
+            """);
+        var cube = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Equal("Preserve", cube.MeasureList.Single(m => m.Name == "published").NullProcessing);
+        Assert.Equal("Preserve", cube.MeasureList.Single(m => m.Name == "operand").NullProcessing);
+    }
+
+    [Fact]
     public void SelectedRolesRankAndReadSeparateMeasuresWithMissingScoresLast()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
