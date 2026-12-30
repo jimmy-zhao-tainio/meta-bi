@@ -76,6 +76,7 @@ internal static partial class Program
         "Comparable" => ["day", "current", "prior", "growth"],
         "Expansion" => ["year", "region", "profit", "profit[expansion]", "profit[expansion] - profit"],
         "Expansion-proposal" => ["year", "region", "price", "volume"],
+        "Labels" => ["customer", "country", "name", "age", "amount", "eligible", "label"],
         "Invoice" => ["region", "shop", "revenue"],
         "Invoice-detail" or "Invoice-other" or "Invoice-empty" => ["lines", "invoice", "customer", "product", "quantity", "price", "amount"],
         "Regression" => ["day", "sensitivity", "explained", "expected", "residual"],
@@ -162,6 +163,7 @@ internal static partial class Program
         if (name == "Comparable") return changed ? Contexts.ComparableAfter : Contexts.ComparableBefore;
         if (name == "Regression") return changed ? StatisticsData.RegressionAfter : StatisticsData.RegressionBefore;
         if (name == "Expansion") return changed ? ProposalData.After : ProposalData.Before;
+        if (name == "Labels") return changed ? LabelsData.After : LabelsData.Before;
         if (name == "Expansion-proposal") return changed ? ProposalData.ProposalAfter : ProposalData.ProposalBefore;
         if (name == "Invoice") return changed ? InvoiceData.After : InvoiceData.Before;
         if (name == "Invoice-detail") return changed ? InvoiceData.DetailAfter : InvoiceData.DetailBefore;

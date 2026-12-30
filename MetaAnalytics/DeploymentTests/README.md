@@ -390,3 +390,15 @@ values. Both targets calculate the original, the scenario result and
 their difference. A cost change alters profit without changing the
 proposal. Refresh also introduces a new year with a loss that turns into
 a gain and a second region with zero volume.
+
+## Member expressions
+
+Use the same commands with `"$step-labels"` and a fresh directory.
+[LabelsData](LabelsData.cs) supplies one purchase for each customer and
+country. The client supplies 1 March 2026 and country keys 1 and 3.
+Both targets calculate completed years, eligibility, amounts and labels.
+The anniversary of 29 February falls on 1 March in a common year.
+Trimming removes outer spaces and preserves the two spaces in `DE  LEON`.
+Amounts round halfway away from zero, including the refund of 4.125.
+Refresh changes two birthdays, two suspension flags, a surname and prices
+or quantities. No permission decisions are stored in the source tables.

@@ -167,6 +167,12 @@ public static partial class CubeReport
         {
             MemberInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
             MemberDecimal d => d.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            MemberText t => "\"" + t.Value.Replace("\"", "\"\"") + "\"",
+            MemberDate d => Day(d.Value),
+            MemberAttribute a => AttributeReading(Current(a.AttributeId),
+                model.DimensionAttributeList.Single(c => c.Id == a.AttributeId).DataTypeId),
+            MemberInKeys k => InKeys(k, Current(k.KeyId)),
+            MemberFunction f => ScalarExpression(f, Expression, Intermediate),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => FormattableString.Invariant($"Sum(Filter({Members(f.KeyId)}, {Current(f.KeyId)} = {f.Key}), {measures[f.MeasureId]})"),
             OrderedWindowReading w => WindowReading(w, Hierarchy, id => measures[id]),

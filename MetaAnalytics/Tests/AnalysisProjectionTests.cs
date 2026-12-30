@@ -43,6 +43,34 @@ public sealed class AnalysisProjectionTests
     }
 
     [Fact]
+    public void MemberContextRequiresTheCalendarAndMembershipOfTheRightRole()
+    {
+        var source = Source("""
+            analysis Trial
+            role dateOfBirth: Dates
+            role area: Regions
+            input allowed: Areas
+            age = years(dateOfBirth.Day, today())
+            valid = age >= 18 and area in allowed
+            """);
+        var request = new MemberRequest("dateOfBirth", ["age", "valid"], "area");
+        var bindings = new ReportBindings([], []) { KeySets = [new("allowed", "area", [5, 1, 5])] };
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source, bindings, members: request));
+        bindings = bindings with { Today = new(2026, 3, 1) };
+        var columns = AnalysisConversion.Project(source, bindings, members: request).Reports.Single().Columns;
+        var age = Assert.IsType<MemberFunction>(Assert.IsType<ExpressionColumn>(columns[0]).Expression);
+        Assert.Equal(ScalarFunction.CompletedYears, age.Function);
+        Assert.Equal(new MemberDate(new(2026, 3, 1)), age.Other);
+        var valid = Assert.IsType<MemberFunction>(Assert.IsType<ExpressionColumn>(columns[1]).Expression);
+        Assert.Equal(ScalarFunction.And, valid.Function);
+        Assert.Equal([5, 1], Assert.IsType<MemberInKeys>(valid.Other).Keys);
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source, bindings with
+        {
+            KeySets = [new("allowed", "dateOfBirth", [1])]
+        }, members: request));
+    }
+
+    [Fact]
     public void ScenarioSwapsInputsSimultaneouslyAndPreservesOriginalMeasureReferences()
     {
         var source = Source("""

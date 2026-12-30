@@ -126,6 +126,12 @@ public static partial class TabularReport
         {
             MemberInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
             MemberDecimal d => d.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            MemberText t => Label(t.Value),
+            MemberDate d => Day(d.Value),
+            MemberAttribute a => AttributeReading(Column(a.AttributeId),
+                model.TabularColumnList.Single(c => c.Id == a.AttributeId).DataTypeId),
+            MemberInKeys k => InKeys(k, Column(k.KeyId)),
+            MemberFunction f => ScalarExpression(f, Expression),
             MemberArithmetic a => ArithmeticExpression(a),
             FixedMemberReading f => FormattableString.Invariant($"CALCULATE({Measure(f.MeasureId)}, {Column(f.KeyId)} = {f.Key})"),
             OrderedWindowReading w => WindowReading(w, Column, Measure),

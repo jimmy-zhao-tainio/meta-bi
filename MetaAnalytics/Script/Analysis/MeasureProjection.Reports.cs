@@ -79,6 +79,7 @@ internal static partial class MeasureProjection
             if (m.AnalysisMeasureList.Any(r => r.AnalysisSymbol == input.AnalysisSymbol) ||
                 (input.AnalysisType.Name == "Number" && !ScriptModelBuilder.SupportsAggregate("sum",field)) ||
                 (input.AnalysisType.Name == "Date" && field.DataTypeId != "meta:type:Date") ||
+                (input.AnalysisType.Name == "Boolean" && field.DataTypeId != "meta:type:Boolean") ||
                 (input.AnalysisType.Name == "Text" && field.DataTypeId != "meta:type:String") ||
                 !result.TryAdd(binding.Input, field))
                 throw new InvalidOperationException($"Incompatible report property '{binding.Input}'.");

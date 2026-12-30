@@ -44,6 +44,16 @@ internal static partial class MeasureProjection
                 globals.Add(k.Input, new KeySelection(k.Role, key, k.Key));
             }
 
+            foreach (var b in bindings.KeySets)
+            {
+                var key = Key(model, DomainTable(model, b.Role));
+                if (!declarations.TryGetValue(b.Input, out var input) || input is not { Kind: Kind.Input, Body: Symbol type }
+                    || bindings.KeySets.Count(k => k.Input == b.Input) != 1
+                    || key.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64"))
+                    throw new InvalidOperationException($"Expected one integer member set for '{b.Input}'.");
+                CheckInput(b.Input, type.Name);
+            }
+
             foreach (var group in bindings.CalendarLevels.GroupBy(b => b.Input))
             {
                 CheckInput(group.Key, "Calendar");

@@ -24,6 +24,17 @@ public sealed record PositionColumn(string Label, MemberSequence Sequence, int I
 
 public enum MemberScope { Current, Selection, EntireDomain }
 public abstract record MemberExpression;
+public sealed record MemberAttribute(string AttributeId) : MemberExpression;
+public sealed record MemberText(string Value) : MemberExpression;
+public sealed record MemberDate(DateOnly Value) : MemberExpression;
+public sealed record MemberInKeys(string KeyId, IReadOnlyList<int> Keys) : MemberExpression;
+public enum ScalarFunction
+{
+    Trim, Upper, Text, CompletedYears, Round, Concat, Equal, NotEqual, Greater, GreaterOrEqual,
+    Less, LessOrEqual, And, Or, Not
+}
+public sealed record MemberFunction(ScalarFunction Function, MemberExpression Operand, MemberExpression? Other = null)
+    : MemberExpression;
 public sealed record MemberReading(string MeasureId, MemberScope Scope) : MemberExpression;
 public sealed record MemberRatio(MemberExpression Numerator, MemberExpression Denominator) : MemberExpression;
 public sealed record MemberInteger(int Value) : MemberExpression;

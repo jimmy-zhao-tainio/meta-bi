@@ -35,6 +35,8 @@ internal static partial class MeasureProjection
             foreach (var field in bindings.Properties)
                 if (globals.GetValueOrDefault(field.Role) is EntitySet)
                     globals.Add(field.Input, new MemberField(properties![field.Input]));
+                else if (IsMemberAxis(field.Role))
+                    globals.Add(field.Input, AttributeValue(properties![field.Input]));
             foreach (var date in bindings.Dates)
                 globals.Add(date.Input, new DateLiteral(date.Value));
         }
@@ -110,6 +112,9 @@ internal static partial class MeasureProjection
         };
         private AxisCalculation MemberArithmeticValue(string operation, Value? left, Value? right)
         {
+            if (left is TypedReading { Kind: not (CellKind.Integer or CellKind.Number) } ||
+                right is TypedReading { Kind: not (CellKind.Integer or CellKind.Number) })
+                throw new InvalidOperationException("Arithmetic requires numeric operands.");
             var a = AsReading(left);
             var b = AsReading(right);
             if (operation == "/") return new(m => new MemberRatio(a.Resolve(m), b.Resolve(m)));

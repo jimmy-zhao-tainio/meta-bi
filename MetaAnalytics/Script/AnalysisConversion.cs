@@ -14,6 +14,7 @@ public sealed record RoleOrderBinding(string Role, string Attribute);
 public sealed record DateInputBinding(string Input, DateOnly Value);
 public sealed record ModelMeasureBinding(string Input, string Property, string Measure);
 public sealed record MemberKeyBinding(string Input, string Role, int Key);
+public sealed record KeySetBinding(string Input, string Role, IReadOnlyList<int> Keys);
 public sealed record CalendarLevelBinding(string Input, string Level, string Role, string Attribute);
 public sealed record FactInputBinding(string Input, string Table);
 public sealed record MemberInputBinding(string Input, string Dimension);
@@ -25,6 +26,8 @@ public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Propert
     public IReadOnlyList<DateInputBinding> Dates { get; init; } = [];
     public IReadOnlyList<ModelMeasureBinding> ModelMeasures { get; init; } = [];
     public IReadOnlyList<MemberKeyBinding> Keys { get; init; } = [];
+    public IReadOnlyList<KeySetBinding> KeySets { get; init; } = [];
+    public DateOnly? Today { get; init; }
     public IReadOnlyList<CalendarLevelBinding> CalendarLevels { get; init; } = [];
     public IReadOnlyList<FactInputBinding> Facts { get; init; } = [];
     public IReadOnlyList<MemberInputBinding> Members { get; init; } = [];
@@ -148,6 +151,7 @@ public static class AnalysisConversion
                 !plan.Declarations.Any(p => p.Kind == Kind.Publication &&
                     p.Body is Property { Subject: Symbol owner } && owner.Name == d.Name) &&
                 bindings?.Keys.Any(b => b.Input == d.Name) != true &&
+                bindings?.KeySets.Any(b => b.Input == d.Name) != true &&
                 bindings?.CalendarLevels.Any(b => b.Input == d.Name) != true &&
                 bindings?.Members.Any(b => b.Input == d.Name) != true &&
                 !copy.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == d.Name &&

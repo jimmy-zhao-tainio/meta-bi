@@ -197,6 +197,10 @@ internal static partial class MeasureProjection
             if (depth > Expression.MaxDepth) return null;
             if (term is Symbol s)
                 return frame.TryGetValue(s.Name, out var local) ? local : Global(s.Name, depth);
+            if (term is Property { Subject: Symbol axis } property && !frame.ContainsKey(axis.Name) && IsMemberAxis(axis.Name))
+                return AttributeValue(RowAttribute(Key(model, DomainTable(model, axis.Name)), property.Name));
+            if (members != null && term is TextValue text)
+                return new TypedReading(CellKind.Text, _ => new MemberText(text.Value));
             if (term is Property p)
                 return Bind(p.Subject, frame, depth + 1) switch
                 {
@@ -236,6 +240,7 @@ internal static partial class MeasureProjection
             }
             if (ScenarioOperation(call, frame, depth) is { } changed) return changed;
             if (StatisticalOperation(call, frame, depth) is { } statistic) return statistic;
+            if (ScalarOperation(call, frame, depth) is { } scalarResult) return scalarResult;
             if (ContextOperation(call, frame, depth) is { } context) return context;
             if (MemberOperation(call, frame, depth) is { } memberValue) return memberValue;
             if (SequenceOperation(call, frame, depth) is { } sequenceValue) return sequenceValue;
