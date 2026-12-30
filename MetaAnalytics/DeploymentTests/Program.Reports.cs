@@ -72,6 +72,9 @@ internal static partial class Program
         "Visits" => ["visits", "stations", "secondStop", "count(revisited)"],
         "Visits-members" => ["stops", "revisited"],
         "Observations" => ["temperature", "pressure", "age"],
+        "Race" => ["rider", "race", "time", "podium", "ahead", "gap", "neighbours", "localPace"],
+        "Comparable" => ["day", "current", "prior", "growth"],
+        "Revisions" => ["actual", "budget", "forecast", "variance", "revision", "adjusted"],
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
 
@@ -129,6 +132,10 @@ internal static partial class Program
         if (name == "Visits") return changed ? Sequences.VisitsAfter : Sequences.VisitsBefore;
         if (name == "Visits-members") return changed ? Sequences.RepeatsAfter : Sequences.RepeatsBefore;
         if (name == "Observations") return changed ? Sequences.ObservationsAfter : Sequences.ObservationsBefore;
+        if (name == "Race") return changed ? Contexts.RaceAfter : Contexts.RaceBefore;
+        if (name == "Comparable") return changed ? Contexts.ComparableAfter : Contexts.ComparableBefore;
+        if (name == "Revisions") return changed ? Contexts.RevisionsAfter : Contexts.RevisionsBefore;
+        if (name == "Revisions-alternate") return changed ? Contexts.ReassignedAfter : Contexts.ReassignedBefore;
         if (name is not ("Change" or "Comparison")) throw new ArgumentOutOfRangeException(nameof(name));
         return (changed ? Annual.After : Annual.Before).Select(item => name == "Change"
             ? new object?[] {item.Year, item.Margin, item.MarginChange, item.IncrementalMargin}
@@ -183,7 +190,7 @@ internal static partial class Program
         foreach (var name in examples)
         foreach (var request in name switch
         {
-            "Shares" => new[] { "request", "alternate" },
+            "Shares" or "Revisions" => new[] { "request", "alternate" },
             "Visits" => new[] { "request", "members" },
             _ => new[] { "request" }
         })

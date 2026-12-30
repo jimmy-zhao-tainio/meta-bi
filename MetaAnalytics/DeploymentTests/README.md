@@ -312,3 +312,26 @@ positions break ties after the authored ordering fields.
 These queries use non-null member attributes. A missing position returns
 an empty cell. The reporting date is a request input, so it can be changed
 without changing the deployed model.
+
+## Context and navigation
+
+Use the same commands with `"$step-contexts"` and a fresh directory.
+[Contexts](Contexts.cs) contains the raw rows and expected cells.
+
+* **Race** orders riders inside each race by time, bib and declared input
+  position. The client asks for podium membership and the size of the
+  relative window at each rider. A withdrawn rider remains last, counts
+  towards window size and contributes no time to the mean.
+* **Comparable** uses ordered day keys and distinct quarter keys. Fiscal
+  years 1 and 3 are consecutive observed years. At day 8 only the pairs
+  (1,1) and (2,2) qualify in the earlier year. Matching each column
+  separately would include two more days and return 320 instead of 20.
+* **Revisions** binds two model names to measures in one deployed catalog.
+  The client selects version keys (1,2) and (2,3) against the same facts.
+  The rate comes from a single row. The original amount is read outside
+  any scenario overrides.
+
+The generated queries implement navigation, matched period sets and
+version selection. The fixture supplies dimension identities, base sums,
+the calendar level mapping and the requested axes. The cube requires an
+additive measure for the matched day sets.

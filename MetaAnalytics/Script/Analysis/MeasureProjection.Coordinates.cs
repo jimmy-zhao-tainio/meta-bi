@@ -179,6 +179,8 @@ internal static partial class MeasureProjection
                     RequireName(operand);
                     columns.Add(m => new SetMeasureColumn(label, selected.Set.Resolve(m), MeasureId(m, operand)));
                 }
+                else if (!item.Count && value is AxisCalculation calculation)
+                    columns.Add(m => new ExpressionColumn(label, calculation.Resolve(m)));
                 else if (!item.Count && value is Scalar { Fact: not null } scalar)
                 {
                     var operand = Operand(scalar);

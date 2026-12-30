@@ -73,9 +73,10 @@ internal static partial class MeasureProjection
                 if (facts.ContainsKey(m.Table.Name))
                     globals.Add(m.Name, new Scalar(new Reference(Name(m.Name)), m.Table.Name));
             BindMembers(properties);
+            BindContexts();
 
             foreach (var d in declarations.Values)
-                if (d.Kind == Kind.Ordering) Order(d.Name, 0);
+                if (d.Kind == Kind.Ordering && Order(d.Name, 0) == null) Global(d.Name, 0);
                 else if (d is { Kind: Kind.Definition, Parameters.Count: 0 })
                     Global(d.Name, 0);
 
@@ -97,9 +98,9 @@ internal static partial class MeasureProjection
         {
             reading?.Add(name);
             if (globals.TryGetValue(name, out var saved))
-                return declarations.TryGetValue(name, out var local) && local.Kind is not (Kind.Definition or Kind.Input) ? null : saved;
+                return declarations.TryGetValue(name, out var local) && local.Kind is not (Kind.Definition or Kind.Input or Kind.Ordering) ? null : saved;
             if (!declarations.TryGetValue(name, out var d) ||
-                d is not { Kind: Kind.Definition, Parameters.Count: 0 } || !active.Add(name))
+                d is not { Kind: Kind.Definition or Kind.Ordering, Parameters.Count: 0 } || !active.Add(name))
                 return null;
             var value = BindGlobal(name, d.Body, depth + 1);
             active.Remove(name);
@@ -116,7 +117,7 @@ internal static partial class MeasureProjection
             }
             else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
                 or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
-                or Sequence or AtPosition or PickedField or MemberCount)
+                or Sequence or AtPosition or PickedField or MemberCount or RoleSequence or RoleSlice or PeriodSelection)
                 aliases.Add(name);
             return globals[name] = value;
         }
@@ -225,6 +226,7 @@ internal static partial class MeasureProjection
                 }
                 return new Fields(values);
             }
+            if (ContextOperation(call, frame, depth) is { } context) return context;
             if (MemberOperation(call, frame, depth) is { } memberValue) return memberValue;
             if (SequenceOperation(call, frame, depth) is { } sequenceValue) return sequenceValue;
             if (GrainOperation(call, frame, depth) is { } reduced) return reduced;
@@ -236,8 +238,8 @@ internal static partial class MeasureProjection
             {
                 var a = Bind(args[0].Value, frame, depth + 1);
                 var b = Bind(args[1].Value, frame, depth + 1);
-                if (call.Operation == "/" && (a is AxisCalculation || b is AxisCalculation))
-                    return MemberQuotient(a, b);
+                if (a is AxisCalculation || b is AxisCalculation)
+                    return MemberArithmeticValue(call.Operation, a, b);
                 if (a is not Scalar left || b is not Scalar right) return null;
                 return new Scalar(new Arithmetic(Name(call.Operation), left.Body, right.Body), left.Fact ?? right.Fact);
             }

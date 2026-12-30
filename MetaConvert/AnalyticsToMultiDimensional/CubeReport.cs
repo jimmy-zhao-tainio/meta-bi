@@ -3,7 +3,7 @@ using MetaMultiDimensional;
 
 namespace MetaConvert.AnalyticsToMultiDimensional;
 
-public static class CubeReport
+public static partial class CubeReport
 {
     public static string Write(MetaMultiDimensionalModel model, MeasureReport report)
     {
@@ -91,6 +91,8 @@ public static class CubeReport
             if (pick.DaysUntil is { } date) cell = $"VBA!DateDiff(\"d\", {cell}, {Day(date)})";
             return $"IIF(Count({prefix}) = {n}, {cell} HINT STRICT, NULL)";
         }
+        var axis = report.Rows?.KeyAttributeId ?? "";
+        var set = report.Rows == null ? "" : report.RestrictRows is { } cut ? Ranked(cut, measures[cut.ScoreId]) : Members(axis);
         if (report.Rows == null)
         {
             string Pick(OrderedMeasureColumn pick)
@@ -105,6 +107,7 @@ public static class CubeReport
                 var expression = column switch
                 {
                     OrderedMeasureColumn pick => Pick(pick),
+                    ExpressionColumn e => Expression(e.Expression),
                     MemberCountColumn { DistinctAttributeId: { } attribute } count =>
                         $"Count(Exists({Members(attribute)}, {MemberRows(count.Source)}))",
                     MemberCountColumn count => $"Count({MemberRows(count.Source)})",
@@ -120,8 +123,6 @@ public static class CubeReport
             return (definitions.Count == 0 ? "" : "WITH\n" + string.Join("\n", definitions) + "\n") +
                 "SELECT {" + string.Join(", ", outputs) + "} ON 0\nFROM " + Identifier(cube.Name);
         }
-        var axis = report.KeyAttributeId;
-        var set = report.RestrictRows is { } cut ? Ranked(cut, measures[cut.ScoreId]) : Members(axis);
         if (report.SelectedKeys is { } keys)
         {
             if (report.RestrictRows != null || report.Across != null)
@@ -130,8 +131,38 @@ public static class CubeReport
                 $"{Current(axis)} = {k.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
             set = $"Filter({set}, {(keys.Count == 0 ? "0 = 1" : test)})";
         }
+        string Period(ToDateReading reading)
+        {
+            if (!model.MeasureList.Any(v => v.Id == reading.MeasureId && v.AggregateFunction == "Sum"))
+                throw new InvalidOperationException("A calendar set needs an additive measure.");
+            var days = Members(reading.KeyId);
+            var period = $"Order(Exists({days}, {{{Hierarchy(reading.PeriodId)}.CurrentMember}}), {Current(reading.KeyId)}, BASC)";
+            var elapsed = $"Head({period}, Rank({Hierarchy(reading.KeyId)}.CurrentMember, {period}))";
+            if (reading.Shift is { } shift)
+            {
+                var levels = $"Order({Members(shift.LevelId)}, {Current(shift.LevelId)}, BASC)";
+                var index = $"Rank({Hierarchy(shift.LevelId)}.CurrentMember, {levels}) + ({shift.Offset})";
+                var target = $"IIF({index} > 0 AND {index} <= Count({levels}), Subset({levels}, {index} - 1, 1), {{}})";
+                var match = string.Join(", ", shift.MatchIds.Select(id => Hierarchy(id) + ".CurrentMember"));
+                elapsed = $"Generate({elapsed}, Exists(Exists({days}, {target}), {{({match})}}))";
+            }
+            return $"Sum({elapsed}, {measures[reading.MeasureId]})";
+        }
+        string ArithmeticExpression(MemberArithmetic a)
+        {
+            var op = a.Operator switch { MemberOperator.Add => "+", MemberOperator.Subtract => "-",
+                MemberOperator.Multiply => "*", _ => throw new InvalidOperationException() };
+            var left = Define("__ByLeft", Expression(a.Left));
+            var right = Define("__ByRight", Expression(a.Right));
+            return $"IIF(IsEmpty({left}) OR IsEmpty({right}), NULL, {left} {op} {right})";
+        }
         string Expression(MemberExpression expr) => expr switch
         {
+            MemberInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            MemberArithmetic a => ArithmeticExpression(a),
+            FixedMemberReading f => FormattableString.Invariant($"Sum(Filter({Members(f.KeyId)}, {Current(f.KeyId)} = {f.Key}), {measures[f.MeasureId]})"),
+            OrderedWindowReading w => WindowReading(w, Hierarchy, id => measures[id]),
+            ToDateReading t => Period(t),
             MemberReading { Scope: MemberScope.Current } m => measures[m.MeasureId],
             MemberReading { Scope: MemberScope.EntireDomain } m => $"({measures[m.MeasureId]}, {Hierarchy(axis)}.DefaultMember)",
             MemberReading { Scope: MemberScope.Selection } m when model.MeasureList.Any(v =>

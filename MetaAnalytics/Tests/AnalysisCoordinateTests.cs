@@ -38,6 +38,87 @@ public sealed class AnalysisCoordinateTests
     }
 
     [Fact]
+    public void WindowKeepsPartitionOrderAndSignedOffsets()
+    {
+        var source = Source("""
+            input area: Number
+            order route = start by volume desc, area asc within finish
+            block = route[-1..+3 relative]
+            near = sum(volume by start in block)
+            next = volume[route + 2]
+            delta = next - volume
+            """);
+        var binding = Both with
+        {
+            Properties = [new("area","start","zone")],
+            InputOrders = [new("start","feed")]
+        };
+        var request = new MemberRequest("start", ["near", "delta"], "finish");
+        var projection = AnalysisConversion.Project(source, binding, members: request);
+        var report = Assert.Single(projection.Reports);
+        var m = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        var total = Assert.IsType<OrderedWindowReading>(Assert.IsType<ExpressionColumn>(report.Columns[0]).Expression);
+        Assert.Equal(report.Across!.KeyAttributeId, total.PartitionKeyId);
+        Assert.Equal((-1, 3, true, WindowReduction.Sum), (total.Start, total.End, total.Relative, total.Reduction));
+        Assert.Equal(new WindowSort(total.MeasureId!, true, true), total.Sorts[0]);
+        Assert.Equal(new[] { "zone", "feed" }, total.Sorts.Skip(1).Select(s => m.AttributeList.Single(a => a.Id == s.Id).Name));
+        var change = Assert.IsType<MemberArithmetic>(Assert.IsType<ExpressionColumn>(report.Columns[1]).Expression);
+        var ahead = Assert.IsType<OrderedWindowReading>(change.Left);
+        Assert.Equal((2, 2), (ahead.Start, ahead.End));
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source, binding, members: request with { Across = null }));
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source, binding with { InputOrders = [] }, members: request));
+    }
+
+    [Fact]
+    public void QualifiedMeasuresAndMemberKeysBindIndependently()
+    {
+        var source = Source("""
+            input supply: Model
+            input baseline: Point
+            change = original(volume) - supply.amount[finish: baseline]
+            """);
+        var binding = Both with
+        {
+            ModelMeasures = [new("supply","amount","volume")],
+            Keys = [new("baseline","finish",41)]
+        };
+        AnalysisProjection Project(ReportBindings b) => AnalysisConversion.Project(source, b, summary: [new("change")]);
+        var report = Assert.Single(Project(binding).Reports);
+        var change = Assert.IsType<MemberArithmetic>(Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns)).Expression);
+        var fixedValue = Assert.IsType<FixedMemberReading>(change.Right);
+        Assert.Equal(41, fixedValue.Key);
+        Assert.Equal(Assert.IsType<MemberReading>(change.Left).MeasureId, fixedValue.MeasureId);
+        Assert.Throws<InvalidOperationException>(() => Project(binding with { Keys = [new("baseline","start",41)] }));
+        Assert.Throws<InvalidOperationException>(() => Project(binding with { ModelMeasures = [new("supply","amount","absent")] }));
+    }
+
+    [Fact]
+    public void CalendarShiftRetainsTheMatchingTuple()
+    {
+        var source = Source("""
+            input periods: Calendar
+            input first: Number
+            input second: Number
+            earlier = toDate(periods.Month) shifted -2 periods.Year matching first, second
+            comparison = volume[start: earlier]
+            """);
+        var binding = Both with
+        {
+            Properties = [new("first","start","feed"),new("second","start","zone")],
+            CalendarLevels = [new("periods","Month","start","zone"),new("periods","Year","start","feed")]
+        };
+        AnalysisProjection Project(ReportBindings b) => AnalysisConversion.Project(source, b, members: new("start", ["comparison"]));
+        var report = Assert.Single(Project(binding).Reports);
+        var reading = Assert.IsType<ToDateReading>(Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns)).Expression);
+        Assert.Equal(-2, reading.Shift!.Offset);
+        Assert.Equal(new[] { reading.Shift.LevelId, reading.PeriodId }, reading.Shift.MatchIds);
+        Assert.Throws<InvalidOperationException>(() => Project(binding with
+        {
+            Properties = [new("first","start","feed"),new("second","finish","zone")]
+        }));
+    }
+
+    [Fact]
     public void RequestedRatiosKeepDistinctScopesOnTheSameMeasure()
     {
         var source = Source("""

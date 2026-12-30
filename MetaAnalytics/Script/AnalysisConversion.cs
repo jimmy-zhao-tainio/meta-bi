@@ -12,6 +12,9 @@ public sealed record RelatedRoleBinding(string Role, string Table);
 // The supplier provides one distinct, non-null position for every member.
 public sealed record RoleOrderBinding(string Role, string Attribute);
 public sealed record DateInputBinding(string Input, DateOnly Value);
+public sealed record ModelMeasureBinding(string Input, string Property, string Measure);
+public sealed record MemberKeyBinding(string Input, string Role, int Key);
+public sealed record CalendarLevelBinding(string Input, string Level, string Role, string Attribute);
 public sealed record FactInputBinding(string Input, string Table);
 public sealed record MemberInputBinding(string Input, string Dimension);
 public sealed record RouteBinding(string Role, string Input, string Property, string ForeignKey);
@@ -20,12 +23,18 @@ public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Propert
     public IReadOnlyList<RelatedRoleBinding> RelatedRoles { get; init; } = [];
     public IReadOnlyList<RoleOrderBinding> InputOrders { get; init; } = [];
     public IReadOnlyList<DateInputBinding> Dates { get; init; } = [];
+    public IReadOnlyList<ModelMeasureBinding> ModelMeasures { get; init; } = [];
+    public IReadOnlyList<MemberKeyBinding> Keys { get; init; } = [];
+    public IReadOnlyList<CalendarLevelBinding> CalendarLevels { get; init; } = [];
     public IReadOnlyList<FactInputBinding> Facts { get; init; } = [];
     public IReadOnlyList<MemberInputBinding> Members { get; init; } = [];
     public IReadOnlyList<RouteBinding> Routes { get; init; } = [];
 }
 public sealed record SummaryItem(string Name, bool Count = false);
-public sealed record MemberRequest(string Axis, IReadOnlyList<string> Fields);
+public sealed record MemberRequest(string Axis, IReadOnlyList<string> Fields, string? Across = null)
+{
+    public IReadOnlyList<string> Counts { get; init; } = [];
+}
 public sealed record ReportAxis(string Name, string KeyAttributeId);
 public sealed record ReportRanking(string KeyAttributeId, string ScoreId, int Count, string? InputOrderAttributeId = null)
 {
@@ -101,6 +110,9 @@ public static class AnalysisConversion
             Kind.Report => !includeReports,
             Kind.Input => !properties.ContainsKey(d.Name) && bindings?.Facts.Any(f => f.Input == d.Name) != true &&
                 bindings?.Dates.Any(b => b.Input == d.Name) != true &&
+                bindings?.ModelMeasures.Any(b => b.Input == d.Name) != true &&
+                bindings?.Keys.Any(b => b.Input == d.Name) != true &&
+                bindings?.CalendarLevels.Any(b => b.Input == d.Name) != true &&
                 bindings?.Members.Any(b => b.Input == d.Name) != true &&
                 !copy.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == d.Name &&
                 copy.AnalysisMeasureList.Any(m => m.AnalysisSymbol == i.AnalysisSymbol)),

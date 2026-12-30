@@ -101,17 +101,24 @@ internal static partial class MeasureProjection
             return null;
         }
 
-        private AxisCalculation MemberQuotient(Value? numerator, Value? denominator)
+        private AxisCalculation MemberArithmeticValue(string operation, Value? left, Value? right)
         {
             AxisCalculation AsReading(Value? v) => v switch
             {
                 AxisCalculation c => c,
-                Scalar s => AtAxis(s, MemberScope.Current),
+                Scalar { Body: Integer n } => new(_ => new MemberInteger(int.Parse(n.Value.Text, System.Globalization.CultureInfo.InvariantCulture))),
+                Scalar s => members == null ? CurrentReading(s) : AtAxis(s, MemberScope.Current),
                 _ => throw new InvalidOperationException("Expected a numeric member reading.")
             };
-            var a = AsReading(numerator);
-            var b = AsReading(denominator);
-            return new AxisCalculation(m => new MemberRatio(a.Resolve(m), b.Resolve(m)));
+            var a = AsReading(left);
+            var b = AsReading(right);
+            if (operation == "/") return new(m => new MemberRatio(a.Resolve(m), b.Resolve(m)));
+            var op = operation switch
+            {
+                "+" => MemberOperator.Add, "-" => MemberOperator.Subtract, "*" => MemberOperator.Multiply,
+                _ => throw new InvalidOperationException("Unsupported member operation.")
+            };
+            return new(m => new MemberArithmetic(a.Resolve(m), op, b.Resolve(m)));
         }
 
         private readonly Dictionary<Table, Token> counts = [];
@@ -128,12 +135,25 @@ internal static partial class MeasureProjection
             var key = globals.GetValueOrDefault(request.Axis) is EntitySet domain
                 ? domain.Key : Key(model, DomainTable(model, request.Axis));
             var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { request.Axis };
+            ReportAxis? across = null;
+            if (request.Across is { } other)
+            {
+                var second = Key(model, DomainTable(model, other));
+                if (!labels.Add(other) || second == key) throw new InvalidOperationException("Expected distinct report axes.");
+                across = new(other, second.Id);
+            }
+            if (request.Counts.Except(request.Fields, StringComparer.Ordinal).Any())
+                throw new InvalidOperationException("Expected a requested field to count.");
             var columns = new List<Func<MetaAnalyticsModel, ReportColumn>>();
             foreach (var name in request.Fields)
             {
                 if (!labels.Add(name)) throw new InvalidOperationException($"Duplicate field '{name}'.");
                 var value = Global(name, 0);
                 if (aliases.Contains(name) && consumed.Add(name)) pending.Push(name);
+                var count = request.Counts.Contains(name);
+                if (value is RoleSlice slice)
+                    value = ReadSlice(slice, count ? WindowReduction.Count : WindowReduction.Member);
+                else if (count) throw new InvalidOperationException($"Expected an ordered set for '{name}'.");
                 if (value is Scalar scalar) value = AtAxis(scalar, MemberScope.Current);
                 if (value is EntitySet set && set.Key == key)
                     columns.Add(m => new MembershipColumn(name, set.Resolve(m)));
@@ -142,7 +162,7 @@ internal static partial class MeasureProjection
                 else throw new InvalidOperationException($"Cannot evaluate '{name}' on '{request.Axis}'.");
             }
             if (columns.Count == 0) throw new InvalidOperationException("Expected at least one requested field.");
-            return new(m => new MeasureReport("members", request.Axis, key.Id, columns.Select(c => c(m)).ToArray()));
+            return new(m => new MeasureReport("members", request.Axis, key.Id, columns.Select(c => c(m)).ToArray(), across: across));
         }
     }
 }

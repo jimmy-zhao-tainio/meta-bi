@@ -22,7 +22,7 @@ internal static partial class Program
     }
 
     private static async Task Prepare(string analysis = "Concentration", string? bindingModule = null, ReportBindings? bindings = null,
-        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null)
+        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, ReportBindings? alternate = null)
     {
         if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
         Directory.CreateDirectory(root);
@@ -65,6 +65,15 @@ internal static partial class Program
         Log("Multidimensional Weave complete.");
         if (bindingModule != null)
             PrepareQueries(analysis, binding.Read(derived), projection.Reports, t, m);
+        if (alternate != null)
+        {
+            var other = AnalysisConversion.Project(persisted, alternate, summary, members);
+            if (InMemoryWorkspaceComparer.FindDifference(derived, other.Measures) is { } mismatch)
+                throw new InvalidOperationException(mismatch);
+            var request = other.Reports.Single();
+            File.WriteAllText(FileAt("alternate.dax"), TabularReport.Write(t, request));
+            File.WriteAllText(FileAt("alternate.mdx"), CubeReport.Write(m, request));
+        }
     }
 
     private static async Task<int> Main(string[] args)
@@ -96,6 +105,9 @@ internal static partial class Program
                     new InitialVariant("Missing", Readings.MissingUnknown, Readings.PopulateSql, "all-null", "populate")); break;
                 case "check-readings": CheckReports(ReadingExamples, "recheck-after", ReadDatabase(), true); break;
                 case "prepare-sequences": await PrepareSequences(); break;
+                case "prepare-contexts": await PrepareContexts(); break;
+                case "run-contexts": await RunReports(ContextExamples, Contexts.InitialSql, Contexts.ChangeSql); break;
+                case "check-contexts": CheckReports(ContextExamples, "recheck-after", ReadDatabase(), true); break;
                 case "run-sequences": await RunReports(SequenceExamples, Sequences.InitialSql, Sequences.ChangeSql,
                     new InitialVariant("Observations", Sequences.NoObservation, Sequences.ApproveSql, "no-reading", "approve")); break;
                 case "check-sequences": CheckReports(SequenceExamples, "recheck-after", ReadDatabase(), true); break;

@@ -13,6 +13,7 @@
     <None Include="../Script/Examples/Analysis/Concentration.mas" Link="Concentration.mas" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Change.mas;../Script/Examples/Analysis/Comparison.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Annual.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Script/Examples/Analysis/Race.mas;../Script/Examples/Analysis/Revisions.mas;../Script/Examples/Analysis/Comparable.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Visits.mas;../Script/Examples/Analysis/Observations.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Grain.mas;../Script/Examples/Analysis/Missing.mas;../Script/Examples/Analysis/Totals.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Buyers.mas;../Script/Examples/Analysis/Shares.mas;../Script/Examples/Analysis/Performance.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

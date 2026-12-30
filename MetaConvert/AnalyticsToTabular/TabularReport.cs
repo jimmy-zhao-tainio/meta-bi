@@ -3,7 +3,7 @@ using MetaTabular;
 
 namespace MetaConvert.AnalyticsToTabular;
 
-public static class TabularReport
+public static partial class TabularReport
 {
     // Iterate the role keys even when every value at a coordinate is blank.
     public static string Write(MetaTabularModel model, MeasureReport report)
@@ -58,6 +58,8 @@ public static class TabularReport
             return $"VAR __prefix = TOPN({n}, {Members(pick.Sequence.Source)}, {order}) " +
                 $"RETURN IF(COUNTROWS(__prefix) = {n}, {cell}, BLANK())";
         }
+        var axis = report.Rows == null ? "" : Column(report.KeyAttributeId);
+        string selected = $"ALL({axis})";
         if (report.Rows == null)
         {
             string Pick(OrderedMeasureColumn pick)
@@ -70,6 +72,7 @@ public static class TabularReport
             string Summary(ReportColumn c) => c switch
             {
                 OrderedMeasureColumn pick => Pick(pick),
+                ExpressionColumn e => Expression(e.Expression),
                 MemberCountColumn { DistinctAttributeId: { } attribute } count =>
                     $"COUNTROWS(CALCULATETABLE(VALUES({Column(attribute)}), {Members(count.Source)})) + 0",
                 MemberCountColumn count => $"COUNTROWS({Members(count.Source)}) + 0",
@@ -81,9 +84,7 @@ public static class TabularReport
             };
             return "EVALUATE ROW(\n  " + string.Join(",\n  ", report.Columns.Select(c => $"{Label(c.Label)}, {Summary(c)}")) + ")";
         }
-        var axis = Column(report.KeyAttributeId);
         var rows = report.RestrictRows is { } cut ? Ranked(cut, Measure(cut.ScoreId)) : $"VALUES({axis})";
-        string selected = $"ALL({axis})";
         if (report.SelectedKeys is { } keys)
         {
             if (report.RestrictRows != null || report.Across != null)
@@ -92,8 +93,42 @@ public static class TabularReport
             rows = selected = keys.Count == 0 ? $"FILTER(ALL({axis}), FALSE())"
                 : $"FILTER(ALL({axis}), {axis} IN {{{literals}}})";
         }
+        string Period(ToDateReading reading)
+        {
+            var key = Column(reading.KeyId);
+            var period = Column(reading.PeriodId);
+            var table = "'" + model.TabularColumnList.Single(c => c.Id == reading.KeyId).TabularTable.Name.Replace("'", "''") + "'";
+            var vars = $"VAR __ByDay = {key} VAR __ByPeriod = CALCULATE(SELECTEDVALUE({period})) " +
+                $"VAR __ByElapsed = FILTER(ALL({table}), {period} == __ByPeriod && {key} <= __ByDay) ";
+            string filter = "__ByElapsed";
+            if (reading.Shift is { } shift)
+            {
+                // Rank observed periods, then match whole tuples. Matching each
+                // property separately would silently manufacture extra days.
+                var level = Column(shift.LevelId);
+                var matching = shift.MatchIds.Select(Column).ToArray();
+                var tuple = string.Join(", ", matching.Select((c,i) => $"\"@Match{i}\", {c}"));
+                string rank = $"VAR __ByLevel = {level} RETURN COUNTROWS(FILTER(__ByLevels, {level} < __ByLevel)) + 0";
+                vars += $"VAR __ByLevels = ALL({level}) " +
+                    $"VAR __ByWanted = SELECTCOLUMNS(__ByElapsed, \"@Target\", ({rank}) + ({shift.Offset}), {tuple}) ";
+                filter = $"FILTER(ALL({table}), (({rank}), {string.Join(", ", matching)}) IN __ByWanted)";
+            }
+            return $"({vars}RETURN CALCULATE({Measure(reading.MeasureId)}, {filter}))";
+        }
+        string ArithmeticExpression(MemberArithmetic a)
+        {
+            var op = a.Operator switch { MemberOperator.Add => "+", MemberOperator.Subtract => "-",
+                MemberOperator.Multiply => "*", _ => throw new InvalidOperationException() };
+            return $"(VAR __ByLeft = {Expression(a.Left)} VAR __ByRight = {Expression(a.Right)} " +
+                $"RETURN IF(ISBLANK(__ByLeft) || ISBLANK(__ByRight), BLANK(), __ByLeft {op} __ByRight))";
+        }
         string Expression(MemberExpression expr) => expr switch
         {
+            MemberInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            MemberArithmetic a => ArithmeticExpression(a),
+            FixedMemberReading f => FormattableString.Invariant($"CALCULATE({Measure(f.MeasureId)}, {Column(f.KeyId)} = {f.Key})"),
+            OrderedWindowReading w => WindowReading(w, Column, Measure),
+            ToDateReading t => Period(t),
             MemberReading { Scope: MemberScope.Current } m => Measure(m.MeasureId),
             MemberReading { Scope: MemberScope.Selection } m => $"CALCULATE({Measure(m.MeasureId)}, {selected})",
             MemberReading { Scope: MemberScope.EntireDomain } m => $"CALCULATE({Measure(m.MeasureId)}, ALL({axis}))",

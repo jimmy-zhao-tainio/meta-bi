@@ -26,4 +26,14 @@ public enum MemberScope { Current, Selection, EntireDomain }
 public abstract record MemberExpression;
 public sealed record MemberReading(string MeasureId, MemberScope Scope) : MemberExpression;
 public sealed record MemberRatio(MemberExpression Numerator, MemberExpression Denominator) : MemberExpression;
+public sealed record MemberInteger(int Value) : MemberExpression;
+public enum MemberOperator { Add, Subtract, Multiply }
+public sealed record MemberArithmetic(MemberExpression Left, MemberOperator Operator, MemberExpression Right) : MemberExpression;
+public sealed record FixedMemberReading(string MeasureId, string KeyId, int Key) : MemberExpression;
+public sealed record PeriodShift(string LevelId, int Offset, IReadOnlyList<string> MatchIds);
+public sealed record ToDateReading(string MeasureId, string KeyId, string PeriodId, PeriodShift? Shift) : MemberExpression;
+public sealed record WindowSort(string Id, bool IsMeasure, bool Descending);
+public enum WindowReduction { Member, Count, Sum, Mean }
+public sealed record OrderedWindowReading(string KeyId, string? PartitionKeyId, IReadOnlyList<WindowSort> Sorts,
+    int Start, int End, bool Relative, WindowReduction Reduction, string? MeasureId = null) : MemberExpression;
 public sealed record ExpressionColumn(string Label, MemberExpression Expression) : ReportColumn(Label);
