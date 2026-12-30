@@ -43,8 +43,13 @@
     <WhenClause Id="WhenClause:77" />
     <WhenClause Id="WhenClause:78" />
     <WhenClause Id="WhenClause:79" />
-    <WhenClause Id="WhenClause:80" />
-    <WhenClause Id="WhenClause:81" />
-    <WhenClause Id="WhenClause:82" />
+    <WhenClause Id="WhenClause:88" />
+    <WhenClause Id="WhenClause:89" />
+    <WhenClause Id="WhenClause:90" />
+    <WhenClause Id="WhenClause:91" />
+    <WhenClause Id="WhenClause:92" />
+    <WhenClause Id="WhenClause:93" />
+    <WhenClause Id="WhenClause:94" />
+    <WhenClause Id="WhenClause:95" />
   </WhenClauseList>
 </MetaWeave>

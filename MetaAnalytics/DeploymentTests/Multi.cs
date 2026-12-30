@@ -1,0 +1,102 @@
+using System.Data.Common;
+using Meta.Integration;
+using Meta.Operations.Domain;
+using MetaMultiDimensional;
+using MetaMultiDimensional.Core;
+using MetaMultiDimensional.Core.Deploy;
+using Amo = Microsoft.AnalysisServices;
+
+namespace MetaAnalytics.DeploymentTests;
+
+internal static class Multi
+{
+    internal static async Task DeployAsync(
+        string workspace, string server, string database, string sqlServer, string sqlDatabase)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(database);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sqlServer);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sqlDatabase);
+        var reference = $"META_ANALYTICS_MULTI_{Guid.NewGuid():N}";
+        var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workspace)) + "-deployment";
+        await PrepareAsync(workspace, target, reference);
+
+        var connection = new DbConnectionStringBuilder
+        {
+            ["Data Source"] = sqlServer,
+            ["Initial Catalog"] = sqlDatabase,
+            ["Integrated Security"] = "SSPI",
+            ["TrustServerCertificate"] = true
+        };
+        Environment.SetEnvironmentVariable(reference, connection.ConnectionString);
+        try
+        {
+            await new MetaMultiDimensionalDeployService().DeployAsync(new()
+            {
+                WorkspacePath = target,
+                Server = server,
+                DatabaseName = database,
+                DropExisting = false,
+                Process = true
+            });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(reference, null);
+        }
+    }
+
+    // The Weave owns the calculations. Bind only the physical connection
+    // and fact partition in a separate deployment workspace.
+    internal static async Task PrepareAsync(string workspace, string target, string reference)
+    {
+        var binding = new MetaMultiDimensionalWorkspaceBinding();
+        var converted = await TypedWorkspaceModelMapper.LoadStateAsync(workspace);
+        var model = binding.Read(converted);
+        var source = model.MultiDimensionalDataSourceList.SingleOrDefault();
+        var originalReference = source?.ConnectionReference;
+        var added = source == null;
+        if (source == null)
+        {
+            source = new MultiDimensionalDataSource
+            {
+                Id = "fixture:sql", Name = "Fixture SQL", Provider = "SqlServer",
+                MultiDimensionalDatabase = model.MultiDimensionalDatabaseList.Single()
+            };
+            model.MultiDimensionalDataSourceList.Add(source);
+        }
+        source.ConnectionReference = reference;
+        var group = model.MeasureGroupList.Single();
+        if (model.PartitionList.Count != 0)
+            throw new InvalidOperationException("The generated measure group already has a partition.");
+
+        var keys = model.DimensionUsageList.Select(u => u.FactKeySourceName ??
+            u.GranularityAttribute?.SourceName ?? u.GranularityAttribute?.Name ??
+            throw new InvalidOperationException($"Missing fact key for '{u.Id}'."));
+        var columns = keys.Concat(model.MeasureList.Select(m => m.SourceName ?? m.Name)).Distinct().Select(Quote);
+        model.PartitionList.Add(new Partition
+        {
+            Id = group.Id + ":import", Name = group.Name, Ordinal = "1",
+            MeasureGroup = group, MultiDimensionalDataSource = source,
+            SourceExpression = $"SELECT {string.Join(", ", columns)} FROM [dbo].{Quote(group.SourceName ?? group.Name)}"
+        });
+        await WorkspaceSurface.CreateAsync(binding.Write(model, converted.Model), target, "xml");
+        var saved = TypedWorkspaceModelMapper.Load(target, binding, searchUpward: false);
+        saved.PartitionList.Clear();
+        if (added) saved.MultiDimensionalDataSourceList.Clear();
+        else saved.MultiDimensionalDataSourceList.Single().ConnectionReference = originalReference;
+        var difference = InMemoryWorkspaceComparer.FindDifference(converted, binding.Write(saved, converted.Model));
+        if (difference != null)
+            throw new InvalidOperationException($"Prepared workspace changed the converted model. {difference}");
+
+        static string Quote(string name) => "[" + name.Replace("]", "]]") + "]";
+    }
+
+    internal static void Refresh(string server, string database)
+    {
+        using var instance = new Amo.Server();
+        instance.Connect(new DbConnectionStringBuilder { ["Data Source"] = server }.ConnectionString);
+        var deployed = instance.Databases.FindByName(database)
+            ?? throw new InvalidOperationException($"Missing deployed cube database '{database}'.");
+        deployed.Process(Amo.ProcessType.ProcessFull);
+    }
+}

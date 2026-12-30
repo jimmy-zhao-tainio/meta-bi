@@ -8,7 +8,7 @@ public static class AnalyticsModels
     public static IReadOnlyList<string> AnalysisEntities { get; } = Array.AsReadOnly(new[]
     {
         nameof(AnalysisProgram), nameof(AnalysisStatement), nameof(AnalysisSymbol), nameof(AnalysisType),
-        nameof(AnalysisInput), nameof(AnalysisRole), nameof(AnalysisDefinition), nameof(AnalysisParameter),
+        nameof(AnalysisInput), nameof(AnalysisRole), nameof(AnalysisRoleDomain), nameof(AnalysisDefinition), nameof(AnalysisParameter),
         nameof(AnalysisOrdering), nameof(AnalysisScenario), nameof(AnalysisReport), nameof(AnalysisDetail),
         nameof(AnalysisPublication), nameof(AnalysisIntrinsic), nameof(AnalysisMeasure),
         nameof(AnalysisSource), nameof(AnalysisCalendar), nameof(AnalysisPopulation), nameof(AnalysisSequence),
@@ -33,7 +33,8 @@ public static class AnalyticsModels
         var needsSelection = needsPopulations || source.Model.FindEntity(nameof(SelectedPopulationReading)) == null;
         var needsOrder = needsSelection || source.Model.FindEntity(nameof(PopulationOrder)) == null;
         var needsAnalysis = source.Model.FindEntity(nameof(AnalysisProgram)) == null;
-        if (!needsSum && !needsOrder && !needsAnalysis)
+        var needsRoleReadings = source.Model.FindEntity(nameof(RoleReading)) == null;
+        if (!needsSum && !needsOrder && !needsAnalysis && !needsRoleReadings)
             return source;
 
         var added = new HashSet<string>(StringComparer.Ordinal);
@@ -51,6 +52,9 @@ public static class AnalyticsModels
         var current = LoadContract();
         if (needsAnalysis)
             added.UnionWith(AnalysisEntities);
+        if (needsRoleReadings)
+            added.UnionWith([nameof(AnalysisRoleDomain), nameof(RoleReading), nameof(SelectedRoleMeasure),
+                nameof(PreviousRoleMeasure), nameof(RoleReduction), nameof(TopRoleMembers)]);
         if (added.Any(source.Instance.RecordsByEntity.ContainsKey))
             return source;
 

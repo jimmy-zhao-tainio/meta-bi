@@ -15,6 +15,9 @@
     <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:34" DataTypeReferenceId="DataTypeReference:34" TryConvertCallId="TryConvertCall:34" />
     <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:36" DataTypeReferenceId="DataTypeReference:36" TryConvertCallId="TryConvertCall:36" />
     <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:37" DataTypeReferenceId="DataTypeReference:37" TryConvertCallId="TryConvertCall:37" />
-    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:38" DataTypeReferenceId="DataTypeReference:38" TryConvertCallId="TryConvertCall:38" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:39" DataTypeReferenceId="DataTypeReference:39" TryConvertCallId="TryConvertCall:39" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:40" DataTypeReferenceId="DataTypeReference:40" TryConvertCallId="TryConvertCall:40" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:42" DataTypeReferenceId="DataTypeReference:42" TryConvertCallId="TryConvertCall:42" />
+    <TryConvertCallDataTypeLink Id="TryConvertCallDataTypeLink:43" DataTypeReferenceId="DataTypeReference:43" TryConvertCallId="TryConvertCall:43" />
   </TryConvertCallDataTypeLinkList>
 </MetaWeave>

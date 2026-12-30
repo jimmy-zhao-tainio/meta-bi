@@ -19,7 +19,7 @@
     <Transformation Id="forward/Dimension" DirectionId="forward" SelectStatementId="SelectStatement:6">
       <TargetEntityName>Dimension</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/DimensionAttribute" DirectionId="forward" SelectStatementId="SelectStatement:67">
+    <Transformation Id="forward/DimensionAttribute" DirectionId="forward" SelectStatementId="SelectStatement:209">
       <TargetEntityName>DimensionAttribute</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/DimensionHierarchy" DirectionId="forward" SelectStatementId="SelectStatement:10">
@@ -37,7 +37,7 @@
     <Transformation Id="forward/KeyedMeasureCalculation" DirectionId="forward" SelectStatementId="SelectStatement:174">
       <TargetEntityName>MdxCalculation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/KeyedMeasurePeerSet" DirectionId="forward" SelectStatementId="SelectStatement:199">
+    <Transformation Id="forward/KeyedMeasurePeerSet" DirectionId="forward" SelectStatementId="SelectStatement:208">
       <TargetEntityName>NamedSet</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/Measure" DirectionId="forward" SelectStatementId="SelectStatement:186">

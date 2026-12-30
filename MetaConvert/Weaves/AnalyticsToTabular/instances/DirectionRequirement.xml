@@ -73,6 +73,10 @@
       <Code>PopulationOrderBindingInvalid</Code>
       <Message>Orders require a unique name, at most one marker per option, measures on the same fact table, valid integer offsets and positive positions.</Message>
     </DirectionRequirement>
+    <DirectionRequirement Id="forward/RoleReadingBinding" DirectionId="forward" SelectStatementId="SelectStatement:156">
+      <Code>RoleReadingInvalid</Code>
+      <Message>Each role reading needs a single supported operation, a regular relationship to its key, and compatible measures and limits.</Message>
+    </DirectionRequirement>
     <DirectionRequirement Id="forward/SelectedPopulationReadingBinding" DirectionId="forward" SelectStatementId="SelectStatement:142">
       <Code>SelectedPopulationReadingInvalid</Code>
       <Message>A selected population reading must mark a population total or population sum exactly once.</Message>

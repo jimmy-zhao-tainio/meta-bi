@@ -43,7 +43,16 @@
     <SqlDataTypeReference Id="SqlDataTypeReference:37" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:37">
       <SqlDataTypeOption>Int</SqlDataTypeOption>
     </SqlDataTypeReference>
-    <SqlDataTypeReference Id="SqlDataTypeReference:38" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:38">
+    <SqlDataTypeReference Id="SqlDataTypeReference:39" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:39">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:40" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:40">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:42" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:42">
+      <SqlDataTypeOption>Int</SqlDataTypeOption>
+    </SqlDataTypeReference>
+    <SqlDataTypeReference Id="SqlDataTypeReference:43" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:43">
       <SqlDataTypeOption>Int</SqlDataTypeOption>
     </SqlDataTypeReference>
   </SqlDataTypeReferenceList>

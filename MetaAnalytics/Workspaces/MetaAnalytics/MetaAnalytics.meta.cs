@@ -1107,6 +1107,49 @@ public sealed partial class RigidAttributeRelationship
     public AttributeRelationshipType AttributeRelationshipType { get; set; } = null!;
 }
 
+public sealed partial class AnalysisRoleDomain
+{
+    public string Id { get; set; } = null!;
+    public AnalysisRole AnalysisRole { get; set; } = null!;
+    public Table Table { get; set; } = null!;
+}
+
+public sealed partial class RoleReading
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public Relationship Relationship { get; set; } = null!;
+    public Measure SourceMeasure { get; set; } = null!;
+}
+
+public sealed partial class SelectedRoleMeasure
+{
+    public string Id { get; set; } = null!;
+    public RoleReading RoleReading { get; set; } = null!;
+}
+
+public sealed partial class PreviousRoleMeasure
+{
+    public string Id { get; set; } = null!;
+    public RoleReading RoleReading { get; set; } = null!;
+}
+
+public sealed partial class RoleReduction
+{
+    public string Id { get; set; } = null!;
+    public AggregateFunction AggregateFunction { get; set; } = null!;
+    public RoleReading RoleReading { get; set; } = null!;
+}
+
+public sealed partial class TopRoleMembers
+{
+    public string Id { get; set; } = null!;
+    public string MemberCount { get; set; } = null!;
+    public RoleReduction RoleReduction { get; set; } = null!;
+    public Measure SortMeasure { get; set; } = null!;
+}
+
+
 public sealed partial class RoleMember
 {
     public string Id { get; set; } = null!;
@@ -1736,6 +1779,25 @@ public sealed partial class MetaAnalyticsModel
 
     public List<RigidAttributeRelationship> RigidAttributeRelationshipList { get; set; } = new();
     public RecordCollection<RigidAttributeRelationship> RigidAttributeRelationships => new(this, static model => model.RigidAttributeRelationshipList, static record => record.Id);
+
+    public List<AnalysisRoleDomain> AnalysisRoleDomainList { get; set; } = new();
+    public RecordCollection<AnalysisRoleDomain> AnalysisRoleDomains => new(this, static model => model.AnalysisRoleDomainList, static record => record.Id);
+
+    public List<RoleReading> RoleReadingList { get; set; } = new();
+    public RecordCollection<RoleReading> RoleReadings => new(this, static model => model.RoleReadingList, static record => record.Id);
+
+    public List<SelectedRoleMeasure> SelectedRoleMeasureList { get; set; } = new();
+    public RecordCollection<SelectedRoleMeasure> SelectedRoleMeasures => new(this, static model => model.SelectedRoleMeasureList, static record => record.Id);
+
+    public List<PreviousRoleMeasure> PreviousRoleMeasureList { get; set; } = new();
+    public RecordCollection<PreviousRoleMeasure> PreviousRoleMeasures => new(this, static model => model.PreviousRoleMeasureList, static record => record.Id);
+
+    public List<RoleReduction> RoleReductionList { get; set; } = new();
+    public RecordCollection<RoleReduction> RoleReductions => new(this, static model => model.RoleReductionList, static record => record.Id);
+
+    public List<TopRoleMembers> TopRoleMembersList { get; set; } = new();
+    public RecordCollection<TopRoleMembers> TopRoleMemberSets => new(this, static model => model.TopRoleMembersList, static record => record.Id);
+
 
     public List<RoleMember> RoleMemberList { get; set; } = new();
     public RecordCollection<RoleMember> RoleMembers => new(this, static model => model.RoleMemberList, static record => record.Id);

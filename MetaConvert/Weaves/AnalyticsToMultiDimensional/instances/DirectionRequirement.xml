@@ -101,6 +101,10 @@
       <Code>PopulationOrderBindingInvalid</Code>
       <Message>An order requires a unique name, a sort measure and readings on its population fact table, one marker of each kind at most, signed integer offsets and positive item positions.</Message>
     </DirectionRequirement>
+    <DirectionRequirement Id="forward/RoleReadingBinding" DirectionId="forward" SelectStatementId="SelectStatement:205">
+      <Code>RoleReadingInvalid</Code>
+      <Message>Each role reading needs a single supported operation, a regular relationship to its key, and compatible measures and limits.</Message>
+    </DirectionRequirement>
     <DirectionRequirement Id="forward/SelectedPopulationReadingBinding" DirectionId="forward" SelectStatementId="SelectStatement:188">
       <Code>SelectedPopulationReadingInvalid</Code>
       <Message>Only a population total or visit sum can read the outer selection, once per result measure.</Message>

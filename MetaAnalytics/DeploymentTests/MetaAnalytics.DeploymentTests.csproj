@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MetaConvert/AnalyticsToTabular/MetaConvert.AnalyticsToTabular.csproj" />
+    <ProjectReference Include="../../MetaConvert/AnalyticsToMultiDimensional/MetaConvert.AnalyticsToMultiDimensional.csproj" />
+    <PackageReference Include="Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64" Version="19.84.1" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="$(MetaSqlClientVersion)" />
+    <None Include="../Script/Examples/Analysis/Concentration.mas" Link="Concentration.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Bindings.mas" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

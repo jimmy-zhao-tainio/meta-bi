@@ -15,6 +15,9 @@
     <TryConvertCall Id="TryConvertCall:32" PrimaryExpressionId="PrimaryExpression:5757" />
     <TryConvertCall Id="TryConvertCall:34" PrimaryExpressionId="PrimaryExpression:6180" />
     <TryConvertCall Id="TryConvertCall:35" PrimaryExpressionId="PrimaryExpression:6187" />
-    <TryConvertCall Id="TryConvertCall:36" PrimaryExpressionId="PrimaryExpression:6805" />
+    <TryConvertCall Id="TryConvertCall:37" PrimaryExpressionId="PrimaryExpression:7011" />
+    <TryConvertCall Id="TryConvertCall:38" PrimaryExpressionId="PrimaryExpression:7013" />
+    <TryConvertCall Id="TryConvertCall:40" PrimaryExpressionId="PrimaryExpression:7413" />
+    <TryConvertCall Id="TryConvertCall:41" PrimaryExpressionId="PrimaryExpression:7498" />
   </TryConvertCallList>
 </MetaWeave>

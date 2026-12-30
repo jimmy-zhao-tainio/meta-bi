@@ -17,6 +17,58 @@ namespace MetaMultiDimensional.Tests;
 public sealed class AnalyticsToMultiDimensionalConverterTests
 {
     [Fact]
+    public void SelectedRolesRankAndReadSeparateMeasuresWithMissingScoresLast()
+    {
+        var model = MetaAnalyticsModel.CreateEmpty();
+        var script = new AnalyticsScriptService();
+        script.ImportCode(model, """
+            module Work
+            domain Zones(key Code: Int32)
+            role zone: Zones
+            source jobs(key id: Int64, zoneId: Zones, units: Int64, cost: Int64) by zone = zoneId
+            volume = sum(jobs.units)
+            expense = sum(jobs.cost)
+            """);
+        script.ImportCode(model, """
+            analysis Work
+            input volume: Number
+            role area: Zones
+            admitted = top 2 area by volume with ties
+            typicalCost = mean(expense by area in admitted)
+            """);
+        var target = AnalyticsToMultiDimensionalConverter.Convert(model);
+        var set = Assert.Single(target.NamedSetList);
+        Assert.Equal("EXISTING [Zones].[Code].[Code].Members", set.Expression);
+        var expression = Assert.Single(target.MdxCalculationList).Expression;
+        Assert.Contains($"Avg(Filter([{set.Name}]", expression);
+        Assert.Contains($"NonEmpty([{set.Name}], {{[Measures].[volume]}})", expression);
+        Assert.Contains("<= 2)), [Measures].[expense])", expression);
+    }
+
+    [Fact]
+    public void SelectedScopeCannotSumMemberRatiosToStandInForACalculatedTotal()
+    {
+        var model = MetaAnalyticsModel.CreateEmpty();
+        var script = new AnalyticsScriptService();
+        script.ImportCode(model, """
+            module Work
+            domain Zones(key Code: Int32)
+            role zone: Zones
+            source jobs(key id: Int64, zoneId: Zones, units: Int64, cost: Int64) by zone = zoneId
+            volume = sum(jobs.units)
+            expense = sum(jobs.cost)
+            """);
+        script.ImportCode(model, """
+            analysis Work
+            role area: Zones
+            ratio = expense / volume
+            combined = ratio[area: selected]
+            """);
+        var failure = Assert.Throws<InvalidOperationException>(() => AnalyticsToMultiDimensionalConverter.Convert(model));
+        Assert.Contains("RoleReadingInvalid", failure.Message);
+    }
+
+    [Fact]
     public void Changes_SeparatesChangeInMarginFromRatioOfChangesInMdx()
     {
         var source = MetaAnalyticsModel.CreateEmpty();

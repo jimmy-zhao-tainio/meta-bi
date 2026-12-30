@@ -13,8 +13,10 @@ public sealed class AnalysisProjectionTests
         calendar fiscal on day (Year, Month, Day)
         domain Regions(key RegionKey: Int64)
         role region: Regions
-        source lines(key id: Int64, Day: Dates, RegionKey: Regions, amount: Decimal, cost: Decimal)
-            by day = Day, region = RegionKey
+        domain Batches(key BatchKey: Int32)
+        role batch: Batches
+        source lines(key id: Int64, Day: Dates, RegionKey: Regions, BatchKey: Batches, amount: Decimal, cost: Decimal)
+            by day = Day, region = RegionKey, batch = BatchKey
         revenue = sum(lines.amount)
         expense = sum(lines.cost)
         profit = revenue - expense
@@ -178,6 +180,125 @@ public sealed class AnalysisProjectionTests
         Assert.Equal("profit", change.LeftMeasure.Name);
         Assert.Same(change.LeftMeasure, prior.SourceMeasure);
         Assert.Same(change.RightMeasure, prior.Measure);
+    }
+
+    [Fact]
+    public void RankOnOneCalculationAndReadAnotherThroughTheDeclaredRoles()
+    {
+        var model = Project("""
+            analysis Trial
+            input revenue: Number
+            input expense: Number
+            role area: Regions
+            role run: Batches
+            shortlist = top 3 area by revenue / visits with ties
+            cost = sum(expense by area in shortlist)
+            typical = mean(expense by selected area)
+            combined = expense[area: selected]
+            lag(measure x) = x[run: previous(run)]
+            earlier = lag(cost)
+            """);
+
+        var area = Assert.Single(model.RelationshipList, r => r.ToTable.Name == "Regions");
+        var run = Assert.Single(model.RelationshipList, r => r.ToTable.Name == "Batches");
+        var expense = Assert.Single(model.MeasureList, m => m.Name == "expense");
+        var top = Assert.Single(model.TopRoleMembersList);
+        Assert.Equal("3", top.MemberCount);
+        var score = Assert.Single(model.RatioMeasureList, r => r.Measure == top.SortMeasure);
+        Assert.Equal("true", score.Measure.IsHidden);
+        Assert.Equal("revenue", score.NumeratorMeasure.Name);
+        Assert.Equal("visits", score.DenominatorMeasure.Name);
+        Assert.DoesNotContain(model.MeasureList, m => m.Name == "shortlist");
+
+        var sum = top.RoleReduction;
+        Assert.Equal("cost", sum.RoleReading.Measure.Name);
+        Assert.Contains(model.SumAggregateFunctionList, s => s.AggregateFunction == sum.AggregateFunction);
+        var mean = Assert.Single(model.RoleReductionList, r => r.RoleReading.Measure.Name == "typical");
+        Assert.Contains(model.AverageAggregateFunctionList, a => a.AggregateFunction == mean.AggregateFunction);
+        var combined = Assert.Single(model.SelectedRoleMeasureList).RoleReading;
+        Assert.Equal("combined", combined.Measure.Name);
+        foreach (var reading in new[] { sum.RoleReading, mean.RoleReading, combined })
+        {
+            Assert.Same(area, reading.Relationship);
+            Assert.Same(expense, reading.SourceMeasure);
+        }
+
+        var previous = Assert.Single(model.PreviousRoleMeasureList).RoleReading;
+        Assert.Equal("earlier", previous.Measure.Name);
+        Assert.Same(run, previous.Relationship);
+        Assert.Same(sum.RoleReading.Measure, previous.SourceMeasure);
+        Assert.Empty(model.CalendarMeasureList);
+    }
+
+    [Theory]
+    [InlineData("top 2 origin by revenue with ties", "destination")]
+    [InlineData("top 2 origin by revenue", "origin")]
+    public void DoNotSubstituteTheRoleOrTiePolicyOfARankedReduction(string ranking, string subject)
+    {
+        var source = Source($"""
+            analysis Trial
+            role origin: Regions
+            role destination: Batches
+            chosen = {ranking}
+            result = sum(expense by {subject} in chosen)
+            """);
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.ForConversion(source));
+    }
+
+    [Fact]
+    public void TwoRolesMustNotSilentlyShareOneDimensionCoordinate()
+    {
+        var source = Source("""
+            analysis Trial
+            role origin: Regions
+            role destination: Regions
+            first = sum(revenue by selected origin)
+            second = sum(expense by selected destination)
+            """);
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.ForConversion(source));
+    }
+
+    [Fact]
+    public void ALocalOperandCannotBeDiscardedAsASelectionMarker()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            expand(measure selected) = revenue[area: selected]
+            result = expand(expense)
+            """);
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.ForConversion(source));
+    }
+
+    [Fact]
+    public void RejectARoleReboundToAnotherValidDimensionInTheSavedModel()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            combined = expense[area: selected]
+            """);
+        var binding = new MetaAnalyticsWorkspaceBinding();
+        var model = binding.Read(source);
+        var role = Assert.Single(model.AnalysisRoleDomainList);
+        Assert.Equal("area", role.AnalysisRole.AnalysisSymbol.Name);
+        Assert.Equal("Regions", role.Table.Name);
+        role.Table = Assert.Single(model.TableList, t => t.Name == "Batches");
+        var changed = binding.Write(model, AnalyticsModels.LoadContract());
+        var error = Assert.Throws<InvalidOperationException>(() => AnalysisConversion.ForConversion(changed));
+        Assert.Contains("role domain binding", error.Message);
+    }
+
+    [Fact]
+    public void DoNotInferAnIntegerPredecessorFromADateHierarchy()
+    {
+        var source = Source("""
+            analysis Trial
+            role reading: Dates
+            prior = revenue[reading: previous(reading)]
+            """);
+        var error = Assert.Throws<InvalidOperationException>(() => AnalysisConversion.ForConversion(source));
+        Assert.Contains("ordered integer key", error.Message);
     }
 
     [Fact]

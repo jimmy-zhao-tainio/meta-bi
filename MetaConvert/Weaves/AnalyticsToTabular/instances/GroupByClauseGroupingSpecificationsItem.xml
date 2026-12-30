@@ -4,6 +4,9 @@
     <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:12" GroupByClauseId="GroupByClause:10" GroupingSpecificationId="GroupingSpecification:12">
       <Ordinal>0</Ordinal>
     </GroupByClauseGroupingSpecificationsItem>
+    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:13" GroupByClauseId="GroupByClause:11" GroupingSpecificationId="GroupingSpecification:13">
+      <Ordinal>0</Ordinal>
+    </GroupByClauseGroupingSpecificationsItem>
     <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:3" GroupByClauseId="GroupByClause:3" GroupingSpecificationId="GroupingSpecification:3">
       <Ordinal>0</Ordinal>
     </GroupByClauseGroupingSpecificationsItem>

@@ -103,5 +103,17 @@
     <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:74" CoalesceExpressionId="CoalesceExpression:37" ScalarExpressionId="ScalarExpression:5749">
       <Ordinal>1</Ordinal>
     </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:75" CoalesceExpressionId="CoalesceExpression:38" ScalarExpressionId="ScalarExpression:6983">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:76" CoalesceExpressionId="CoalesceExpression:38" ScalarExpressionId="ScalarExpression:6984">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:77" CoalesceExpressionId="CoalesceExpression:39" ScalarExpressionId="ScalarExpression:6993">
+      <Ordinal>0</Ordinal>
+    </CoalesceExpressionExpressionsItem>
+    <CoalesceExpressionExpressionsItem Id="CoalesceExpressionExpressionsItem:78" CoalesceExpressionId="CoalesceExpression:39" ScalarExpressionId="ScalarExpression:6994">
+      <Ordinal>1</Ordinal>
+    </CoalesceExpressionExpressionsItem>
   </CoalesceExpressionExpressionsItemList>
 </MetaWeave>

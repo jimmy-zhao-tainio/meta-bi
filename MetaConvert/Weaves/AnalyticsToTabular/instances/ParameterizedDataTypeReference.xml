@@ -15,6 +15,9 @@
     <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:32" DataTypeReferenceId="DataTypeReference:32" />
     <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:34" DataTypeReferenceId="DataTypeReference:34" />
     <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:35" DataTypeReferenceId="DataTypeReference:35" />
-    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:36" DataTypeReferenceId="DataTypeReference:36" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:37" DataTypeReferenceId="DataTypeReference:37" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:38" DataTypeReferenceId="DataTypeReference:38" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:40" DataTypeReferenceId="DataTypeReference:40" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:41" DataTypeReferenceId="DataTypeReference:41" />
   </ParameterizedDataTypeReferenceList>
 </MetaWeave>

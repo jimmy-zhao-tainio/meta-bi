@@ -26,6 +26,7 @@ internal sealed partial class AnalysisBinder
         target.AnalysisTypeList = bound.AnalysisTypeList;
         target.AnalysisInputList = bound.AnalysisInputList;
         target.AnalysisRoleList = bound.AnalysisRoleList;
+        target.AnalysisRoleDomainList = bound.AnalysisRoleDomainList;
         target.AnalysisDefinitionList = bound.AnalysisDefinitionList;
         target.AnalysisParameterList = bound.AnalysisParameterList;
         target.AnalysisOrderingList = bound.AnalysisOrderingList;
@@ -65,6 +66,7 @@ internal sealed partial class AnalysisBinder
             source.AnalysisTypeList.Count != check.AnalysisTypeList.Count ||
             source.AnalysisInputList.Count != check.AnalysisInputList.Count ||
             source.AnalysisRoleList.Count != check.AnalysisRoleList.Count ||
+            source.AnalysisRoleDomainList.Count != check.AnalysisRoleDomainList.Count ||
             source.AnalysisDefinitionList.Count != check.AnalysisDefinitionList.Count ||
             source.AnalysisParameterList.Count != check.AnalysisParameterList.Count ||
             source.AnalysisOrderingList.Count != check.AnalysisOrderingList.Count ||
@@ -102,6 +104,14 @@ internal sealed partial class AnalysisBinder
             pairs[expected] = actual;
         }
         var intrinsic = source.AnalysisIntrinsicList.Select(i => i.AnalysisSymbol).ToHashSet();
+        foreach (var binding in check.AnalysisRoleDomainList)
+            if (!source.AnalysisRoleDomainList.Any(r => r.AnalysisRole.AnalysisSymbol ==
+                    pairs[binding.AnalysisRole.AnalysisSymbol] && r.Table == binding.Table))
+                throw Error("Inconsistent role domain binding.");
+        foreach (var binding in check.AnalysisMeasureList)
+            if (pairs.TryGetValue(binding.AnalysisSymbol, out var symbol) &&
+                !source.AnalysisMeasureList.Any(r => r.AnalysisSymbol == symbol && r.Measure == binding.Measure))
+                throw Error("Inconsistent input measure binding.");
         if (check.AnalysisIntrinsicList.Any(i => !intrinsic.Contains(pairs[i.AnalysisSymbol])))
             throw Error("Inconsistent built-in binding.");
     }

@@ -90,7 +90,12 @@ internal sealed partial class AnalysisBinder(MetaAnalyticsModel source, Analytic
             rows.AnalysisStatementList.Add(statement);
             previous = statements[d] = statement;
             if (d.Kind is Kind.Report or Kind.Detail or Kind.Publication) continue;
-            var symbol = Declare(d.Name);
+            // A numeric input can be supplied by a measure of the same model.
+            // The declaration and every reference must share its symbol.
+            var measure = d is { Kind: Kind.Input, Body: Symbol("Number") }
+                ? rows.AnalysisMeasureList.SingleOrDefault(m => m.Measure.Name == d.Name) : null;
+            var symbol = measure?.AnalysisSymbol ?? Declare(d.Name);
+            if (declarations.ContainsKey(symbol)) throw Error($"Duplicate input '{d.Name}'.");
             declarations[symbol] = d;
             links[d] = symbol;
             dependencies[symbol] = [];
@@ -134,8 +139,12 @@ internal sealed partial class AnalysisBinder(MetaAnalyticsModel source, Analytic
                     AnalysisType = TypeFor(((Symbol)d.Body).Name) });
                 break;
             case Kind.Role:
-                rows.AnalysisRoleList.Add(new() { Id = Id(), AnalysisStatement = statement, AnalysisSymbol = current!,
-                    Domain = TypeFor(((Symbol)d.Body).Name) });
+                var role = new AnalysisRole { Id = Id(), AnalysisStatement = statement, AnalysisSymbol = current!,
+                    Domain = TypeFor(((Symbol)d.Body).Name) };
+                rows.AnalysisRoleList.Add(role);
+                var domain = rows.AnalysisSourceList.SingleOrDefault(s => s.Table.Name == role.Domain.Name);
+                if (domain != null && source.DimensionTableList.Any(t => t.TableKind == domain.Table.TableKind))
+                    rows.AnalysisRoleDomainList.Add(new() { Id = role.Id + ":domain", AnalysisRole = role, Table = domain.Table });
                 break;
             case Kind.Definition:
                 foreach (var p in parameters[current!]) locals.Add(p.AnalysisSymbol.Name, p.AnalysisSymbol);

@@ -18,5 +18,7 @@
     <CoalesceExpression Id="CoalesceExpression:35" PrimaryExpressionId="PrimaryExpression:5259" />
     <CoalesceExpression Id="CoalesceExpression:36" PrimaryExpressionId="PrimaryExpression:5268" />
     <CoalesceExpression Id="CoalesceExpression:37" PrimaryExpressionId="PrimaryExpression:5750" />
+    <CoalesceExpression Id="CoalesceExpression:38" PrimaryExpressionId="PrimaryExpression:6985" />
+    <CoalesceExpression Id="CoalesceExpression:39" PrimaryExpressionId="PrimaryExpression:6995" />
   </CoalesceExpressionList>
 </MetaWeave>

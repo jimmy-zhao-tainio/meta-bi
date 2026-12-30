@@ -19,7 +19,7 @@
     <DirectionRelation Id="forward/AnalyticsTable" DirectionId="forward" SelectStatementId="SelectStatement:115" />
     <DirectionRelation Id="forward/AnalyticsTablePermission" DirectionId="forward" SelectStatementId="SelectStatement:116" />
     <DirectionRelation Id="forward/AnalyticsTypeVariants" DirectionId="forward" SelectStatementId="SelectStatement:105" />
-    <DirectionRelation Id="forward/CalculatedMeasureDefinition" DirectionId="forward" SelectStatementId="SelectStatement:147" />
+    <DirectionRelation Id="forward/CalculatedMeasureDefinition" DirectionId="forward" SelectStatementId="SelectStatement:154" />
     <DirectionRelation Id="forward/CalendarDaxBinding" DirectionId="forward" SelectStatementId="SelectStatement:50" />
     <DirectionRelation Id="forward/CalendarDaxNames" DirectionId="forward" SelectStatementId="SelectStatement:49" />
     <DirectionRelation Id="forward/CalendarDaxResult" DirectionId="forward" SelectStatementId="SelectStatement:134" />
@@ -40,12 +40,13 @@
     <DirectionRelation Id="forward/MeasureConditionClauses" DirectionId="forward" SelectStatementId="SelectStatement:82" />
     <DirectionRelation Id="forward/MeasureConditionOperands" DirectionId="forward" SelectStatementId="SelectStatement:73" />
     <DirectionRelation Id="forward/MeasureConditionTests" DirectionId="forward" SelectStatementId="SelectStatement:83" />
-    <DirectionRelation Id="forward/MeasureDependencies" DirectionId="forward" SelectStatementId="SelectStatement:148" />
+    <DirectionRelation Id="forward/MeasureDependencies" DirectionId="forward" SelectStatementId="SelectStatement:155" />
     <DirectionRelation Id="forward/PopulationConsumer" DirectionId="forward" SelectStatementId="SelectStatement:135" />
     <DirectionRelation Id="forward/PopulationDaxBinding" DirectionId="forward" SelectStatementId="SelectStatement:150" />
     <DirectionRelation Id="forward/PopulationDaxRoles" DirectionId="forward" SelectStatementId="SelectStatement:149" />
     <DirectionRelation Id="forward/PopulationOrderConsumer" DirectionId="forward" SelectStatementId="SelectStatement:145" />
     <DirectionRelation Id="forward/PopulationOrderDaxBinding" DirectionId="forward" SelectStatementId="SelectStatement:151" />
     <DirectionRelation Id="forward/PopulationOrderDaxExpression" DirectionId="forward" SelectStatementId="SelectStatement:152" />
+    <DirectionRelation Id="forward/RoleDaxExpression" DirectionId="forward" SelectStatementId="SelectStatement:159" />
   </DirectionRelationList>
 </MetaWeave>

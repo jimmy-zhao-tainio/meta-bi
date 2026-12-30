@@ -15,6 +15,9 @@
     <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:32" DataTypeReferenceId="DataTypeReference:32" SchemaObjectNameId="SchemaObjectName:1068" />
     <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:34" DataTypeReferenceId="DataTypeReference:34" SchemaObjectNameId="SchemaObjectName:1126" />
     <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:35" DataTypeReferenceId="DataTypeReference:35" SchemaObjectNameId="SchemaObjectName:1128" />
-    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:36" DataTypeReferenceId="DataTypeReference:36" SchemaObjectNameId="SchemaObjectName:1228" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:37" DataTypeReferenceId="DataTypeReference:37" SchemaObjectNameId="SchemaObjectName:1280" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:38" DataTypeReferenceId="DataTypeReference:38" SchemaObjectNameId="SchemaObjectName:1281" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:40" DataTypeReferenceId="DataTypeReference:40" SchemaObjectNameId="SchemaObjectName:1336" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:41" DataTypeReferenceId="DataTypeReference:41" SchemaObjectNameId="SchemaObjectName:1347" />
   </DataTypeReferenceNameLinkList>
 </MetaWeave>

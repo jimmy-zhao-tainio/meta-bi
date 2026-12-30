@@ -19,7 +19,7 @@
     <DirectionRelation Id="forward/AnalyticsTable" DirectionId="forward" SelectStatementId="SelectStatement:132" />
     <DirectionRelation Id="forward/AnalyticsTablePermission" DirectionId="forward" SelectStatementId="SelectStatement:133" />
     <DirectionRelation Id="forward/AnalyticsTypeVariants" DirectionId="forward" SelectStatementId="SelectStatement:122" />
-    <DirectionRelation Id="forward/CalculatedMeasureDefinition" DirectionId="forward" SelectStatementId="SelectStatement:195" />
+    <DirectionRelation Id="forward/CalculatedMeasureDefinition" DirectionId="forward" SelectStatementId="SelectStatement:203" />
     <DirectionRelation Id="forward/CalendarMdxBinding" DirectionId="forward" SelectStatementId="SelectStatement:62" />
     <DirectionRelation Id="forward/CalendarMdxNames" DirectionId="forward" SelectStatementId="SelectStatement:169" />
     <DirectionRelation Id="forward/CalendarMdxOperand" DirectionId="forward" SelectStatementId="SelectStatement:183" />
@@ -32,7 +32,7 @@
     <DirectionRelation Id="forward/ConditionalMeasureBranches" DirectionId="forward" SelectStatementId="SelectStatement:158" />
     <DirectionRelation Id="forward/CubeMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:166" />
     <DirectionRelation Id="forward/KeyedMdxBinding" DirectionId="forward" SelectStatementId="SelectStatement:170" />
-    <DirectionRelation Id="forward/KeyedMdxExpression" DirectionId="forward" SelectStatementId="SelectStatement:202" />
+    <DirectionRelation Id="forward/KeyedMdxExpression" DirectionId="forward" SelectStatementId="SelectStatement:207" />
     <DirectionRelation Id="forward/KeyedMeasureConsumer" DirectionId="forward" SelectStatementId="SelectStatement:145" />
     <DirectionRelation Id="forward/MdxScalarOperand" DirectionId="forward" SelectStatementId="SelectStatement:184" />
     <DirectionRelation Id="forward/MdxTotalScope" DirectionId="forward" SelectStatementId="SelectStatement:191" />
@@ -43,12 +43,13 @@
     <DirectionRelation Id="forward/MeasureConditionClauses" DirectionId="forward" SelectStatementId="SelectStatement:161" />
     <DirectionRelation Id="forward/MeasureConditionOperands" DirectionId="forward" SelectStatementId="SelectStatement:90" />
     <DirectionRelation Id="forward/MeasureConditionTests" DirectionId="forward" SelectStatementId="SelectStatement:162" />
-    <DirectionRelation Id="forward/MeasureDependencies" DirectionId="forward" SelectStatementId="SelectStatement:196" />
+    <DirectionRelation Id="forward/MeasureDependencies" DirectionId="forward" SelectStatementId="SelectStatement:204" />
     <DirectionRelation Id="forward/PopulationConsumer" DirectionId="forward" SelectStatementId="SelectStatement:175" />
     <DirectionRelation Id="forward/PopulationMdxBinding" DirectionId="forward" SelectStatementId="SelectStatement:190" />
     <DirectionRelation Id="forward/PopulationMdxKeys" DirectionId="forward" SelectStatementId="SelectStatement:198" />
     <DirectionRelation Id="forward/PopulationOrderConsumer" DirectionId="forward" SelectStatementId="SelectStatement:194" />
     <DirectionRelation Id="forward/PopulationOrderMdxBinding" DirectionId="forward" SelectStatementId="SelectStatement:200" />
     <DirectionRelation Id="forward/PopulationOrderMdxExpression" DirectionId="forward" SelectStatementId="SelectStatement:201" />
+    <DirectionRelation Id="forward/RoleMdxExpression" DirectionId="forward" SelectStatementId="SelectStatement:210" />
   </DirectionRelationList>
 </MetaWeave>

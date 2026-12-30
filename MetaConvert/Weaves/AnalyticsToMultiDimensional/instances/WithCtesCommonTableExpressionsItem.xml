@@ -34,6 +34,12 @@
     <WithCtesCommonTableExpressionsItem Id="WithCtesCommonTableExpressionsItem:2" CommonTableExpressionId="CommonTableExpression:2" WithCtesId="WithCtes:1">
       <Ordinal>1</Ordinal>
     </WithCtesCommonTableExpressionsItem>
+    <WithCtesCommonTableExpressionsItem Id="WithCtesCommonTableExpressionsItem:22" CommonTableExpressionId="CommonTableExpression:22" WithCtesId="WithCtes:13">
+      <Ordinal>0</Ordinal>
+    </WithCtesCommonTableExpressionsItem>
+    <WithCtesCommonTableExpressionsItem Id="WithCtesCommonTableExpressionsItem:23" CommonTableExpressionId="CommonTableExpression:23" WithCtesId="WithCtes:13">
+      <Ordinal>1</Ordinal>
+    </WithCtesCommonTableExpressionsItem>
     <WithCtesCommonTableExpressionsItem Id="WithCtesCommonTableExpressionsItem:6" CommonTableExpressionId="CommonTableExpression:6" WithCtesId="WithCtes:4">
       <Ordinal>0</Ordinal>
     </WithCtesCommonTableExpressionsItem>

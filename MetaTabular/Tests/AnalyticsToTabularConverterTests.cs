@@ -14,6 +14,34 @@ namespace MetaTabular.Tests;
 public sealed class AnalyticsToTabularConverterTests
 {
     [Fact]
+    public void SelectedRolesRankAndReadSeparateMeasuresWithMissingScoresLast()
+    {
+        var model = MetaAnalyticsModel.CreateEmpty();
+        var script = new AnalyticsScriptService();
+        script.ImportCode(model, """
+            module Work
+            domain Zones(key Code: Int32)
+            role zone: Zones
+            source jobs(key id: Int64, zoneId: Zones, units: Int64, cost: Int64) by zone = zoneId
+            volume = sum(jobs.units)
+            expense = sum(jobs.cost)
+            """);
+        script.ImportCode(model, """
+            analysis Work
+            input volume: Number
+            role area: Zones
+            admitted = top 2 area by volume with ties
+            typicalCost = mean(expense by area in admitted)
+            """);
+        var target = AnalyticsToTabularConverter.Convert(model);
+        var expression = Assert.Single(target.TabularMeasureList, m => m.Name == "typicalCost").Expression;
+        Assert.Contains("ALLSELECTED('Zones'[Code])", expression);
+        Assert.Contains("\"__ByValue\", [expense]", expression);
+        Assert.Contains("\"__ByScore\", [volume]", expression);
+        Assert.Contains("AVERAGEX(TOPN(2, __ByRows, IF(ISBLANK([__ByScore]), 1, 0), ASC, [__ByScore], DESC)", expression);
+    }
+
+    [Fact]
     public void Changes_SeparatesChangeInMarginFromRatioOfChangesInDax()
     {
         var source = MetaAnalyticsModel.CreateEmpty();

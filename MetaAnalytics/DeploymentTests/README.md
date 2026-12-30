@@ -1,0 +1,114 @@
+# Concentration on two deployed models
+
+The question is whether changing the data can change the leaders, their
+shares, the population of markets and the preceding period without generating
+another expression. The experiment keeps the original
+[analysis](../Script/Examples/Analysis/Concentration.mas) intact.
+
+## Reproduce
+
+Use the repository's .NET 8 build environment on Windows x64. This is an
+opt-in integration test. It needs a default SQL Server on localhost, SSAS
+instances `localhost\TABULAR` and `localhost\MULTI`, and integrated
+authentication. The Windows caller needs permission to create a test database
+on each server, create users for existing logins and process the two models.
+The fixture expects SQL logins for the two local SSAS service accounts
+`NT SERVICE\MSOLAP$TABULAR` and `NT SERVICE\MSOLAP$MULTI`. It grants
+them SELECT on the four new tables only.
+
+Run from the repository root with a new directory.
+
+```powershell
+$project = "MetaAnalytics/DeploymentTests"
+$run = "artifacts/concentration-review"
+dotnet build $project
+dotnet run --no-build --project $project -- prepare $run
+dotnet run --no-build --project $project -- run $run
+```
+
+`prepare` requires no server. It imports the binding module and analysis,
+saves and reloads the MetaAnalytics workspace and checks it against the input
+graph. Each production converter reads the reloaded graph and runs its
+own forward MetaWeave. The intermediate measure graph is saved for inspection.
+
+`run` loads the saved targets. It creates a fresh SQL database and uses the
+same generated name on both SSAS instances. It deploys and processes each
+target once, checks the original readings, commits the SQL mutation, repeats
+the original queries against the unrefreshed models, processes both and
+checks the new readings. It compares creation timestamps, database IDs, all
+Tabular measure names and expressions, and all cube script commands across
+the refresh. No conversion or deployment occurs between the readings.
+
+The catalogs remain available under the name in `database.txt`. To query the
+refreshed models again, run the following. This writes to `recheck-after`.
+The corresponding `check-before` operation expects the original data.
+
+```powershell
+dotnet run --no-build --project $project -- check-after $run
+dotnet test MetaAnalytics/Tests
+dotnet test MetaTabular/Tests --filter FullyQualifiedName~AnalyticsToTabularConverterTests
+dotnet test MetaMultiDimensional/Tests --filter FullyQualifiedName~AnalyticsToMultiDimensionalConverterTests
+```
+
+## Where the calculation lives
+
+| Responsibility | Owner |
+|---|---|
+| Revenue, product, market and year inputs | [Bindings.mas](Bindings.mas) declares the dimensions, keys, fact relationships and SUM of revenue. This replaces the finite harness's table, role and sum registrations. |
+| Share, leaders, concentration, mean and change | The original analysis. A numeric input binds to an existing measure of the same name. Each declared role binds to its named domain. |
+| Evaluation at another coordinate | MetaAnalytics projects an expression to a measure with an explicit relationship. Previous re-evaluates the complete operand at the greatest available integer key below the current key. No predecessor produces an empty cell. |
+| Selected scope and reductions | A selected reading restores the external selection. A reduction reads its operand at each selected member. The ranked subset has a separate score, a positive cutoff and includes every tie at that cutoff. Missing scores rank after any number. |
+| Native implementation | The Tabular Weave uses ALLSELECTED, TOPN, iterators and an earlier-key lookup. The Multidimensional Weave uses dynamic sets, Rank, NonEmpty, Sum, Avg and a key-ordered predecessor. Target requirements check the relationship, fact, operation and score dependencies. |
+| Test infrastructure | SQL fixture rows, physical connections, import partitions, deployment, refresh, member selections and row coordinates, expected values and comparison. The partition queries only project columns. Each deployment adapter checks that removing its physical bindings restores the converted model. |
+
+The old finite harness fixed the coordinate, supplied data, roles and the
+additive input. Its binder found the predecessor from those data and produced
+queries with finite inputs. Here the deployed measures obtain their
+populations and predecessor from the processed model. Native probes request
+named measures at coordinates. DAX uses a constant to retain empty rows and
+filters grouped output to address a particular row. MDX uses subselects for
+external selections, an axis for a displayed row and WHERE for the year.
+No test query supplies a denominator, rank, aggregate, period lookup or delta.
+
+## Independent expectations
+
+[Fixture.cs](Fixture.cs) contains the literal rows. The expected fractions
+in [Program.Checks.cs](Program.Checks.cs) are specified independently of
+both translators. The comparison distinguishes empty cells from zero and
+uses an absolute tolerance of 1e-10 for numbers.
+
+* In 2023 each market has six products tied at three. All six count.
+  In 2024 market 1 has five threes and a one. Its concentration is 15/16.
+  Market 2 remains at one. Their mean is 31/32 and its change is −1/32.
+  Pooling the products instead gives 30/34. Selecting products 2 to 6
+  admits all five and changes the first market's last share to 1/13.
+* After the amendment, 2024 totals are 23 and 17. Dropping the smallest
+  product in each yields 21/23 and 15/17. The new mean is 351/391.
+  The pooled calculation includes both products tied at fifth place.
+* In 2026 market 1 has scores proportional to 9, 8, 7, 5, 3, 3, 2, 1.
+  The fifth-place tie admits six products worth 35/38. Product 7 now
+  leads through two sales of four and five. Market 2 has three products,
+  market 3 has 32/38, market 4 has zero revenue and market 5 has no rows.
+  The last two have undefined shares. The mean of the three defined
+  concentrations is 35/38. For markets 1 and 2 it is 73/76, including
+  when displaying only the row for market 2. The preceding key is 2024.
+* In 2027 the four positive amounts sum to 29. The fifth product returns
+  two. A missing product ranks below that return. A sixth amount of −2
+  ties and is included. A sixth amount of −3 falls outside the cut, so
+  the admitted sum is 27 and the total is 24. A ratio above one is valid.
+
+## Evidence and scope
+
+The run includes both source files, `RoundTrip.mas`, `Analytics`, `Measures`,
+`Tabular`, `Multi`, both deployment workspaces, generated expressions, both
+SQL scripts, the server definitions and `run.log`. Each of `before`,
+`unrefreshed` and `after` contains the exact native queries with a
+`readings.tsv` recording expected and observed values and native types.
+
+This path supports unambiguous regular key relationships to one fact,
+independent dimensions, single integer period coordinates and tied top
+reductions. The cube Weave requires an additive source for a selected
+reading. Summing ratios would change their meaning. A selected reduction can
+still evaluate a calculated measure per member. Separate roles on a single
+physical dimension require distinct bindings. Other client query shapes,
+including a year subcube hiding the previous key, are outside this test.

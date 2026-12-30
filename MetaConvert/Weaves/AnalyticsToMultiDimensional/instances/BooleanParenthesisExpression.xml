@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <BooleanParenthesisExpressionList>
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:100" BooleanExpressionId="BooleanExpression:2190" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:101" BooleanExpressionId="BooleanExpression:2195" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:102" BooleanExpressionId="BooleanExpression:2200" />
     <BooleanParenthesisExpression Id="BooleanParenthesisExpression:2" BooleanExpressionId="BooleanExpression:83" />
     <BooleanParenthesisExpression Id="BooleanParenthesisExpression:3" BooleanExpressionId="BooleanExpression:141" />
     <BooleanParenthesisExpression Id="BooleanParenthesisExpression:33" BooleanExpressionId="BooleanExpression:813" />
@@ -46,5 +49,13 @@
     <BooleanParenthesisExpression Id="BooleanParenthesisExpression:89" BooleanExpressionId="BooleanExpression:2044" />
     <BooleanParenthesisExpression Id="BooleanParenthesisExpression:90" BooleanExpressionId="BooleanExpression:2046" />
     <BooleanParenthesisExpression Id="BooleanParenthesisExpression:91" BooleanExpressionId="BooleanExpression:2048" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:92" BooleanExpressionId="BooleanExpression:2149" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:93" BooleanExpressionId="BooleanExpression:2155" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:94" BooleanExpressionId="BooleanExpression:2159" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:95" BooleanExpressionId="BooleanExpression:2161" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:96" BooleanExpressionId="BooleanExpression:2163" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:97" BooleanExpressionId="BooleanExpression:2171" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:98" BooleanExpressionId="BooleanExpression:2173" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:99" BooleanExpressionId="BooleanExpression:2180" />
   </BooleanParenthesisExpressionList>
 </MetaWeave>

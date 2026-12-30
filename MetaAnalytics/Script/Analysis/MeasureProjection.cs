@@ -34,6 +34,7 @@ internal static partial class MeasureProjection
     private sealed record Scalar(Expression Body, string? Fact) : Value;
     private sealed record Fields(Dictionary<string, Value?> Members) : Value;
     private sealed record Window(Hierarchy Hierarchy, string Level, string Operation, int Argument) : Value;
+    private sealed record RankedDomain(string Role, Scalar Score, int Count) : Value;
     private sealed class Frame : Dictionary<string, Value?>
     {
         public Frame() : base(StringComparer.Ordinal) { }
@@ -81,7 +82,7 @@ internal static partial class MeasureProjection
         {
             reading?.Add(name);
             if (globals.TryGetValue(name, out var saved))
-                return declarations.TryGetValue(name, out var local) && local.Kind != Kind.Definition ? null : saved;
+                return declarations.TryGetValue(name, out var local) && local.Kind is not (Kind.Definition or Kind.Input) ? null : saved;
             if (!declarations.TryGetValue(name, out var d) ||
                 d is not { Kind: Kind.Definition, Parameters.Count: 0 } || !active.Add(name))
                 return null;
@@ -98,7 +99,7 @@ internal static partial class MeasureProjection
                 names.Add(name);
                 value = new Scalar(new Reference(Name(name)), scalar.Fact);
             }
-            else if (value is Fields or Window or Scalar { Body: Reference })
+            else if (value is Fields or Window or RankedDomain or Scalar { Body: Reference })
                 aliases.Add(name);
             return globals[name] = value;
         }
@@ -154,6 +155,10 @@ internal static partial class MeasureProjection
                         source.Fields.Add(new Field(a.Column, Name("Decimal"), false, false));
                     break;
                 case CalendarReading c: RequireName(c.Source); break;
+                case DomainReading reading:
+                    RequireName(reading.Source);
+                    if (reading.Score is Token score) RequireName(score);
+                    break;
                 case PopulationReading p: RequireName(p.Source); break;
                 case OrderValue o: RequireName(o.Source); break;
             }
@@ -196,6 +201,7 @@ internal static partial class MeasureProjection
                 }
                 return new Fields(values);
             }
+            if (RoleOperation(call, frame, depth) is { } roleValue) return roleValue;
             if (call.Arguments.Any(a => a.Name != null)) return null;
             Scalar? Read(Term v) => Bind(v, frame, depth + 1) as Scalar;
             var args = call.Arguments;

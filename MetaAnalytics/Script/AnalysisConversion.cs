@@ -21,10 +21,19 @@ public static class AnalysisConversion
         var binding = new MetaAnalyticsWorkspaceBinding();
         var copy = binding.Read(input);
         var plan = AnalysisReader.Read(copy);
+        // A single relationship supplies one independent coordinate. Sharing
+        // its physical dimension cannot realize two independently set roles.
+        var collision = copy.AnalysisRoleDomainList.GroupBy(b => b.Table)
+            .FirstOrDefault(group => group.Count() > 1);
+        if (collision != null)
+            throw new InvalidOperationException($"Independent roles on '{collision.Key.Name}' require distinct dimension bindings.");
         var measures = MeasureProjection.Project(plan, copy, out var emitted, out var intermediates);
         var unsupported = plan.Declarations.Where(d => d.Kind switch
         {
             Kind.Definition when d.Parameters.Count > 0 => false,
+            Kind.Input => !copy.AnalysisInputList.Any(i => i.AnalysisSymbol.Name == d.Name &&
+                copy.AnalysisMeasureList.Any(m => m.AnalysisSymbol == i.AnalysisSymbol)),
+            Kind.Role => !copy.AnalysisRoleDomainList.Any(r => r.AnalysisRole.AnalysisSymbol.Name == d.Name),
             Kind.Definition or Kind.Ordering => !emitted.Contains(d.Name) && !intermediates.Contains(d.Name),
             _ => true
         }).Select(d => $"{d.Kind} '{d.Name}'").ToArray();

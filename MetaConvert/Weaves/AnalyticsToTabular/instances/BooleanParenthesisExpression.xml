@@ -37,5 +37,16 @@
     <BooleanParenthesisExpression Id="BooleanParenthesisExpression:63" BooleanExpressionId="BooleanExpression:1457" />
     <BooleanParenthesisExpression Id="BooleanParenthesisExpression:64" BooleanExpressionId="BooleanExpression:1459" />
     <BooleanParenthesisExpression Id="BooleanParenthesisExpression:65" BooleanExpressionId="BooleanExpression:1461" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:66" BooleanExpressionId="BooleanExpression:1584" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:67" BooleanExpressionId="BooleanExpression:1590" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:68" BooleanExpressionId="BooleanExpression:1594" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:69" BooleanExpressionId="BooleanExpression:1596" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:70" BooleanExpressionId="BooleanExpression:1598" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:71" BooleanExpressionId="BooleanExpression:1606" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:72" BooleanExpressionId="BooleanExpression:1608" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:73" BooleanExpressionId="BooleanExpression:1615" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:74" BooleanExpressionId="BooleanExpression:1625" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:75" BooleanExpressionId="BooleanExpression:1630" />
+    <BooleanParenthesisExpression Id="BooleanParenthesisExpression:76" BooleanExpressionId="BooleanExpression:1635" />
   </BooleanParenthesisExpressionList>
 </MetaWeave>

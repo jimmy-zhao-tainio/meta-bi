@@ -5,11 +5,19 @@ namespace MetaAnalytics.Tests;
 
 public sealed class WorkspaceRoundTripTests
 {
+    private static void RemoveRoleBindings(GenericModel model)
+    {
+        Assert.Equal(6, model.Entities.RemoveAll(entity => entity.Name is
+            nameof(AnalysisRoleDomain) or nameof(RoleReading) or nameof(SelectedRoleMeasure) or
+            nameof(PreviousRoleMeasure) or nameof(RoleReduction) or nameof(TopRoleMembers)));
+    }
+
     private static void RemovePopulationOrdering(GenericModel model)
     {
         // A pre-ordering workspace also predates analytical programs, including
         // their typed references to PopulationOrder and Population.
-        Assert.Equal(AnalyticsModels.AnalysisEntities.Count,
+        RemoveRoleBindings(model);
+        Assert.Equal(32,
             model.Entities.RemoveAll(entity => AnalyticsModels.AnalysisEntities.Contains(entity.Name)));
         Assert.Equal(7, model.Entities.RemoveAll(entity => entity.Name is
             nameof(PopulationOrder) or nameof(DescendingPopulationOrder) or nameof(SelectedPopulationOrder) or
@@ -22,10 +30,28 @@ public sealed class WorkspaceRoundTripTests
         var binding = new MetaAnalyticsWorkspaceBinding();
         var current = binding.Write(TestModels.LoadSampleCommerce(), AnalyticsModels.LoadContract());
         var previous = current.Clone();
+        RemoveRoleBindings(previous.Model);
         Assert.Equal(32, previous.Model.Entities.RemoveAll(e => AnalyticsModels.AnalysisEntities.Contains(e.Name)));
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(current,
             Script.AnalysisConversion.ForConversion(previous)));
         Assert.Null(previous.Model.FindEntity(nameof(AnalysisProgram)));
+    }
+
+    [Fact]
+    public void PreRoleWorkspaceKeepsItsAnalyticalDefinitions()
+    {
+        var binding = new MetaAnalyticsWorkspaceBinding();
+        var model = MetaAnalyticsModel.CreateEmpty();
+        var script = new Script.AnalyticsScriptService();
+        script.ImportCode(model, "module M\nsource lines(key id: Int64, amount: Decimal)\nvalue = sum(lines.amount)");
+        script.ImportCode(model, "analysis M\ncombined = value + value");
+        var current = binding.Write(model, AnalyticsModels.LoadContract());
+        var previous = current.Clone();
+        RemoveRoleBindings(previous.Model);
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(current, AnalyticsModels.ForConversion(previous)));
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(
+            Script.AnalysisConversion.ForConversion(current), Script.AnalysisConversion.ForConversion(previous)));
+        Assert.Null(previous.Model.FindEntity(nameof(RoleReading)));
     }
 
     [Theory]

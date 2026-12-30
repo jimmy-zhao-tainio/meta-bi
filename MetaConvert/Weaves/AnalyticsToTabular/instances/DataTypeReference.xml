@@ -15,6 +15,9 @@
     <DataTypeReference Id="DataTypeReference:32" />
     <DataTypeReference Id="DataTypeReference:34" />
     <DataTypeReference Id="DataTypeReference:35" />
-    <DataTypeReference Id="DataTypeReference:36" />
+    <DataTypeReference Id="DataTypeReference:37" />
+    <DataTypeReference Id="DataTypeReference:38" />
+    <DataTypeReference Id="DataTypeReference:40" />
+    <DataTypeReference Id="DataTypeReference:41" />
   </DataTypeReferenceList>
 </MetaWeave>

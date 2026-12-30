@@ -229,6 +229,10 @@ internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Modul
                 case PeerReading peer:
                     AddPeer(m, peer, Resolve(peer.Score, depth + level + 1), target);
                     break;
+                case DomainReading reading:
+                    AddDomainReading(m, reading, Resolve(reading.Source, depth + level + 1), target,
+                        reading.Score is Token score ? Resolve(score, depth + level + 1) : null);
+                    break;
                 case CalendarReading reading:
                     AddCalendarReading(m, reading, Resolve(reading.Source, depth + level + 1), target);
                     break;
