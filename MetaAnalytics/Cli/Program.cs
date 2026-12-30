@@ -1,5 +1,6 @@
 using Meta.Core.Presentation;
 using Meta.Core.Presentation.Cli;
+using MetaAnalytics.Script;
 using MetaAnalytics.Core;
 using MetaCli.Core;
 using MetaAnalyticsModel = MetaAnalytics.MetaAnalyticsModel;
@@ -22,7 +23,8 @@ internal static class Program
         var handlers = new MetaAnalyticsCommandHandlers(
             Presenter,
             AppName,
-            new AnalyticsAuthoringService());
+            new AnalyticsAuthoringService(),
+            new AnalyticsScriptService());
 
         Environment.ExitCode = 0;
         var runtime = new MetaCliRuntime<MetaAnalyticsModel>(CommandWorkspacePath,
@@ -31,7 +33,11 @@ internal static class Program
             .Bind(
                 "exec-create",
                 [MetaCliWorkspace.Create("output", "xml", "csharp", "sql")],
-                handlers.RunCreate);
+                handlers.RunCreate)
+            .BindTarget("exec-from-script-file", OutputWorkspace(), handlers.RunFromScriptFileAsync)
+            .BindTarget("exec-from-script-code", OutputWorkspace(), handlers.RunFromScriptCodeAsync)
+            .BindReadOnly("exec-to-script-code", handlers.RunToScriptCode)
+            .BindReadOnly("exec-to-script-path", handlers.RunToScriptPath);
 
         foreach (var executableCommandId in MetaAnalyticsCommandHandlers.AuthoringExecutableCommandIds)
         {
@@ -44,4 +50,14 @@ internal static class Program
 
     private static string CommandWorkspacePath =>
         Path.Combine(AppContext.BaseDirectory, CommandWorkspaceDirectoryName);
+
+    private static MetaCliWorkspaceParameter[] OutputWorkspace() =>
+    [
+        MetaCliWorkspace.Create(
+            "output",
+            "output-xml",
+            "output-csharp",
+            "output-sql",
+            "output-connection-env")
+    ];
 }

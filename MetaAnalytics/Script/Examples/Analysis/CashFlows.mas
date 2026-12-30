@@ -1,0 +1,8 @@
+analysis CashFlows
+
+input contract: Payments
+
+flows = (payment.date, payment.amount) for payment in contract
+value = presentValue(flows, rate: 6%, basis: actual/365)
+returns = solve rate where presentValue(flows, rate) = 0
+yield = one(returns where rate > 0)

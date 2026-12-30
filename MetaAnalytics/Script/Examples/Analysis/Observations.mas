@@ -1,0 +1,9 @@
+analysis Observations
+
+input samples: Samples
+input asOf: Date
+
+latest = last reading in samples where reading.approved and reading.reported <= asOf ordered by reading.taken
+temperature = latest.temperature
+pressure = latest.pressure
+age = asOf - latest.taken

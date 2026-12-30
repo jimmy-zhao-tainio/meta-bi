@@ -1,0 +1,7 @@
+analysis Missing
+
+input orders: Orders
+
+sales = if empty orders then 0 else if any missing orders.amount then missing else sum(orders.amount)
+reported = sum(known(orders.amount))
+complete = count(known(orders.amount)) = count(orders)

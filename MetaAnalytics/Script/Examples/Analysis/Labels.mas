@@ -1,0 +1,14 @@
+analysis Labels
+
+role customer: Customer
+input quantity: Number
+input price: Number
+role country: Country
+input permitted: Countries
+input suspended: Boolean
+
+name = upper(trim(customer.surname))
+age = years(customer.born, today())
+amount = round(quantity * price, 2)
+eligible = age >= 18 and country in permitted and not suspended
+label = name & " (" & text(age) & ")"

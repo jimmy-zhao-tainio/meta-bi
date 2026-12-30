@@ -1,0 +1,257 @@
+using System.Globalization;
+
+namespace MetaAnalytics.Script.Analysis;
+
+// A projection is a set of ordinary module definitions. The host can inspect which
+// names were representable before it asks the standard builder to publish anything.
+internal static partial class MeasureProjection
+{
+    internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected) =>
+        Project(plan, model, out projected, out _);
+
+    internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected,
+        out IReadOnlySet<string> intermediates)
+    {
+        var result = new Module(Name(plan.Name));
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        projected = names;
+        var consumed = new HashSet<string>(StringComparer.Ordinal);
+        intermediates = consumed;
+        if (model.AnalyticsModelList.Count > 1 ||
+            model.AnalyticsModelList.Count == 1 && model.AnalyticsModelList[0].Name != plan.Name)
+            return result;
+
+        var builder = new Projection(plan, model, result, names);
+        builder.Build(consumed);
+        return result;
+    }
+
+    private static Token Name(string text) => new(text, 1, 1);
+
+    // Keep an unevaluated calculation until a concrete measure actually uses it.
+    // A named record can have fields outside the scope of the measure language.
+    private abstract record Value;
+    private sealed record Scalar(Expression Body, string? Fact) : Value;
+    private sealed record Fields(Dictionary<string, Value?> Members) : Value;
+    private sealed record Window(Hierarchy Hierarchy, string Level, string Operation, int Argument) : Value;
+    private sealed class Frame : Dictionary<string, Value?>
+    {
+        public Frame() : base(StringComparer.Ordinal) { }
+        public Frame(Frame parent) : base(parent, StringComparer.Ordinal) { }
+    }
+
+    private sealed partial class Projection(Plan plan, MetaAnalyticsModel model, Module result, HashSet<string> names)
+    {
+        private readonly Dictionary<string, Declaration> declarations = plan.Declarations
+            .Where(d => d.Kind is Kind.Definition or Kind.Input or Kind.Role or Kind.Ordering or Kind.Scenario)
+            .ToDictionary(d => d.Name, StringComparer.Ordinal);
+        private readonly Dictionary<string, Value?> globals = new(StringComparer.Ordinal);
+        private readonly HashSet<string> active = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, HashSet<string>> dependencies = new(StringComparer.Ordinal);
+        private readonly HashSet<string> aliases = new(StringComparer.Ordinal);
+        private HashSet<string>? reading;
+        private readonly Dictionary<string, Scalar> helpers = new(StringComparer.Ordinal);
+        private readonly HashSet<string> usedHelpers = new(StringComparer.Ordinal);
+        private readonly HashSet<string> reserved = model.MeasureList.Select(m => m.Name)
+            .Concat(plan.Declarations.Select(d => d.Name)).ToHashSet(StringComparer.Ordinal);
+        private readonly Dictionary<string, Table> facts = model.FactTableList
+            .SelectMany(f => model.TableList.Where(t => t.TableKind == f.TableKind))
+            .ToDictionary(t => t.Name, StringComparer.Ordinal);
+        private int sequence;
+
+        internal void Build(HashSet<string> consumed)
+        {
+            foreach (var m in model.MeasureList)
+                if (facts.ContainsKey(m.Table.Name))
+                    globals.Add(m.Name, new Scalar(new Reference(Name(m.Name)), m.Table.Name));
+
+            foreach (var d in declarations.Values)
+                if (d.Kind == Kind.Ordering) Order(d.Name, 0);
+                else if (d is { Kind: Kind.Definition, Parameters.Count: 0 })
+                    Global(d.Name, 0);
+
+            var pending = new Stack<string>(names);
+            while (pending.TryPop(out var name))
+                if (dependencies.TryGetValue(name, out var references))
+                    foreach (var refName in references)
+                        if (aliases.Contains(refName) && consumed.Add(refName)) pending.Push(refName);
+        }
+
+        private Value? Global(string name, int depth)
+        {
+            reading?.Add(name);
+            if (globals.TryGetValue(name, out var saved))
+                return declarations.TryGetValue(name, out var local) && local.Kind != Kind.Definition ? null : saved;
+            if (!declarations.TryGetValue(name, out var d) ||
+                d is not { Kind: Kind.Definition, Parameters.Count: 0 } || !active.Add(name))
+                return null;
+            var value = BindGlobal(name, d.Body, depth + 1);
+            active.Remove(name);
+
+            // The measure model requires a real definition. A reference can be
+            // reused as an operand, but creating a new measure alias is unsupported.
+            if (value is Scalar { Body: Reference r } && helpers.TryGetValue(r.Name.Text, out var body))
+                value = body;
+            if (value is Scalar { Body: not Reference, Fact: not null } scalar)
+            {
+                Publish(name, scalar, hidden: false);
+                names.Add(name);
+                value = new Scalar(new Reference(Name(name)), scalar.Fact);
+            }
+            else if (value is Fields or Window or Scalar { Body: Reference })
+                aliases.Add(name);
+            return globals[name] = value;
+        }
+
+        private Value? BindGlobal(string name, Term body, int depth)
+        {
+            var previous = reading;
+            reading = dependencies[name] = new HashSet<string>(StringComparer.Ordinal);
+            var value = Bind(body, new Frame(), depth);
+            reading = previous;
+            return value;
+        }
+
+        // A scope requires a named operand. A compound argument supplied once to
+        // a function must stay the same operand in every evaluation context.
+        private Scalar Named(Scalar scalar)
+        {
+            if (scalar.Body is Reference) return scalar;
+            string name;
+            do name = "__analysis_" + (++sequence).ToString(CultureInfo.InvariantCulture);
+            while (!reserved.Add(name));
+            helpers.Add(name, scalar);
+            return new Scalar(new Reference(Name(name)), scalar.Fact);
+        }
+
+        private void Publish(string name, Scalar scalar, bool hidden)
+        {
+            Require(scalar.Body);
+            result.Definitions.Add(new Definition(Name(name), scalar.Fact is { } fact ? Name(fact) : null,
+                null, hidden, scalar.Body));
+        }
+
+        // Publish only helpers reachable from a projected declaration. Unused
+        // fields and unsuccessful expansions must never introduce physical inputs.
+        private void Require(Expression body)
+        {
+            switch (body)
+            {
+                case Arithmetic a: Require(a.Left); Require(a.Right); break;
+                case Choice c:
+                    Require(c.Left); Require(c.Right); Require(c.Yes);
+                    if (c.No != null) Require(c.No);
+                    break;
+                case Reference r: RequireName(r.Name); break;
+                case Aggregate a when model.TableList.Count == 0:
+                    var source = result.Sources.Find(s => s.Name.Text == a.Table.Text);
+                    if (source == null)
+                    {
+                        source = new Source(a.Table, [], []);
+                        result.Sources.Add(source);
+                    }
+                    if (!source.Fields.Any(f => f.Name.Text == a.Column.Text))
+                        source.Fields.Add(new Field(a.Column, Name("Decimal"), false, false));
+                    break;
+                case CalendarReading c: RequireName(c.Source); break;
+                case PopulationReading p: RequireName(p.Source); break;
+                case OrderValue o: RequireName(o.Source); break;
+            }
+        }
+
+        private void RequireName(Token name)
+        {
+            if (helpers.TryGetValue(name.Text, out var scalar) && usedHelpers.Add(name.Text))
+                Publish(name.Text, scalar, hidden: true);
+        }
+
+        private Value? Bind(Term term, Frame frame, int depth)
+        {
+            if (depth > Expression.MaxDepth) return null;
+            if (term is Symbol s)
+                return frame.TryGetValue(s.Name, out var local) ? local : Global(s.Name, depth);
+            if (term is Property p)
+                return Bind(p.Subject, frame, depth + 1) is Fields fields ? fields.Members.GetValueOrDefault(p.Name) : null;
+            if (TryInteger(term, out var n))
+                return new Scalar(new Integer(Name(n.ToString(CultureInfo.InvariantCulture))),
+                    facts.Count == 1 ? facts.Keys.Single() : null);
+            if (term is not Call call || frame.ContainsKey(call.Operation)) return null;
+
+            if (declarations.TryGetValue(call.Operation, out var function) && function.Parameters.Count != 0)
+                return Apply(function, call.Arguments, frame, depth + 1);
+            if (call.Operation == "record")
+            {
+                // Fields are bound in declaration order. Even an unprojectable
+                // field shadows a module name for the remainder of this record.
+                var locals = new Frame(frame);
+                var values = new Dictionary<string, Value?>(StringComparer.Ordinal);
+                foreach (var a in call.Arguments)
+                {
+                    if (a.Name == null || values.ContainsKey(a.Name)) return null;
+                    var member = Bind(a.Value, locals, depth + 1);
+                    // A field may be reused by several later fields. Share one
+                    // named operand, emitted only if a published measure uses it.
+                    values[a.Name] = locals[a.Name] = member is Scalar { Fact: not null } computed
+                        ? Named(computed) : member;
+                }
+                return new Fields(values);
+            }
+            if (call.Arguments.Any(a => a.Name != null)) return null;
+            Scalar? Read(Term v) => Bind(v, frame, depth + 1) as Scalar;
+            var args = call.Arguments;
+            if (call.Operation is "+" or "-" or "*" or "/" && args.Count == 2 &&
+                Read(args[0].Value) is { } left && Read(args[1].Value) is { } right)
+                return new Scalar(new Arithmetic(Name(call.Operation), left.Body, right.Body), left.Fact ?? right.Fact);
+            if (call.Operation == "if" && args.Count == 3 && args[0].Value is Call compare &&
+                compare.Operation is "=" or "!=" or "<" or ">" or "<=" or ">=" &&
+                compare.Arguments is [{ Name: null } x, { Name: null } y] &&
+                Read(x.Value) is { } a1 && Read(y.Value) is { } a2 && Read(args[1].Value) is { } yes)
+            {
+                var no = Read(args[2].Value);
+                if (no == null && args[2].Value is not Symbol { Name: "missing" }) return null;
+                return new Scalar(new Choice(Name(compare.Operation), a1.Body, a2.Body, yes.Body, no?.Body),
+                    yes.Fact ?? no?.Fact ?? a1.Fact ?? a2.Fact);
+            }
+
+            return (Value?)CalendarWindow(call, frame) ?? AggregateColumn(call, frame) ?? Reading(call, frame, depth);
+        }
+
+        private Value? Apply(Declaration function, List<Argument> args, Frame caller, int depth)
+        {
+            if (function.Kind != Kind.Definition || function.Parameters.Count == 0 ||
+                function.Parameters.Count != args.Count) return null;
+            var locals = new Frame();
+            for (int i = 0; i < args.Count; i++)
+            {
+                var formal = args[i].Name is { } named
+                    ? function.Parameters.Find(p => p.Name == named)
+                    : function.Parameters[i];
+                if (formal == null || Bind(args[i].Value, caller, depth) is not { } argument) return null;
+                if (argument is Scalar scalar && formal.Type is "measure" or "Measure")
+                    argument = scalar.Fact == null ? scalar : Named(scalar);
+                else if (!(argument is Fields && formal.Type is "record" or "Record") &&
+                    !(argument is Window && formal.Type is "window" or "Window"))
+                    return null;
+                if (!locals.TryAdd(formal.Name, argument)) return null;
+            }
+            // Only formal names enter the callee. Free variables refer to the
+            // declaration's module even if the caller has shadowed them.
+            if (!active.Add(function.Name)) return null;
+            var answer = Bind(function.Body, locals, depth);
+            active.Remove(function.Name);
+            return answer;
+        }
+
+        private static bool TryInteger(Term term, out int n)
+        {
+            var text = term switch
+            {
+                Number number => number.Value,
+                Call { Operation: "-" or "+", Arguments: [{ Name: null, Value: Number number }] } sign
+                    => sign.Operation + number.Value,
+                _ => null
+            };
+            return int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n);
+        }
+    }
+}

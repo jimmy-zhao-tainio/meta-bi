@@ -1,0 +1,8 @@
+analysis Airports
+
+input passengers: Number
+
+role origin: Airport
+role destination: Airport
+domestic = passengers where origin.country = destination.country
+show domestic by origin across destination

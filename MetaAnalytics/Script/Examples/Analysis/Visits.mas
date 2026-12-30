@@ -1,0 +1,11 @@
+analysis Visits
+
+input stops: Stops
+input arrival: Time
+input station: Station
+
+journey = stops ordered by arrival
+visits = count(journey)
+stations = count(distinct(journey.station))
+secondStop = journey[2].station
+revisited = journey where occurrence(station) > 1

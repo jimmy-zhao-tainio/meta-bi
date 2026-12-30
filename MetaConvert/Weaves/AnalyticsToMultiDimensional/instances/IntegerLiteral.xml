@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <IntegerLiteralList>
-    <IntegerLiteral Id="IntegerLiteral:10" LiteralId="Literal:1158" />
+    <IntegerLiteral Id="IntegerLiteral:11" LiteralId="Literal:1390" />
+    <IntegerLiteral Id="IntegerLiteral:12" LiteralId="Literal:1679" />
+    <IntegerLiteral Id="IntegerLiteral:13" LiteralId="Literal:1846" />
+    <IntegerLiteral Id="IntegerLiteral:14" LiteralId="Literal:1964" />
+    <IntegerLiteral Id="IntegerLiteral:15" LiteralId="Literal:1968" />
     <IntegerLiteral Id="IntegerLiteral:3" LiteralId="Literal:39" />
     <IntegerLiteral Id="IntegerLiteral:4" LiteralId="Literal:40" />
     <IntegerLiteral Id="IntegerLiteral:5" LiteralId="Literal:305" />

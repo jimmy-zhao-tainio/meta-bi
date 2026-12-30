@@ -1,0 +1,6 @@
+module Sales
+
+revenue = sum(sales.amount)
+cost = sum(sales.cost)
+profit = revenue - cost
+margin = profit / revenue

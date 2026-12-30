@@ -1,0 +1,9 @@
+analysis Addresses
+
+role country: Country
+input order: Order
+input revenue: Number
+
+invoiced = revenue[country via order.billingAddress]
+delivered = revenue[country via order.deliveryAddress]
+show invoiced, delivered by country

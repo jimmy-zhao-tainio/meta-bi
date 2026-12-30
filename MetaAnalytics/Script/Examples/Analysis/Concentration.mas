@@ -1,0 +1,13 @@
+analysis Concentration
+
+input revenue: Number
+role product: Product
+role market: Market
+role year: Year
+
+change(measure x) = x - x[year: previous(year)]
+share = revenue / revenue[product: selected]
+leaders = top 5 product by share with ties
+concentration = sum(share by product in leaders)
+typicalMarket = mean(concentration by selected market)
+trend = change(typicalMarket)

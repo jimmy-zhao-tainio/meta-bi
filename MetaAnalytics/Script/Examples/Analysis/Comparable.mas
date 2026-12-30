@@ -1,0 +1,13 @@
+analysis Comparable
+
+input fiscal: Calendar
+input week: Week
+input weekday: Weekday
+role day: Day
+input revenue: Number
+
+elapsed = toDate(fiscal.Quarter)
+comparable = elapsed shifted -1 fiscal.Year matching week, weekday
+current = revenue[day: elapsed]
+prior = revenue[day: comparable]
+growth = current / prior - 1

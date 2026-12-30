@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <NullLiteralList>
+    <NullLiteral Id="NullLiteral:10" LiteralId="Literal:1701" />
+    <NullLiteral Id="NullLiteral:11" LiteralId="Literal:1703" />
+    <NullLiteral Id="NullLiteral:12" LiteralId="Literal:1704" />
     <NullLiteral Id="NullLiteral:5" LiteralId="Literal:548" />
     <NullLiteral Id="NullLiteral:6" LiteralId="Literal:549" />
     <NullLiteral Id="NullLiteral:7" LiteralId="Literal:551" />
     <NullLiteral Id="NullLiteral:8" LiteralId="Literal:552" />
+    <NullLiteral Id="NullLiteral:9" LiteralId="Literal:1700" />
   </NullLiteralList>
 </MetaWeave>

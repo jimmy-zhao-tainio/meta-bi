@@ -1,0 +1,10 @@
+analysis Leaders
+
+role rider: Rider
+input points: Number
+input name: Text
+input team: Team
+input age: Number
+
+leaders = top 1 rider by points with ties
+show name, team, age by rider in leaders

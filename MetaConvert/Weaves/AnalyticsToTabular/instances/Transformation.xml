@@ -25,7 +25,7 @@
     <Transformation Id="forward/TabularHierarchyTranslation" DirectionId="forward" SelectStatementId="SelectStatement:8">
       <TargetEntityName>TabularHierarchyTranslation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/TabularMeasure" DirectionId="forward" SelectStatementId="SelectStatement:122">
+    <Transformation Id="forward/TabularMeasure" DirectionId="forward" SelectStatementId="SelectStatement:153">
       <TargetEntityName>TabularMeasure</TargetEntityName>
     </Transformation>
     <Transformation Id="forward/TabularMeasureTranslation" DirectionId="forward" SelectStatementId="SelectStatement:9">

@@ -7,5 +7,17 @@
     <ExpressionWithSortOrder Id="ExpressionWithSortOrder:2">
       <SortOrder>Ascending</SortOrder>
     </ExpressionWithSortOrder>
+    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:6">
+      <SortOrder>NotSpecified</SortOrder>
+    </ExpressionWithSortOrder>
+    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:7">
+      <SortOrder>NotSpecified</SortOrder>
+    </ExpressionWithSortOrder>
+    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:8">
+      <SortOrder>NotSpecified</SortOrder>
+    </ExpressionWithSortOrder>
+    <ExpressionWithSortOrder Id="ExpressionWithSortOrder:9">
+      <SortOrder>NotSpecified</SortOrder>
+    </ExpressionWithSortOrder>
   </ExpressionWithSortOrderList>
 </MetaWeave>

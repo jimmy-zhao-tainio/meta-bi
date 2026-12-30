@@ -1,0 +1,26 @@
+module Comparison
+
+domain Dates(key Day: Date, Month: Int32, Year: Int32)
+role day: Dates
+calendar fiscal on day (Year, Month, Day)
+source lines(key id: Int64, Day: Dates, amount: Decimal, cost: Decimal)
+    by day = Day
+
+analysis Comparison
+
+revenue = sum(lines.amount)
+profit = revenue - sum(lines.cost)
+
+comparison(measure x, window baseline) = {
+    current: x
+    previous: x[baseline]
+    change: current - previous
+    growth: change / previous
+}
+
+lastMonth = period(fiscal.Month, -1)
+sales = comparison(revenue, lastMonth)
+earnings = comparison(profit, lastMonth)
+salesGrowth = sales.growth
+earningsGrowth = earnings.growth
+growthGap = earningsGrowth - salesGrowth

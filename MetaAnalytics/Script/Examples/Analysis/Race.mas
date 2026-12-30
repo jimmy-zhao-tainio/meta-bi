@@ -1,0 +1,13 @@
+analysis Race
+
+role rider: Rider
+input time: Number
+input bib: Number
+role race: Race
+
+order field = rider by time asc, bib asc within race
+podium = field[1..3]
+ahead = time[field - 1]
+gap = time - ahead
+neighbours = field[-2..+2 relative]
+localPace = mean(time by rider in neighbours)

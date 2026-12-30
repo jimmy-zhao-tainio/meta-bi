@@ -1,0 +1,18 @@
+analysis Regional
+
+input revenue: Number
+input profit: Number
+input margin: Number
+role region: Region
+role shop: Shop
+role year: Year
+role quarter: Quarter
+
+show revenue, profit, margin
+    by region, shop
+    across year, quarter
+    where year in 2020..2025
+    keep margin > 0
+    order shop by revenue desc within region
+    subtotal region
+    total

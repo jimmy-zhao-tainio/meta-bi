@@ -1,0 +1,10 @@
+analysis Organisation
+
+role employee: Employee
+input salary: Number
+
+organisation = hierarchy employee under employee.manager
+team = descendants(employee)
+peers = siblings(employee)
+management = ancestors(employee)
+payroll = salary[employee: team]

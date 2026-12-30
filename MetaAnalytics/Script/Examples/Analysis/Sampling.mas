@@ -1,0 +1,8 @@
+analysis Sampling
+
+role customer: Customer
+role region: Region
+role visitor: Visitor
+
+survey = sample 500 customer stratified by region without replacement seed 42
+reach = approximate count(distinct(visitor)) within 1% at 95% confidence

@@ -3,5 +3,9 @@
   <FunctionCallWithinGroupOrderByClauseLinkList>
     <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:1" FunctionCallId="FunctionCall:272" OrderByClauseId="OrderByClause:1" />
     <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:2" FunctionCallId="FunctionCall:274" OrderByClauseId="OrderByClause:2" />
+    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:6" FunctionCallId="FunctionCall:429" OrderByClauseId="OrderByClause:6" />
+    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:7" FunctionCallId="FunctionCall:431" OrderByClauseId="OrderByClause:7" />
+    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:8" FunctionCallId="FunctionCall:432" OrderByClauseId="OrderByClause:8" />
+    <FunctionCallWithinGroupOrderByClauseLink Id="FunctionCallWithinGroupOrderByClauseLink:9" FunctionCallId="FunctionCall:434" OrderByClauseId="OrderByClause:9" />
   </FunctionCallWithinGroupOrderByClauseLinkList>
 </MetaWeave>

@@ -1,0 +1,13 @@
+analysis Uncertainty
+
+input deliveryTime: Number
+role shipment: Shipment
+input promised: Number
+
+population = deliveryTime by shipment
+typical = median(population)
+slow = percentile(population, 95%)
+spread = deviation(population)
+interval = confidence(mean(population), 95%)
+distribution = normal(mean(population), spread)
+lateRisk = probability(distribution > promised)

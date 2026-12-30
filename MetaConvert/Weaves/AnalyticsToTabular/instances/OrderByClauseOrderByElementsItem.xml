@@ -7,5 +7,17 @@
     <OrderByClauseOrderByElementsItem Id="OrderByClauseOrderByElementsItem:2" ExpressionWithSortOrderId="ExpressionWithSortOrder:2" OrderByClauseId="OrderByClause:2">
       <Ordinal>0</Ordinal>
     </OrderByClauseOrderByElementsItem>
+    <OrderByClauseOrderByElementsItem Id="OrderByClauseOrderByElementsItem:6" ExpressionWithSortOrderId="ExpressionWithSortOrder:6" OrderByClauseId="OrderByClause:6">
+      <Ordinal>0</Ordinal>
+    </OrderByClauseOrderByElementsItem>
+    <OrderByClauseOrderByElementsItem Id="OrderByClauseOrderByElementsItem:7" ExpressionWithSortOrderId="ExpressionWithSortOrder:7" OrderByClauseId="OrderByClause:7">
+      <Ordinal>0</Ordinal>
+    </OrderByClauseOrderByElementsItem>
+    <OrderByClauseOrderByElementsItem Id="OrderByClauseOrderByElementsItem:8" ExpressionWithSortOrderId="ExpressionWithSortOrder:8" OrderByClauseId="OrderByClause:8">
+      <Ordinal>0</Ordinal>
+    </OrderByClauseOrderByElementsItem>
+    <OrderByClauseOrderByElementsItem Id="OrderByClauseOrderByElementsItem:9" ExpressionWithSortOrderId="ExpressionWithSortOrder:9" OrderByClauseId="OrderByClause:9">
+      <Ordinal>0</Ordinal>
+    </OrderByClauseOrderByElementsItem>
   </OrderByClauseOrderByElementsItemList>
 </MetaWeave>

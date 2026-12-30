@@ -1,0 +1,12 @@
+analysis Buyers
+
+input orders: Orders
+input delivered: Date
+input promised: Date
+input damage: Number
+input buyers: Buyers
+
+late = orders where delivered > promised
+damaged = orders where damage > 0
+sameOrder = buyers of (late intersect damaged)
+eitherOrder = (buyers of late) intersect (buyers of damaged)

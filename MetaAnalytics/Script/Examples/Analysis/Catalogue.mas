@@ -1,0 +1,15 @@
+analysis Catalogue
+
+input measures: Measures
+input unit: Unit
+input currency: Unit
+input reports: Reports
+input name: Text
+input definition: Text
+input dependencies: Definitions
+role measure: Measure
+
+financial = measures where unit = currency
+unused = measures except dependencies(reports)
+show name, definition, unit, dependencies by measure in financial
+show name by measure in unused

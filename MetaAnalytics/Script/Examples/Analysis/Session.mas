@@ -1,0 +1,12 @@
+analysis Session
+
+input session: Session
+input revenue: Number
+role day: Day
+role region: Region
+
+today = date(session.now, session.timezone)
+currency = session.user.currency
+language = session.culture
+localRevenue = convert(revenue, currency, at: day)
+show localRevenue by region in session.user.regions

@@ -1,0 +1,25 @@
+module Ranking
+
+domain Regions(key RegionKey: Int64)
+role region: Regions
+source lines(key id: Int64, RegionKey: Regions, amount: Decimal, cost: Decimal)
+    by region = RegionKey
+
+visits = count(lines.id)
+population eligible by region = visits
+
+analysis Ranking
+
+performance = {
+    revenue: sum(lines.amount)
+    profit: revenue - sum(lines.cost)
+    margin: profit / revenue
+}
+
+order field = selected(eligible) by performance.margin desc
+standing = place(field)
+ordinal = position(field)
+ahead = performance.revenue[field - 1]
+gap = performance.revenue - ahead
+leaderRevenue = performance.revenue[at(field, 1)]
+marketMargin = performance.margin[selected(eligible)]

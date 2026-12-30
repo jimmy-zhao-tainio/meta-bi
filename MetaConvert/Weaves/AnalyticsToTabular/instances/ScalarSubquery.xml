@@ -3,9 +3,16 @@
   <ScalarSubqueryList>
     <ScalarSubquery Id="ScalarSubquery:10" PrimaryExpressionId="PrimaryExpression:3067" />
     <ScalarSubquery Id="ScalarSubquery:11" PrimaryExpressionId="PrimaryExpression:3068" />
-    <ScalarSubquery Id="ScalarSubquery:12" PrimaryExpressionId="PrimaryExpression:4282" />
-    <ScalarSubquery Id="ScalarSubquery:13" PrimaryExpressionId="PrimaryExpression:4317" />
-    <ScalarSubquery Id="ScalarSubquery:14" PrimaryExpressionId="PrimaryExpression:4344" />
+    <ScalarSubquery Id="ScalarSubquery:15" PrimaryExpressionId="PrimaryExpression:5007" />
+    <ScalarSubquery Id="ScalarSubquery:16" PrimaryExpressionId="PrimaryExpression:5034" />
+    <ScalarSubquery Id="ScalarSubquery:17" PrimaryExpressionId="PrimaryExpression:5191" />
+    <ScalarSubquery Id="ScalarSubquery:18" PrimaryExpressionId="PrimaryExpression:5203" />
+    <ScalarSubquery Id="ScalarSubquery:19" PrimaryExpressionId="PrimaryExpression:5278" />
+    <ScalarSubquery Id="ScalarSubquery:20" PrimaryExpressionId="PrimaryExpression:5286" />
+    <ScalarSubquery Id="ScalarSubquery:21" PrimaryExpressionId="PrimaryExpression:5768" />
+    <ScalarSubquery Id="ScalarSubquery:22" PrimaryExpressionId="PrimaryExpression:6214" />
+    <ScalarSubquery Id="ScalarSubquery:23" PrimaryExpressionId="PrimaryExpression:6224" />
+    <ScalarSubquery Id="ScalarSubquery:24" PrimaryExpressionId="PrimaryExpression:6234" />
     <ScalarSubquery Id="ScalarSubquery:6" PrimaryExpressionId="PrimaryExpression:2508" />
     <ScalarSubquery Id="ScalarSubquery:7" PrimaryExpressionId="PrimaryExpression:2535" />
     <ScalarSubquery Id="ScalarSubquery:8" PrimaryExpressionId="PrimaryExpression:2541" />

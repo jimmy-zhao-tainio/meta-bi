@@ -1,0 +1,13 @@
+analysis Totals
+
+input inventory: Inventory
+role warehouse: Warehouse
+role product: Product
+role day: Day
+input margin: Number
+role shop: Shop
+
+stock = inventory.quantity over warehouse sum over product sum over day last known
+
+overall = margin[shop: selected]
+typical = mean(margin by selected shop)

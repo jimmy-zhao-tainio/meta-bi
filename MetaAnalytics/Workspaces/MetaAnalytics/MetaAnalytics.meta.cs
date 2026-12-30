@@ -33,6 +33,236 @@ public sealed partial class AllowCubeRead
     public ModelPermission ModelPermission { get; set; } = null!;
 }
 
+public sealed partial class AnalysisApplication
+{
+    public string Id { get; set; } = null!;
+    public AnalysisExpression AnalysisExpression { get; set; } = null!;
+    public AnalysisSymbol Function { get; set; } = null!;
+}
+
+public sealed partial class AnalysisArgument
+{
+    public string Id { get; set; } = null!;
+    public AnalysisApplication AnalysisApplication { get; set; } = null!;
+    public AnalysisExpression Value { get; set; } = null!;
+    public string? Name { get; set; }
+    public AnalysisArgument? PreviousArgument { get; set; }
+}
+
+public sealed partial class AnalysisAssignment
+{
+    public string Id { get; set; } = null!;
+    public AnalysisArgument AnalysisArgument { get; set; } = null!;
+    public AnalysisSymbol Target { get; set; } = null!;
+}
+
+public sealed partial class AnalysisColumn
+{
+    public string Id { get; set; } = null!;
+    public AnalysisProperty AnalysisProperty { get; set; } = null!;
+    public Attribute Attribute { get; set; } = null!;
+}
+
+public sealed partial class AnalysisSelection
+{
+    public string Id { get; set; } = null!;
+    public AnalysisArgument AnalysisArgument { get; set; } = null!;
+    public AnalysisSymbol Role { get; set; } = null!;
+}
+
+public sealed partial class AnalysisParameterBinding
+{
+    public string Id { get; set; } = null!;
+    public AnalysisArgument AnalysisArgument { get; set; } = null!;
+    public AnalysisParameter AnalysisParameter { get; set; } = null!;
+}
+
+public sealed partial class AnalysisCalendar
+{
+    public string Id { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public Hierarchy Hierarchy { get; set; } = null!;
+}
+
+public sealed partial class AnalysisDefinition
+{
+    public string Id { get; set; } = null!;
+    public AnalysisStatement AnalysisStatement { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public AnalysisExpression Body { get; set; } = null!;
+}
+
+public sealed partial class AnalysisDetail
+{
+    public string Id { get; set; } = null!;
+    public AnalysisStatement AnalysisStatement { get; set; } = null!;
+    public AnalysisSymbol Subject { get; set; } = null!;
+    public AnalysisExpression Rows { get; set; } = null!;
+}
+
+public sealed partial class AnalysisExpression
+{
+    public string Id { get; set; } = null!;
+}
+
+public sealed partial class AnalysisField
+{
+    public string Id { get; set; } = null!;
+    public AnalysisArgument AnalysisArgument { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+}
+
+public sealed partial class AnalysisInput
+{
+    public string Id { get; set; } = null!;
+    public AnalysisStatement AnalysisStatement { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public AnalysisType AnalysisType { get; set; } = null!;
+}
+
+public sealed partial class AnalysisIntrinsic
+{
+    public string Id { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+}
+
+public sealed partial class AnalysisMeasure
+{
+    public string Id { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+}
+
+public sealed partial class AnalysisNumber
+{
+    public string Id { get; set; } = null!;
+    public AnalysisExpression AnalysisExpression { get; set; } = null!;
+    public string DecimalValue { get; set; } = null!;
+}
+
+public sealed partial class AnalysisOrdering
+{
+    public string Id { get; set; } = null!;
+    public AnalysisStatement AnalysisStatement { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public AnalysisExpression Sequence { get; set; } = null!;
+}
+
+public sealed partial class AnalysisParameter
+{
+    public string Id { get; set; } = null!;
+    public AnalysisDefinition AnalysisDefinition { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public AnalysisType AnalysisType { get; set; } = null!;
+    public AnalysisParameter? PreviousParameter { get; set; }
+}
+
+public sealed partial class AnalysisPopulation
+{
+    public string Id { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public Population Population { get; set; } = null!;
+}
+
+public sealed partial class AnalysisProgram
+{
+    public string Id { get; set; } = null!;
+    public AnalyticsModel AnalyticsModel { get; set; } = null!;
+}
+
+public sealed partial class AnalysisProperty
+{
+    public string Id { get; set; } = null!;
+    public AnalysisExpression AnalysisExpression { get; set; } = null!;
+    public AnalysisExpression Subject { get; set; } = null!;
+    public string Name { get; set; } = null!;
+}
+
+public sealed partial class AnalysisPublication
+{
+    public string Id { get; set; } = null!;
+    public AnalysisStatement AnalysisStatement { get; set; } = null!;
+    public AnalysisSymbol Scenario { get; set; } = null!;
+    public AnalysisExpression Destination { get; set; } = null!;
+}
+
+public sealed partial class AnalysisReference
+{
+    public string Id { get; set; } = null!;
+    public AnalysisExpression AnalysisExpression { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+}
+
+public sealed partial class AnalysisReport
+{
+    public string Id { get; set; } = null!;
+    public AnalysisStatement AnalysisStatement { get; set; } = null!;
+    public AnalysisExpression Layout { get; set; } = null!;
+}
+
+public sealed partial class AnalysisRole
+{
+    public string Id { get; set; } = null!;
+    public AnalysisStatement AnalysisStatement { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public AnalysisType Domain { get; set; } = null!;
+}
+
+public sealed partial class AnalysisScenario
+{
+    public string Id { get; set; } = null!;
+    public AnalysisStatement AnalysisStatement { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public AnalysisExpression Changes { get; set; } = null!;
+}
+
+public sealed partial class AnalysisSequence
+{
+    public string Id { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+}
+
+public sealed partial class AnalysisSource
+{
+    public string Id { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+    public Table Table { get; set; } = null!;
+}
+
+public sealed partial class AnalysisStatement
+{
+    public string Id { get; set; } = null!;
+    public AnalysisProgram AnalysisProgram { get; set; } = null!;
+    public AnalysisStatement? PreviousStatement { get; set; }
+}
+
+public sealed partial class AnalysisSymbol
+{
+    public string Id { get; set; } = null!;
+    public string Name { get; set; } = null!;
+}
+
+public sealed partial class AnalysisText
+{
+    public string Id { get; set; } = null!;
+    public AnalysisExpression AnalysisExpression { get; set; } = null!;
+    public string Value { get; set; } = null!;
+}
+
+public sealed partial class AnalysisType
+{
+    public string Id { get; set; } = null!;
+    public string Name { get; set; } = null!;
+}
+
+public sealed partial class AnalysisVariable
+{
+    public string Id { get; set; } = null!;
+    public AnalysisApplication AnalysisApplication { get; set; } = null!;
+    public AnalysisSymbol AnalysisSymbol { get; set; } = null!;
+}
+
 public sealed partial class AnalyticsModel
 {
     public string Id { get; set; } = null!;
@@ -301,6 +531,12 @@ public sealed partial class DenyModelAccess
     public ModelPermission ModelPermission { get; set; } = null!;
 }
 
+public sealed partial class DescendingPopulationOrder
+{
+    public string Id { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+}
+
 public sealed partial class DimensionTable
 {
     public string Id { get; set; } = null!;
@@ -422,6 +658,13 @@ public sealed partial class KeyedMeasureAverage
 }
 
 public sealed partial class KeyedMeasureRank
+{
+    public string Id { get; set; } = null!;
+    public KeyedMeasure KeyedMeasure { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+}
+
+public sealed partial class KeyedMeasureSum
 {
     public string Id { get; set; } = null!;
     public KeyedMeasure KeyedMeasure { get; set; } = null!;
@@ -684,6 +927,76 @@ public sealed partial class PerspectiveTranslation
     public Perspective Perspective { get; set; } = null!;
 }
 
+public sealed partial class Population
+{
+    public string Id { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public Measure Occurrences { get; set; } = null!;
+}
+
+public sealed partial class PopulationItem
+{
+    public string Id { get; set; } = null!;
+    public string Position { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+    public Measure SourceMeasure { get; set; } = null!;
+}
+
+public sealed partial class PopulationOffset
+{
+    public string Id { get; set; } = null!;
+    public string Offset { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+    public Measure SourceMeasure { get; set; } = null!;
+}
+
+public sealed partial class PopulationOrder
+{
+    public string Id { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public Population Population { get; set; } = null!;
+    public Measure SortMeasure { get; set; } = null!;
+}
+
+public sealed partial class PopulationPosition
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+}
+
+public sealed partial class PopulationRank
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+}
+
+public sealed partial class PopulationRole
+{
+    public string Id { get; set; } = null!;
+    public Population Population { get; set; } = null!;
+    public Relationship Relationship { get; set; } = null!;
+}
+
+public sealed partial class PopulationSum
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public Population Population { get; set; } = null!;
+    public Measure SourceMeasure { get; set; } = null!;
+}
+
+public sealed partial class PopulationTotal
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+    public Population Population { get; set; } = null!;
+    public Measure SourceMeasure { get; set; } = null!;
+}
+
 public sealed partial class PresenceExpectation
 {
     public string Id { get; set; } = null!;
@@ -816,6 +1129,18 @@ public sealed partial class SecurityRole
     public ModelPermission ModelPermission { get; set; } = null!;
 }
 
+public sealed partial class SelectedPopulationOrder
+{
+    public string Id { get; set; } = null!;
+    public PopulationOrder PopulationOrder { get; set; } = null!;
+}
+
+public sealed partial class SelectedPopulationReading
+{
+    public string Id { get; set; } = null!;
+    public Measure Measure { get; set; } = null!;
+}
+
 public sealed partial class SortByAttribute
 {
     public string Id { get; set; } = null!;
@@ -944,6 +1269,102 @@ public sealed partial class MetaAnalyticsModel
     public List<AllowCubeRead> AllowCubeReadList { get; set; } = new();
     public RecordCollection<AllowCubeRead> AllowCubeReads => new(this, static model => model.AllowCubeReadList, static record => record.Id);
 
+    public List<AnalysisApplication> AnalysisApplicationList { get; set; } = new();
+    public RecordCollection<AnalysisApplication> AnalysisApplications => new(this, static model => model.AnalysisApplicationList, static record => record.Id);
+
+    public List<AnalysisArgument> AnalysisArgumentList { get; set; } = new();
+    public RecordCollection<AnalysisArgument> AnalysisArguments => new(this, static model => model.AnalysisArgumentList, static record => record.Id);
+
+    public List<AnalysisAssignment> AnalysisAssignmentList { get; set; } = new();
+    public RecordCollection<AnalysisAssignment> AnalysisAssignments => new(this, static model => model.AnalysisAssignmentList, static record => record.Id);
+
+    public List<AnalysisColumn> AnalysisColumnList { get; set; } = new();
+    public RecordCollection<AnalysisColumn> AnalysisColumns => new(this, static model => model.AnalysisColumnList, static record => record.Id);
+
+    public List<AnalysisSelection> AnalysisSelectionList { get; set; } = new();
+    public RecordCollection<AnalysisSelection> AnalysisSelections => new(this, static model => model.AnalysisSelectionList, static record => record.Id);
+
+    public List<AnalysisParameterBinding> AnalysisParameterBindingList { get; set; } = new();
+    public RecordCollection<AnalysisParameterBinding> AnalysisParameterBindings => new(this, static model => model.AnalysisParameterBindingList, static record => record.Id);
+
+    public List<AnalysisCalendar> AnalysisCalendarList { get; set; } = new();
+    public RecordCollection<AnalysisCalendar> AnalysisCalendars => new(this, static model => model.AnalysisCalendarList, static record => record.Id);
+
+    public List<AnalysisDefinition> AnalysisDefinitionList { get; set; } = new();
+    public RecordCollection<AnalysisDefinition> AnalysisDefinitions => new(this, static model => model.AnalysisDefinitionList, static record => record.Id);
+
+    public List<AnalysisDetail> AnalysisDetailList { get; set; } = new();
+    public RecordCollection<AnalysisDetail> AnalysisDetails => new(this, static model => model.AnalysisDetailList, static record => record.Id);
+
+    public List<AnalysisExpression> AnalysisExpressionList { get; set; } = new();
+    public RecordCollection<AnalysisExpression> AnalysisExpressions => new(this, static model => model.AnalysisExpressionList, static record => record.Id);
+
+    public List<AnalysisField> AnalysisFieldList { get; set; } = new();
+    public RecordCollection<AnalysisField> AnalysisFields => new(this, static model => model.AnalysisFieldList, static record => record.Id);
+
+    public List<AnalysisInput> AnalysisInputList { get; set; } = new();
+    public RecordCollection<AnalysisInput> AnalysisInputs => new(this, static model => model.AnalysisInputList, static record => record.Id);
+
+    public List<AnalysisIntrinsic> AnalysisIntrinsicList { get; set; } = new();
+    public RecordCollection<AnalysisIntrinsic> AnalysisIntrinsics => new(this, static model => model.AnalysisIntrinsicList, static record => record.Id);
+
+    public List<AnalysisMeasure> AnalysisMeasureList { get; set; } = new();
+    public RecordCollection<AnalysisMeasure> AnalysisMeasures => new(this, static model => model.AnalysisMeasureList, static record => record.Id);
+
+    public List<AnalysisNumber> AnalysisNumberList { get; set; } = new();
+    public RecordCollection<AnalysisNumber> AnalysisNumbers => new(this, static model => model.AnalysisNumberList, static record => record.Id);
+
+    public List<AnalysisOrdering> AnalysisOrderingList { get; set; } = new();
+    public RecordCollection<AnalysisOrdering> AnalysisOrderings => new(this, static model => model.AnalysisOrderingList, static record => record.Id);
+
+    public List<AnalysisParameter> AnalysisParameterList { get; set; } = new();
+    public RecordCollection<AnalysisParameter> AnalysisParameters => new(this, static model => model.AnalysisParameterList, static record => record.Id);
+
+    public List<AnalysisPopulation> AnalysisPopulationList { get; set; } = new();
+    public RecordCollection<AnalysisPopulation> AnalysisPopulations => new(this, static model => model.AnalysisPopulationList, static record => record.Id);
+
+    public List<AnalysisProgram> AnalysisProgramList { get; set; } = new();
+    public RecordCollection<AnalysisProgram> AnalysisPrograms => new(this, static model => model.AnalysisProgramList, static record => record.Id);
+
+    public List<AnalysisProperty> AnalysisPropertyList { get; set; } = new();
+    public RecordCollection<AnalysisProperty> AnalysisProperties => new(this, static model => model.AnalysisPropertyList, static record => record.Id);
+
+    public List<AnalysisPublication> AnalysisPublicationList { get; set; } = new();
+    public RecordCollection<AnalysisPublication> AnalysisPublications => new(this, static model => model.AnalysisPublicationList, static record => record.Id);
+
+    public List<AnalysisReference> AnalysisReferenceList { get; set; } = new();
+    public RecordCollection<AnalysisReference> AnalysisReferences => new(this, static model => model.AnalysisReferenceList, static record => record.Id);
+
+    public List<AnalysisReport> AnalysisReportList { get; set; } = new();
+    public RecordCollection<AnalysisReport> AnalysisReports => new(this, static model => model.AnalysisReportList, static record => record.Id);
+
+    public List<AnalysisRole> AnalysisRoleList { get; set; } = new();
+    public RecordCollection<AnalysisRole> AnalysisRoles => new(this, static model => model.AnalysisRoleList, static record => record.Id);
+
+    public List<AnalysisScenario> AnalysisScenarioList { get; set; } = new();
+    public RecordCollection<AnalysisScenario> AnalysisScenarios => new(this, static model => model.AnalysisScenarioList, static record => record.Id);
+
+    public List<AnalysisSequence> AnalysisSequenceList { get; set; } = new();
+    public RecordCollection<AnalysisSequence> AnalysisSequences => new(this, static model => model.AnalysisSequenceList, static record => record.Id);
+
+    public List<AnalysisSource> AnalysisSourceList { get; set; } = new();
+    public RecordCollection<AnalysisSource> AnalysisSources => new(this, static model => model.AnalysisSourceList, static record => record.Id);
+
+    public List<AnalysisStatement> AnalysisStatementList { get; set; } = new();
+    public RecordCollection<AnalysisStatement> AnalysisStatements => new(this, static model => model.AnalysisStatementList, static record => record.Id);
+
+    public List<AnalysisSymbol> AnalysisSymbolList { get; set; } = new();
+    public RecordCollection<AnalysisSymbol> AnalysisSymbols => new(this, static model => model.AnalysisSymbolList, static record => record.Id);
+
+    public List<AnalysisText> AnalysisTextList { get; set; } = new();
+    public RecordCollection<AnalysisText> AnalysisTexts => new(this, static model => model.AnalysisTextList, static record => record.Id);
+
+    public List<AnalysisType> AnalysisTypeList { get; set; } = new();
+    public RecordCollection<AnalysisType> AnalysisTypes => new(this, static model => model.AnalysisTypeList, static record => record.Id);
+
+    public List<AnalysisVariable> AnalysisVariableList { get; set; } = new();
+    public RecordCollection<AnalysisVariable> AnalysisVariables => new(this, static model => model.AnalysisVariableList, static record => record.Id);
+
     public List<AnalyticsModel> AnalyticsModelList { get; set; } = new();
     public RecordCollection<AnalyticsModel> AnalyticsModels => new(this, static model => model.AnalyticsModelList, static record => record.Id);
 
@@ -1061,6 +1482,9 @@ public sealed partial class MetaAnalyticsModel
     public List<DenyModelAccess> DenyModelAccessList { get; set; } = new();
     public RecordCollection<DenyModelAccess> DenyModelAccesss => new(this, static model => model.DenyModelAccessList, static record => record.Id);
 
+    public List<DescendingPopulationOrder> DescendingPopulationOrderList { get; set; } = new();
+    public RecordCollection<DescendingPopulationOrder> DescendingPopulationOrders => new(this, static model => model.DescendingPopulationOrderList, static record => record.Id);
+
     public List<DimensionTable> DimensionTableList { get; set; } = new();
     public RecordCollection<DimensionTable> DimensionTables => new(this, static model => model.DimensionTableList, static record => record.Id);
 
@@ -1117,6 +1541,9 @@ public sealed partial class MetaAnalyticsModel
 
     public List<KeyedMeasureRank> KeyedMeasureRankList { get; set; } = new();
     public RecordCollection<KeyedMeasureRank> KeyedMeasureRanks => new(this, static model => model.KeyedMeasureRankList, static record => record.Id);
+
+    public List<KeyedMeasureSum> KeyedMeasureSumList { get; set; } = new();
+    public RecordCollection<KeyedMeasureSum> KeyedMeasureSums => new(this, static model => model.KeyedMeasureSumList, static record => record.Id);
 
     public List<LastCalendarDay> LastCalendarDayList { get; set; } = new();
     public RecordCollection<LastCalendarDay> LastCalendarDays => new(this, static model => model.LastCalendarDayList, static record => record.Id);
@@ -1232,6 +1659,33 @@ public sealed partial class MetaAnalyticsModel
     public List<PerspectiveTranslation> PerspectiveTranslationList { get; set; } = new();
     public RecordCollection<PerspectiveTranslation> PerspectiveTranslations => new(this, static model => model.PerspectiveTranslationList, static record => record.Id);
 
+    public List<Population> PopulationList { get; set; } = new();
+    public RecordCollection<Population> Populations => new(this, static model => model.PopulationList, static record => record.Id);
+
+    public List<PopulationItem> PopulationItemList { get; set; } = new();
+    public RecordCollection<PopulationItem> PopulationItems => new(this, static model => model.PopulationItemList, static record => record.Id);
+
+    public List<PopulationOffset> PopulationOffsetList { get; set; } = new();
+    public RecordCollection<PopulationOffset> PopulationOffsets => new(this, static model => model.PopulationOffsetList, static record => record.Id);
+
+    public List<PopulationOrder> PopulationOrderList { get; set; } = new();
+    public RecordCollection<PopulationOrder> PopulationOrders => new(this, static model => model.PopulationOrderList, static record => record.Id);
+
+    public List<PopulationPosition> PopulationPositionList { get; set; } = new();
+    public RecordCollection<PopulationPosition> PopulationPositions => new(this, static model => model.PopulationPositionList, static record => record.Id);
+
+    public List<PopulationRank> PopulationRankList { get; set; } = new();
+    public RecordCollection<PopulationRank> PopulationRanks => new(this, static model => model.PopulationRankList, static record => record.Id);
+
+    public List<PopulationRole> PopulationRoleList { get; set; } = new();
+    public RecordCollection<PopulationRole> PopulationRoles => new(this, static model => model.PopulationRoleList, static record => record.Id);
+
+    public List<PopulationSum> PopulationSumList { get; set; } = new();
+    public RecordCollection<PopulationSum> PopulationSums => new(this, static model => model.PopulationSumList, static record => record.Id);
+
+    public List<PopulationTotal> PopulationTotalList { get; set; } = new();
+    public RecordCollection<PopulationTotal> PopulationTotals => new(this, static model => model.PopulationTotalList, static record => record.Id);
+
     public List<PresenceExpectation> PresenceExpectationList { get; set; } = new();
     public RecordCollection<PresenceExpectation> PresenceExpectations => new(this, static model => model.PresenceExpectationList, static record => record.Id);
 
@@ -1291,6 +1745,12 @@ public sealed partial class MetaAnalyticsModel
 
     public List<SecurityRole> SecurityRoleList { get; set; } = new();
     public RecordCollection<SecurityRole> SecurityRoles => new(this, static model => model.SecurityRoleList, static record => record.Id);
+
+    public List<SelectedPopulationOrder> SelectedPopulationOrderList { get; set; } = new();
+    public RecordCollection<SelectedPopulationOrder> SelectedPopulationOrders => new(this, static model => model.SelectedPopulationOrderList, static record => record.Id);
+
+    public List<SelectedPopulationReading> SelectedPopulationReadingList { get; set; } = new();
+    public RecordCollection<SelectedPopulationReading> SelectedPopulationReadings => new(this, static model => model.SelectedPopulationReadingList, static record => record.Id);
 
     public List<SortByAttribute> SortByAttributeList { get; set; } = new();
     public RecordCollection<SortByAttribute> SortByAttributes => new(this, static model => model.SortByAttributeList, static record => record.Id);

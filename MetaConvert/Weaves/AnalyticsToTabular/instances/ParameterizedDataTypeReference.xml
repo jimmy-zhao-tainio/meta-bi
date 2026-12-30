@@ -4,13 +4,17 @@
     <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:10" DataTypeReferenceId="DataTypeReference:10" />
     <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:11" DataTypeReferenceId="DataTypeReference:11" />
     <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:12" DataTypeReferenceId="DataTypeReference:12" />
-    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:15" DataTypeReferenceId="DataTypeReference:15" />
-    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:16" DataTypeReferenceId="DataTypeReference:16" />
-    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:17" DataTypeReferenceId="DataTypeReference:17" />
-    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:18" DataTypeReferenceId="DataTypeReference:18" />
-    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:19" DataTypeReferenceId="DataTypeReference:19" />
-    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:20" DataTypeReferenceId="DataTypeReference:20" />
-    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:21" DataTypeReferenceId="DataTypeReference:21" />
-    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:22" DataTypeReferenceId="DataTypeReference:22" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:23" DataTypeReferenceId="DataTypeReference:23" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:24" DataTypeReferenceId="DataTypeReference:24" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:25" DataTypeReferenceId="DataTypeReference:25" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:26" DataTypeReferenceId="DataTypeReference:26" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:27" DataTypeReferenceId="DataTypeReference:27" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:28" DataTypeReferenceId="DataTypeReference:28" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:29" DataTypeReferenceId="DataTypeReference:29" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:31" DataTypeReferenceId="DataTypeReference:31" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:32" DataTypeReferenceId="DataTypeReference:32" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:34" DataTypeReferenceId="DataTypeReference:34" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:35" DataTypeReferenceId="DataTypeReference:35" />
+    <ParameterizedDataTypeReference Id="ParameterizedDataTypeReference:36" DataTypeReferenceId="DataTypeReference:36" />
   </ParameterizedDataTypeReferenceList>
 </MetaWeave>

@@ -1,0 +1,14 @@
+analysis Performance
+
+input lines: Lines
+input cost: Number
+role shop: Shop
+
+performance = {
+    volume: sum(lines.quantity)
+    revenue: sum(lines.amount)
+    profit: revenue - cost
+    margin: profit / revenue
+}
+best = top 5 shop by performance.margin
+show performance by shop in best

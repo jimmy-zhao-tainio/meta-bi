@@ -2,6 +2,7 @@ using Meta.Integration;
 using Meta.Operations.Domain;
 using Meta.TypedModels;
 using MetaAnalytics;
+using MetaAnalytics.Script;
 using MetaBi.Tests.Common;
 using MetaConvert.AnalyticsToMultiDimensional;
 using MetaWeave.Core;
@@ -15,6 +16,45 @@ namespace MetaMultiDimensional.Tests;
 
 public sealed class AnalyticsToMultiDimensionalConverterTests
 {
+    [Fact]
+    public void Changes_SeparatesChangeInMarginFromRatioOfChangesInMdx()
+    {
+        var source = MetaAnalyticsModel.CreateEmpty();
+        new AnalyticsScriptService().ImportFile(source, Path.Combine(CliTestRunner.FindRepositoryRoot(),
+            "MetaAnalytics", "Script", "Examples", "Closed", "Changes.mas"));
+        var members = AnalyticsToMultiDimensionalConverter.Convert(source).MdxCalculationList;
+        string Mdx(string name) => Assert.IsType<string>(Assert.Single(members, m => m.Name == $"[Measures].[{name}]").Expression);
+        const string days = "Descendants(Ancestor(ClosingPeriod([Dates].[fiscal].[Day], [Dates].[fiscal].CurrentMember), " +
+            "[Dates].[fiscal].[Month]).Lead(-1), [Dates].[fiscal].[Day])";
+        const string revenue = $"Sum({days}, [Measures].[revenue])";
+        const string profit = $"{revenue} - Sum({days}, [Measures].[cost])";
+
+        var margin = Assert.Single(members, m => m.Expression?.Contains("Divide([Measures].[profit], [Measures].[revenue])") == true);
+        var priorProfit = Assert.Single(members, m => m.Name.StartsWith("[Measures].[__MetaWindow_", StringComparison.Ordinal));
+        Assert.Contains($"{margin.Name} - [Measures].[marginChange (1)]", Mdx("marginChange"));
+        Assert.Contains(profit, priorProfit.Expression);
+        Assert.Contains($"Divide({priorProfit.Name}, {revenue})", Mdx("marginChange (1)"));
+
+        Assert.Contains("Divide([Measures].[incrementalMargin (1)], [Measures].[incrementalMargin (3)])", Mdx("incrementalMargin"));
+        Assert.Contains("[Measures].[profit] - [Measures].[incrementalMargin (2)]", Mdx("incrementalMargin (1)"));
+        Assert.Contains(profit, Mdx("incrementalMargin (2)"));
+        Assert.Contains("[Measures].[revenue] - [Measures].[incrementalMargin (4)]", Mdx("incrementalMargin (3)"));
+        Assert.Contains(revenue, Mdx("incrementalMargin (4)"));
+    }
+
+    [Fact]
+    public void KeyedSum_PreviousContractConvertsWithoutChangingTheWorkspace()
+    {
+        var source = new MetaAnalyticsWorkspaceBinding().Write(CreateConvertibleAnalyticsModel(),
+            MetaAnalytics.Core.AnalyticsModels.LoadContract());
+        var expected = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Equal(1, source.Model.Entities.RemoveAll(e => e.Name == nameof(KeyedMeasureSum)));
+        var before = source.Clone();
+        var actual = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(expected, actual));
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(before, source));
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public void PersistedAnalyticsReadRole_ConvertsToNativeAllowedReadAccess()
@@ -89,17 +129,17 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
         Assert.Null(usage.RoleName);
     }
 
-    [Fact]
-    public void SanctionedWeave_UsesOneScoreAndDynamicPeerSetForKeyedCalculations()
+    private static MetaAnalyticsModel CreateKeyedAnalyticsModel()
     {
         var source = CreateConvertibleAnalyticsModel();
         var input = Assert.Single(source.MeasureList);
         var relationship = Assert.Single(source.RelationshipList);
         relationship.FromAttribute.SourceName = relationship.ToAttribute.SourceName ?? relationship.ToAttribute.Name;
         var score = new AnalyticsMeasure { Id = "score", Name = "Date Score", Table = input.Table };
+        var sum = new AnalyticsMeasure { Id = "sum", Name = "Sum of Date Scores", Table = input.Table };
         var average = new AnalyticsMeasure { Id = "average", Name = "Mean Date Score", Table = input.Table };
         var rank = new AnalyticsMeasure { Id = "rank", Name = "Date Rank", Table = input.Table };
-        source.MeasureList.AddRange([score, average, rank]);
+        source.MeasureList.AddRange([score, sum, average, rank]);
         var definition = new KeyedMeasure
         {
             Id = "date-score",
@@ -108,17 +148,81 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             Relationship = relationship,
         };
         source.KeyedMeasures.Add(definition);
+        source.KeyedMeasureSums.Add(new() { Id = "date-sum", Measure = sum, KeyedMeasure = definition });
         source.KeyedMeasureAverages.Add(new() { Id = "date-mean", Measure = average, KeyedMeasure = definition });
         source.KeyedMeasureRanks.Add(new() { Id = "date-rank", Measure = rank, KeyedMeasure = definition });
+        return source;
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("meta:type:Int32")]
+    [InlineData("meta:type:Int64")]
+    public void SanctionedWeave_UsesOneScoreAndDynamicPeerSetForKeyedCalculations(string? distinctKeyType)
+    {
+        var source = CreateKeyedAnalyticsModel();
+        if (distinctKeyType != null)
+            UseDistinctCustomerCount(source, distinctKeyType, nullable: false);
 
         var target = AnalyticsToMultiDimensionalConverter.Convert(source);
-        Assert.Equal("Preserve", Assert.Single(target.MeasureList).NullProcessing);
+        var measure = Assert.Single(target.MeasureList);
+        if (distinctKeyType == null)
+        {
+            Assert.Equal("Sum", measure.AggregateFunction);
+            Assert.Equal("Preserve", measure.NullProcessing);
+        }
+        else
+        {
+            Assert.Equal("DistinctCount", measure.AggregateFunction);
+            Assert.Equal(distinctKeyType, measure.DataTypeId);
+            Assert.Equal("CustomerKey", measure.SourceName);
+            Assert.Contains("[Measures].[Distinct Customers]", target.MdxCalculations["score"].Expression);
+        }
         var peers = Assert.Single(target.NamedSetList);
         Assert.Equal("true", peers.IsDynamic);
         Assert.Equal("EXISTING [Date].[DateKey].[DateKey].MEMBERS", peers.Expression);
         Assert.Contains("Count(Exists(", target.MdxCalculations["score"].Expression);
+        Assert.Contains("Sum([__MetaKeyedPeers_date-score], [Measures].[Date Score])", target.MdxCalculations["sum"].Expression);
         Assert.Contains("Avg([__MetaKeyedPeers_date-score], [Measures].[Date Score])", target.MdxCalculations["average"].Expression);
         Assert.Contains("NonEmpty([__MetaKeyedPeers_date-score], {[Measures].[Date Score]})", target.MdxCalculations["rank"].Expression);
+    }
+
+    [Fact]
+    public async Task SanctionedWeave_RejectsKeyedSumOnAnotherTable()
+    {
+        var source = CreateKeyedAnalyticsModel();
+        var sum = Assert.Single(source.KeyedMeasureSumList);
+        sum.Measure.Table = sum.KeyedMeasure.Relationship.ToTable;
+
+        var result = await ExecuteSanctionedWeaveAsync(source);
+        Assert.False(result.IsSuccess);
+        Assert.Null(result.OutputWorkspace);
+        Assert.Contains(result.Issues, issue => issue.Code == "KeyedMeasureBindingInvalid");
+    }
+
+    [Theory]
+    [InlineData("meta:type:Int64", true)]
+    [InlineData("meta:type:Decimal", false)]
+    public async Task SanctionedWeave_RejectsUnsupportedKeyedDistinctCount(string type, bool nullable)
+    {
+        var source = CreateKeyedAnalyticsModel();
+        UseDistinctCustomerCount(source, type, nullable);
+
+        var result = await ExecuteSanctionedWeaveAsync(source);
+        Assert.False(result.IsSuccess);
+        Assert.Null(result.OutputWorkspace);
+        Assert.Contains(result.Issues, issue => issue.Code == "KeyedCubeSourceMeasureUnsupported");
+    }
+
+    private static void UseDistinctCustomerCount(MetaAnalyticsModel source, string type, bool nullable)
+    {
+        var input = Assert.Single(source.KeyedMeasureList).SourceMeasure;
+        var column = Assert.IsType<AnalyticsAttribute>(input.SourceAttribute);
+        column.Name = "CustomerKey";
+        column.IsNullable = nullable ? "true" : "false";
+        column.DataTypeId = input.DataTypeId = type;
+        input.Name = "Distinct Customers";
+        SetAggregateFunctionType(source, Assert.IsType<AggregateFunction>(input.AggregateFunction), typeof(DistinctCountAggregateFunction));
     }
 
     [Theory]
@@ -267,6 +371,116 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
         var target = AnalyticsToMultiDimensionalConverter.Convert(source);
         Assert.Empty(target.DimensionUsageList);
         Assert.Single(target.CubeDimensionList);
+    }
+
+    private static MetaAnalyticsModel CalendarWithCalculatedInputs()
+    {
+        var source = CreateConvertibleAnalyticsModel();
+        var sales = Assert.Single(source.MeasureList);
+        var relationship = Assert.Single(source.RelationshipList);
+        relationship.FromAttribute.DataTypeId = relationship.ToAttribute.DataTypeId = "meta:type:DateTime";
+        var hierarchy = Assert.Single(source.HierarchyList);
+        hierarchy.HierarchyKind = source.HierarchyKinds["Natural"];
+        var period = Assert.Single(source.HierarchyLevelList);
+        var day = Add(source.HierarchyLevelList, new HierarchyLevel
+        {
+            Id = "DateLevel", Hierarchy = hierarchy, Attribute = relationship.ToAttribute, Name = "Day", Ordinal = "20",
+        });
+        var window = Add(source.CalendarWindowList, new CalendarWindow { Id = "annual", DayLevel = day });
+        source.CalendarToDates.Add(new() { Id = "year-to-date", CalendarWindow = window, PeriodLevel = period });
+        source.CalendarResults.Add(new() { Id = "Total" });
+        source.CalendarTotals.Add(new() { Id = "Total", CalendarResult = source.CalendarResults["Total"] });
+
+        AnalyticsMeasure Named(string id, bool hidden = false) => Add(source.MeasureList,
+            new AnalyticsMeasure { Id = id, Name = id, Table = sales.Table, IsHidden = hidden ? "true" : null });
+        var units = Named("Quantity");
+        units.SourceAttribute = Add(source.AttributeList, new AnalyticsAttribute
+        {
+            Id = "qty", Table = sales.Table, Name = "Quantity", Ordinal = "30", DataTypeId = "meta:type:Int64",
+        });
+        units.AggregateFunction = Add(source.AggregateFunctionList, new AggregateFunction { Id = "quantity" });
+        source.SumAggregateFunctions.Add(new() { Id = "quantity", AggregateFunction = units.AggregateFunction });
+        var ratio = Named("Price");
+        source.RatioMeasures.Add(new() { Id = "price", Measure = ratio, NumeratorMeasure = sales, DenominatorMeasure = units });
+
+        var raw = Named("Customers count (1)", true);
+        raw.SourceAttribute = Add(source.AttributeList, new AnalyticsAttribute
+        {
+            Id = "key", Table = sales.Table, Name = "CustomerKey", Ordinal = "40", DataTypeId = "meta:type:Int64", IsNullable = "false",
+        });
+        raw.AggregateFunction = Add(source.AggregateFunctionList, new AggregateFunction { Id = "distinct" });
+        source.DistinctCountAggregateFunctions.Add(new() { Id = "distinct", AggregateFunction = raw.AggregateFunction });
+        var zero = Named("Zero", true);
+        source.MeasureConstants.Add(new() { Id = "zero", Measure = zero, IntegerValue = "0" });
+        var customers = Named("Customers");
+        source.ArithmeticOperations.Add(new() { Id = "count-add" });
+        source.Additions.Add(new() { Id = "count-add", ArithmeticOperation = source.ArithmeticOperations["count-add"] });
+        source.MissingOperandPolicys.Add(new() { Id = "empty-zero" });
+        source.TreatMissingOperandsAsZeros.Add(new() { Id = "empty-zero", MissingOperandPolicy = source.MissingOperandPolicys["empty-zero"] });
+        source.MeasureArithmetics.Add(new()
+        {
+            Id = "count", Measure = customers, LeftMeasure = raw, RightMeasure = zero,
+            ArithmeticOperation = source.ArithmeticOperations["count-add"], MissingOperandPolicy = source.MissingOperandPolicys["empty-zero"],
+        });
+        var nested = Named("Relative");
+        source.RatioMeasures.Add(new() { Id = "relative", Measure = nested, NumeratorMeasure = ratio, DenominatorMeasure = customers });
+        foreach (var input in new[] { ratio, customers, nested })
+            source.CalendarMeasures.Add(new()
+            {
+                Id = input.Id, Measure = Named(input.Name + " YTD"), SourceMeasure = input,
+                CalendarWindow = window, CalendarResult = source.CalendarResults["Total"], Relationship = relationship,
+            });
+
+        return source;
+    }
+
+    [Fact]
+    public void SanctionedWeave_ReevaluatesTheRatioAndDistinctCountOverTheWholeWindow()
+    {
+        var target = AnalyticsToMultiDimensionalConverter.Convert(CalendarWithCalculatedInputs());
+        var price = target.MdxCalculations["Price YTD"].Expression;
+        Assert.Contains("Divide(Sum(PeriodsToDate(", price);
+        Assert.Contains(", [Measures].[Sales Amount]), Sum(PeriodsToDate(", price);
+        Assert.Contains(", [Measures].[Quantity])", price);
+        var count = target.MdxCalculations["Customers YTD"].Expression;
+        Assert.Contains("IIF(Count(PeriodsToDate(", count);
+        Assert.Contains("= 0, NULL, CoalesceEmpty(Aggregate(", count);
+        Assert.Contains("CoalesceEmpty(Aggregate(PeriodsToDate(", count);
+        var physical = target.Measures["Customers count (1)"].Name;
+        Assert.Equal("Customers count _1_", physical);
+        Assert.Contains($", [Measures].[{physical}]), 0)", count);
+        Assert.Contains($"CoalesceEmpty([Measures].[{physical}], 0)", target.MdxCalculations["Customers"].Expression);
+
+        var relative = target.MdxCalculations["Relative YTD"].Expression;
+        var helpers = target.MdxCalculationList.Where(m => m.Name.StartsWith("[Measures].[__MetaWindow_", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, helpers.Length);
+        Assert.All(helpers, m =>
+        {
+            Assert.Contains(m.Name, relative);
+            Assert.Contains("VISIBLE = 0", m.Expression);
+            Assert.Contains("PeriodsToDate(", m.Expression);
+        });
+        Assert.Contains("Divide([Measures].[Price], [Measures].[Customers])", target.MdxCalculations["Relative"].Expression);
+    }
+
+    [Theory]
+    [InlineData("CalendarScalarBindingUnsupported")]
+    [InlineData("HiddenMeasureCollision")]
+    [InlineData("CalendarHelperCollision")]
+    public async Task SanctionedWeave_RejectsAmbiguousOrUnsupportedCalendarPlans(string code)
+    {
+        var source = CalendarWithCalculatedInputs();
+        if (code == "CalendarScalarBindingUnsupported")
+            source.Attributes["key"].IsNullable = "true";
+        else
+            source.Measures["Zero"].Name = code == "HiddenMeasureCollision"
+                ? "Customers count _1_"
+                : "__MetaWindow_12_Relative YTD_Price";
+
+        var result = await ExecuteSanctionedWeaveAsync(source);
+        Assert.False(result.IsSuccess);
+        Assert.Null(result.OutputWorkspace);
+        Assert.Contains(result.Issues, issue => issue.Code == code);
     }
 
     [Fact]

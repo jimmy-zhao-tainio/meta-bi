@@ -1,0 +1,16 @@
+analysis Revisions
+
+input Finance: Model
+input Planning: Model
+role version: Version
+input approved: Version
+input latest: Version
+input revenue: Number
+input exchangeRate: Number
+
+actual = Finance.revenue
+budget = Planning.revenue[version: approved]
+forecast = Planning.revenue[version: latest]
+variance = actual - budget
+revision = forecast - budget
+adjusted = original(revenue) * exchangeRate

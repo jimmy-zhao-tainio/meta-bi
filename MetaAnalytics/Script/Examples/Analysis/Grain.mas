@@ -1,0 +1,11 @@
+analysis Grain
+
+input sales: Lines
+input order: Order
+role customer: Customer
+role day: Day
+
+revenue = sum(line.quantity * line.price for line in sales)
+perOrder = mean(revenue by order)
+perCustomer = mean(revenue by customer)
+perDay = mean(revenue by day)

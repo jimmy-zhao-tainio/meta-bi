@@ -4,13 +4,17 @@
     <DataTypeReference Id="DataTypeReference:10" />
     <DataTypeReference Id="DataTypeReference:11" />
     <DataTypeReference Id="DataTypeReference:12" />
-    <DataTypeReference Id="DataTypeReference:15" />
-    <DataTypeReference Id="DataTypeReference:16" />
-    <DataTypeReference Id="DataTypeReference:17" />
-    <DataTypeReference Id="DataTypeReference:18" />
-    <DataTypeReference Id="DataTypeReference:19" />
-    <DataTypeReference Id="DataTypeReference:20" />
-    <DataTypeReference Id="DataTypeReference:21" />
-    <DataTypeReference Id="DataTypeReference:22" />
+    <DataTypeReference Id="DataTypeReference:23" />
+    <DataTypeReference Id="DataTypeReference:24" />
+    <DataTypeReference Id="DataTypeReference:25" />
+    <DataTypeReference Id="DataTypeReference:26" />
+    <DataTypeReference Id="DataTypeReference:27" />
+    <DataTypeReference Id="DataTypeReference:28" />
+    <DataTypeReference Id="DataTypeReference:29" />
+    <DataTypeReference Id="DataTypeReference:31" />
+    <DataTypeReference Id="DataTypeReference:32" />
+    <DataTypeReference Id="DataTypeReference:34" />
+    <DataTypeReference Id="DataTypeReference:35" />
+    <DataTypeReference Id="DataTypeReference:36" />
   </DataTypeReferenceList>
 </MetaWeave>

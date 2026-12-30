@@ -1,0 +1,10 @@
+analysis Shares
+
+role shop: Shop
+input revenue: Number
+
+local = revenue
+market = revenue[shop: selected]
+world = revenue[shop: all]
+marketShare = local / market
+globalShare = local / world

@@ -1,0 +1,15 @@
+analysis Comparison
+
+input revenue: Number
+input profit: Number
+role year: Year
+
+comparison(measure x) = {
+    current: x
+    previous: x[year: previous(year)]
+    change: current - previous
+    growth: change / previous
+}
+sales = comparison(revenue)
+earnings = comparison(profit)
+show sales, earnings by year

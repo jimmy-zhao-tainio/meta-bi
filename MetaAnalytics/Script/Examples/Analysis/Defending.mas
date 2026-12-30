@@ -1,0 +1,11 @@
+analysis Defending
+
+role rider: Rider
+role season: Season
+input points: Number
+
+role contest: Season
+leaders = top 1 rider by points with ties
+winners = leaders[season: contest]
+performance = points[rider: winners]
+show performance by contest across season

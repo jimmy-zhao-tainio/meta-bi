@@ -9,9 +9,17 @@
       <Code>CalculatedMeasureDefinitionInvalid</Code>
       <Message>A calculated measure must have one definition and no physical aggregate definition.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/CalendarMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:137">
+    <DirectionRequirement Id="forward/CalendarHelperCollision" DirectionId="forward" SelectStatementId="SelectStatement:173">
+      <Code>CalendarHelperCollision</Code>
+      <Message>A measure conflicts with a private calendar or population calculation.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/CalendarMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:156">
       <Code>CalendarMeasureBindingInvalid</Code>
-      <Message>Calendar measures require a source sum, an active regular relationship to a calendar day key, valid windows, and a declared result.</Message>
+      <Message>Calendar measures require a source measure on the same fact table, an active regular relationship to a calendar day key, a valid window, and a declared result.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/CalendarScalarBinding" DirectionId="forward" SelectStatementId="SelectStatement:152">
+      <Code>CalendarScalarBindingUnsupported</Code>
+      <Message>Calendar and population totals require scalar expressions on one fact table with supported physical aggregates, including distinct counts of required Int32 or Int64 keys.</Message>
     </DirectionRequirement>
     <DirectionRequirement Id="forward/CalendarWindowShape" DirectionId="forward" SelectStatementId="SelectStatement:57">
       <Code>CalendarWindowShapeInvalid</Code>
@@ -25,15 +33,19 @@
       <Code>ConditionalMeasureStorageInvalid</Code>
       <Message>In Multidimensional, constants and conditional measures need an owning table with a source-backed measure.</Message>
     </DirectionRequirement>
+    <DirectionRequirement Id="forward/HiddenMeasureCollision" DirectionId="forward" SelectStatementId="SelectStatement:167">
+      <Code>HiddenMeasureCollision</Code>
+      <Message>A hidden physical measure requires a unique cube name after escaping parentheses.</Message>
+    </DirectionRequirement>
     <DirectionRequirement Id="forward/KeyedCubeBinding" DirectionId="forward" SelectStatementId="SelectStatement:33">
       <Code>KeyedCubeBindingUnsupported</Code>
       <Message>The cube binding requires matching fact and dimension key source names on a standalone dimension, and does not map keyed calculation perspectives or translations.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/KeyedCubeSourceMeasure" DirectionId="forward" SelectStatementId="SelectStatement:40">
+    <DirectionRequirement Id="forward/KeyedCubeSourceMeasure" DirectionId="forward" SelectStatementId="SelectStatement:150">
       <Code>KeyedCubeSourceMeasureUnsupported</Code>
-      <Message>The cube keyed evaluation currently supports source sums with preserved nulls.</Message>
+      <Message>Cube keyed evaluation requires a source sum or a distinct count of a non-nullable Int32 or Int64 attribute.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/KeyedMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:138">
+    <DirectionRequirement Id="forward/KeyedMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:148">
       <Code>KeyedMeasureBindingInvalid</Code>
       <Message>Keyed evaluation requires a source-backed measure and an active regular single-direction many-to-one relationship to a dimension key. Its calculated measures belong to the source fact table.</Message>
     </DirectionRequirement>
@@ -72,6 +84,26 @@
     <DirectionRequirement Id="forward/MeasureDependencyCycle" DirectionId="forward" SelectStatementId="SelectStatement:71">
       <Code>MeasureDependencyCycle</Code>
       <Message>A measure must not depend on itself directly or through other calculated measures.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/PopulationBinding" DirectionId="forward" SelectStatementId="SelectStatement:178">
+      <Code>PopulationBindingInvalid</Code>
+      <Message>A population requires distinct active roles to dimension keys and an occurrence count on the same fact table as its consumers.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/PopulationCubeBinding" DirectionId="forward" SelectStatementId="SelectStatement:179">
+      <Code>PopulationCubeBindingUnsupported</Code>
+      <Message>A population in a cube requires matching source key names and standalone dimensions.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/PopulationOccurrences" DirectionId="forward" SelectStatementId="SelectStatement:187">
+      <Code>PopulationOccurrencesInvalid</Code>
+      <Message>Occurrences must be counts, non-negative integer constants, sums, products or choices among them. Missing means no occurrences.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/PopulationOrderBinding" DirectionId="forward" SelectStatementId="SelectStatement:197">
+      <Code>PopulationOrderBindingInvalid</Code>
+      <Message>An order requires a unique name, a sort measure and readings on its population fact table, one marker of each kind at most, signed integer offsets and positive item positions.</Message>
+    </DirectionRequirement>
+    <DirectionRequirement Id="forward/SelectedPopulationReadingBinding" DirectionId="forward" SelectStatementId="SelectStatement:188">
+      <Code>SelectedPopulationReadingInvalid</Code>
+      <Message>Only a population total or visit sum can read the outer selection, once per result measure.</Message>
     </DirectionRequirement>
     <DirectionRequirement Id="forward/UnsupportedSecurity" DirectionId="forward" SelectStatementId="SelectStatement:1">
       <Code>UnsupportedSecurity</Code>

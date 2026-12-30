@@ -1,0 +1,12 @@
+analysis Regression
+
+input temperature: Number
+input consumption: Number
+role day: Day
+
+observations = (temperature, consumption) by day
+fit = regress consumption on temperature in observations
+sensitivity = fit.slope
+explained = fit.r2
+expected = fit(temperature: 25)
+residual = consumption - fit(temperature)

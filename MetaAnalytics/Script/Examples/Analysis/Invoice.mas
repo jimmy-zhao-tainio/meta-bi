@@ -1,0 +1,15 @@
+analysis Invoice
+
+input lines: Lines
+input invoice: Invoice
+role customer: Customer
+role product: Product
+input quantity: Number
+input price: Number
+input amount: Number
+role region: Region
+role shop: Shop
+
+revenue = sum(lines.amount)
+detail revenue = { invoice, customer, product, quantity, price, amount } for line in lines
+show revenue by region, shop drill through detail

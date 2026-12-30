@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <GroupByClauseList>
+    <GroupByClause Id="GroupByClause:11" />
     <GroupByClause Id="GroupByClause:3" />
     <GroupByClause Id="GroupByClause:4" />
     <GroupByClause Id="GroupByClause:5" />
-    <GroupByClause Id="GroupByClause:6" />
     <GroupByClause Id="GroupByClause:7" />
+    <GroupByClause Id="GroupByClause:8" />
   </GroupByClauseList>
 </MetaWeave>

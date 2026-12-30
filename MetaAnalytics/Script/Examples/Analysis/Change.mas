@@ -1,0 +1,10 @@
+analysis Change
+
+input revenue: Number
+input profit: Number
+role year: Year
+
+change(measure x) = x - x[year: previous(year)]
+margin = profit / revenue
+marginChange = change(margin)
+incrementalMargin = change(profit) / change(revenue)

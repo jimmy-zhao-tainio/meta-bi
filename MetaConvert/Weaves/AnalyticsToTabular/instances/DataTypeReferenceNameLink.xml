@@ -4,13 +4,17 @@
     <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:10" DataTypeReferenceId="DataTypeReference:10" SchemaObjectNameId="SchemaObjectName:335" />
     <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:11" DataTypeReferenceId="DataTypeReference:11" SchemaObjectNameId="SchemaObjectName:337" />
     <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:12" DataTypeReferenceId="DataTypeReference:12" SchemaObjectNameId="SchemaObjectName:447" />
-    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:15" DataTypeReferenceId="DataTypeReference:15" SchemaObjectNameId="SchemaObjectName:823" />
-    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:16" DataTypeReferenceId="DataTypeReference:16" SchemaObjectNameId="SchemaObjectName:825" />
-    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:17" DataTypeReferenceId="DataTypeReference:17" SchemaObjectNameId="SchemaObjectName:826" />
-    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:18" DataTypeReferenceId="DataTypeReference:18" SchemaObjectNameId="SchemaObjectName:828" />
-    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:19" DataTypeReferenceId="DataTypeReference:19" SchemaObjectNameId="SchemaObjectName:829" />
-    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:20" DataTypeReferenceId="DataTypeReference:20" SchemaObjectNameId="SchemaObjectName:830" />
-    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:21" DataTypeReferenceId="DataTypeReference:21" SchemaObjectNameId="SchemaObjectName:831" />
-    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:22" DataTypeReferenceId="DataTypeReference:22" SchemaObjectNameId="SchemaObjectName:884" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:23" DataTypeReferenceId="DataTypeReference:23" SchemaObjectNameId="SchemaObjectName:948" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:24" DataTypeReferenceId="DataTypeReference:24" SchemaObjectNameId="SchemaObjectName:950" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:25" DataTypeReferenceId="DataTypeReference:25" SchemaObjectNameId="SchemaObjectName:951" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:26" DataTypeReferenceId="DataTypeReference:26" SchemaObjectNameId="SchemaObjectName:953" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:27" DataTypeReferenceId="DataTypeReference:27" SchemaObjectNameId="SchemaObjectName:954" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:28" DataTypeReferenceId="DataTypeReference:28" SchemaObjectNameId="SchemaObjectName:955" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:29" DataTypeReferenceId="DataTypeReference:29" SchemaObjectNameId="SchemaObjectName:956" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:31" DataTypeReferenceId="DataTypeReference:31" SchemaObjectNameId="SchemaObjectName:1067" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:32" DataTypeReferenceId="DataTypeReference:32" SchemaObjectNameId="SchemaObjectName:1068" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:34" DataTypeReferenceId="DataTypeReference:34" SchemaObjectNameId="SchemaObjectName:1126" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:35" DataTypeReferenceId="DataTypeReference:35" SchemaObjectNameId="SchemaObjectName:1128" />
+    <DataTypeReferenceNameLink Id="DataTypeReferenceNameLink:36" DataTypeReferenceId="DataTypeReference:36" SchemaObjectNameId="SchemaObjectName:1228" />
   </DataTypeReferenceNameLinkList>
 </MetaWeave>
