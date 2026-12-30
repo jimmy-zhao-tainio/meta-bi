@@ -24,6 +24,13 @@ public static class CubeReport
         {
             var members = Members(rank.KeyAttributeId);
             var present = $"NonEmpty({members}, {{{score}}})";
+            if (!rank.WithTies)
+            {
+                var key = Current(rank.KeyAttributeId);
+                var scored = $"Order(Order({present}, {key}, BASC), {score}, BDESC)";
+                var empty = $"Order(Except({members}, {present}), {key}, BASC)";
+                return $"Head(Union({scored}, {empty}), {rank.Count})";
+            }
             return $"Filter({members}, IIF(IsEmpty({score}), Count({present}) < {rank.Count}, " +
                 $"Rank({Hierarchy(rank.KeyAttributeId)}.CurrentMember, {present}, {score}) <= {rank.Count}))";
         }
@@ -79,6 +86,46 @@ public static class CubeReport
         }
         var axis = report.KeyAttributeId;
         var set = report.RestrictRows is { } cut ? Ranked(cut, measures[cut.ScoreId]) : Members(axis);
+        if (report.SelectedKeys is { } keys)
+        {
+            if (report.RestrictRows != null || report.Across != null)
+                throw new InvalidOperationException("Explicit member selections require one unranked axis.");
+            var test = string.Join(" OR ", keys.Distinct().Select(k =>
+                $"{Current(axis)} = {k.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
+            set = $"Filter({set}, {(keys.Count == 0 ? "0 = 1" : test)})";
+        }
+        string Expression(MemberExpression expr) => expr switch
+        {
+            MemberReading { Scope: MemberScope.Current } m => measures[m.MeasureId],
+            MemberReading { Scope: MemberScope.EntireDomain } m => $"({measures[m.MeasureId]}, {Hierarchy(axis)}.DefaultMember)",
+            MemberReading { Scope: MemberScope.Selection } m when model.MeasureList.Any(v =>
+                v.Id == m.MeasureId && v.AggregateFunction == "Sum") => $"Sum({set}, {measures[m.MeasureId]})",
+            MemberRatio r => $"Divide({Expression(r.Numerator)}, {Expression(r.Denominator)})",
+            _ => throw new InvalidOperationException("Expected a supported calculation over additive selections.")
+        };
+        string Predicate(FilteredMembers p)
+        {
+            var rhs = p.Right switch
+            {
+                ComparedAttribute a => Current(a.Id),
+                ComparedInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                _ => throw new InvalidOperationException("Invalid comparison operand.")
+            };
+            var op = p.Operator switch
+            {
+                "!=" => "<>", "=" or ">" or "<" or "<=" or ">=" => p.Operator,
+                _ => throw new InvalidOperationException("Invalid comparison.")
+            };
+            return $"{Current(p.LeftId)} {op} {rhs}";
+        }
+        string MemberRows(MemberSet s) => s switch
+        {
+            DomainMembers d => Members(d.KeyId),
+            FilteredMembers f => $"Filter({MemberRows(f.Source)}, {Predicate(f)})",
+            MemberIntersection i => $"Intersect({MemberRows(i.Left)}, {MemberRows(i.Right)})",
+            RelatedMembers r => $"Filter({Members(r.KeyId)}, Sum({MemberRows(r.Source)}, {measures[r.CountId]}) > 0)",
+            _ => throw new InvalidOperationException("Unsupported member set.")
+        };
         var rows = $"Order({set}, {Current(axis)}, BASC)";
         outputs.Add(Define(report.Axis, Current(axis)));
         if (report.Across is { } other)
@@ -100,6 +147,8 @@ public static class CubeReport
         {
             var expression = column switch
             {
+                MembershipColumn m => $"Count(Intersect({{{Hierarchy(axis)}.CurrentMember}}, {MemberRows(m.Set)}))",
+                ExpressionColumn c => Expression(c.Expression),
                 RoutedColumn m when m.TargetKeyId == axis => measures[m.MeasureId],
                 RoutedColumn { ReplaceRow: false } m => $"({measures[m.MeasureId]}, LinkMember({Hierarchy(axis)}.CurrentMember, {Hierarchy(m.TargetKeyId)}))",
                 RoutedColumn m => $"({measures[m.MeasureId]}, {Hierarchy(axis)}.DefaultMember, LinkMember({Hierarchy(axis)}.CurrentMember, {Hierarchy(m.TargetKeyId)}))",

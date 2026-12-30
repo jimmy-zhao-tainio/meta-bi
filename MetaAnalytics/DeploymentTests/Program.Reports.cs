@@ -63,6 +63,9 @@ internal static partial class Program
         "Airports" => ["origin", "destination", "domestic"],
         "Addresses" or "Adjusted" => ["country", "invoiced", "delivered"],
         "Unserved" => ["count(possible)", "count(served)", "count(unserved)", "potential"],
+        "Buyers" => ["buyers", "sameOrder", "eitherOrder"],
+        "Shares" => ["shop", "local", "market", "world", "marketShare", "globalShare"],
+        "Performance" => ["shop", "performance.volume", "performance.revenue", "performance.profit", "performance.margin"],
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
 
@@ -82,6 +85,13 @@ internal static partial class Program
         if (!columns.SequenceEqual(Labels(name)))
             throw new InvalidDataException("Unexpected report layout " + string.Join(", ", columns));
         File.WriteAllLines(FileAt("columns.txt"), columns);
+        if (name == "Shares")
+        {
+            var other = request with { SelectedKeys = [2,6] };
+            File.WriteAllText(FileAt("alternate.dax"), TabularReport.Write(tab, other));
+            File.WriteAllText(FileAt("alternate.mdx"), CubeReport.Write(cube, other));
+            request = request with { SelectedKeys = [1,2,3] };
+        }
         File.WriteAllText(FileAt("request.dax"), TabularReport.Write(tab, request));
         File.WriteAllText(FileAt("request.mdx"), CubeReport.Write(cube, request));
     }
@@ -94,6 +104,10 @@ internal static partial class Program
         if (name == "Addresses") return changed ? Routes.AddressesAfter : Routes.AddressesBefore;
         if (name == "Adjusted") return changed ? Routes.AdjustedAfter : Routes.AdjustedBefore;
         if (name == "Unserved") return changed ? Routes.UnservedAfter : Routes.UnservedBefore;
+        if (name == "Buyers") return changed ? Portfolio.BuyersAfter : Portfolio.BuyersBefore;
+        if (name == "Shares") return changed ? Portfolio.SharesAfter : Portfolio.SharesBefore;
+        if (name == "Shares-alternate") return changed ? Portfolio.AlternateAfter : Portfolio.AlternateBefore;
+        if (name == "Performance") return changed ? Portfolio.PerformanceAfter : Portfolio.PerformanceBefore;
         if (name is not ("Change" or "Comparison")) throw new ArgumentOutOfRangeException(nameof(name));
         return (changed ? Annual.After : Annual.Before).Select(item => name == "Change"
             ? new object?[] {item.Year, item.Margin, item.MarginChange, item.IncrementalMargin}
@@ -133,12 +147,14 @@ internal static partial class Program
         output.WriteLine("example\ttarget\trow\tcolumn\texpected\tactual\ttype\tstatus");
         int failures = 0, count = 0;
         foreach (var name in examples)
+        foreach (var request in name == "Shares" ? new[] { "request", "alternate" } : new[] { "request" })
         foreach (var dax in new[]{true, false})
         {
             var ext = dax ? "dax" : "mdx";
-            var sql = File.ReadAllText(FileAt($"{name}/request.{ext}"));
+            string example = request == "request" ? name : name + "-" + request;
+            var sql = File.ReadAllText(FileAt($"{name}/{request}.{ext}"));
             var labels = Labels(name);
-            var source = ExpectedRows(name, changed);
+            var source = ExpectedRows(example, changed);
             var server = dax ? TabServer : CubeServer;
             try
             {
@@ -164,7 +180,7 @@ internal static partial class Program
                         };
                         string wanted = expected[i] == null ? "empty" : Convert.ToString(expected[i],CultureInfo.InvariantCulture)!;
                         string? found = value is null or DBNull ? "empty" : Convert.ToString(value,CultureInfo.InvariantCulture);
-                        output.WriteLine($"{name}\t{ext}\t{row}\t{labels[i]}\t{wanted}\t{found}\t{value?.GetType().Name}\t{(ok?"pass":"FAIL")}");
+                        output.WriteLine($"{example}\t{ext}\t{row}\t{labels[i]}\t{wanted}\t{found}\t{value?.GetType().Name}\t{(ok?"pass":"FAIL")}");
                         if (!ok) failures++;
                         count++;
                     }
@@ -189,7 +205,7 @@ internal static partial class Program
             }
             catch (Exception ex)
             {
-                File.WriteAllText(FileAt($"{phase}-{name}-{ext}.error.txt"), ex.ToString());
+                File.WriteAllText(FileAt($"{phase}-{example}-{ext}.error.txt"), ex.ToString());
                 failures++;
             }
         }

@@ -59,10 +59,12 @@ internal static partial class MeasureProjection
         foreach (var binding in bindings.Properties)
         {
             var input = m.AnalysisInputList.Single(i => i.AnalysisSymbol.Name == binding.Input);
-            var table = DomainTable(m, binding.Role);
+            var table = bindings.Members.SingleOrDefault(b => b.Input == binding.Role) is { } rows
+                ? m.TableList.Single(t => t.Name == rows.Dimension) : DomainTable(m, binding.Role);
             var field = m.AttributeList.Single(a => a.Table == table && a.Name == binding.Attribute);
             if (m.AnalysisMeasureList.Any(r => r.AnalysisSymbol == input.AnalysisSymbol) ||
                 (input.AnalysisType.Name == "Number" && !ScriptModelBuilder.SupportsAggregate("sum",field)) ||
+                (input.AnalysisType.Name == "Date" && field.DataTypeId != "meta:type:Date") ||
                 (input.AnalysisType.Name == "Text" && field.DataTypeId != "meta:type:String") ||
                 !result.TryAdd(binding.Input, field))
                 throw new InvalidOperationException($"Incompatible report property '{binding.Input}'.");
@@ -163,7 +165,7 @@ internal static partial class MeasureProjection
                     var score = Use(population.Score, population.Role, across.Name);
                     var measure = Use(reading.ValueAtMember, population.Role, across.Name);
                     fields.Add(m => new MeasureColumn(label, Id(m, measure),
-                        new ReportRanking(memberKey.Id, Id(m, score), population.Count)));
+                        new ReportRanking(memberKey.Id, Id(m, score), population.Count, population.WithTies)));
                 }
                 else throw new InvalidOperationException($"Unsupported field '{label}' in '{request.Name}'.");
             }
@@ -176,7 +178,7 @@ internal static partial class MeasureProjection
             }
             var sort = cut == null ? null : Use(cut.Score, axis);
             return new(m => new MeasureReport(request.Name, axis, key.Id, fields.Select(field => field(m)).ToArray(),
-                cut == null ? null : new ReportRanking(key.Id, Id(m, sort!), cut.Count), across));
+                cut == null ? null : new ReportRanking(key.Id, Id(m, sort!), cut.Count, cut.WithTies), across));
         }
     }
 }

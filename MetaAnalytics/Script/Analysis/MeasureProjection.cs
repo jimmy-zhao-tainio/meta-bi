@@ -12,7 +12,7 @@ internal static partial class MeasureProjection
     internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected,
         out IReadOnlySet<string> intermediates, List<PendingReport>? reports = null,
         IReadOnlyDictionary<string, Attribute>? properties = null, ReportBindings? bindings = null,
-        IReadOnlyList<SummaryItem>? summary = null)
+        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null)
     {
         var result = new Module(Name(plan.Name));
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -23,7 +23,7 @@ internal static partial class MeasureProjection
             model.AnalyticsModelList.Count == 1 && model.AnalyticsModelList[0].Name != plan.Name)
             return result;
 
-        var builder = new Projection(plan, model, result, names, bindings);
+        var builder = new Projection(plan, model, result, names, bindings, members);
         builder.Build(consumed, reports, properties, summary);
         return result;
     }
@@ -36,7 +36,7 @@ internal static partial class MeasureProjection
     private sealed record Scalar(Expression Body, string? Fact) : Value;
     private sealed record Fields(Dictionary<string, Value?> Members) : Value;
     private sealed record Window(Hierarchy Hierarchy, string Level, string Operation, int Argument) : Value;
-    private sealed record RankedDomain(string Role, Scalar Score, int Count) : Value;
+    private sealed record RankedDomain(string Role, Scalar Score, int Count, bool WithTies) : Value;
     private sealed record Captured(RankedDomain Population, string Role, string At) : Value;
     private sealed record ReadingAt(Scalar ValueAtMember, Captured Selection) : Value;
     private sealed class Frame : Dictionary<string, Value?>
@@ -45,7 +45,8 @@ internal static partial class MeasureProjection
         public Frame(Frame parent) : base(parent, StringComparer.Ordinal) { }
     }
 
-    private sealed partial class Projection(Plan plan, MetaAnalyticsModel model, Module result, HashSet<string> names, ReportBindings? bindings)
+    private sealed partial class Projection(Plan plan, MetaAnalyticsModel model, Module result, HashSet<string> names,
+        ReportBindings? bindings, MemberRequest? members)
     {
         private readonly Dictionary<string, Declaration> declarations = plan.Declarations
             .Where(d => d.Kind is Kind.Definition or Kind.Input or Kind.Role or Kind.Ordering or Kind.Scenario)
@@ -70,6 +71,7 @@ internal static partial class MeasureProjection
             foreach (var m in model.MeasureList)
                 if (facts.ContainsKey(m.Table.Name))
                     globals.Add(m.Name, new Scalar(new Reference(Name(m.Name)), m.Table.Name));
+            BindMembers(properties);
 
             foreach (var d in declarations.Values)
                 if (d.Kind == Kind.Ordering) Order(d.Name, 0);
@@ -82,6 +84,8 @@ internal static partial class MeasureProjection
                     reports.Add(Report(request, pending, consumed, properties));
             if (reports != null && summary is { Count: > 0 })
                 reports.Add(Summary(summary, pending, consumed));
+            if (members != null && reports != null)
+                reports.Add(MemberReport(members, pending, consumed));
             while (pending.TryPop(out var name))
                 if (dependencies.TryGetValue(name, out var references))
                     foreach (var refName in references)
@@ -110,7 +114,7 @@ internal static partial class MeasureProjection
                 value = new Scalar(new Reference(Name(name)), scalar.Fact);
             }
             else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
-                or Pairs or Restricted or Routed or Conditional)
+                or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation)
                 aliases.Add(name);
             return globals[name] = value;
         }
@@ -212,14 +216,21 @@ internal static partial class MeasureProjection
                 }
                 return new Fields(values);
             }
+            if (MemberOperation(call, frame, depth) is { } memberValue) return memberValue;
             if (RoleOperation(call, frame, depth) is { } roleValue) return roleValue;
             if (CoordinateOperation(call, frame, depth) is { } coordinate) return coordinate;
             if (call.Arguments.Any(a => a.Name != null)) return null;
             Scalar? Read(Term v) => Bind(v, frame, depth + 1) as Scalar;
             var args = call.Arguments;
-            if (call.Operation is "+" or "-" or "*" or "/" && args.Count == 2 &&
-                Read(args[0].Value) is { } left && Read(args[1].Value) is { } right)
+            if (call.Operation is "+" or "-" or "*" or "/" && args.Count == 2)
+            {
+                var a = Bind(args[0].Value, frame, depth + 1);
+                var b = Bind(args[1].Value, frame, depth + 1);
+                if (call.Operation == "/" && (a is AxisCalculation || b is AxisCalculation))
+                    return MemberQuotient(a, b);
+                if (a is not Scalar left || b is not Scalar right) return null;
                 return new Scalar(new Arithmetic(Name(call.Operation), left.Body, right.Body), left.Fact ?? right.Fact);
+            }
             if (call.Operation == "if" && args.Count == 3 && args[0].Value is Call compare &&
                 compare.Operation is "=" or "!=" or "<" or ">" or "<=" or ">=" &&
                 compare.Arguments is [{ Name: null } x, { Name: null } y] &&

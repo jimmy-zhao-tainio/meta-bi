@@ -1,0 +1,86 @@
+namespace MetaAnalytics.DeploymentTests;
+
+internal static class Portfolio
+{
+    internal const string InitialSql = """
+        CREATE TABLE dbo.Buyer (BuyerKey int NOT NULL PRIMARY KEY, BuyerKey_Name nvarchar(32) NOT NULL);
+        CREATE TABLE dbo.Orders (
+            id int NOT NULL PRIMARY KEY, buyer int NOT NULL REFERENCES dbo.Buyer(BuyerKey),
+            delivered date NOT NULL, promised date NOT NULL, damage int NOT NULL
+        );
+        EXEC(N'CREATE VIEW dbo.OrderDetail AS
+            SELECT id AS OrderKey, CONVERT(nvarchar(32), id) AS OrderKey_Name,
+                   delivered, CONVERT(nvarchar(10), delivered, 23) AS delivered_Name,
+                   promised, CONVERT(nvarchar(10), promised, 23) AS promised_Name,
+                   damage, CONVERT(nvarchar(32), damage) AS damage_Name
+            FROM dbo.Orders');
+
+        CREATE TABLE dbo.Shop (ShopKey int NOT NULL PRIMARY KEY, ShopKey_Name nvarchar(32) NOT NULL);
+        CREATE TABLE dbo.Lines (
+            id int NOT NULL CONSTRAINT PK_MetaBiBy20_Lines PRIMARY KEY,
+            shop int NOT NULL REFERENCES dbo.Shop(ShopKey),
+            quantity bigint NOT NULL, amount bigint NOT NULL, lineCost bigint NOT NULL
+        );
+
+        INSERT dbo.Buyer VALUES (1,N'1'),(2,N'2'),(3,N'3'),(4,N'4'),(5,N'5'),(6,N'6');
+        INSERT dbo.Orders VALUES
+            (1,1,'2025-01-06','2025-01-05',0),(2,1,'2025-01-04','2025-01-05',1),
+            (3,2,'2025-02-01','2025-01-31',2),(4,2,'2025-02-01','2025-01-31',2),
+            (5,3,'2025-01-09','2025-01-08',0),(6,4,'2025-01-10','2025-01-10',1),
+            (7,6,'2025-01-03','2025-01-05',0);
+        INSERT dbo.Shop VALUES (1,N'1'),(2,N'2'),(3,N'3'),(4,N'4'),(5,N'5'),(6,N'6');
+        INSERT dbo.Lines VALUES
+            (1,1,2,30,24),(2,1,4,50,16),(3,2,3,120,96),(4,3,8,200,50),
+            (5,4,5,150,90),(6,5,4,100,80),(7,6,9,350,140);
+
+        CREATE USER [NT SERVICE\MSOLAP$TABULAR] FOR LOGIN [NT SERVICE\MSOLAP$TABULAR];
+        CREATE USER [NT SERVICE\MSOLAP$MULTI] FOR LOGIN [NT SERVICE\MSOLAP$MULTI];
+        GRANT SELECT ON OBJECT::dbo.Buyer       TO [NT SERVICE\MSOLAP$TABULAR], [NT SERVICE\MSOLAP$MULTI];
+        GRANT SELECT ON OBJECT::dbo.Orders      TO [NT SERVICE\MSOLAP$TABULAR], [NT SERVICE\MSOLAP$MULTI];
+        GRANT SELECT ON OBJECT::dbo.OrderDetail TO [NT SERVICE\MSOLAP$TABULAR], [NT SERVICE\MSOLAP$MULTI];
+        GRANT SELECT ON OBJECT::dbo.Shop        TO [NT SERVICE\MSOLAP$TABULAR], [NT SERVICE\MSOLAP$MULTI];
+        GRANT SELECT ON OBJECT::dbo.Lines       TO [NT SERVICE\MSOLAP$TABULAR], [NT SERVICE\MSOLAP$MULTI];
+        """;
+
+    internal const string ChangeSql = """
+        IF OBJECT_ID(N'dbo.PK_MetaBiBy20_Lines', N'PK') IS NULL
+            THROW 51001, 'Missing portfolio fixture key.', 1;
+        UPDATE dbo.Orders SET delivered = '2025-01-05' WHERE id = 1;
+        UPDATE dbo.Orders SET delivered = '2025-01-11' WHERE id = 6;
+        INSERT dbo.Orders VALUES (8,3,'2025-01-07','2025-01-08',1);
+        INSERT dbo.Shop VALUES (7,N'7');
+        UPDATE dbo.Lines SET lineCost = 12 WHERE id = 3;
+        INSERT dbo.Lines VALUES (8,1,3,100,95),(9,7,2,65,20),(10,7,5,85,10);
+        """;
+
+    // Buyer 1 has separate incidents, buyer 2 has two qualifying orders, buyer 5 has no orders.
+    internal static readonly object?[][] BuyersBefore =
+        [[1,0,1], [2,1,1], [3,0,0], [4,0,0], [5,0,0], [6,0,0]];
+    internal static readonly object?[][] BuyersAfter =
+        [[1,0,0], [2,1,1], [3,0,1], [4,1,1], [5,0,0], [6,0,0]];
+
+    // Shops 1, 2 and 3 stay selected. Shop 7 contributes only to world.
+    internal static readonly object?[][] SharesBefore =
+        [[1,80,400,1000,.2,.08], [2,120,400,1000,.3,.12], [3,200,400,1000,.5,.2]];
+    internal static readonly object?[][] SharesAfter =
+        [[1,180,500,1250,.36,.144], [2,120,500,1250,.24,.096], [3,200,500,1250,.4,.16]];
+
+    // Neither of these shops changes revenue. Only the unrestricted denominator changes.
+    internal static readonly object?[][] AlternateBefore =
+        [[2,120,470,1000,12d/47,.12], [6,350,470,1000,35d/47,.35]];
+    internal static readonly object?[][] AlternateAfter =
+        [[2,120,470,1250,12d/47,.096], [6,350,470,1250,35d/47,.28]];
+
+    // Shops 2 and 5 tie at 20% for fifth place. Only the lower shop key qualifies.
+    internal static readonly object?[][] PerformanceBefore =
+    [
+        [1,6,80,40,.5], [2,3,120,24,.2], [3,8,200,150,.75],
+        [4,5,150,60,.4], [6,9,350,210,.6]
+    ];
+
+    internal static readonly object?[][] PerformanceAfter =
+    [
+        [2,3,120,108,.9], [3,8,200,150,.75], [4,5,150,60,.4],
+        [6,9,350,210,.6], [7,7,150,120,.8]
+    ];
+}

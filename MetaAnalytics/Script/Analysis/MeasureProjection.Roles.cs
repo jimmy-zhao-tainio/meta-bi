@@ -13,17 +13,18 @@ internal static partial class MeasureProjection
             bool Marker(string name) => !frame.ContainsKey(name) &&
                 model.AnalysisIntrinsicList.Any(i => i.AnalysisSymbol.Name == name);
 
-            if (call is { Operation: "top", Arguments: [var count, { Value: Symbol role }, var key, { Value: Symbol("ties") }] } &&
-                Marker("ties") && Domain(role.Name) != null && TryInteger(count.Value, out int limit) && limit > 0 &&
+            if (call is { Operation: "top", Arguments: [var count, { Value: Symbol role }, var key, ..] } &&
+                (call.Arguments.Count == 3 || call.Arguments is [_, _, _, { Value: Symbol("ties") }] && Marker("ties")) &&
+                Domain(role.Name) != null && TryInteger(count.Value, out int limit) && limit > 0 &&
                 Bind(key.Value, frame, depth + 1) is Scalar { Fact: not null } score)
-                return new RankedDomain(role.Name, score, limit);
+                return new RankedDomain(role.Name, score, limit, call.Arguments.Count == 4);
 
             Value? Read(Term operand, string axis, RoleOperationKind operation, RankedDomain? ranked = null)
             {
                 if (Domain(axis) is not { } target ||
                     Bind(operand, frame, depth + 1) is not Scalar { Fact: not null } value ||
                     !facts.TryGetValue(value.Fact, out var fact)) return null;
-                if (ranked != null && (ranked.Role != axis || ranked.Score.Fact != value.Fact)) return null;
+                if (ranked != null && (!ranked.WithTies || ranked.Role != axis || ranked.Score.Fact != value.Fact)) return null;
                 var links = model.RelationshipList.Where(r => r.FromTable == fact && r.ToTable == target &&
                     ScriptRelationships.IsDirect(model, r)).ToArray();
                 if (links.Length != 1) throw new InvalidOperationException(

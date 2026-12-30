@@ -38,6 +38,61 @@ public sealed class AnalysisCoordinateTests
     }
 
     [Fact]
+    public void RequestedRatiosKeepDistinctScopesOnTheSameMeasure()
+    {
+        var source = Source("""
+            chosen = volume[start: selected]
+            whole = volume[start: all]
+            oneShare = volume / chosen
+            otherShare = volume / whole
+            """);
+        var projection = AnalysisConversion.Project(source, Both,
+            members: new("start", ["oneShare", "otherShare"]));
+        var report = Assert.Single(projection.Reports);
+        var ratios = report.Columns.Select(c => Assert.IsType<MemberRatio>(Assert.IsType<ExpressionColumn>(c).Expression)).ToArray();
+        var current = Assert.IsType<MemberReading>(ratios[0].Numerator);
+        Assert.Equal(MemberScope.Current, current.Scope);
+        Assert.Equal(current, ratios[1].Numerator);
+        Assert.Equal(current with { Scope = MemberScope.Selection }, ratios[0].Denominator);
+        Assert.Equal(current with { Scope = MemberScope.EntireDomain }, ratios[1].Denominator);
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source, Both,
+            members: new("finish", ["oneShare", "otherShare"])));
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData(" with ties", true)]
+    public void OnlyAnExplicitTiePolicyExtendsTheCut(string clause, bool withTies)
+    {
+        var source = Source($$"""
+            detail = { total: sum(entries.amount) }
+            leaders = top 2 start by detail.total{{clause}}
+            show detail by start in leaders
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        var field = Assert.IsType<MeasureColumn>(Assert.Single(report.Columns));
+        Assert.Equal("detail.total", field.Label);
+        Assert.Equal(new ReportRanking(report.KeyAttributeId, field.MeasureId, 2, withTies), report.RestrictRows);
+    }
+
+    [Fact]
+    public void AForeignKeyCannotServeAsTheOrdersOwnRowIdentity()
+    {
+        var source = Source("""
+            input group: Number
+            first = entries where group > 0
+            """);
+        var settings = Both with
+        {
+            Members = [new("entries","Point")],
+            Properties = [new("group","entries","zone")]
+        };
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(source, settings, members: new("entries", ["first"])));
+        Assert.Contains("row identity", error.Message);
+    }
+
+    [Fact]
     public void RepeatedDifferenceRetainsTheOrderedKeysAndTheFactOfOccurrence()
     {
         var source = Source("""

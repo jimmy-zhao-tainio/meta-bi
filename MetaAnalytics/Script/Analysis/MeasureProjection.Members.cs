@@ -1,0 +1,136 @@
+namespace MetaAnalytics.Script.Analysis;
+
+internal static partial class MeasureProjection
+{
+    private sealed record EntitySet(Attribute Key, Table? Fact, Func<MetaAnalyticsModel, MemberSet> Resolve) : Value;
+    private sealed record MemberField(Attribute Attribute) : Value;
+    private sealed record AxisCalculation(Func<MetaAnalyticsModel, MemberExpression> Resolve) : Value;
+
+    private sealed partial class Projection
+    {
+        private void BindMembers(IReadOnlyDictionary<string, Attribute>? properties)
+        {
+            if (bindings == null) return;
+            foreach (var b in bindings.Members)
+            {
+                var table = model.TableList.Single(t => t.Name == b.Dimension);
+                if (!declarations.TryGetValue(b.Input, out var input) || input.Kind != Kind.Input ||
+                    !model.DimensionTableList.Any(d => d.TableKind == table.TableKind) ||
+                    bindings.Properties.Any(p => p.Input == b.Input))
+                    throw new InvalidOperationException($"Expected an entity input and dimension for '{b.Input}'.");
+                var key = Key(model, table);
+                Table? fact = null;
+                if (bindings.Facts.SingleOrDefault(f => f.Input == b.Input) is { } source)
+                {
+                    fact = facts[source.Table];
+                    var id = Key(model, fact);
+                    if (!model.RelationshipList.Any(r => r.FromAttribute == id && r.ToAttribute == key &&
+                        ScriptRelationships.IsDirect(model, r)))
+                        throw new InvalidOperationException($"'{b.Input}' needs a dimension keyed by its own row identity.");
+                }
+                if (!globals.TryAdd(b.Input, new EntitySet(key, fact, _ => new DomainMembers(key.Id))))
+                    throw new InvalidOperationException($"Ambiguous entity binding '{b.Input}'.");
+            }
+            foreach (var field in bindings.Properties)
+                if (globals.GetValueOrDefault(field.Role) is EntitySet)
+                    globals.Add(field.Input, new MemberField(properties![field.Input]));
+        }
+
+        private AxisCalculation AtAxis(Scalar value, MemberScope scope)
+        {
+            var dimension = DomainTable(model, members!.Axis);
+            if (model.RelationshipList.Count(r => r.FromTable.Name == value.Fact && r.ToTable == dimension &&
+                ScriptRelationships.IsDirect(model, r)) != 1)
+                throw new InvalidOperationException($"Expected a direct relationship for '{members.Axis}'.");
+            var operand = Operand(value);
+            RequireName(operand);
+            return new(m => new MemberReading(MeasureId(m, operand), scope));
+        }
+
+        private Value? MemberOperation(Call call, Frame frame, int depth)
+        {
+            if (members == null || call.Arguments is not [var first, var second]) return null;
+            Value? Read(Term v) => Bind(v, frame, depth + 1);
+            if (call.Operation == "scope" && second.Name == members.Axis &&
+                second.Value is Symbol { Name: "selected" or "all" } marker &&
+                !frame.ContainsKey(marker.Name) && model.AnalysisIntrinsicList.Any(i => i.AnalysisSymbol.Name == marker.Name) &&
+                Read(first.Value) is Scalar scalar)
+                return AtAxis(scalar, marker.Name == "selected" ? MemberScope.Selection : MemberScope.EntireDomain);
+
+            if (first.Name != null || second.Name != null) return null;
+            if (call.Operation is not ("where" or "intersect" or "of") ||
+                Read(first.Value) is not EntitySet left) return null;
+            if (call.Operation == "where" && second.Value is Call
+                { Operation: "=" or "!=" or ">" or ">=" or "<" or "<=", Arguments: [var x, var y] } predicate &&
+                Read(x.Value) is MemberField { Attribute: { } column } && column.Table == left.Key.Table &&
+                column.IsNullable != "true")
+            {
+                ComparisonOperand operand;
+                if (TryInteger(y.Value, out int n) && ScriptModelBuilder.SupportsAggregate("sum", column))
+                    operand = new ComparedInteger(n);
+                else if (Read(y.Value) is MemberField { Attribute: { } field } && field.Table == column.Table &&
+                    field.DataTypeId == column.DataTypeId && field.IsNullable != "true")
+                    operand = new ComparedAttribute(field.Id);
+                else throw new InvalidOperationException("Comparison operands must belong to the same row and have compatible types.");
+                return left with { Resolve = m => new FilteredMembers(left.Resolve(m), column.Id, predicate.Operation, operand) };
+            }
+
+            if (Read(second.Value) is not EntitySet right) return null;
+            if (call.Operation == "intersect" && left.Key == right.Key && left.Fact == right.Fact)
+                return left with { Resolve = m => new MemberIntersection(left.Resolve(m), right.Resolve(m)) };
+            if (call.Operation == "of" && right.Fact is { } source &&
+                model.RelationshipList.Count(r => r.FromTable == source && r.ToAttribute == left.Key &&
+                    ScriptRelationships.IsDirect(model, r)) == 1)
+            {
+                var count = Occurrences(source);
+                return left with { Resolve = m => new MemberIntersection(left.Resolve(m),
+                    new RelatedMembers(left.Key.Id, right.Resolve(m), MeasureId(m, count))) };
+            }
+            return null;
+        }
+
+        private AxisCalculation MemberQuotient(Value? numerator, Value? denominator)
+        {
+            AxisCalculation AsReading(Value? v) => v switch
+            {
+                AxisCalculation c => c,
+                Scalar s => AtAxis(s, MemberScope.Current),
+                _ => throw new InvalidOperationException("Expected a numeric member reading.")
+            };
+            var a = AsReading(numerator);
+            var b = AsReading(denominator);
+            return new AxisCalculation(m => new MemberRatio(a.Resolve(m), b.Resolve(m)));
+        }
+
+        private readonly Dictionary<Table, Token> counts = [];
+        private Token Occurrences(Table source)
+        {
+            if (counts.TryGetValue(source, out var existing)) return existing;
+            var count = Operand(new Scalar(new Aggregate(Name("count"), Name(source.Name), Name(Key(model, source).Name), false), source.Name));
+            RequireName(count);
+            return counts[source] = count;
+        }
+
+        internal PendingReport MemberReport(MemberRequest request, Stack<string> pending, HashSet<string> consumed)
+        {
+            var key = globals.GetValueOrDefault(request.Axis) is EntitySet domain
+                ? domain.Key : Key(model, DomainTable(model, request.Axis));
+            var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { request.Axis };
+            var columns = new List<Func<MetaAnalyticsModel, ReportColumn>>();
+            foreach (var name in request.Fields)
+            {
+                if (!labels.Add(name)) throw new InvalidOperationException($"Duplicate field '{name}'.");
+                var value = Global(name, 0);
+                if (aliases.Contains(name) && consumed.Add(name)) pending.Push(name);
+                if (value is Scalar scalar) value = AtAxis(scalar, MemberScope.Current);
+                if (value is EntitySet set && set.Key == key)
+                    columns.Add(m => new MembershipColumn(name, set.Resolve(m)));
+                else if (value is AxisCalculation c)
+                    columns.Add(m => new ExpressionColumn(name, c.Resolve(m)));
+                else throw new InvalidOperationException($"Cannot evaluate '{name}' on '{request.Axis}'.");
+            }
+            if (columns.Count == 0) throw new InvalidOperationException("Expected at least one requested field.");
+            return new(m => new MeasureReport("members", request.Axis, key.Id, columns.Select(c => c(m)).ToArray()));
+        }
+    }
+}

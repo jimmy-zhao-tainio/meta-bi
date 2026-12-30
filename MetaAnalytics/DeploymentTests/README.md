@@ -209,3 +209,52 @@ Pair products use the full key domains and can grow quadratically. The cube
 writer currently accepts additive readings of pair sets. A route that must
 clear the original row filter is rejected for a calculation involving other
 facts. Separate related dimensions let the row keep filtering those facts.
+
+## Members, selections and ranking
+
+The [portfolio data](Portfolio.cs) supplies hand-calculated answers for three
+analyses. Use the same Windows and server prerequisites as above.
+
+```powershell
+$project = "MetaAnalytics/DeploymentTests"
+$dir = "artifacts/review-portfolio"
+dotnet build $project
+foreach ($step in "prepare", "run", "check") {
+    dotnet run --no-build --project $project -- "$step-portfolio" $dir
+    if ($LASTEXITCODE) { throw "$step-portfolio failed" }
+}
+dotnet test MetaAnalytics/Tests --filter "FullyQualifiedName~AnalysisProjectionTests|FullyQualifiedName~AnalysisCoordinateTests"
+```
+
+**Buyers** asks two questions about the same orders. One intersects the two
+sets of orders before finding their buyers. The other finds the buyers of
+each set first. Buyer 1 initially belongs only to the second result. After
+the delivery date changes, buyer 1 belongs to neither. Buyer 2 has two
+qualifying orders and appears once. Buyer 5 has no orders.
+
+The [binding](Program.Portfolio.cs) exposes each order as a member keyed by
+its own identifier. A SQL view supplies the unmodified date and damage
+attributes plus captions. The compiler counts occurrences on the fact key.
+The client requests both memberships for every buyer, expressed as 1 or 0.
+The comparison operands here are non-null attributes of the same row.
+
+**Shares** reads one revenue measure at three scopes. The client requests
+the five named values by shop. It selects shops 1, 2 and 3, then shops 2
+and 6 in a separate query against the same deployed model. In the first
+selection, revenue rises from 400 to 500. In the second it stays at 470.
+The unrestricted denominator rises from 1000 to 1250 in both. The client
+supplies integer keys. The target writers compute the totals and ratios.
+The cube sums additive measures for the explicit selection. The full domain
+is the dimension available to the query under the current permissions.
+
+**Performance** specifies its own report. The binding supplies the line
+table and cost measure. The script calculates volume, revenue, profit and
+margin. The ranking uses margin after aggregation. Without `with ties`, the
+ascending member key breaks ties because the relational source has no
+defined insertion order. Shops 2 and 5 tie at 20% for fifth place. Only
+shop 2 appears. After refresh shop 7 enters the result and shop 1 drops out.
+The output displays the chosen members in key order.
+
+The binding module and its original analysis are imported together. This
+allows a module such as Buyers to provide only relationships and attributes.
+The analysis, bindings, generated queries and answers remain separate files.

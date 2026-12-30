@@ -22,7 +22,7 @@ internal static partial class Program
     }
 
     private static async Task Prepare(string analysis = "Concentration", string? bindingModule = null, ReportBindings? bindings = null,
-        IReadOnlyList<SummaryItem>? summary = null)
+        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null)
     {
         if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
         Directory.CreateDirectory(root);
@@ -34,8 +34,11 @@ internal static partial class Program
                 File.WriteAllText(FileAt(file), bindingModule);
             else
                 File.Copy(Path.Combine(AppContext.BaseDirectory,file),FileAt(file));
-            script.ImportFile(source,FileAt(file));
         }
+        // A relational binding can supply only keys and attributes. The
+        // analysis supplies the calculations, so import them as one module.
+        script.ImportCode(source, File.ReadAllText(FileAt("Bindings.mas")) + "\n" +
+            File.ReadAllText(FileAt(analysis + ".mas")));
         var binding = new MetaAnalyticsWorkspaceBinding();
         var original = binding.Write(source, AnalyticsModels.LoadContract());
         await WorkspaceSurface.CreateAsync(original, FileAt("Analytics"), "xml");
@@ -45,7 +48,7 @@ internal static partial class Program
         var roundTrip = binding.Read(persisted);
         File.WriteAllText(FileAt("RoundTrip.mas"),script.ExportCode(roundTrip));
         Log("Reloaded analysis and model bindings.");
-        var projection = AnalysisConversion.Project(persisted, bindings, summary);
+        var projection = AnalysisConversion.Project(persisted, bindings, summary, members);
         var derived = projection.Measures;
         await WorkspaceSurface.CreateAsync(derived,FileAt("Measures"),"xml");
         Log("Projected " + binding.Read(derived).RoleReadingList.Count + " role readings.");
@@ -83,6 +86,9 @@ internal static partial class Program
                 case "prepare-routes": await PrepareRoutes(); break;
                 case "run-routes": await RunReports(RouteExamples, Routes.InitialSql, Routes.ChangeSql); break;
                 case "check-routes": CheckReports(RouteExamples, "recheck-after", ReadDatabase(), true); break;
+                case "prepare-portfolio": await PreparePortfolio(); break;
+                case "run-portfolio": await RunReports(PortfolioExamples, Portfolio.InitialSql, Portfolio.ChangeSql); break;
+                case "check-portfolio": CheckReports(PortfolioExamples, "recheck-after", ReadDatabase(), true); break;
                 case "check-before": Check("recheck-before", ReadDatabase(), Before); break;
                 case "check-after": Check("recheck-after", ReadDatabase(), After); break;
                 default: throw new ArgumentException("Unknown operation.");

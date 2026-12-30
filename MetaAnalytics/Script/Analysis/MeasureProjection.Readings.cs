@@ -24,8 +24,10 @@ internal static partial class MeasureProjection
                 else return null;
                 operand = wrapped.Value;
             }
-            if (operand is not Property { Subject: Symbol table } column ||
-                frame.ContainsKey(table.Name) || declarations.ContainsKey(table.Name)) return null;
+            if (operand is not Property { Subject: Symbol table } column || frame.ContainsKey(table.Name)) return null;
+            var bound = bindings?.Facts.SingleOrDefault(f => f.Input == table.Name);
+            if (bound != null) table = new Symbol(bound.Table);
+            else if (declarations.ContainsKey(table.Name)) return null;
 
             // Match the module shorthand only before the workspace has a schema.
             // Unknown fields on an existing source must never create new inputs.

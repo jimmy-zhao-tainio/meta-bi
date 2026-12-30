@@ -17,7 +17,8 @@ public static class TabularReport
         }
         string Measure(string id) => Identifier(model.TabularMeasureList.Single(m => m.Id == id).Name);
         string Ranked(ReportRanking rank, string score) =>
-            $"TOPN({rank.Count}, VALUES({Column(rank.KeyAttributeId)}), IF(ISBLANK({score}), 1, 0), ASC, {score}, DESC)";
+            $"TOPN({rank.Count}, VALUES({Column(rank.KeyAttributeId)}), IF(ISBLANK({score}), 1, 0), ASC, {score}, DESC" +
+            (rank.WithTies ? ")" : $", {Column(rank.KeyAttributeId)}, ASC)");
 
         string Test(CoordinateTest test, PairAxes axes)
         {
@@ -48,6 +49,47 @@ public static class TabularReport
         }
         var axis = Column(report.KeyAttributeId);
         var rows = report.RestrictRows is { } cut ? Ranked(cut, Measure(cut.ScoreId)) : $"VALUES({axis})";
+        string selected = $"ALL({axis})";
+        if (report.SelectedKeys is { } keys)
+        {
+            if (report.RestrictRows != null || report.Across != null)
+                throw new InvalidOperationException("Explicit member selections require one unranked axis.");
+            var literals = string.Join(", ", keys.Distinct().Select(k => k.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            rows = selected = keys.Count == 0 ? $"FILTER(ALL({axis}), FALSE())"
+                : $"FILTER(ALL({axis}), {axis} IN {{{literals}}})";
+        }
+        string Expression(MemberExpression expr) => expr switch
+        {
+            MemberReading { Scope: MemberScope.Current } m => Measure(m.MeasureId),
+            MemberReading { Scope: MemberScope.Selection } m => $"CALCULATE({Measure(m.MeasureId)}, {selected})",
+            MemberReading { Scope: MemberScope.EntireDomain } m => $"CALCULATE({Measure(m.MeasureId)}, ALL({axis}))",
+            MemberRatio r => $"DIVIDE({Expression(r.Numerator)}, {Expression(r.Denominator)})",
+            _ => throw new InvalidOperationException("Unsupported member calculation.")
+        };
+        string Predicate(FilteredMembers p)
+        {
+            string Value(string id) => $"CALCULATE(SELECTEDVALUE({Column(id)}))";
+            var rhs = p.Right switch
+            {
+                ComparedAttribute a => Value(a.Id),
+                ComparedInteger n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                _ => throw new InvalidOperationException("Invalid comparison operand.")
+            };
+            var op = p.Operator switch
+            {
+                "!=" => "<>", "=" => "==", ">" or "<" or "<=" or ">=" => p.Operator,
+                _ => throw new InvalidOperationException("Invalid comparison.")
+            };
+            return $"{Value(p.LeftId)} {op} {rhs}";
+        }
+        string Members(MemberSet s) => s switch
+        {
+            DomainMembers d => $"VALUES({Column(d.KeyId)})",
+            FilteredMembers f => $"FILTER({Members(f.Source)}, {Predicate(f)})",
+            MemberIntersection i => $"INTERSECT({Members(i.Left)}, {Members(i.Right)})",
+            RelatedMembers r => $"FILTER(VALUES({Column(r.KeyId)}), CALCULATE({Measure(r.CountId)}, {Members(r.Source)}) > 0)",
+            _ => throw new InvalidOperationException("Unsupported member set.")
+        };
         var columns = new List<string> { $"{Label(report.Axis)}, {axis}" };
         var order = Identifier(report.Axis) + " ASC";
         if (report.Across is { } other)
@@ -69,6 +111,8 @@ public static class TabularReport
         {
             var expression = column switch
             {
+                MembershipColumn m => $"IF(CONTAINS({Members(m.Set)}, {axis}, {axis}), 1, 0)",
+                ExpressionColumn c => Expression(c.Expression),
                 RoutedColumn m when m.TargetKeyId == report.KeyAttributeId => Measure(m.MeasureId),
                 RoutedColumn { ReplaceRow: false } m => $"VAR __ByAt = {axis} RETURN CALCULATE({Measure(m.MeasureId)}, {Column(m.TargetKeyId)} = __ByAt)",
                 RoutedColumn m => $"VAR __ByAt = {axis} RETURN CALCULATE({Measure(m.MeasureId)}, ALL({axis}), {Column(m.TargetKeyId)} = __ByAt)",

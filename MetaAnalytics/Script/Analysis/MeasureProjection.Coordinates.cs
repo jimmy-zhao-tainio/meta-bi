@@ -41,9 +41,7 @@ internal static partial class MeasureProjection
                 RequirePaths(source, observed);
                 // Membership is a fact of occurrence, independent of every
                 // measured amount. Count the non-null key, including zero sales.
-                var key = Key(model, source);
-                var count = Operand(new Scalar(new Aggregate(Name("count"), Name(source.Name), Name(key.Name), false), source.Name));
-                RequireName(count);
+                var count = Occurrences(source);
                 return new Pairs(observed, m => new ObservedPairs(observed, MeasureId(m, count)));
             }
 
