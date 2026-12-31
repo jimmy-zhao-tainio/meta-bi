@@ -1,13 +1,17 @@
 # MetaAnalytics measure support ledger
 
-This ledger records the functions and forms that the current MetaAnalytics
-model and its sanctioned weaves can generate. The baseline is revision 5 of
-the research corpus, built from Microsoft’s references and SSAS
-16.0.42.209 function discovery. The product snapshot covers shared
-arithmetic and conditional measures, keyed evaluation, calendar windows
-and navigation over reusable populations.
-The [v1 group ledger](Groups.md) tracks acceptance status, DAX and MDX
-corpus coverage, and runtime evidence for each capability group.
+This ledger counts target functions and other constructs mapped to
+MetaAnalytics measures. The [v1 group ledger](Groups.md) records each
+acceptance case and its runtime evidence. The baseline is revision 5 of
+the research corpus, built from Microsoft’s references and function
+discovery on SSAS 16.0.42.209.
+
+The [By deployment tests](../DeploymentTests/README.md) check the results
+of individual analyses. A report query can compute a result even when
+the corresponding target function has no mapping in this ledger. For
+example, the [cash flow tests](../DeploymentTests/README.md#cash-flows)
+use scalar expressions to solve for yield. That result alone does not
+establish a mapping for DAX `XIRR`.
 
 | Ledger | Revision 5 records | Current product coverage |
 |---|---:|---|

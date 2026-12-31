@@ -1,22 +1,23 @@
-# Open the examples locally
+# Work with the scripts
 
-[By](README.md) · [Tutorial](Tutorial.md) · [Reference](Language.md) · **Files**
+[By](README.md) · [Lessons](Tutorial.md) · [Reference](Language.md) · [DAX and MDX](Translation.md)
 
-For the first lesson, open [Festival.mas](Lessons/Festival.mas) in a text
-editor. Each `show` starts a new report. The file keeps the earlier
-reports so you can compare them as you read.
+For the lessons you need only a text editor. To check a script with
+the MetaAnalytics command line, import it into a workspace and export
+it again. This checks definitions. It leaves the CSV unread and produces
+no report rows.
 
 ## Choose a file
 
-| File | Contents |
-|---|---|
-| `Screening.csv` | The four input rows shown below. |
-| [Cinema.mas](Lessons/Cinema.mas) | The model shared by the two festival scripts. |
-| [Festival.mas](Lessons/Festival.mas) | Seven reports from the tutorial. |
-| [Programme.mas](Lessons/Programme.mas) | Five reports from the worked examples. |
-| [Cycling.mas](Lessons/Cycling.mas) | The cycling model and solution together. |
+All paths below start at `MetaAnalytics/Internal/Lessons`.
 
-## Read the model
+| File | How to use it |
+|---|---|
+| [Cinema.mas](Lessons/Cinema.mas) | Model definition for both cinema analyses. Start a new working copy with this text. |
+| [Festival.mas](Lessons/Festival.mas) | Completed analysis for lessons 1–3. The seven `show` statements are in lesson order. |
+| [Programme.mas](Lessons/Programme.mas) | Alternative analysis for the same model. Contains the five worked examples. |
+| [Cycling.mas](Lessons/Cycling.mas) | Complete practice solution. Includes its own model. |
+| `Screening.csv` | Four input rows for the cinema example, reproduced below. |
 
 **Screening**
 
@@ -27,38 +28,28 @@ reports so you can compare them as you read.
 | 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
 | 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
 
-```mas
-module Festival
+## Assemble a script
 
-domain Movie(key MovieID: Int32)
-domain Night(key NightID: Int32)
-role movie: Movie
-role night: Night
+For a fresh copy of the lessons, paste the analysis from
+[lesson 1](Tutorial.md#choose-the-inputs) below the model in a copy
+of `Cinema.mas`. Append the new blocks as you go. The analysis starts
+with `analysis Festival` exactly once.
 
-source Screening(
-    key id: Int32,
-    MovieID: Movie, Movie: String,
-    NightID: Night, Night: String,
-    Tickets: Int64, Capacity: Int64
-) by movie = MovieID, night = NightID
-
-sold = sum(Screening.Tickets)
-seats = sum(Screening.Capacity)
-```
-
-The `by` line in `Cinema.mas` links the roles to the columns that identify
-the movie and the night. The last two lines define the measures. The
-analysis declares which of those roles and measures it uses.
+For the finished version, combine `Cinema.mas` with **one** of
+`Festival.mas` or `Programme.mas`. The file names can differ. The
+names in the headers, `module Festival` and `analysis Festival`, must
+match. Both analyses already declare their inputs and roles.
 
 ## Save and reopen an analysis
 
-Use PowerShell at the repository root with the .NET 8 SDK. The following
-commands combine the model with the tutorial, save a workspace and print
-the script exported from that workspace. Each run uses a fresh path.
+Run this example in PowerShell from the repository root. You need the
+.NET 8 SDK and access to the Meta foundation packages referenced by the
+[CLI project](../Cli/MetaAnalytics.Cli.csproj). The commands create fresh paths
+under `artifacts` and use the finished seven-report analysis.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-dotnet build MetaAnalytics/Cli
+dotnet build MetaAnalytics/Cli -c Debug
 if ($LASTEXITCODE) { throw 'Build failed' }
 
 $cli = "MetaAnalytics/Cli/bin/Debug/net8.0/meta-analytics.dll"
@@ -66,9 +57,9 @@ $lessons = "MetaAnalytics/Internal/Lessons"
 New-Item -ItemType Directory -Force artifacts | Out-Null
 $work = "artifacts/festival-" + [guid]::NewGuid().ToString("N")
 
-$module = Get-Content "$lessons/Cinema.mas" -Raw
-$analysis = Get-Content "$lessons/Festival.mas" -Raw
-Set-Content "$work.mas" -Value ($module + "`n" + $analysis) -Encoding utf8
+$model = Get-Content "$lessons/Cinema.mas" -Raw -Encoding utf8
+$analysis = Get-Content "$lessons/Festival.mas" -Raw -Encoding utf8
+Set-Content "$work.mas" -Value ($model + "`n" + $analysis) -Encoding utf8
 
 dotnet $cli from script-file --path "$work.mas" --output-xml $work
 if ($LASTEXITCODE) { throw 'Import failed' }
@@ -77,35 +68,21 @@ if ($LASTEXITCODE) { throw 'Export failed' }
 Get-Content "$work-export.mas"
 ```
 
-Look for `analysis Festival` in the output. The exported script may lay
-out the lines differently. You should still find the seven `show`
-statements, ending with `show sold, sameRooms by night`.
+The output should include `analysis Festival` and seven `show`
+statements ending with `show sold, sameRooms by night`. Formatting may
+change during export. To check your own copy, supply its complete
+contents in `$work.mas` in place of the two-file assembly step.
 
-To try the worked examples, replace `Festival.mas` with `Programme.mas`
-in the line that reads `$analysis`. Both files describe the same festival.
-Use one at a time.
+## Diagnose an unexpected result
 
-## Where the numbers come from
+| Symptom | Check |
+|---|---|
+| Package restore fails | Check access to the package versions in [Directory.Build.props](../../Directory.Build.props) before investigating the script. |
+| The analysis name fails to match | Compare both header names, including case. The file name has no effect. |
+| A declaration is duplicated | Check whether a complete example was appended to an analysis that already contained its inputs or roles. |
+| An export path already exists | Choose a fresh file. The exporter creates a new file each time. |
+| The output contains code when you expected a table | Import and export store and retrieve definitions. To evaluate the reports, use a corresponding model and data on the target engine. |
 
-The CLI commands above read and write **definitions**. They do not load
-the CSV or run a report. You can check the tutorial's arithmetic directly
-against the four rows. For example, in the same PowerShell session, add
-the tickets for each night.
-
-```powershell
-Import-Csv "$lessons/Screening.csv" |
-    Group-Object NightID |
-    ForEach-Object {
-        $tickets = ($_.Group | Measure-Object Tickets -Sum).Sum
-        "$($_.Group[0].Night) sold $tickets tickets"
-    }
-```
-
-```text
-Monday sold 84 tickets
-Tuesday sold 48 tickets
-```
-
-Evaluating a generated query requires a model on the corresponding engine.
-[By, DAX and MDX](Translation.md) shows what the first query looks like
-for each target.
+[By, DAX and MDX](Translation.md) follows the first report into both query
+languages. [Deployment tests](../DeploymentTests/README.md) document
+the separate environment used for engine verification.

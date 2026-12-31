@@ -1,10 +1,18 @@
 # By language reference
 
-[By](README.md) · [Tutorial](Tutorial.md) · [Examples](Examples.md) · **Reference** · [DAX and MDX](Translation.md)
+[By](README.md) · **Reference** · [Function index](Operations.md) · [Syntax and precedence](Grammar.md) · [DAX and MDX](Translation.md)
 
-[Definitions](#definitions) · [Roles](#roles-and-members) · [Brackets](#brackets) · [Sets and series](#sets-and-series) · [Functions](#functions) · [Order](#order-and-time) · [Reports](#reports) · [Missing values](#missing-values)
+[Definitions](#definitions) · [Roles](#roles-and-members) · [Reports](#reports) · [Sets and series](#sets-and-series) · [Brackets](#brackets) · [Functions](#functions) · [Order](#order-and-time) · [Missing values](#missing-values)
 
-[Function index](Operations.md) · [Syntax and precedence](Grammar.md)
+## Definitions
+
+A **model** describes sources, their relationships and the calculations
+they supply. A **measure** is a calculation. A **value** is the result
+of evaluating it in a particular context.
+
+A script can contain a model definition, an analysis or both.
+When present together, the model comes first and the two names must
+match exactly. A host can also supply the inputs to a separate analysis.
 
 **Screening**
 
@@ -15,15 +23,32 @@
 | 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
 | 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
 
-The [cinema model](README.md#the-model) connects `movie` to `MovieID`
-and `night` to `NightID`. It defines the two measures we’ll use.
+<details>
+<summary>Model definition for these four screenings</summary>
 
 ```mas
+module Festival
+
+domain Movie(key MovieID: Int32)
+domain Night(key NightID: Int32)
+role movie: Movie
+role night: Night
+
+source Screening(
+    key id: Int32,
+    MovieID: Movie, Movie: String,
+    NightID: Night, Night: String,
+    Tickets: Int64, Capacity: Int64
+) by movie = MovieID, night = NightID
+
 sold = sum(Screening.Tickets)
 seats = sum(Screening.Capacity)
 ```
 
-The following declarations are shared by the examples on this page.
+</details>
+
+The following analysis supplies the names for the examples on this
+page. `sold` sums `Screening.Tickets` and `seats` sums `Screening.Capacity`.
 
 ```mas
 analysis Festival
@@ -36,78 +61,117 @@ role night: Night
 fill = sold / seats
 ```
 
-For the first screening, `fill` gives 80 ÷ 100, or 80%. For both Monday
-screenings it gives 84 ÷ 120, or 70%. See [Your first report](Tutorial.md).
-
-## Definitions
-
-| Form | Meaning |
+| Declaration | Meaning |
 |---|---|
-| `analysis Festival` | Name the analysis. |
-| `input sold: Number` | Require a numeric input from the model. |
-| `role movie: Movie` | Use members of the domain `Movie` in the role `movie`. |
-| `vacant = seats - sold` | Name a calculation. |
+| `module Festival` | Begin the model definition named `Festival`. |
+| `analysis Festival` | Begin an analysis for `Festival`. |
+| `input sold: Number` | Declare a numeric input. Here its name matches a model measure. |
+| `role movie: Movie` | Give the analysis a role named `movie` for the domain `Movie`. |
+| `fill = sold / seats` | Define a measure in the analysis. |
 | `double(measure x) = x * 2` | Define a function with one parameter. |
-| `show vacant by night` | Request a report. |
+| `show fill by night` | Request a report. |
 
-A **model** supplies the things you can count, the ways to group them
-and the starting calculations. In the [cinema model](Lessons/Cinema.mas),
-one row represents a screening. The model defines `sold` by summing
-the ticket counts of the screenings in scope.
-
-A **measure** is a calculation whose result depends on where you read
-it. A **value** is a particular result. On Tuesday, `sold` evaluates to
-48 for the whole cinema and 18 for *The Last Train to Kiruna*.
-
-Names are case-sensitive. Top-level definitions may refer to later
-definitions. Circular references are invalid. A local name hides an
-outer name for the duration of its scope.
+Names are case-sensitive. An analysis can refer to a definition that
+appears later. Circular references are invalid. A local name hides
+an outer name for the duration of its scope.
 
 ## Roles and members
 
-A **domain** is a collection of identifiable things. A **member** is
-one of them. A **role** tells you how those things enter a calculation.
-A festival might use the same domain of people twice, once as directors
-and once as performers. Picking a director would leave the choice of
-performers alone.
+A **domain** identifies a set of **members** by key. A **role** names
+the use of that domain. In `role movie: Movie` the lower-case name is
+local to the section that declares it. The upper-case name identifies
+the domain. This naming convention makes the two easy to distinguish.
 
-A **cell** is one place in a report. Its **context** is the set of
-choices that apply there. The cell for *A Wedding in June* on Tuesday has both a movie
-and a night. A total across movies still has a night.
+In the model, `by movie = MovieID` links the role to a source column.
+In a report, `by movie` asks for a row per movie. A model definition in a script allows one role per domain. An analysis that uses several roles for the
+same domain needs distinct bindings supplied by its host.
 
-| Expression | Tuesday, A Wedding in June, both movies selected |
+A cell's **context** determines which members contribute to its value.
+The report selection sets the starting scope. Rows and columns narrow it
+for each cell. A calculation can change it again.
+
+Suppose both movies are selected. On the Tuesday row for *A Wedding in
+June* in a report grouped by `night, movie`, the following expressions
+have different scopes.
+
+| Expression | Result |
 |---|---|
-| `current(movie)` | The set containing A Wedding in June |
-| `one(current(movie))` | The key for A Wedding in June, 2 |
-| `selected movie` | The Last Train to Kiruna and A Wedding in June |
+| `current(movie)` | A set containing *A Wedding in June* |
+| `one(current(movie))` | Its key, 2 |
+| `selected movie` | The two selected movies |
 | `count(selected movie)` | 2 |
 | `sold` | 30 |
 | `sold[movie: selected]` | 48 |
 | `sold[night: previous(night)]` | 4 |
 
-An empty movie set and a movie with no ticket sales are different. The
-second still has a key.
+## Reports
+
+```mas
+show sold, seats, fill by movie across night total
+```
+
+Each `show` requests a separate report. The list before the first
+clause controls the values to display. In this example the three measures
+are evaluated for every combination of movie and night, then again for
+each night's total.
+
+| Clause | Effect |
+|---|---|
+| `by movie` | One row per movie. |
+| `by night, movie` | One row per combination of keys. |
+| `across night` | One column group per night. |
+| `where` | Restrict the members used by the report. |
+| `keep` | Choose which rows to display after evaluation. |
+| `order` | Set the display order. |
+| `subtotal`, `total` | Re-evaluate the measures for broader groups. |
+
+A row hidden by a display condition can still contribute to a total.
+`grouped(movie)` tests whether the current cell is grouped by movie.
+With just one movie selected, this test can still be false on a total row.
+
+## Sets and series
+
+A **set** specifies members. A **series** contains a value for each
+member visited. For Tuesday, `selected movie` is a set of movies.
+`sold by selected movie` is a series containing 18 and 30.
+
+In the forms below, `a` and `b` stand for compatible sets. A named set can
+be defined with an expression such as `others = (selected movie) except current(movie)`.
+
+| Form | Result |
+|---|---|
+| `selected movie where fill > 50%` | Selected movies with more than half their seats sold |
+| `top 1 movie by sold with ties` | All movies tied for the highest sales count |
+| `a union b` | Members in either set |
+| `a intersect b` | Members common to both sets |
+| `a except b` | Members of `a` outside `b` |
+| `a cross b` | Pairs drawn from the two sets |
+| `count(a)` | Number of members |
+| `one(a)` | Key of the only member, missing unless there is exactly one |
+| `sum(sold by movie in a)` | Sum of the sales totals evaluated separately for each movie in `a` |
+| `mean(fill by selected movie)` | Mean of the known occupancy rates, one per movie |
+
+Set operations on pairs require the same roles in the same order.
+Compare `fill[movie: selected]` with `mean(fill by selected movie)`.
+The first divides once for the selected group. The second divides for
+each movie before averaging the results. See [lesson 2](Totals.md).
 
 ## Brackets
 
 `expression[role: choice]` evaluates the expression with a new choice
-for that role. Other roles keep their choices.
+for the named role. Other roles retain their current choices.
 
-| Choice | Effect |
+| Expression | Effect |
 |---|---|
-| `sold[movie: selected]` | Restore the movies selected for the request. |
+| `sold[movie: selected]` | Restore the movie selection for the request. |
 | `sold[movie: all]` | Use every movie available to the query. |
-| `sold[movie: others]` | Use the members of the named set `others`. |
+| `sold[movie: others]` | Use the named set `others` defined above. |
 | `sold[night: previous(night)]` | Move to the preceding night key. |
-
-A request can select two movies even when the report only displays one.
-`selected` restores the selection. `all` can reach beyond it, within the
-data the model makes available.
 
 ### One change or two
 
-Suppose we want tickets for the most popular movie on the preceding
-night. Which night should decide the winner?
+**Whose Monday sales do we want, Monday's leader or Tuesday's?**
+Changing the order of two brackets changes the answer.
 
 | Tickets sold | Monday | Tuesday |
 |---|---:|---:|
@@ -123,12 +187,13 @@ show thenForWinner, winnerThen by night
 
 With successive brackets, apply the **rightmost** first. Start on Tuesday.
 
-- `thenForWinner` picks Tuesday's leader, *A Wedding in June*, then reads its Monday sales. The answer is **4**.
-- `winnerThen` moves to Monday, then picks Monday's leader, *The Last Train to Kiruna*. The answer is **80**.
+| Measure | First change | Second change | Result |
+|---|---|---|---:|
+| `thenForWinner` | Choose Tuesday's leader, *A Wedding in June* | Move to Monday | 4 |
+| `winnerThen` | Move to Monday | Choose Monday's leader, *The Last Train to Kiruna* | 80 |
 
-With several choices in **one** bracket, each choice sees the same
-starting context. For example, find the current movie's best night
-and the current night's best-selling movie.
+With several choices in **one bracket**, each choice sees the same
+starting context. Keep the definition of `leader` and add these lines.
 
 ```mas
 peak = top 1 night by sold with ties
@@ -136,38 +201,13 @@ together = sold[night: peak, movie: leader]
 show together by night, movie
 ```
 
-Start at Tuesday's screening of *The Last Train to Kiruna*. Its best night
-was Monday. Tuesday's best-selling movie was *A Wedding in June*. At the
-intersection we find Monday's screening of that movie, **4** tickets.
+Start at Tuesday's screening of *The Last Train to Kiruna*. Its best
+night was Monday. Tuesday's best-selling movie was *A Wedding in June*.
+Their intersection gives Monday's sales of that movie, **4** tickets.
 
-Exchanging the two choices inside the bracket gives the same result.
-For a change that combines a ranked set and `previous(night)`, use
-successive brackets as in the earlier example. The report writer
-requires those changes to be separate.
-
-## Sets and series
-
-A **set** chooses members. A **series** gives a reading for each visit.
-On Tuesday, the set of movies contains *The Last Train to Kiruna* and
-*A Wedding in June*. The series `sold by selected movie` contains 18 and 30.
-
-| Form | Result |
-|---|---|
-| `selected movie where fill > 50%` | Movies more than half full |
-| `top 1 movie by sold with ties` | All movies at the highest sales count |
-| `a union b` | Members of either set |
-| `a intersect b` | Members common to both |
-| `a except b` | Members of `a` outside `b` |
-| `a cross b` | Pairs drawn from the two sets |
-| `count(a)` | Number of members |
-| `one(a)` | The unique member's key, missing unless there is exactly one |
-| `sum(sold by movie in a)` | Add one reading for each movie in `a`. |
-| `mean(fill by selected movie)` | Give each known movie rate equal weight. |
-
-Set operations on pairs require the same roles in the same order.
-Choosing a set in brackets reads the whole group together. Visiting the
-members with `by` lets you calculate separately before combining. See
-[What belongs in the total?](Totals.md).
+Swapping the choices within the bracket leaves the result unchanged.
+For a ranked set combined with `previous(night)`, the report writer
+requires separate brackets as in the first example.
 
 ## Functions
 
@@ -176,7 +216,7 @@ change(measure x) = x - x[night: previous(night)]
 ```
 
 Write `change(sold)` or `change(x: sold)`. Supply each parameter once.
-A positional argument takes its written position. Choose the parameter
+A positional argument binds by position. Choose the parameter
 kind by what the function should be able to do.
 
 | Parameter | Inside the function |
@@ -184,17 +224,17 @@ kind by what the function should be able to do.
 | `measure x` | Evaluate the argument wherever you read it. |
 | `value x` | Keep the number, predicate result or member identities from the call. |
 | `set group` | Choose the members again where the set is used. |
-| `record r` | Read fields such as `r.full`. |
+| `record r` | Read fields such as `r.full` in the record below. |
 | `window w` | Apply a compatible time window with `x[w]`. |
 
-A function sees the names in its definition and its parameters.
+A function sees its parameters and the names in scope at its definition.
 A caller can supply a threshold as a value and a calculation to test
 against it as a measure. See [Keep a number while visiting other movies](Examples.md#keep-a-number-while-visiting-other-movies).
 
 ### Records
 
-For each movie on Tuesday, we want to know how many seats remain and
-whether the screening sold out. Group the two answers in a record.
+A record groups several named results. With Tuesday selected, this
+report gives the remaining seats and a sold-out flag for each movie.
 
 ```mas
 room = {
@@ -208,8 +248,12 @@ A field becomes available to the following fields. Outside the record,
 write `room.spare` and `room.full`. In a report, `show room by movie`
 expands the record into columns. With Tuesday selected, the first
 column shows 2 and 70 empty seats. Both rows show `false` in the second.
+In `full: spare = 0`, `=` tests equality. The outer `room =` defines a name.
 
 ## Order and time
+
+For the position and rank examples, declare the order called `queue` first.
+The host must supply a tie-breaking order for exact positions.
 
 | Question | Form |
 |---|---|
@@ -223,47 +267,28 @@ column shows 2 and 70 empty seats. Both rows show `false` in the second.
 
 Positions start at 1. In a relative range, 0 is the current position.
 Ranges include both ends. `within night` restarts the order each night.
-An exact cutoff or a positional reading needs a declared input order to
-separate equal scores. `with ties` keeps the whole group at the cutoff.
+An exact cutoff also needs a tie-breaking order. `with ties` keeps the whole group at the cutoff.
 Missing scores follow numeric scores.
 
-`previous(night)` uses the preceding domain key. Calendar calculations
+`previous(night)` selects the greatest integer key below the current one.
+The order of the rows on screen has no effect. Calendar calculations
 such as `period(calendar.Month, -1)` require a calendar binding.
-A day absent from the domain and a day with no reading lead to different
-comparisons. Try [The bicycle computer](Practice.md).
-
-## Reports
-
-```mas
-show sold, seats, fill by movie across night total
-```
-
-A report chooses the output columns and where to evaluate them.
-An analysis can request several reports.
-
-| Clause | Use |
-|---|---|
-| `by movie` | One row per movie. |
-| `by night, movie` | A row identified by both keys. |
-| `across night` | A column group for each night. |
-| `where` | Restrict the members used by the report. |
-| `keep` | Decide which rows to display after evaluating a condition. |
-| `order` | Set a display order. |
-| `subtotal`, `total` | Evaluate the measures again at a broader level. |
-
-A display condition can hide rows whose observations still contribute
-to the total. `grouped(movie)` tests whether the displayed cell groups by
-movie. A single selected movie can contribute to a total where that test
-is false.
+See [the bicycle computer](Practice.md#change-the-domain) for the effect of
+adding a day with no observation.
 
 ## Missing values
 
 `missing x` asks whether a value is absent. `empty group` asks whether
-a collection has no members. Zero is a known value.
+a collection contains no items. Zero is a known value. A movie with no
+ticket sales still has a key.
 
-In the festival analysis, missing capacity or zero capacity gives a
-missing fill rate. A known zero sales count and a positive capacity
-give a rate of 0%. The first night's change is missing because the
-comparison requires a previous night.
+| Situation | Result |
+|---|---|
+| `sold` is zero and `seats` is positive | `fill` is 0% |
+| Either input is missing, or `seats` is zero | `fill` is missing |
+| The current night is the first key | `sold[night: previous(night)]` is missing |
 
-[Function index →](Operations.md) · [Syntax and precedence](Grammar.md) · [Worked examples](Examples.md)
+For supported operations, [`observe`](Operations.md#diagnostics)
+distinguishes a missing input from a failed calculation.
+
+[Function index](Operations.md) · [Syntax and precedence](Grammar.md) · [Worked examples](Examples.md)

@@ -1,10 +1,11 @@
-# By language reference
+# By semantics in the verification cases
 
-[First steps](README.md) · [By, DAX and MDX](Translation.md)
+[By manual](../README.md) · [Verification](README.md) · [Cases](Examples.md) · **Semantics** · [DAX and MDX](Translation.md) · [Coverage](../Ledger.md)
 
-A measure answers a question at a particular point in an analysis. The expression
-`profit / revenue` means something at a shop, at a market and at the total.
-A useful definition keeps working when the point changes.
+Each section links an expression to the case that tests it. A **fixture**
+supplies the input data, model definition, additional bindings and expected
+values for a test. Code fragments use the names declared in their linked
+cases. The [language reference](../Language.md) covers the common forms.
 
 [Reading a definition](#reading-a-definition) · [Roles and selections](#roles-and-selections) ·
 [Collections](#collections) · [Order and time](#order-and-time) ·
@@ -13,7 +14,18 @@ A useful definition keeps working when the point changes.
 
 ## Reading a definition
 
-Here is the complete [Comparison analysis](../../Script/Examples/Analysis/Comparison.mas).
+**Comparison** tests whether a function can read the same measure
+at two year keys. The [initial sales data](../../DeploymentTests/Annual.cs)
+contain one row per year.
+
+| id | YearKey | RevenueAmount | ProfitAmount |
+|---:|---:|---:|---:|
+| 1 | 2024 | 100 | 20 |
+| 2 | 2025 | 150 | 45 |
+
+The [model](#model-bindings) defines `revenue` and `profit` as sums of
+`RevenueAmount` and `ProfitAmount`. This is the complete
+[Comparison analysis](../../Script/Examples/Analysis/Comparison.mas).
 
 ```mas
 analysis Comparison
@@ -33,14 +45,14 @@ earnings = comparison(profit)
 show sales, earnings by year
 ```
 
-Read the last line first. There is one row per year. Each of the two records
-expands into four fields. In the [annual fixture](../../DeploymentTests/Annual.cs),
-revenue rises from 100 to 150 while profit rises from 20 to 45. On the 2025 row,
-`sales.change` is 50 and `earnings.growth` is 1.25, or 125%. On the first row
-both fields are missing. The two current amounts are still available.
+The report has one row per year. Each record expands into four fields.
+In 2025, `sales.change` is 50 and `earnings.growth` is 1.25. For 2024, only the two
+`current` fields in those records have values. The test checks that a missing
+predecessor leaves both current values intact.
 
-The parameter `measure x` lets the body ask for the same calculation at a
-different year. The distinction matters when the argument is itself a calculation.
+In [Change](../../Script/Examples/Analysis/Change.mas), `measure x`
+lets the function re-evaluate a ratio at the previous year. Moving
+the division outside the call changes the result.
 
 ```text
 change(measure x) = x - x[year: previous(year)]
@@ -51,7 +63,7 @@ incrementalMargin = change(profit) / change(revenue)
 
 With those figures, `marginChange` is 0.30 − 0.20, a gain of ten percentage
 points. `incrementalMargin` is 25 / 50, or 50%. The placement of the division
-expresses the whole difference. See [Change](../../Script/Examples/Analysis/Change.mas).
+controls which result the function computes.
 
 ### Names, parameters and fields
 
@@ -187,7 +199,8 @@ shows why the difference survives even when every tie is retained.
 
 ## Collections
 
-The key question is **what counts once**.
+A set identifies members. A series evaluates an expression once per
+member or occurrence. The choice of unit determines what counts once.
 
 | Form | Meaning |
 | --- | --- |
@@ -242,8 +255,8 @@ reported = sum(known(orders.amount))
 complete = count(known(orders.amount)) = count(orders)
 ```
 
-The first calculation refuses a partial sum. The second deliberately accepts
-one. The third lets a subsequent calculation decide what to do. Division by
+`sales` rejects a partial sum. `reported` sums the known amounts.
+`complete` indicates whether every row had an amount. Division by
 zero leaves a ratio missing in the annual example. Its numerator and denominator
 are still usable.
 
@@ -275,7 +288,7 @@ You can pass it to a calculation and change where it is read.
 | Collection | Fields in each item | Order |
 |---|---|---|
 | `columns(site)` | `name`, `isKey`, `nullable` | Bound table column order |
-| `measures()` | `name`, `source`, `calculated`, `value` | Visible fact measures in the input module by name |
+| `measures()` | `name`, `source`, `calculated`, `value` | Visible fact measures in the model by name |
 | `functions()` | `name`, `parameters` | Authored definitions with explicit parameters by name |
 | `fn.parameters` | `name`, `type` | Declaration order |
 | `assignments(reroute)` | `name`, `original`, `value` | Scenario assignment order |
@@ -332,8 +345,9 @@ compare both time and bib. See [who came third](Examples.md#who-came-third).
 
 ### Ordering by a calculation
 
-The sort expression can itself choose a population. Compare these readings
-from [Regional](../../DeploymentTests/RegionalRankings.mas).
+In [Regional](../../DeploymentTests/RegionalRankings.mas), `strongest`
+contains all regions tied for highest revenue in the current context.
+Changing when the ranking runs can change the order itself.
 
 ```text
 inWinner = revenue[region: strongest]
@@ -434,9 +448,11 @@ March 31 shifted back one month in 2024 gives February 29.
 
 ## Reports
 
-A definition can be consumed by several reports, another definition or a
-request from the host. A report names the readings to return and the
-coordinates at which to read them.
+The [Regional analysis](../../Script/Examples/Analysis/Regional.mas)
+uses `revenue`, `profit` and `margin` from the
+[model](../../DeploymentTests/Program.Regional.cs). Its report tests
+three decisions independently. Which periods belong in the report?
+Which shops are visible? Which shops contribute to each subtotal?
 
 ```text
 show revenue, profit, margin
@@ -449,8 +465,7 @@ show revenue, profit, margin
     total
 ```
 
-In this [matrix](../../Script/Examples/Analysis/Regional.mas), `where` limits the
-column years. `keep` decides which shop rows appear. The subtotal reads the
+`where` limits the column years. `keep` decides which shop rows appear. The subtotal reads the
 region again, including loss-making shops. In one quarter no shop qualifies
 and the region still reports a loss of 5. Summing the visible rows would give
 the wrong answer.
@@ -498,10 +513,9 @@ selected population and their intersections, unions and differences must
 refer to the same role. The row restriction leaves the selection intact.
 See [outside shops](README.md#reading-a-calculation). Use
 unrestricted axes for a two-role comparison such as
-`show performance by contest across season`. The matrix form uses named
-readings, integer axis keys, an inclusive column range and a Boolean
-expression for `keep`. It can order the last row role by a displayed
-measure within its parent.
+`show performance by contest across season`. The Regional matrix uses named readings, integer
+axis keys, an inclusive column range and a Boolean expression for `keep`.
+Its last row role is ordered by a displayed measure within its parent.
 
 ### Let an earlier role choose the next population
 
@@ -593,178 +607,74 @@ a planning system is a separate operation.
 
 ## Grammar
 
-This section describes the **analysis** part of a UTF-8 `.mas` file.
-It gives the spelling of an expression independently of the model bindings
-and target capabilities it may need.
+The [syntax reference](../Grammar.md) describes the two sections of a
+`.mas` file. The following cases exercise boundaries between the parser,
+the model and the generated report.
 
 ### Names and literals
 
-| Form | Rule |
-| --- | --- |
-| `sales_2025` | Start with a letter or underscore. Continue with letters, digits or underscores. |
-| `` `Net sales` `` | Backticks quote an identifier. Double a backtick inside the name. |
-| `"She said ""yes"""` | Double quotes delimit text. Double an interior quote. Quoted tokens stay on one line. |
-| `0`, `1.05`, `-7`, `6%` | Use a decimal point with digits on both sides. A sign is an operator. Postfix `%` divides by 100. |
-| `true`, `false`, `missing` | Built-in names for logical values and an absent value. |
-| `-- note` | A comment runs to the end of the line. Leave a space in `a - -b` to distinguish two minus signs. |
-
-Keywords use the spelling shown here. Their position matters. For example,
-`order` can name an input, while `order field = ...` declares a sequence.
-A parameter named `all` can supply a set where a bare `all` would usually
-reset a role. Prefer a descriptive name. Most built-in function names
-are reserved. For `current` and `expand`, an authored function with the
-same name takes precedence.
+A quoted identifier in a model definition uses double quotes. In an analysis,
+a quoted identifier uses backticks and double quotes enclose text.
+The [lexical rules](../Grammar.md#names-and-literals) also cover comments
+and escaping. [Codes](../../DeploymentTests/Codes.mas) tests literal
+patterns and text conversion.
 
 ### Declarations
 
-Start with `analysis` and the analysis name on a line of their own. Follow with
-one or more declarations, each starting on a new line. An expression or
-report may continue on later lines. Indentation is for the reader.
-
-In the grammar below, quoted words and punctuation are literal. A suffix
-`?` means optional, `*` means zero or more and `|` separates alternatives.
-`name` includes quoted identifiers. `expr` stands for an expression.
-
-```text
-analysis     = "analysis" name newline declaration (newline declaration)*
-declaration  = "input" name ":" name
-             | "role" name ":" name
-             | name parameters? "=" expr
-             | "order" name "=" expr "by" keys partition?
-             | "scenario" name "{" assignments "}"
-             | "detail" name "=" expr
-             | "publish" name "as" expr
-             | "show" expressions clause*
-
-parameters   = "(" formal ("," formal)* ")"
-formal       = name name | name ":" name
-assignments  = name "=" expr (separator name "=" expr)*
-separator    = "," | newline
-expressions  = expr ("," expr)*
-keys         = key ("," key)*
-key          = expr ("asc" | "desc")?
-partition    = "within" expr
-clause       = "by" expressions | "across" expressions
-             | "where" expr | "keep" expr
-             | "order" expr "by" keys partition?
-             | "subtotal" expressions | "total" | "drill" "through" name
-```
-
-Write each report clause at most once. Put `by` first for the deployed report
-writer. Its row roles are required. A sort key defaults to `asc`. When a field
-itself uses `by` or `where`, enclose that expression in parentheses or pass it
-to a function, as in `show mean(time by rider) by race`.
+[Grain](../../Script/Examples/Analysis/Grain.mas) uses `order` as an input
+name. [Race](../../Script/Examples/Analysis/Race.mas) uses `order` to
+declare a sequence. Compare the [declaration forms](../Grammar.md#declarations).
+The deployment tests add a report request for analyses without a `show`
+statement. For example, [Change](../../Script/Examples/Analysis/Change.mas)
+defines the calculations and the [annual fixture](../../DeploymentTests/Program.Reports.cs)
+chooses the year axis and output fields.
 
 ### Expression forms
 
-The forms below describe how to assemble an expression. Use the
-[binding strengths](#binding-strength) to decide which operands belong
-together. Parentheses always let you group them explicitly.
-
-```text
-expr         = atom | prefix expr | expr postfix | expr binary expr
-             | conditional | ranking | sequence | pick | iteration
-             | reduction | shift | tree | fit | solutions | sample | estimate
-atom         = name | number | text | name "(" arguments? ")"
-             | "(" expressions ")" | "{" fields "}"
-fields       = name ":" expr (separator name ":" expr)*
-             | expr (separator expr)*
-arguments    = argument ("," argument)*
-argument     = (name ":")? expr
-prefix       = "+" | "-" | "not" | "empty" | "missing" | "any"
-             | "distinct" | "selected"
-postfix      = "." name | "[" arguments "]" | "%"
-binary       = "^" | "*" | "/" | "+" | "-" | "&" | ".."
-             | "=" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "and" | "or"
-             | "of" | "via" | "intersect" | "cross" | "union" | "except"
-             | "where" | "by"
-
-conditional  = "if" expr "then" expr "else" expr
-ranking      = ("top" | "bottom") count expr "by" expr ("with" "ties")?
-sequence     = expr "ordered" "by" keys partition?
-pick         = ("first" | "last") name "in" expr
-iteration    = expr "for" name "in" expr
-reduction    = expr "over" role method
-method       = "sum" | "mean" | "min" | "max"
-             | ("first" | "last") "known"?
-shift        = expr "shifted" offset level ("matching" expressions)?
-tree         = "hierarchy" name "under" expr
-fit          = "regress" expr "on" expr "in" expr
-solutions    = "solve" name "where" expr
-sample       = "sample" count expr ("stratified" "by" expr)?
-               (("with" | "without") "replacement")? ("seed" expr)?
-estimate     = "approximate" expr "within" expr "at" expr "confidence"
-```
-
-A single expression in parentheses groups it. Two or more make a tuple.
-The `..` range operator allows a trailing `relative` inside a sequence slice.
-Use named or unnamed fields consistently within a record. In a scope
-`[role: selection]` the label must resolve to a declared role. Each named
-argument or field can occur once per list. In `x for row in rows`, the name
-`row` belongs to the expression `x` and the source `rows` is read in its
-surroundings.
-
-For the compact forms above, `count` is a positive whole number, `role` is a
-role name, `offset` a signed integer and `level` a calendar property. Use
-parentheses around compound operands. Keep a prefix such as `selected` on
-the same line as the start of its operand.
+See [expressions](../Grammar.md#expressions) for the accepted syntax.
+To distinguish a reduction's `by` from the report's `by`, write
+`show mean(time by rider) by race`. For the complete set of roles and
+the input order used by the fixture, see the
+[Standing test](../../DeploymentTests/Program.Composition.cs).
 
 ### Binding strength
 
-Rows below run from strongest to weakest. Ordinary binary operators at a
-given strength group to the left, except `^`, which groups to the right.
-
-| Strength | Operators |
-| ---: | --- |
-| 17 | `.`  `[...]`  `%` |
-| 16 | Unary `+` and `-`, prefix `empty` `missing` `any` `distinct` `selected` |
-| 15 | `^` |
-| 14 | `*` `/` |
-| 13 | `+` `-` |
-| 12 | `&` |
-| 11 | `..` with optional `relative` |
-| 10 | `=` `!=` `<` `<=` `>` `>=` `in` |
-| 9 | `and` |
-| 8 | `or` |
-| 7 | `of` `via` |
-| 6 | `intersect` `cross` |
-| 5 | `union` `except` |
-| 4 | `shifted` `over` |
-| 3 | `where` |
-| 2 | `by` `ordered by` |
-| 1 | `for` |
-
-`not` includes comparisons and stops before `and` or `or`. Thus
-`not a = b and c` reads as `(not (a = b)) and c`. Unary signs bind more
-tightly than exponentiation. Write `-(x ^ 2)` for the negative of a square.
+Check [operator precedence](../Grammar.md#precedence) when an expression
+has several possible readings. For example, `not a = b and c` parses as
+`(not (a = b)) and c`. For nested role changes, compare
+[simultaneous and successive choices](#simultaneous-and-successive-choices).
 
 ### Reading a failed calculation
 
+[Codes](../../DeploymentTests/Codes.mas) checks a strict text-to-integer
+conversion. The [fixture](../../DeploymentTests/CodesData.cs) supplies
+character codes through `entry.point`. The table shows three of the
+original five entries, chosen to isolate success, failure and absence.
+
 ```text
+symbol = character(entry.point)
 check = observe(integer(symbol))
 recovered = if check.failed then -1 else check.value
 show check, recovered by entry
 ```
 
-| `symbol` | `value` | `absent` | `failed` | `recovered` |
-|---|---:|---|---|---:|
-| `"0"` | 0 | false | false | 0 |
-| `"A"` | missing | false | true | −1 |
-| missing | missing | true | false | missing |
+| Entry | `symbol` | `check.value` | `check.absent` | `check.failed` | `recovered` |
+|---:|---|---:|---|---|---:|
+| 2 | `"A"` | missing | false | true | −1 |
+| 3 | missing | missing | true | false | missing |
+| 4 | `"0"` | 0 | false | false | 0 |
 
 Observation describes the outermost operation. In this example a
 failure in the calculation of `symbol` arrives as a missing input.
-Observe each step separately if that distinction matters. Division,
-normal quantiles, logarithms, powers, the numeric code operations and
-strict integer parsing have a defined failure domain. An unsuccessful
+Observe each step separately if that distinction matters. See the [supported operations](../Operations.md#diagnostics) for the
+checks available to `observe`. An unsuccessful
 text search is ordinary absence. The diagnostic fields are values in
 the report. Engine exceptions still interrupt the request.
 
 ## Operation index
 
-Use this index to find a form in context. The linked analyses specify the
-required inputs and the shape of the result. Individual operations impose
-further requirements on the model.
+Use the [function index](../Operations.md) for signatures. The entries
+below link operations to the cases that exercise them.
 
 | Question | Forms and constraints |
 | --- | --- |
@@ -797,9 +707,11 @@ further requirements on the model.
 
 ## Model bindings
 
-An analysis can travel by itself. To give it a model, put a matching
-`module` before the `analysis` header. The annual example uses this prefix
-with the complete script at the top of the page.
+The model defines the data sources, domains, relationships and measures.
+The keyword `module` starts that definition. When the [annual fixture](../../DeploymentTests/Program.Reports.cs)
+imports the model and analysis together, it prefixes
+[Annual.mas](../../DeploymentTests/Annual.mas) with the matching header.
+The following block goes before [the Comparison analysis](#reading-a-definition).
 
 ```text
 module Comparison
@@ -813,16 +725,21 @@ revenue = sum(Sales.RevenueAmount)
 profit = sum(Sales.ProfitAmount)
 ```
 
-The [module body](../../DeploymentTests/Annual.mas) specifies which column carries
-a year and how to obtain each amount. The analysis defines what it means to
-compare them. A numeric input can bind to an existing measure of the same name.
-An analytical role can bind to a matching dimension by domain name.
-Independent copies of one domain, additional routes and explicit input orders require further
+The [binder](../../Script/Analysis/AnalysisBinder.cs) checks that the
+model and analysis names match. For the other annual case, the
+headers are `module Change` and `analysis Change`. Both use the same
+source and measure definitions.
+
+A numeric input can bind to a model measure of the same name. A role
+can bind to a dimension by **domain** name. In the
+[portfolio model](../../DeploymentTests/Program.Portfolio.cs) the
+declaration is `role store: Shop`. In [Shares](../../Script/Examples/Analysis/Shares.mas)
+it is `role shop: Shop`. Both refer to `Shop`. Independent copies of
+one domain, additional routes and explicit input orders require further
 [bindings](../../Script/AnalysisConversion.cs).
 
-The module has its own [grammar](../../Script/ScriptParser.cs). In particular,
-double quotes enclose **names** there. In the analysis, double quotes
-enclose **text**. When the [importer](../../Script/AnalyticsScriptService.cs)
+The [model parser](../../Script/ScriptParser.cs) handles the model
+definition. When the [importer](../../Script/AnalyticsScriptService.cs)
 adds to an existing analysis, earlier references must keep their meaning.
 Canonical export may change formatting and parameter spelling.
 

@@ -1,72 +1,122 @@
 # Syntax and precedence
 
-[By](README.md) · [Reference](Language.md) · [Functions](Operations.md) · **Syntax** · [Model and files](Local.md)
+[By](README.md) · [Reference](Language.md) · [Functions](Operations.md) · **Syntax** · [Local files](Local.md)
 
-[Names and literals](#names-and-literals) · [Declarations](#declarations) · [Expressions](#expressions) · [Precedence](#precedence)
+[Names and literals](#names-and-literals) · [Model declarations](#model-declarations) · [Analysis declarations](#declarations) · [Expressions](#expressions) · [Precedence](#precedence)
 
-**Screening**
+A UTF-8 `.mas` file can contain a model definition, an analysis, or both.
+When both appear, put the model first and use **the same name** in both
+headers. Put each header on a line of its own.
 
-| id | MovieID | Movie | NightID | Night | Tickets | Capacity |
-|---:|---:|---|---:|---|---:|---:|
-| 1 | 1 | The Last Train to Kiruna | 1 | Monday | 80 | 100 |
-| 2 | 2 | A Wedding in June | 1 | Monday | 4 | 20 |
-| 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
-| 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
+| Section | Header in the cinema example | What you declare here |
+|---|---|---|
+| Model | `module Festival` | Sources, domains, relationships and measures |
+| Analysis | `analysis Festival` | Inputs, roles, calculations and reports |
 
-The [cinema model](README.md#the-model) connects `movie` to `MovieID`
-and `night` to `NightID`. It defines the two measures we’ll use.
-
-```mas
-sold = sum(Screening.Tickets)
-seats = sum(Screening.Capacity)
-```
-
-Grouping the screenings by movie gives these inputs to the analysis.
-
-| Movie | sold | seats |
-|---|---:|---:|
-| The Last Train to Kiruna | 80 + 18 = 98 | 100 + 20 = 120 |
-| A Wedding in June | 4 + 30 = 34 | 20 + 100 = 120 |
-
-Subtracting the ticket count from the capacity gives 22 empty seats
-for *The Last Train to Kiruna* and 86 for *A Wedding in June*.
-
-```mas
-analysis Festival
-
-input sold: Number
-input seats: Number
-role movie: Movie
-
--- Report empty seats for each movie.
-vacant = seats - sold
-show vacant by movie
-```
-
-A By analysis begins with `analysis` and a name. Start each declaration on a
-new line. A declaration can continue onto further lines. Indentation helps
-readers see the parts of a calculation.
+The sections have different syntax. In particular, `"Ticket price"` names an
+object in the model and denotes a text value in the analysis.
 
 ## Names and literals
 
-| Write | Meaning |
-|---|---|
-| `secondShow`, `room_2` | A name starts with a letter or underscore and continues with letters, digits or underscores. |
-| `` `Seats left` `` | Backticks quote a name. Double an interior backtick. |
-| `"Screen ""B"""` | A text value containing quotation marks. Double an interior quote. |
-| `12`, `0.75`, `75%` | Decimal fractions have digits on both sides of the point. Postfix `%` divides by 100. |
-| `true`, `false`, `missing` | Logical values and absence. |
-| `-- afternoon only` | Comment to the end of the line. Leave a space between two minus signs in a subtraction of a negative number. |
+Names are case-sensitive. An unquoted name starts with a letter or
+underscore and continues with letters, digits or underscores. Keep a quoted
+name or text value on one line. Double its delimiter to include it.
 
-A quoted name or text value fits on one line. The separate `module`
-language uses double quotes for identifiers. The rules below describe
-the `analysis` portion of a file.
+| Form | In the model | In the analysis |
+|---|---|---|
+| `ticket_price` | Name | Name |
+| `"Ticket price"` | Quoted name | Text |
+| `` `Ticket price` `` | — | Quoted name |
+| `"Room ""B"""` | Name containing quotes | Text containing quotes |
+| `12`, `-7` | Signed 32-bit integer constants | Number with optional unary sign |
+| `0.75`, `75%` | — | Decimal fraction, percentage |
+| `-- note` | Comment to end of line | Comment to end of line |
+
+Use a space between adjacent minus signs in a subtraction such as
+`3 - -2`. In an analysis, write digits on both sides of a decimal point.
+The suffix `%` divides by 100. The built-in names `true`, `false` and
+`missing` denote the two logical values and an absent value.
+
+Some words have special meaning only in certain positions. For instance,
+`input order: Number` names an input, while `order` at the start of an
+ordering declaration introduces a sequence. Local names take precedence
+over outer names. Avoid reusing built-in names. Some built-in function names are reserved. For others, including `current`
+and `expand`, a user-defined function takes precedence.
+
+## Model declarations
+
+In the forms below, quoted tokens are literal. A suffix `?` makes the
+preceding part optional, `*` allows zero or more repetitions and `|`
+separates alternatives. A `name` can be quoted. These rules describe
+declarations. The [cinema model](Lessons/Cinema.mas) shows how they fit
+together in a file.
+
+```text
+model       = "module" name newline modelItem (newline modelItem)*
+modelItem   = "domain" name "(" columns ")"
+            | "role" name ":" name
+            | "source" name "(" columns ")" ("by" links)?
+            | "calendar" name "on" name "(" levelDef ("," levelDef)* ")"
+            | "population" name "by" names "=" name
+            | "order" name "=" population "by" name ("asc" | "desc")?
+            | "hidden"? name ("on" name)? ("by" name)? "=" modelExpr
+
+columns     = column ("," column)*
+column      = "key"? name ":" name nullable?
+nullable    = "?"
+links       = link ("," link)*
+link        = name "=" name
+levelDef    = name ("=" name)?
+names       = name ("," name)*
+population  = name | "selected" "(" name ")"
+```
+
+- A domain has one non-null key. Connect each new domain to a source.
+  Declare a role for the domain, then write `by roleName = columnName`
+  on the source. The column holds a non-null domain key. A model supports
+  one role per domain. An analysis can use additional roles with
+  independent bindings.
+- Scalar column types are `Int32`, `Int64`, `Decimal`, `Double`, `String`,
+  `Date` and `Boolean`. `Int` means `Int64` and `Text` means `String`.
+  A source column can also use its domain name as its type. A trailing
+  question mark allows nulls, as in `Decimal?`.
+- A standalone model needs a measure, population or order. A model
+  followed by an analysis can instead supply just the source definitions.
+
+### Model expressions
+
+For `modelExpr`, use measures, integer constants, aggregates, arithmetic,
+numeric conditions or one of the specialised forms below. Parentheses
+group expressions. Multiplication and division precede addition and
+subtraction. Operators at the same level group from the left.
+
+| Form | Rule |
+|---|---|
+| `sum(source.column)` | Use `sum`, `mean`, `min` or `max` on a numeric column. |
+| `sum(known(source.column))` | Wrap a nullable column in `known` before aggregating. |
+| `count(source.column)` | Count values. Use `count(known(source.column))` for a nullable column. |
+| `count(distinct(source.column))` | Count distinct values of a non-null column. |
+| `if a > b then x else y` | Compare numeric expressions with `=`, `!=`, `<`, `<=`, `>` or `>=`. The last branch can return `missing`. |
+| `measure("id")` | Refer to an existing measure by its quoted identity. |
+
+Use `on` to specify which source owns a measure. A measure declared
+with `by` defines a score per member. For example, a score based on a
+sum must say what happens when the source has no rows for that member.
+The links below lead to complete model definitions.
+
+| Subject | Model definition |
+|---|---|
+| A score per member and the rule for an empty source | [Peers](../Script/Examples/Peers.mas) |
+| Calendar levels, period offsets and trailing windows | [Calendar](../Script/Examples/Calendar.mas) |
+| Membership and repeated occurrences | [Population](../Script/Examples/Population.mas) |
+| Ranking and absolute or relative positions | [Order](../Script/Examples/Order.mas) |
 
 ## Declarations
 
-Read the forms below as a guide to assembling expressions. Quoted tokens
-appear literally in the script. `?` means optional, `*` means zero or more
-and `|` separates alternatives. A `name` can be a quoted identifier.
+An analysis requires at least one declaration. Start each on a new line.
+Expressions and reports can continue on later lines. Keep prefix words
+such as `selected` on the same line as the start of their operand.
+Indentation has no effect on grouping.
 
 ```text
 analysis     = "analysis" name newline declaration (newline declaration)*
@@ -80,7 +130,8 @@ declaration  = "input" name ":" name
              | "show" expressions clause*
 
 parameters   = "(" formal ("," formal)* ")"
-formal       = name name | name ":" name
+formal       = type name | name ":" type
+type         = name
 assignments  = name "=" expr (separator name "=" expr)*
 separator    = "," | newline
 expressions  = expr ("," expr)*
@@ -93,16 +144,28 @@ clause       = "by" expressions | "across" expressions
              | "subtotal" expressions | "total" | "drill" "through" name
 ```
 
-Use a report clause at most once. Begin the report's clauses with
-`by` for the target writers. A sort key defaults to ascending order.
-Place a calculation containing its own `by` inside a function or
-parentheses to distinguish it from the report's `by`.
+- `input sold: Number` can take its value from a model measure named
+  `sold`. In `role movie: Movie`, the analysis looks up the domain
+  `Movie`. The name `movie` belongs to the analysis.
+- `measure x` and `x: measure` declare the same parameter. Top-level
+  definitions can refer to later definitions. Cycles are invalid.
+- Use each report clause at most once. The DAX and MDX report writers
+  require `by` as the first clause. A sort key defaults to `asc`.
+- At the outer level of a report field, `by` and `where` start report
+  clauses. Enclose an expression that uses either word in parentheses
+  or put it inside a function call.
+- `detail` names an existing subject. `publish` names a declared scenario
+  and specifies a destination for its proposed values.
 
 ## Expressions
 
+These forms apply inside `analysis`. The [function index](Operations.md)
+lists arguments and results. The [precedence table](#precedence)
+shows how operators group when parentheses are omitted.
+
 ```text
 expr         = atom | prefix expr | expr postfix | expr binary expr
-             | conditional | ranking | sequence | pick | iteration
+             | conditional | ranking | sequence | pick | iteration | range
              | reduction | shift | tree | fit | solutions | sample | estimate
 atom         = name | number | text | name "(" arguments? ")"
              | "(" expressions ")" | "{" fields "}"
@@ -113,7 +176,7 @@ argument     = (name ":")? expr
 prefix       = "+" | "-" | "not" | "empty" | "missing" | "any"
              | "distinct" | "selected"
 postfix      = "." name | "[" arguments "]" | "%"
-binary       = "^" | "*" | "/" | "+" | "-" | "&" | ".."
+binary       = "^" | "*" | "/" | "+" | "-" | "&"
              | "=" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "and" | "or"
              | "of" | "via" | "intersect" | "cross" | "union" | "except"
              | "where" | "by"
@@ -123,6 +186,7 @@ ranking      = ("top" | "bottom") count expr "by" expr ("with" "ties")?
 sequence     = expr "ordered" "by" keys partition?
 pick         = ("first" | "last") name "in" expr
 iteration    = expr "for" name "in" expr
+range        = expr ".." expr "relative"?
 reduction    = expr "over" role method
 method       = "sum" | "mean" | "min" | "max"
              | ("first" | "last") "known"?
@@ -136,23 +200,27 @@ estimate     = "approximate" expr "within" expr "at" expr "confidence"
 ```
 
 Here `count` is a positive integer, `role` is a declared role, `offset` is
-a signed integer and `level` is a calendar property. Use a single kind of
-field throughout a record. Each field name or argument label occurs at
-most once per list. In a bracket, the label names the role being changed.
+a signed integer and `level` is a calendar property. Use parentheses around
+compound operands where the boundary would be ambiguous.
 
-One expression between parentheses is a group. Two or more form a tuple.
-An ordered slice can take `relative` after its range. In an iteration
-`expr for name in source`, the name is available inside `expr`. The source
-is read in the surrounding scope.
+| Form | Interpretation |
+|---|---|
+| `(x)`, `(x, y)` | One expression groups a calculation. Two or more form a tuple. |
+| `{x: a, y: b}`, `{a, b}` | Give names to all fields or leave them all unnamed. Later fields can refer to earlier named fields. |
+| `f(x: a, y: b)` | Use each argument label at most once. The same rule applies to field names. |
+| `x[role: choice]` | The label must name a declared role. |
+| `sequence[-1..1 relative]` | Select positions relative to the current member. Both bounds are inclusive. |
+| `expr for item in source` | The local name `item` is available in `expr`. The source uses the outer scope. |
 
 ## Precedence
 
-Stronger operators appear first. Binary operators at the same strength
-group from the left except for `^`, which groups from the right.
+These levels apply to analysis expressions, strongest first. Binary
+operators at the same level group from the left except for `^`, which
+groups from the right.
 
 | Strength | Operators |
-| ---: | --- |
-| 17 | `.`  `[...]`  `%` |
+|---:|---|
+| 17 | `.` `[...]` `%` |
 | 16 | Unary `+` and `-`, prefix `empty` `missing` `any` `distinct` `selected` |
 | 15 | `^` |
 | 14 | `*` `/` |
@@ -170,10 +238,14 @@ group from the left except for `^`, which groups from the right.
 | 2 | `by` `ordered by` |
 | 1 | `for` |
 
-`not` includes a comparison but stops before `and` or `or`. For example,
-`not sold = 0 and seats > 0` means `(not (sold = 0)) and (seats > 0)`.
-Unary signs bind before exponentiation. Write `-(x ^ 2)` to negate a square.
+`not` includes a comparison but stops before `and` or `or`.
+Unary signs bind before exponentiation.
 
-The grammar tells you how to write an expression. A model supplies its
-inputs and orderings, and the target must support that combination.
-See [how the files fit together](Local.md).
+| Written | Parsed as |
+|---|---|
+| `not a = b and c` | `(not (a = b)) and c` |
+| `-x ^ 2` | `(-x) ^ 2` |
+| `x ^ y ^ z` | `x ^ (y ^ z)` |
+
+Write `-(x ^ 2)` to negate a square. See [the language reference](Language.md)
+for how evaluation depends on the report context.

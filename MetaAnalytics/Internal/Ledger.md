@@ -1,47 +1,100 @@
 # Which analytical questions can By answer?
 
-A rider ties for second and misses the second seat. By can now explain
-both results in the same row. The [Standing analysis](../DeploymentTests/Standing.mas)
-orders riders by time, counts strictly better times for place and uses
-feed order to choose a seat among equals. The same expressions work in
-both target languages.
+[By manual](README.md) · [Verification](Verification/README.md) · [Cases](Verification/Examples.md) · **Coverage**
 
-That is the unit of evidence here. Each row asks an analytical question
-and records the strongest example we can identify for it. A single
-example can answer part of a broad question. For instance, the normal
-tail in Q048 leaves other distributions entirely open.
+This ledger records the evidence for **130 analytical questions**. Each
+has at least one calculation checked on Tabular and Multidimensional
+after a data change and refresh. Read the last column for the boundary
+of each claim. For example, Q048 tests normal probabilities. Other
+distributions need their own evidence.
+
+[Find a question](#find-a-question) · [Check a claim](#how-to-check-a-claim) · [Audit history](#what-changed) · [External inputs](#where-external-evidence-comes-from)
 
 ## Coverage
 
-The original inventory has 130 questions about analytical intent across
-27 families. The 28th family contains five physical cube choices, recorded
-separately. The origin tells us where the question came from. Each
-**Live** entry has at least one result from both Tabular and Multidimensional.
+The 135 rows fall into 28 groups. Q001–Q074 and Q080–Q135 cover
+analytical questions. Q075–Q079 record five physical cube settings.
+They share a section with Q074, which tests an aggregation already
+defined in the model.
 
-| Origin | Live | Finite | Roundtrip | Related | Unconfirmed | Questions |
-|---|---:|---:|---:|---:|---:|---:|
-| Both | 49 | 0 | 0 | 0 | 0 | 49 |
-| DAX | 54 | 0 | 0 | 0 | 0 | 54 |
-| MDX | 27 | 0 | 0 | 0 | 0 | 27 |
-| All | 130 | 0 | 0 | 0 | 0 | 130 |
+| Origin of the question | Questions with live evidence |
+|---|---:|
+| DAX and MDX | 49 |
+| DAX | 54 |
+| MDX | 27 |
+| **Total** | **130** |
 
-- **Live** identifies at least one authored calculation checked on relationally backed models, including a change of data and refresh. Read the last column for the precise claim.
-- **Finite** records a smaller native experiment with an explicit finite population. The probe names refer to the earlier audit. The deployment path remains open.
-- **Roundtrip** means the script survives export and re-import. Its answer has yet to be verified here.
-- **Related** identifies a nearby capability and the distinction still missing.
-- **Unconfirmed** means this audit has no qualifying example. No claim of impossibility follows.
-
+**Origin** identifies the source of a question. **Live** identifies a
+check on both deployed engines, regardless of origin. **Cube** points to
+the [inventory of native settings](../MeasureSupport/NativeCube.tsv).
 The [measure support inventory](../MeasureSupport/README.md) counts
-target constructs, functions and overloads separately. One By intention
-may require several of them and a single target expression can serve
-many intentions. Neither count gives a percentage of the semantics of
-DAX or MDX. Cross-family compositions can expose additional gaps.
+constructs, functions and overloads separately. One question can require
+several constructs. A result for one composition cannot establish full
+semantic equivalence with either target language.
+
+<details>
+<summary>How to read earlier audits</summary>
+
+- **Finite** records a native experiment with an explicit finite population.
+- **Roundtrip** records a successful script export and re-import.
+- **Related** identifies a nearby capability and the missing distinction.
+- **Unconfirmed** means the audit found no qualifying example.
+
+</details>
+
+## Find a question
+
+| IDs | Group | IDs | Group |
+|---|---|---|---|
+| Q001–Q007 | [Logic and comparison](#logic-and-comparison) | Q080–Q084 | [Numeric reductions](#numeric-reductions) |
+| Q008–Q014 | [Selecting periods](#selecting-periods) | Q085–Q090 | [Reports and the host application](#reports-and-the-host-application) |
+| Q015–Q019 | [Counting](#counting) | Q091–Q093 | [Paired observations](#paired-observations) |
+| Q020–Q029 | [Cash flows](#cash-flows) | Q094–Q095 | [Choosing an observation](#choosing-an-observation) |
+| Q030–Q033 | [Changing the evaluation context](#changing-the-evaluation-context) | Q096–Q100 | [Constructing populations](#constructing-populations) |
+| Q034–Q037 | [Combining populations](#combining-populations) | Q101–Q102 | [Quantiles](#quantiles) |
+| Q038–Q041 | [Inspecting the current context](#inspecting-the-current-context) | Q103–Q108 | [Rank, order and windows](#rank-order-and-windows) |
+| Q042–Q047 | [Resolving a coordinate](#resolving-a-coordinate) | Q109–Q110 | [Following relationships](#following-relationships) |
+| Q048–Q050 | [Probability distributions](#probability-distributions) | Q111–Q113 | [Sampling](#sampling) |
+| Q051–Q054 | [Grouping and totals](#grouping-and-totals) | Q114–Q118 | [Calendar arithmetic](#calendar-arithmetic) |
+| Q055–Q062 | [Navigating a hierarchy](#navigating-a-hierarchy) | Q119 | [Converting values](#converting-values) |
+| Q063–Q064 | [Accessing the current or enclosing calculation](#accessing-the-current-or-enclosing-calculation) | Q120–Q125 | [Numeric functions](#numeric-functions) |
+| Q065–Q073 | [Metadata and session inputs](#metadata-and-session-inputs) | Q126–Q130 | [Text](#text) |
+| Q074–Q079 | [Physical cube aggregation](#physical-cube-aggregation) | Q131–Q135 | [Selecting and projecting](#selecting-and-projecting) |
+
+## How to check a claim
+
+1. Open the linked analysis or fixture in the row. Read the final column
+   for the request, inputs and limits. Q104, for example, refers to
+   `Standing-cut` in the [Standing analysis](../DeploymentTests/Standing.mas).
+2. Find the [case and fixture](Verification/Examples.md) and its
+   [deployment instructions](../DeploymentTests/README.md). The fixture
+   supplies the model definition, data, request and independent
+   expectations. For Q104, inspect race 2 in
+   [CompositionData.cs](../DeploymentTests/CompositionData.cs).
+3. Open a completed run in the [offline reader](Verification/README.md#read-several-analyses-together).
+   Use the default `after` phase and open **Standing**, report **cut**.
+   Rider 1 ties for second place but loses the second seat on input order.
+   Check both `qualifies` and `seated` against the expected cells.
+
+Some report definitions extend the source analysis. See
+[Shares](../DeploymentTests/MarketRankings.mas),
+[Organisation](../DeploymentTests/Program.Organisation.cs),
+[Regional choices](../DeploymentTests/Program.Regional.cs),
+[Regional rankings and totals](../DeploymentTests/RegionalRankings.mas)
+and [Observations](../DeploymentTests/Program.Sequences.cs).
+
+The refreshed runs in this audit covered **45 cases**, **96 query pairs**,
+**4,098 value comparisons per engine** and **two empty results**. The
+cases comprise the 30 original analyses, 14 additional analyses and a
+second binding of Addresses called Adjusted. A [finite query](../NativeTests/README.md)
+checks an expression on embedded inputs. Refresh behaviour requires
+deployment evidence.
 
 ## What changed
 
-The earlier audit at `e65e64b` had 60 live rows. The following examples
-explain some of the changes. Q007 now compares the result of parsing
-text directly with an integer.
+At `e65e64b`, 60 questions had live evidence. The table lists selected
+changes since then. Q007 also gained a comparison between a parsed
+integer and a numeric value.
 
 | Questions | Evidence |
 |---|---|
@@ -61,8 +114,7 @@ text directly with an integer.
 
 ## Where external evidence comes from
 
-The last three questions depend on information the observations alone
-cannot supply. Each test changes that information independently.
+Three questions depend on information outside the observed rows. Each test changes that information independently.
 
 | Question | What changes while the inputs stay fixed? |
 |---|---|
@@ -78,31 +130,11 @@ between a feature query and a report. The host submits the inputs and
 loads the keyed answers. Both engines evaluate the signed errors
 defined in By.
 
-## How to check a claim
-
-Start with the named example in the [verification reader](Verification/README.md#read-several-analyses-together) or follow the
-source link in the table. [Deployment tests](../DeploymentTests/README.md)
-supply the model bindings, data, requests and independent expected cells.
-Some examples have additional authored reports in the test project.
-The report names in the last column identify which request to inspect.
-For the additional requests see [Shares](../DeploymentTests/MarketRankings.mas),
-[Organisation](../DeploymentTests/Program.Organisation.cs),
-[Regional choices](../DeploymentTests/Program.Regional.cs),
-[Regional rankings and totals](../DeploymentTests/RegionalRankings.mas)
-and [Observations](../DeploymentTests/Program.Sequences.cs).
-The [finite path](../NativeTests/README.md) answers a different question
-about expressions over supplied inputs.
-
-The current reader contains 45 cases and 96 query pairs. It shows
-4,098 value comparisons per engine and two requests that return no rows.
-These figures describe the refreshed runs. They include the original thirty
-analyses, fourteen further analyses and a second binding of Addresses under the name Adjusted.
-
 ## Logic and comparison
 
 | ID | Question | Origin | Evidence | Example and scope |
 |---|---|---|---|---|
-| Q001 | Combine truth values under a specified logic | Both | Live | [Labels](../Script/Examples/Analysis/Labels.mas). Author combines a comparison, membership and negation. Fixed truth rules. |
+| Q001 | Combine truth values under a specified logic | Both | Live | [Labels](../Script/Examples/Analysis/Labels.mas). Combine a comparison, membership and negation under fixed truth rules. |
 | Q002 | Operate on fixed width flags and shifts | DAX | Live | [Numbers](../DeploymentTests/Numbers.mas). Intersect two unsigned bytes, then shift the result in either direction with overflow discarded. |
 | Q003 | Distinguish or replace kinds of absence | Both | Live | [Missing](../Script/Examples/Analysis/Missing.mas), [Unserved](../Script/Examples/Analysis/Unserved.mas). Empty input, missing amounts, known zero and cancellation have separate checks. An empty set has count 0 and no mean. |
 | Q004 | Raise, catch or observe failure | Both | Live | [Codes](../DeploymentTests/Codes.mas). Observe a failed conversion and recover separately from missing input. The operation must declare a failure domain. |
@@ -130,7 +162,7 @@ analyses, fourteen further analyses and a second binding of Addresses under the 
 | Q016 | Count eligible observations or blanks | Both | Live | [Missing](../Script/Examples/Analysis/Missing.mas), [Unserved](../Script/Examples/Analysis/Unserved.mas). Count known amounts against source rows. An empty route population gives a visible zero. |
 | Q017 | Count rows | DAX | Live | [Visits](../Script/Examples/Analysis/Visits.mas). The refreshed journey has eight visits to four distinct stations. |
 | Q018 | Count distinct identities with an absence convention | Both | Live | [Visits](../Script/Examples/Analysis/Visits.mas). Distinct station identities collapse revisits. All stations in the fixture are known. |
-| Q019 | Count structural components | MDX | Live | [Scorecard](../DeploymentTests/Scorecard.mas). Count the columns of a bound role and the visible measures of its module. |
+| Q019 | Count structural components | MDX | Live | [Scorecard](../DeploymentTests/Scorecard.mas). Count the columns of a bound role and the visible measures of its model. |
 
 ## Cash flows
 
@@ -170,8 +202,8 @@ analyses, fourteen further analyses and a second binding of Addresses under the 
 | ID | Question | Origin | Evidence | Example and scope |
 |---|---|---|---|---|
 | Q038 | Observe direct or propagated filters | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Regional-filters follows direct role restrictions into a fact input. Regional-absent retains them with no facts. Regional-explicit and Regional-implicit distinguish an explicit selection of every shop from no selection. Covers directly bound relationships. |
-| Q039 | Enumerate visible values or demand one | DAX | Live | [Shares](../Script/Examples/Analysis/Shares.mas), [Regional](../Script/Examples/Analysis/Regional.mas). Shares-outside returns one middle shop and counts three covered shops. Regional-rankings leaves the identity empty on a three-way tie. |
-| Q040 | Observe grouping level | DAX | Live | [Regional](../Script/Examples/Analysis/Regional.mas). Regional-levels distinguishes detail, subtotal and total even with one visible child. The year and quarter remain grouped without facts. |
+| Q039 | Enumerate visible values or demand one | DAX | Live | [Shares](../DeploymentTests/MarketRankings.mas), [Regional](../DeploymentTests/RegionalRankings.mas). Shares-outside returns one middle shop and counts three covered shops. Regional-rankings leaves the identity empty on a three-way tie. |
+| Q040 | Observe grouping level | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Regional-levels distinguishes detail, subtotal and total even with one visible child. The year and quarter remain grouped without facts. |
 | Q041 | Restrict members to an existing context | MDX | Live | [Shares](../DeploymentTests/MarketRankings.mas), [Regional](../DeploymentTests/RegionalRankings.mas). Shares-current intersects the middle set with the active role. Regional-levels counts three shops at a subtotal with one visible child. This covers role identities, leaving arbitrary tuple sets open. |
 
 ## Resolving a coordinate
@@ -197,10 +229,10 @@ analyses, fourteen further analyses and a second binding of Addresses under the 
 
 | ID | Question | Origin | Evidence | Example and scope |
 |---|---|---|---|---|
-| Q051 | Retain empty groups with an explicit visibility policy | DAX | Live | [Regional](../Script/Examples/Analysis/Regional.mas). Regional-gaps retains missing profit. After refresh 2020 Q2 has a known zero and stays out. The 2025 Q2 gap closes. |
+| Q051 | Retain empty groups with an explicit visibility policy | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Regional-gaps retains missing profit. After refresh 2020 Q2 has a known zero and stays out. The 2025 Q2 gap closes. |
 | Q052 | Form groups and evaluate expressions at their grain | DAX | Live | [Grain](../Script/Examples/Analysis/Grain.mas), [Regional](../Script/Examples/Analysis/Regional.mas). Recalculate a named expression by grain and report grouped values. |
-| Q053 | Generate or identify subtotal rows | DAX | Live | [Regional](../Script/Examples/Analysis/Regional.mas). Generate subtotal and total rows. Regional-levels can branch on the retained axes. |
-| Q054 | Separate which groups appear from how values are evaluated | DAX | Live | [Regional](../Script/Examples/Analysis/Regional.mas). Filtering columns, hiding detail and computing subtotal amounts are independent. Regional-hurdle compares two calculations. |
+| Q053 | Generate or identify subtotal rows | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Generate subtotal and total rows. Regional-levels can branch on the retained axes. |
+| Q054 | Separate which groups appear from how values are evaluated | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Filtering columns, hiding detail and computing subtotal amounts are independent. Regional-hurdle compares two calculations. |
 
 ## Navigating a hierarchy
 
@@ -229,7 +261,7 @@ analyses, fourteen further analyses and a second binding of Addresses under the 
 | Q065 | Inspect storage, dictionary or physical statistics | DAX | Live | [CatalogueFacts](../DeploymentTests/CatalogueFacts.mas). Read partition rows and detect a change of SQL Server compression with identical logical data. |
 | Q066 | Read caller identity, culture or supplied session data | Both | Live | [Session](../Script/Examples/Analysis/Session.mas). The caller provides a timestamp, UTC offset, culture, currency and region keys. No identity discovery or time-zone rules. |
 | Q067 | Delegate to a measure or inspect a calculation target | DAX | Live | [Scorecard](../DeploymentTests/Scorecard.mas). Pass each base measure as an argument to a shared calculation that moves its context. The caller chooses the measures explicitly. |
-| Q068 | Discover model objects, roles of columns or relationships | Both | Live | [Scorecard](../DeploymentTests/Scorecard.mas). Discover column names in declared order and inspect measure kinds in the bound module. No arbitrary server catalog discovery. |
+| Q068 | Discover model objects, roles of columns or relationships | Both | Live | [Scorecard](../DeploymentTests/Scorecard.mas). Discover column names in declared order and inspect measure kinds in the bound model. No arbitrary server catalog discovery. |
 | Q069 | Inspect dependencies, definitions, coverage or refresh policy | DAX | Live | [Catalogue](../Script/Examples/Analysis/Catalogue.mas). Inspect bound definitions and dependency links. Uses supplied metadata. |
 | Q070 | Inspect roles, membership or permissions | DAX | Live | [CatalogueFacts](../DeploymentTests/CatalogueFacts.mas). Separate direct SELECT and UPDATE grants by table and role, excluding DENY. |
 | Q071 | Resolve a name, format, translation or model reference | Both | Live | [Revisions](../Script/Examples/Analysis/Revisions.mas). Resolve Finance and Planning readings by explicit bindings, with alternate versions. No dynamic name discovery. |
@@ -244,8 +276,8 @@ analyses, fourteen further analyses and a second binding of Addresses under the 
 | Q075 | Declare native aggregation or account-specific behavior | Cube | Cube | [Native settings](../MeasureSupport/NativeCube.tsv). The mapper handles Sum, Count, Min and Max. ByAccount is open. |
 | Q076 | Recompute distinct identities at the parent | Cube | Cube | [Native settings](../MeasureSupport/NativeCube.tsv). Distinct count has a recorded parent rollup. This audit did not retest the cube setting. |
 | Q077 | Disable aggregation | Cube | Cube | [Native settings](../MeasureSupport/NativeCube.tsv). Disabling aggregation remains unmapped. |
-| Q078 | Give children equal weight | Cube | Cube | [Native settings](../MeasureSupport/NativeCube.tsv). The native setting remains open. Totals authors a mean explicitly. |
-| Q079 | Choose an ordered child subject to eligibility | Cube | Cube | [Native settings](../MeasureSupport/NativeCube.tsv). Native ordered child settings remain open. Totals authors a last-known choice explicitly. |
+| Q078 | Give children equal weight | Cube | Cube | [Native settings](../MeasureSupport/NativeCube.tsv). The native setting remains open. The Totals analysis specifies a mean explicitly. |
+| Q079 | Choose an ordered child subject to eligibility | Cube | Cube | [Native settings](../MeasureSupport/NativeCube.tsv). Native ordered child settings remain open. The Totals analysis requests the last known value explicitly. |
 
 ## Numeric reductions
 
@@ -253,7 +285,7 @@ analyses, fourteen further analyses and a second binding of Addresses under the 
 |---|---|---|---|---|
 | Q080 | Average the declared units | Both | Live | [Grain](../Script/Examples/Analysis/Grain.mas), [Totals](../Script/Examples/Analysis/Totals.mas). Mean over specified units, including recomputed ratios. |
 | Q081 | Combine units by geometric mean | DAX | Live | [Terms](../DeploymentTests/Terms.mas). Arithmetic mean of log annual growth factors, exponentiated. Equal weight and positive factors. |
-| Q082 | Find an extreme value | Both | Live | [Outlook](../DeploymentTests/Outlook.mas). The zeroth percentile supplies the minimum in a later calculation. The separate date extrema have finite evidence. |
+| Q082 | Find an extreme value | Both | Live | [Outlook](../DeploymentTests/Outlook.mas). The zeroth percentile supplies the minimum in a later calculation. Q013 covers the first and last selected dates on deployed models. |
 | Q083 | Form sums or products at the declared grain | Both | Live | [Grain](../Script/Examples/Analysis/Grain.mas), [Concentration](../Script/Examples/Analysis/Concentration.mas). Sum line amounts or shares over selected leaders. A general product reduction remains open. |
 | Q084 | Estimate spread with a population or sample convention | Both | Live | [Uncertainty](../Script/Examples/Analysis/Uncertainty.mas). Sample spread under a fixed convention. |
 
@@ -266,7 +298,7 @@ analyses, fourteen further analyses and a second binding of Addresses under the 
 | Q087 | Navigate or reduce a visual axis | DAX | Live | [Trace](../DeploymentTests/Trace.mas). Read the previous value and mean over neighbours in two caller-supplied displays. |
 | Q088 | Serialize an answer for a consumer | DAX | Live | [Trace](../DeploymentTests/Trace.mas). Produce a delimited sequence of numeric key and height pairs in display order. |
 | Q089 | Inspect displayed axis positions | MDX | Live | [Trace](../DeploymentTests/Trace.mas). Read each position in a single client axis, including renumbering when a requested member is absent. |
-| Q090 | Recalculate totals over a displayed population | MDX | Live | [Shares](../Script/Examples/Analysis/Shares.mas). Shares-outside uses the same named set for visible rows and the total. Its rate is 0.19375. An arbitrary client axis or an implicit total over kept rows remains open. |
+| Q090 | Recalculate totals over a displayed population | MDX | Live | [Shares](../DeploymentTests/MarketRankings.mas). Shares-outside uses the same named set for visible rows and the total. Its refreshed rate is 0.19375. An arbitrary client axis or an implicit total over kept rows remains open. |
 
 ## Paired observations
 

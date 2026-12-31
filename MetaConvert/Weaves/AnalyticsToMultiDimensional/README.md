@@ -8,8 +8,12 @@ relationships, perspectives, roles, cultures and translations.
 
 Tables containing measures become measure groups. Other tables become
 dimensions. Relationships from a measure-group table to a dimension table
-become dimension usages. The six concrete neutral aggregate-function entities
-map to `Sum`, `Average`, `Count`, `DistinctCount`, `Min` and `Max`.
+become dimension usages. The Weave emits six physical aggregate settings
+for source-backed measures. With AMO 19.84.1 the deployment mapper accepts
+`Sum`, `Count`, `DistinctCount`, `Min` and `Max`. It [rejects `Average`](../../../MetaAnalytics/MeasureSupport/README.md#generated-forms).
+`AverageOfChildren` averages values along the Time dimension. Substituting
+it would change the meaning of a mean over source rows. Calculated MDX
+expressions using `Avg` are separate from these physical settings.
 
 Analytics role permission `Read` maps to the native multidimensional read access
 `Allowed`. Other permission values remain explicit and are checked by deployment.

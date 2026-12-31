@@ -1,23 +1,35 @@
-# From By to DAX and MDX
+# How By generates DAX and MDX
 
-[Start here](README.md) · [Language](Language.md) · [Thirty analyses](Examples.md)
+[By manual](../README.md) · [Verification](README.md) · [Cases](Examples.md) · [Semantics](Language.md) · **DAX and MDX** · [Coverage](../Ledger.md)
 
-A By definition can become a calculation in a deployed model, an expression in
-a report, or both. To see the difference, follow one definition into two reports
-and then change the data under them.
+Each deployment case has two kinds of generated files. `Measures.dax`
+and `Measures.mdx` contain the expressions installed in the models.
+`request.dax` and `request.mdx` retrieve the main report. Additional
+reports use their own file names. [Open a case locally](#inspect-any-translation)
+to compare the complete files. Excerpts below use line breaks for readability.
+
+| To trace | Start with |
+|---|---|
+| A measure and its inputs | [Annual sums and margin](#1-bind-a-measure) · [Previous year](#2-carry-a-calculation-to-another-year) |
+| The scope of a calculation | [Hidden rows](#3-keep-the-denominator-when-hiding-rows) · [Previous-year ranking](#4-move-the-entire-analysis) · [Fixed and repeated rankings](#5-keep-a-choice-while-moving-through-a-set) |
+| Identities preserved during iteration | [Current members](#which-members-are-current) · [Function parameters](#what-survives-a-function-call) · [Nested ranking](#a-set-can-outlive-the-choice-that-produced-it) |
+| The shape of a report | [Hierarchy order](#keeping-a-tree-in-order) · [Aggregation](#a-selection-retains-the-measures-aggregation) · [Variable row count](#a-report-with-a-variable-number-of-rows) |
+| The boundary between generation and execution | [Model information and display order](#what-can-be-determined-before-the-query-runs) · [External predictions](#scoring-a-batch) |
 
 ## 1. Bind a measure
 
 [Change](../../Script/Examples/Analysis/Change.mas) asks for `revenue` and
-`profit`. [The annual module](../../DeploymentTests/Annual.mas) supplies them.
+`profit`. The [annual fixture](../../DeploymentTests/Program.Reports.cs) adds
+`module Change` before the shared [model definition](../../DeploymentTests/Annual.mas).
+That definition maps source columns to the two measures.
 
 ```mas
 revenue = sum(Sales.RevenueAmount)
 profit = sum(Sales.ProfitAmount)
 ```
 
-The analysis defines `margin = profit / revenue`. Here are the generated
-model expressions, with line breaks added for reading.
+The analysis defines `margin = profit / revenue`. Compare the generated
+model expressions for each target.
 
 **Tabular**
 
@@ -42,8 +54,9 @@ percentages would answer a different question.
 
 ## 2. Carry a calculation to another year
 
-[Comparison](../../Script/Examples/Analysis/Comparison.mas) defines a record.
-The same body produces four fields for revenue and another four for profit.
+[Comparison](../../Script/Examples/Analysis/Comparison.mas) uses the same
+[annual data](Language.md#reading-a-definition) under `module Comparison`.
+Its function returns four fields each for revenue and profit.
 
 ```mas
 comparison(measure x) = {
@@ -117,7 +130,8 @@ MEMBER [Measures].[market 1] AS
 DAX supplies a filter. MDX sums an additive measure across the selected
 members. For a ratio, By has to apply the choice to the numerator and
 denominator before dividing. Summing individual ratios would change the
-meaning. The cube writer rejects a selection it cannot express additively.
+meaning. The Shares example tests additive revenue. For other aggregation
+rules, see [Balances](#a-selection-retains-the-measures-aggregation).
 
 The request supplies the three keys. By determines which shops qualify.
 The [ranking definitions](../../DeploymentTests/MarketRankings.mas) keep
@@ -175,7 +189,8 @@ The two other markets each report one. Their mean is (1 + 1 + 27/24) / 3.
 ## 5. Keep a choice while moving through a set
 
 Read [the two means](Examples.md#when-does-the-winner-get-chosen) at
-shop 1 in 2025. The question is whether every shop gets a vote.
+shop 1 in 2025. Both calculations average over shops. The difference
+is whether the ranking runs once or separately at each shop.
 
 | By | DAX | MDX |
 |---|---|---|
@@ -287,7 +302,7 @@ when their requests differed.
 ## What can be determined before the query runs?
 
 In [Scorecard](../../DeploymentTests/Scorecard.mas), `measures()` reads
-the visible measures in the bound module. Their names and kinds
+the visible measures in the bound model. Their names and kinds
 are available when By projects the report. Each `m.value` still
 refers to its measure. The writers can therefore expand a fixed
 list of contributions and leave their evaluation to the server.
@@ -331,21 +346,23 @@ Neither DAX nor MDX contacts the external model during report evaluation.
 
 ## Inspect any translation
 
-In the [example library](Examples.md), find the fixture name in the last
-column. Run `prepare-<fixture>` into a new directory, then pass the directory
-for the individual analysis to [Compare.ps1](../Compare.ps1). Here is the run for Shares.
+Find the fixture in the [case catalogue](Examples.md). From the
+repository root in PowerShell, run `prepare-<fixture>` with a fresh
+directory. Pass the case subdirectory to [Compare.ps1](../Compare.ps1).
+For **Shares**, the fixture is `portfolio`.
 
 ```powershell
 $project = "MetaAnalytics/DeploymentTests"
-$run = "artifacts/by-shops"
+$run = "artifacts/by-shops-" + [guid]::NewGuid().ToString("N")
 dotnet run --project $project -- prepare-portfolio $run
+if ($LASTEXITCODE) { throw 'Portfolio preparation failed' }
 .\MetaAnalytics\Internal\Compare.ps1 "$run/Shares"
 ```
 
 For Concentration use `prepare` and pass the run directory itself. For the
 three further examples in [composition](../../DeploymentTests/README.md#composing-analytical-definitions)
 use `prepare-composition`. The HTML contains the original definitions, any
-additional reports, the module, the model expressions and each pair of queries.
+additional reports, the model definition, model expressions and query pairs.
 Some bindings live in the fixture code, including input order, disconnected
 roles and the client's selected keys.
 
@@ -354,9 +371,10 @@ For [Standing](Examples.md#who-came-third), open `competition.dax` and
 orders equal times. `FeedPosition` decides `clockPosition` when times tie.
 Only time counts towards `clockPlace`.
 
-To display results as well, use the result file from the **same run**.
-After `run-portfolio`, the following command inserts a table above each
-query pair. Use `before.tsv` for the first reading, `unrefreshed.tsv`
+Preparation leaves the queries ready to run. After the
+[live portfolio run](../../DeploymentTests/README.md#members-selections-and-ranking),
+set `$run` to that run’s directory. Supply the results from the **same
+run** to insert a table above each query pair. Use `before.tsv` for the first reading, `unrefreshed.tsv`
 for the stale models or `after.tsv` for the refreshed models.
 
 ```powershell
@@ -364,21 +382,27 @@ for the stale models or `after.tsv` for the refreshed models.
 ```
 
 For Concentration use `after-report.tsv`. For the adjusted Addresses
-model add `-Example Adjusted`. The reader pairs results by request, row
+model, pass the `Adjusted` subdirectory of the routes run and add
+`-Example Adjusted`. The reader pairs results by request, row
 and column. A query returning no rows has its own check. A returned row
 with missing values still has cells.
 
-**What runs where.** [The importer](../../Script/AnalyticsScriptService.cs)
+### What runs where
+
+[The importer](../../Script/AnalyticsScriptService.cs)
 binds names and writes the analytical graph. [Projection](../../Script/AnalysisConversion.cs)
 derives model measures and requests from the reloaded graph. Both model
 converters use MetaWeave. The [DAX](../../../MetaConvert/AnalyticsToTabular/TabularReport.cs)
 and [MDX](../../../MetaConvert/AnalyticsToMultiDimensional/CubeReport.cs) writers
 render the requests against those models. The fixture supplies data, deployment
-and the client request. Its [expected values](../../DeploymentTests/Program.Checks.cs)
-are independent of the generated expressions.
+and the client request. It specifies expected values independently of
+the generated expressions. See [Concentration](../../DeploymentTests/Program.Checks.cs)
+and the [report checks](../../DeploymentTests/Program.Reports.cs).
 
-**Where to be careful.** A projected report expression need not be publishable
-as a standing model measure. For example, an exact cutoff uses the report's
+### Limits of the translation
+
+A report expression may depend on information supplied only by the
+request. For example, an exact cutoff uses the report's
 declared input order. A ranked row restriction currently takes one row role.
 An ordered window requires a current member. A selection of several keys
 cannot supply that anchor. Pair selections currently produce summaries and

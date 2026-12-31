@@ -1,23 +1,32 @@
 # Reviewing the 30 By sketches
 
-Run from the root of the source tree. The fixture uses .NET 8 and a Windows x64 ADOMD client with integrated authentication. Use an account with read access to a Tabular model and a multidimensional cube. Queries supply their own finite input values. The named databases need no sales, payment or other test tables.
+The runner translates the [30 original By analyses](../Script/Examples/Analysis)
+into DAX and MDX. Each query includes its input values. The test compares
+the results returned by the two engines with independent expectations.
+For tests that load data and refresh models, see the
+[deployment suite](../DeploymentTests/README.md).
+
+Run the PowerShell commands from the repository root with .NET 8.
+Choose a new directory for each `--out` argument.
+
+## Generate the queries offline
 
 ```powershell
 dotnet restore MetaAnalytics/NativeTests
-dotnet run --no-restore --project MetaAnalytics/NativeTests -- --out run
-.\MetaAnalytics\NativeTests\Verify-By.ps1 -Evidence run
+if ($LASTEXITCODE) { throw "Restore failed" }
+dotnet run --no-restore --project MetaAnalytics/NativeTests -- --translate-only --out translated
 ```
 
-Each output path must be new. A sketch name limits the run. With no names, the runner visits all 30 in the order shown in the generated index. Failed checks return a nonzero exit code. The tester can generate queries without connecting or limit native execution to one engine.
+Open `translated/README.md` for the index of analyses and their queries.
+The status in `translated/checks.tsv` is `TRANSLATED`. This step opens
+no server connection.
 
-```powershell
-dotnet run --project MetaAnalytics/NativeTests -- --translate-only --out translated
-dotnet run --project MetaAnalytics/NativeTests -- CashFlows Race --dax --out tabular
-dotnet run --project MetaAnalytics/NativeTests -- CashFlows Race --mdx --out multi
-.\MetaAnalytics\NativeTests\Verify-By.ps1 -Evidence run -Regenerated translated
-```
+## Run the queries on Analysis Services
 
-The last command expects a full two-engine evidence directory. It independently decodes raw cells, checks the saved decoded values, compares them with the expected values, and optionally checks the input files, requests, layouts, expectations and generated queries byte for byte against a second translation. For the latter comparison use the original MDX cube name.
+The runner uses a Windows x64 ADOMD client with integrated authentication.
+Your account needs read access to a Tabular model and a multidimensional
+cube. The queries supply the test data, so the databases need no fixture
+tables. Set the environment variables for any defaults you need to change.
 
 | Environment variable | Default |
 | --- | --- |
@@ -27,21 +36,88 @@ The last command expects a full two-engine evidence directory. It independently 
 | `META_ANALYTICS_MDX_DATABASE` | `MetaBiCalendarMeasuresFixture` |
 | `META_ANALYTICS_MDX_CUBE` | `Calendar Measures Fixture` |
 
-For a direct check, open a saved `query.dax` or `query.mdx` in the corresponding SSMS query window, select the catalog and run it without changes. The raw cells go left to right. MDX uses the cube name in the FROM clause. Use unformatted cell values, since formatted output may round or hide values.
+Run all 30 analyses on both engines and verify the saved results.
+
+```powershell
+dotnet run --project MetaAnalytics/NativeTests -- --out run
+if ($LASTEXITCODE) { throw "Native checks failed" }
+.\MetaAnalytics\NativeTests\Verify-By.ps1 -Evidence run
+```
+
+To run specific analyses on one engine, use their exact names and a target
+switch. With no names the runner follows the full index. With no switch
+it runs both engines. A failed check gives a nonzero exit code.
+
+```powershell
+dotnet run --project MetaAnalytics/NativeTests -- CashFlows Race --dax --out tabular
+dotnet run --project MetaAnalytics/NativeTests -- CashFlows Race --mdx --out multi
+```
+
+For a direct check, open a saved `query.dax` or `query.mdx` in the
+corresponding SSMS query window, select the catalog and run it unchanged.
+MDX uses the cube name in the FROM clause. Read the raw cells from left
+to right. Formatted values may hide precision or missing results.
+
+## Verify a saved run
+
+`Verify-By.ps1` requires all 30 analyses and both engines. It decodes the
+raw cells independently, checks the saved decoded values and compares
+them with the expected values. The single-engine runs above cover only
+two analyses each and cannot serve as the evidence directory.
+
+With both `run` and `translated` available, compare the inputs, requests,
+layouts, expectations and generated queries byte for byte. Use the same
+MDX cube name for both runs.
+
+```powershell
+.\MetaAnalytics\NativeTests\Verify-By.ps1 -Evidence run -Regenerated translated
+```
 
 ## What runs where
 
-1. **Harness.** The four `Program*.cs` files containing the fixtures specify table rows, role and relationship bindings, additive measures, properties, external formulas, current coordinates and selections. They choose the report or additional By expressions to inspect. Input formulas such as `margin = profit / revenue` are analytical choices made by the fixture when a sketch declares margin as an input. The binder translates those formulas. Each sketch guide identifies these choices. Expected values are hard-coded or derived by independent arithmetic in the fixtures. They are never supplied to query generation.
-2. **Model.** `AnalyticsScriptService` imports the exact example. `MetaAnalyticsWorkspaceBinding.Write` and `.Read` perform an in-memory round trip using the MetaAnalytics contract. The extra Performance report is imported separately with its appended source recorded. No production model is installed or modified.
-3. **Finite query compiler.** `AnalysisQuery` reads that model through `AnalysisReader`. `QueryBinder` expands finite domains into a graph of scalar expressions. It resolves literal joins for enumerated coordinates, static member lookups, literal membership indexing, predecessor order and the shapes of records, reports and subtotals. It validates hierarchies, prepares calendar keys, parses session time, and computes strata, quotas and shuffled priorities. These choices affect results before either engine runs. Inputs appear as literals. Changing rows or structural context requires regenerating the query.
-4. **Native execution.** `NativeWriter` emits DAX variables and a single ROW, or MDX calculated members and a single axis. Both sets of query files and expectations are written before the first connection opens. The engines evaluate the emitted expressions, which include admission decisions, comparisons, reductions, ranking and numeric algorithms. Literal coordinates and supplied attributes can appear directly in the output. The reports use an explicit inclusion cell for each candidate row.
-5. **Decoding.** `AnalysisQuery.Results` removes excluded rows and inclusion cells. It preserves order and multiplicity. There is no client-side sort, grouping, aggregate or numeric adjustment after the query. `Verify-By.ps1` performs a separate reconstruction without calling any of that C# code.
+1. **Test data and expectations.** The fixture files specify table rows,
+   role and relationship bindings, additive measures, properties, external
+   formulas, current coordinates and selections. They choose the report or
+   extra By expressions to inspect. If a script accepts `margin` as an input,
+   the fixture can supply `margin = profit / revenue`. Each analysis guide
+   identifies these choices. The binder translates the formulas. Expected
+   values come from separate arithmetic or fixed test cases and never enter
+   query generation.
+2. **Model.** `AnalyticsScriptService` imports the exact example.
+   `MetaAnalyticsWorkspaceBinding.Write` and `.Read` perform an in-memory
+   round trip using the MetaAnalytics contract. The extra Performance report
+   is imported separately with its appended source recorded. No production
+   model is installed or modified.
+3. **Query generation.** `AnalysisQuery` reads the model through
+   `AnalysisReader`. `QueryBinder` expands finite domains into a graph of
+   scalar expressions. It resolves joins for enumerated coordinates, static
+   member lookups, literal membership indexing, predecessor order and the
+   shapes of records, reports and subtotals. It validates hierarchies,
+   prepares calendar keys, parses session time and computes strata, quotas
+   and shuffled priorities. Changing rows or structural context requires
+   regenerating the query.
+4. **Native execution.** `NativeWriter` emits DAX variables and a single
+   `ROW`, or MDX calculated members and a single axis. The runner writes both
+   sets of queries and expectations before opening the first connection.
+   The engines evaluate admission decisions, comparisons, reductions,
+   ranking and numeric algorithms. Literal coordinates and supplied
+   attributes can appear directly in the output.
+5. **Decoding.** `AnalysisQuery.Results` removes excluded rows and inclusion
+   cells. It preserves order and multiplicity. There is no client-side
+   sort, grouping, aggregate or numeric adjustment after the query.
+   `Verify-By.ps1` reconstructs the results independently of the C# decoder.
 
-This path is separate from the deployed-measure MetaWeave transformations. Native execution here establishes results for supplied finite inputs. It does not establish refreshable deployment, scalability, arbitrary live-model navigation, server security, writeback or full DAX and MDX coverage.
+These checks establish results for the supplied finite inputs. The
+MetaWeave transformations for deployed measures run separately. The
+finite tests leave refresh, scalability, arbitrary live-model navigation,
+server security, writeback and full DAX and MDX coverage untested.
 
 ## How to inspect an observation
 
-Every sketch has the unchanged `.mas`, its derivation, a description of harness responsibilities and a command. Each numbered subdirectory is one probe.
+Each analysis directory contains the original `.mas` file and a guide
+with the derivation, fixture choices and command. Each numbered
+subdirectory contains one probe. The files with engine results appear
+only after native execution.
 
 | File | Meaning |
 | --- | --- |
@@ -53,8 +129,39 @@ Every sketch has the unchanged `.mas`, its derivation, a description of harness 
 | `dax.raw.tsv`, `mdx.raw.tsv` | Unformatted scalar values returned by ADOMD, before report decoding |
 | `dax.actual.tsv`, `mdx.actual.tsv` | Decoded values used for comparison |
 
-All indices start at zero. In `inputs.tsv`, the first field is the binding kind and the second is its name. Table declarations give field names in order. Their first column identifies occurrences. The first role argument names its table and the second its default foreign key. Explicit links override the foreign key for one table. Sums and properties name a source and field. Dates use ISO calendar dates and enter expressions as Gregorian day numbers from 1 January 1. Numeric test values are compared across integral and floating representations. Text and missing values compare exactly. A present empty string is `text:`. Backslash, tab, carriage return and newline are escaped as `\\`, `\t`, `\r` and `\n`.
+Analysis and probe directories use one-based numbering. In a partial
+run each analysis keeps its original number. The indices in the value
+files and the slot and row numbers in `layout.tsv` start at zero.
 
-For ordinary selections all cells are results. For a report or detail table, each candidate starts with `included` and a numeric 0 or 1. At zero its remaining cells must be missing. At one, read the remaining fields in order. Axis fields follow the script's row roles then column roles. Missing child keys indicate subtotals. Numeric acceptance is `abs(actual - expected) <= 1e-7 * max(1, abs(expected))`. The output files retain the observed precision.
+### Read the input bindings
 
-The offline check detects evidence inconsistencies. A reviewer still needs to judge the fixture choices and independently confirm the calculation in each sketch guide.
+In `inputs.tsv`, the first field is the binding kind and the second is
+its name. Table declarations list fields in order. The first column of
+each table identifies occurrences. The first role argument names its
+table and the second names its default foreign key. Explicit links
+override the foreign key for one table. A sum names a table and column.
+A property names a role and column.
+
+Dates use ISO calendar dates and enter expressions as Gregorian day
+numbers from 1 January 1. A present empty string is `text:`. The escape
+sequences for backslash, tab, carriage return and newline are `\\`, `\t`,
+`\r` and `\n`.
+
+### Compare the cells
+
+For ordinary selections all cells are results. For a report or detail
+table, each candidate row starts with an `included` cell.
+
+| `included` | How to read the remaining cells |
+|---|---|
+| 0 | All fields must be missing. Skip this row. |
+| 1 | Read the fields in order. The row roles precede the column roles. Missing child keys indicate subtotals. |
+
+Text and missing values compare exactly. Numeric checks allow integral
+and floating representations and use
+`abs(actual - expected) <= 1e-7 * max(1, abs(expected))`. The output files
+retain the observed precision.
+
+The offline check detects inconsistencies in saved evidence. A reviewer
+still needs to check the fixture choices and independently confirm the
+calculation in each analysis guide.

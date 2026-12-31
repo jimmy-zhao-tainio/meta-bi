@@ -1,12 +1,12 @@
 # The bicycle computer
 
-[By](README.md) · [Worked examples](Examples.md) · **Practice** · [Reference](Language.md)
+[By](README.md) · [Lessons](README.md#continue) · [Examples](Examples.md) · [Reference](Language.md) · [Files](Local.md)
 
-You noted the odometer reading on three mornings. The bicycle computer
-reports the cumulative distance in kilometres.
+A bicycle computer records total kilometres since installation. You
+copied its display on three mornings. **During which interval did you
+ride more kilometres per day?**
 
-The `Logbook` table contains one row per reading. `Taken` is the day
-number and `Kilometres` is the distance on the display.
+**Logbook**
 
 | id | Taken | Kilometres |
 |---:|---:|---:|
@@ -14,9 +14,8 @@ number and `Kilometres` is the distance on the display.
 | 2 | 3 | 470 |
 | 3 | 8 | 570 |
 
-**During which interval did you ride more kilometres per day?**
-
-The model uses `Taken` for the `day` role and defines a measure called `odometer`.
+`Taken` is a day number. The `Day` domain contains the three observed
+keys, 1, 3 and 8. There is one reading per recorded day.
 
 ```mas
 module Cycling
@@ -29,10 +28,12 @@ source Logbook(key id: Int32, Taken: Day, Kilometres: Int64)
 odometer = sum(Logbook.Kilometres)
 ```
 
-Each day has exactly one reading, so the sum for day 3 is just 470.
-The model contains only the three day keys shown above.
+Group the report by day so that `odometer` returns a single reading on
+each row. Summing the display across different days would count the
+same kilometres repeatedly.
 
-Start a new analysis with the declarations below.
+Start a new analysis beneath the model. Keep these declarations for
+all three steps.
 
 ```mas
 analysis Cycling
@@ -43,30 +44,39 @@ input odometer: Number
 
 ## 1. Find the distance
 
-Give each interval's distance on its ending day. What should the first
-row contain?
+Give each interval's distance on its ending day. Write a measure called
+`distance` and a report showing it beside `odometer`. What should the
+first row contain?
 
 <details>
-<summary>One way to do it</summary>
+<summary>Hint</summary>
+
+Use [the bracket rule](Comparison.md#change-one-role). The role is
+`day` and the measure to shift is `odometer`.
+
+</details>
+
+<details>
+<summary>Check the distance</summary>
 
 ```mas
 distance = odometer - odometer[day: previous(day)]
 show odometer, distance by day
 ```
 
-Day 3 gives 60 km. Day 8 gives 100 km. On day 1 the previous reading
-is missing, so the distance is missing too.
+Day 1 has no earlier reading, so the distance is missing. Day 3 gives
+60 km and day 8 gives 100 km.
 
 </details>
 
-## 2. Find the time
+## 2. Find the elapsed time
 
-The interval ending on day 8 lasted five days. How would you get that
-number from the day keys? Use `one(current(day))` to get the key on
-the current row.
+Add a measure called `days`. Use the same difference as before, this
+time on the day keys. The expression `one(current(day))` gives the key
+of the single day on the current row.
 
 <details>
-<summary>One way to do it</summary>
+<summary>Check the intervals</summary>
 
 ```mas
 dayNumber = one(current(day))
@@ -74,20 +84,26 @@ days = dayNumber - dayNumber[day: previous(day)]
 show dayNumber, days by day
 ```
 
-The previous key for day 8 is 3. The two intervals last 2 and 5 days.
+The preceding key for day 8 is 3. The intervals last two and five days.
 
 </details>
 
 ## 3. Write the comparison once
 
-You now have two differences. Keep the three declarations at the top of
-the analysis and replace everything below them. Write a function for the
-repeated part, then divide distance by elapsed days.
+Rewrite the analysis with one function for both differences. Keep the
+model unchanged. Use the function to report the reading, elapsed
+days, distance and kilometres per day. Decide whether the parameter
+should be a `measure` or a `value`.
 
 <details>
-<summary>Compare your analysis with the solution</summary>
+<summary>Compare your complete analysis</summary>
 
 ```mas
+analysis Cycling
+
+role day: Day
+input odometer: Number
+
 elapsed(measure x) = x - x[day: previous(day)]
 dayNumber = one(current(day))
 days = elapsed(dayNumber)
@@ -96,31 +112,33 @@ pace = distance / days
 show odometer, days, distance, pace by day
 ```
 
-| Day | Odometer | Days elapsed | Distance | Kilometres per day |
+| day | odometer | days | distance | pace |
 |---:|---:|---:|---:|---:|
 | 1 | 410 | — | — | — |
 | 3 | 470 | 2 | 60 | 30 |
 | 8 | 570 | 5 | 100 | 20 |
 
-The **first interval** has the higher daily distance. The second covers
-more ground but takes two and a half times as long.
+The first interval has the higher daily distance. A `measure` parameter
+lets `elapsed` evaluate its argument on two different days. A `value`
+parameter would keep the reading from the day of the call.
 
 [Complete script with model](Lessons/Cycling.mas)
 
 </details>
 
-## Change the model
+## Change the domain
 
-Suppose the model contains every day from 1 to 8, even the days you
-took no reading. What would `previous(day)` find on day 8?
+Suppose the domain now contains every day from 1 through 8, but the
+logbook still has the same three readings. On day 8, what changes in
+`days` and `distance`?
 
 <details>
-<summary>Check your answer</summary>
+<summary>Check the effect of the missing reading</summary>
 
-Day 7. The calculation would now ask for a missing reading. Choosing
-the previous day and choosing the previous day *with an observation*
-are different instructions. Always check which days the model supplies.
+`previous(day)` now selects day 7. The key exists, so `days` is 1.
+There is no reading for day 7, so `distance` and `pace` are missing.
+A previous key need not have an observation.
 
 </details>
 
-[Return to the worked examples](Examples.md) · [Look up roles and members](Language.md#roles-and-members)
+[← Worked examples](Examples.md) · [Order and time](Language.md#order-and-time) · [Work with the scripts](Local.md)

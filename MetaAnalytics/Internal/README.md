@@ -1,11 +1,11 @@
 # By
 
-**By** · [Tutorial](Tutorial.md) · [Examples](Examples.md) · [Reference](Language.md) · [DAX and MDX](Translation.md)
+By is a language for writing analytical reports. You define a calculation
+once and choose how to group the results each time you use it.
+MetaAnalytics can translate these reports into DAX and MDX.
 
-A cinema wants to compare seat occupancy **by movie** and **by night**.
-In By, you define occupancy once and choose the grouping in each report.
-
-## The data
+A cinema needs ticket sales **by night** and **by movie**. Both reports
+use the same four screenings.
 
 **Screening**
 
@@ -18,9 +18,12 @@ In By, you define occupancy once and choose the grouping in each report.
 
 ## The model
 
-The **model** connects the names we’ll use in reports to the source
-data. Here we need two totals, `sold` and `seats`, and two ways to
-group screenings, `movie` and `night`.
+A **model** describes the data available to a report. The first line,
+`module Festival`, defines a model named `Festival`.
+
+The model has two **domains**, `Movie` and `Night`. A domain is a set of
+members identified by a key. Two movies with the same title still get
+separate results if their keys differ.
 
 ```mas
 module Festival
@@ -41,86 +44,88 @@ sold = sum(Screening.Tickets)
 seats = sum(Screening.Capacity)
 ```
 
-`module Festival` names the model. Three declarations explain how a
-report can group screenings by night.
+`source Screening` declares the columns in the table. Each column has
+a name followed by its type. The keyword `key` marks `id` as the key
+of a screening.
 
-| Declaration | Meaning |
+Four parts of the definition connect a screening to the `Night` domain.
+
+| Declaration | What it establishes |
 |---|---|
-| `domain Night(key NightID: Int32)` | `Night` is the collection of nights, each identified by an integer key. |
-| `role night: Night` | `night` is the name we use in reports for the night of a screening. Its values come from `Night`. |
-| `night = NightID` | The `Screening` source supplies the key for that role in its `NightID` column. |
+| `domain Night(key NightID: Int32)` | A night has an integer key called `NightID`. |
+| `role night: Night` | A **role** names a particular use of a domain. Here `night` means the night of the screening. |
+| `NightID: Night` | The `NightID` column in `Screening` holds a key from the `Night` domain. |
+| `night = NightID` | The `by` clause on the source connects the role to that column. |
 
-The same pattern connects the `movie` role to `MovieID`.
-In `MovieID: Movie`, the name after the colon refers to the domain.
-In `Movie: String`, the name before the colon is the column containing
-the title. Two movies with the same title still get separate results
-if their IDs differ.
+`Night: String` holds the label. The report below returns the key.
+The same distinction applies to `Movie` and `MovieID`.
 
-The last two lines define **measures**, calculations that By evaluates
-for each group in a report. `sold` sums `Tickets` and `seats` sums
-`Capacity`. Neither definition specifies a grouping.
+The last two lines of the model define **measures**. By evaluates a
+measure for each group in a report. Here `sold` sums ticket sales and
+`seats` sums capacity.
 
 ## The analysis
 
-The **analysis** declares the measures and roles it uses from the model.
-It defines occupancy as `fill = sold / seats`. Each `show` specifies
-how to group the screenings when evaluating `fill`.
+An **analysis** uses the model to define calculations and request reports.
+When the two parts belong to the same script, the name after `analysis`
+must match the name after `module`.
 
 ```mas
 analysis Festival
 
 input sold: Number
-input seats: Number
-role movie: Movie
 role night: Night
+role movie: Movie
 
-fill = sold / seats
-
-show fill by movie
-show fill by night
-show fill by movie across night
+show sold by night
 ```
 
-`show fill by movie` gives one result per movie over both nights.
-Here and below, we’ve labelled the keys and formatted `fill` as a percentage.
+`input sold: Number` declares a numeric input. The model supplies the
+measure of the same name. `show` requests a report, and `by night`
+gives one row per night.
 
-| Movie | fill |
-|---|---:|
-| The Last Train to Kiruna | 81.7% |
-| A Wedding in June | 28.3% |
+| night | sold |
+|---:|---:|
+| 1 | 84 |
+| 2 | 48 |
 
-`show fill by night` gives one result per night across both movies.
+## Change one word
 
-| Night | fill |
-|---|---:|
-| Monday | 70% |
-| Tuesday | 40% |
+Keep the declarations. Replace the report line with this one.
 
-`show fill by movie across night` puts movies on rows and nights on
-columns. Each cell gives occupancy for one movie on one night.
+```mas
+show sold by movie
+```
 
-| Movie | Monday | Tuesday |
-|---|---:|---:|
-| The Last Train to Kiruna | 80% | 90% |
-| A Wedding in June | 20% | 30% |
+| movie | sold |
+|---:|---:|
+| 1 | 98 |
+| 2 | 34 |
 
-## Learn By
+## Why declare the role twice?
 
-| Lesson | What you'll learn |
+The model uses `night` to connect `Screening.NightID` to the domain
+`Night`. The analysis gives that domain a name to use in reports.
+The two names can differ. If the analysis declares `role screeningNight: Night`,
+its report uses `screeningNight`. The model stays the same.
+
+```mas
+show sold by screeningNight
+```
+
+## Continue
+
+| Lesson | What you will write |
 |---|---|
-| 1 · [Your first report](Tutorial.md) | Define a measure and reuse it with a different grouping. |
-| 2 · [What belongs in the total?](Totals.md) | Lay out a table and decide what gets equal weight. |
-| 3 · [What changed?](Comparison.md) | Change one part of a calculation and keep the rest fixed. |
+| [1. Add a calculation](Tutorial.md) | A report with two existing measures and a third of your own. |
+| [2. Choose what to average](Totals.md) | A table with a total and a separate calculation that weights each movie equally. |
+| [3. Compare two nights](Comparison.md) | A calculation that changes the night for just one part of an expression. |
+| [Five worked examples](Examples.md) | Shares, sets, rankings and functions in a single analysis. |
+| [Practice on a bicycle log](Practice.md) | An analysis of readings taken at irregular intervals. |
 
-You can follow the whole tutorial on paper. To work with the files,
-see [Open the examples locally](Local.md).
+[Working with the files](Local.md)
+explains how to import and export the scripts and what you need to run a query.
 
-## Use By
+[Language reference](Language.md) · [Functions](Operations.md) · [Syntax](Grammar.md) · [DAX and MDX](Translation.md)
 
-- [Worked examples](Examples.md) cover shares, comparisons, rankings and reusable functions. Each starts with a question you can try yourself.
-- [Language reference](Language.md) explains the concepts. Look up a [function](Operations.md) or check the [syntax](Grammar.md).
-- [By, DAX and MDX](Translation.md) follows the festival calculations into the two target languages.
-
----
-
-For maintainers · [Development cases and engine results](Verification/README.md) · [Coverage ledger](Ledger.md)
+For maintainers · [Verification](Verification/README.md) · [Coverage ledger](Ledger.md)
