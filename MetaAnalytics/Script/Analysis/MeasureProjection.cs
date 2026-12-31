@@ -137,7 +137,7 @@ internal static partial class MeasureProjection
                 var published = definition with { Body = new Reference(Name(name)) };
                 value = value is AxisCalculation cell ? cell with { Definition = published } : published;
             }
-            else if (value is Fields or Window or RankedDomain or Captured or SelectedRole or RolePopulation or Scalar { Body: Reference }
+            else if (value is Fields or Window or RankedDomain or Captured or SelectedRole or RolePopulation or MixedPopulation or Scalar { Body: Reference }
                 or Pairs or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
                 or Sequence or AtPosition or MemberSeries or RoleSequence or RoleSlice or PeriodSelection
                 or Sample or NormalSample or Fit or KeySet or Instant or Offset or ParentMap or Family or TreeDisplay
@@ -216,7 +216,12 @@ internal static partial class MeasureProjection
         {
             if (depth > Expression.MaxDepth) return null;
             if (term is Symbol s)
-                return frame.TryGetValue(s.Name, out var local) ? local : Global(s.Name, depth);
+            {
+                if (frame.TryGetValue(s.Name, out var local)) return local;
+                if (query && s.Name is "true" or "false" && !declarations.ContainsKey(s.Name) && !globals.ContainsKey(s.Name))
+                    return new TypedReading(CellKind.Boolean, _ => new MemberInteger(s.Name == "true" ? 1 : 0));
+                return Global(s.Name, depth);
+            }
             if (term is Property { Subject: Symbol axis } property && !frame.ContainsKey(axis.Name) && IsMemberAxis(axis.Name))
                 return AttributeValue(RowAttribute(Key(model, DomainTable(model, axis.Name)), property.Name));
             if (term is TextValue text)
@@ -226,7 +231,7 @@ internal static partial class MeasureProjection
                 {
                     Fields fields => fields.Members.GetValueOrDefault(p.Name),
                     Fit fit => fit.Property(p.Name),
-                    FactRow row => RowField(row.Fact, p.Name),
+                    FactRow row => RowField(row.Fact, p.Name, row),
                     MemberRow row => new MemberField(RowAttribute(row.Key, p.Name)),
                     AtPosition pick => new PickedField(pick, RowAttribute(pick.Source.Rows.Key, p.Name)),
                     _ => null
@@ -355,11 +360,16 @@ internal static partial class MeasureProjection
             List<Func<MetaAnalyticsModel, MemberExpression, MemberExpression>> bindings)
         {
             var slot = new ValueSlot();
-            if (PopulationOf(supplied) is { } rows)
+            if (TraversalPopulation(supplied) is { } rows)
             {
                 var key = Key(model, DomainTable(model, rows.Role)).Id;
                 bindings.Add((m, body) => new LetMembers(slot, rows.Resolve(m), body));
-                return new RolePopulation(rows.Role, m => new LocalMembers(key, slot, rows.Resolve(m).Chronology), ReportOnly: true);
+                LocalMembers Saved(MetaAnalyticsModel m) => new(key, slot, rows.Resolve(m).Chronology);
+                // Saving a collection must not turn its storage key into an
+                // implicit analytical role. The consumer still supplies that.
+                if (supplied is MixedPopulation)
+                    return new MixedPopulation(rows.Role, (m, target) => Transfer(Saved(m), target));
+                return new RolePopulation(rows.Role, Saved, ReportOnly: true);
             }
             if (supplied is not (AxisCalculation or Scalar) || supplied is TypedReading { Kind: CellKind.Text or CellKind.Date })
                 throw new InvalidOperationException("A value parameter expects a number, predicate or set of role members.");
@@ -375,7 +385,7 @@ internal static partial class MeasureProjection
             ("measure" or "Measure", Scalar scalar) => scalar.Fact == null ? scalar : Named(scalar),
             ("measure" or "Measure", AxisCalculation cell) when IsNumeric(cell) => cell,
             ("record" or "Record", Fields) => value,
-            ("set" or "Set", EntitySet or Pairs or RoleSlice or Family or RankedDomain or Captured or SelectedRole or RolePopulation or RowList) => value,
+            ("set" or "Set", EntitySet or Pairs or RoleSlice or Family or RankedDomain or Captured or SelectedRole or RolePopulation or MixedPopulation or RowList) => value,
             ("window" or "Window", Window or PeriodSelection) => value,
             _ => null
         };

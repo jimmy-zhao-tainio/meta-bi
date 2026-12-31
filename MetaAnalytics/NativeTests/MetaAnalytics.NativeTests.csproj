@@ -9,5 +9,6 @@
     <ProjectReference Include="../Script/MetaAnalytics.Script.csproj" />
     <PackageReference Include="Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64" Version="19.84.1" />
     <None Include="../Script/Examples/Analysis/*.mas" Link="Examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../DeploymentTests/Iteration.mas" Link="Iteration.mas" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

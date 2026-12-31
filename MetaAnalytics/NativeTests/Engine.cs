@@ -1,4 +1,5 @@
 using System.Data.Common;
+using MetaAnalytics.Script.Analysis.Query;
 using Microsoft.AnalysisServices.AdomdClient;
 
 namespace MetaAnalytics.NativeTests;
@@ -28,6 +29,9 @@ internal sealed class Engine : IDisposable
     public static string Cube => Environment.GetEnvironmentVariable("META_ANALYTICS_MDX_CUBE") ?? "Calendar Measures Fixture";
     public string Catalog { get; }
     public string Version => connection.ServerVersion;
+
+    public object?[] Results(AnalysisQuery query) =>
+        query.Results(Read(mdx ? query.Mdx(Cube) : query.Dax())).ToArray();
 
     public object?[] Read(string query)
     {

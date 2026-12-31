@@ -28,7 +28,13 @@ internal static partial class Program
             {
                 Facts = [new("lines","Lines")],
                 Members = [new("lines","LineDetail")]
-            });
+            }, additionalReports: """
+                repeated = sum(revenue for line in lines)
+                average = mean(revenue for line in lines)
+                shares = sum(line.amount / revenue for line in lines)
+                typicalShare = mean(line.amount / revenue for line in lines)
+                show repeated, average, shares, typicalShare by region, shop
+                """);
         root = parent;
     }
 }

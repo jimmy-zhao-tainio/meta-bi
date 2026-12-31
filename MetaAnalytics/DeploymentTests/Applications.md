@@ -1,0 +1,147 @@
+# Which end of the flight?
+
+The [SQL fixture](ApplicationData.cs) assigns airport keys 1 to A and 2 to B.
+
+| id | Origin | Destination | PassengerCount |
+|---:|---|---|---:|
+| 1 | A | B | 10 |
+| 2 | B | A | 10 |
+
+All four applications use the same [Travel model and analysis](Travel.mas).
+Tabular requires distinct names for the column and the measure on Flight.
+
+```mas
+module Travel
+domain Airport(key AirportID: Int32)
+source Flight(key id: Int32, Origin: Int32, Destination: Int32, PassengerCount: Int64)
+passengers = sum(Flight.PassengerCount)
+
+analysis Travel
+role airport: Airport
+input passengers: Number
+show passengers by airport
+```
+
+The [test](Program.Applications.cs) appends one line specifying how airport
+affects the reading. To distinguish the two routes, change the passenger
+count on flight 1 to 13.
+
+| Appended line | Initially (A, B) | After refresh (A, B) |
+|---|---:|---:|
+| `apply airport via Flight.Origin` | 10, 10 | 13, 10 |
+| `apply airport via Flight.Destination` | 10, 10 | 10, 13 |
+| `apply airport independent` | 20, 20 | 23, 23 |
+| `apply airport unresolved` | Projection must fail | No deployment |
+
+With no `apply` clauses the analysis remains reusable with caller-supplied
+bindings. Once an application is supplied, every role needs a disposition.
+`independent` lets the report vary the airport without restricting flights.
+`unresolved` records a decision that remains open. Importing
+`analysis Travel` followed by `apply airport via Flight.Origin` resolves that
+decision in the saved workspace. A caller cannot override a resolved role.
+
+The Multidimensional engine requires a dimension for each measure group.
+When Flight has no related dimension, the converter uses the declared
+flight key as a hidden fact hierarchy. Airport still has no relationship
+to Flight.
+
+## What if a reference stops matching?
+
+The second fixture adds airport 0 (Unknown) and uses these four flights.
+
+| id | Origin | Destination | PassengerCount |
+|---:|---|---|---:|
+| 1 | A | B | 10 |
+| 2 | B | A | 10 |
+| 3 | Unknown | B | 5 |
+| 4 | A | B | 3 |
+
+Both reports start at 5, 13 and 10 for Unknown, A and B. Change flight 1's
+origin to 42, which is absent from the catalogue.
+
+| Application | On refresh | Unknown | A | B |
+|---|---|---:|---:|---:|
+| `apply airport via Flight.Origin` | Refresh fails, previous snapshot retained | 5 | 13 | 10 |
+| `apply airport via Flight.Origin unknown 0` | Refresh succeeds | 15 | 3 | 10 |
+
+The fallback must name an existing member. It belongs to this route alone.
+For several sources, use a comma between paths, as in
+`apply airport via Flight.Origin unknown 0, Transfer.Hub`.
+Each source can supply one path to the role.
+
+`AnalysisConversion.ProjectSqlServer` compiles the relationships and
+partition queries together. Use its `Projection` for the two Weaves and
+`Partition(schema, table, columns)` for the physical imports. A separate
+key carries the fallback so the original observation remains accessible.
+The SQL guard aborts processing on a failed lookup. Multidimensional wraps
+the partition in a SELECT, so the guard uses a checked conversion inside
+that statement. The ordinary `Project` API expects source-enforced keys
+and refuses a fallback that requires a computed source column.
+
+## What if the airports arrive after the flights?
+
+The [arrival test](Program.Arrivals.cs) holds the two observations fixed.
+
+| id | Origin | Destination | PassengerCount |
+|---:|---:|---:|---:|
+| 1 | 41 | 0 | 10 |
+| 2 | 42 | 0 | 7 |
+
+Airport 0 (Unknown) is always in the catalogue. Add 41, add 42, then
+remove 41. Refresh both applications after each change.
+
+| Catalogue | Unknown | 41 | 42 | Total | Strict refresh |
+|---|---:|---:|---:|---:|---|
+| 0 | 17 | absent | absent | 17 | Rejected |
+| 0, 41 | 7 | 10 | absent | 17 | Rejected |
+| 0, 41, 42 | empty | 10 | 7 | 17 | Succeeds |
+| 0, 42 | 10 | absent | 7 | 17 | Rejected |
+
+The three member columns show the fallback report. An absent member has
+no row. An empty reading has a row and no value. The test queries the
+ungrouped measure separately on each engine and checks the original SQL
+rows at every step. Strict processing first succeeds when both references
+resolve. Removing 41 leaves that last successful snapshot available.
+
+## Reproduce
+
+Use the [local test servers](README.md#reproduce) and a fresh run directory.
+
+```powershell
+$project = "MetaAnalytics/DeploymentTests"
+$run = "artifacts/airport-review"
+dotnet run --project $project -- prepare-applications $run
+dotnet run --no-build --project $project -- run-applications $run
+dotnet run --no-build --project $project -- check-applications $run
+
+$run = "artifacts/policy-review"
+dotnet run --no-build --project $project -- prepare-policies $run
+dotnet run --no-build --project $project -- run-policies $run
+dotnet run --no-build --project $project -- check-policies $run
+
+$run = "artifacts/arrival-review"
+dotnet run --no-build --project $project -- prepare-policies $run
+dotnet run --no-build --project $project -- run-arrivals $run
+dotnet run --no-build --project $project -- check-arrivals $run
+
+dotnet run --project MetaAnalytics/NativeTests -- --application
+```
+
+`prepare-applications` saves and reloads each workspace, exports
+`RoundTrip.mas`, reimports it into a fresh workspace and compares the
+reloaded graphs. Projection receives only the second graph. Each resolved
+application produces Tabular and Multidimensional models and report queries.
+
+`run-applications` deploys each pair once against a single SQL database.
+It checks the two airport keys and both readings before changing flight 1,
+after changing it but before refresh, and after refresh. The middle check
+must still return the original readings. Both foreign keys are enforced by
+SQL. This experiment covers valid references.
+
+`check-applications` repeats the final queries against the retained databases.
+The run directory contains the database name, SQL and per-cell TSV results.
+
+The policy commands use a separate SQL database that permits the bad
+reference. Each target reads its previously saved partition at refresh.
+The finite native check supplies only the observations and report context.
+It also tests null keys and access to the original source values.

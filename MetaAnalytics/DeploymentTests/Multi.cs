@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Meta.Integration;
+using MetaAnalytics.Script;
 using Meta.Operations.Domain;
 using MetaMultiDimensional;
 using MetaMultiDimensional.Core;
@@ -19,7 +20,12 @@ internal static class Multi
         var reference = $"META_ANALYTICS_MULTI_{Guid.NewGuid():N}";
         var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workspace)) + "-deployment";
         await PrepareAsync(workspace, target, reference);
+        await DeployPreparedAsync(target, reference, server, database, sqlServer, sqlDatabase);
+    }
 
+    internal static async Task DeployPreparedAsync(string target, string reference, string server, string database,
+        string sqlServer, string sqlDatabase, bool process = true)
+    {
         var connection = new DbConnectionStringBuilder
         {
             ["Data Source"] = sqlServer,
@@ -36,7 +42,7 @@ internal static class Multi
                 Server = server,
                 DatabaseName = database,
                 DropExisting = false,
-                Process = true
+                Process = process
             });
         }
         finally
@@ -47,7 +53,7 @@ internal static class Multi
 
     // The Weave owns the calculations. Bind only the physical connection
     // and fact partition in a separate deployment workspace.
-    internal static async Task PrepareAsync(string workspace, string target, string reference)
+    internal static async Task PrepareAsync(string workspace, string target, string reference, SqlServerApplication? application = null)
     {
         var binding = new MetaMultiDimensionalWorkspaceBinding();
         var converted = await TypedWorkspaceModelMapper.LoadStateAsync(workspace);
@@ -73,12 +79,13 @@ internal static class Multi
                 u.GranularityAttribute?.SourceName ?? u.GranularityAttribute?.Name ??
                 throw new InvalidOperationException($"Missing fact key for '{u.Id}'."));
             var amounts = model.MeasureList.Where(m => m.MeasureGroup == group).Select(m => m.SourceName ?? m.Name);
-            var columns = keys.Concat(amounts).Distinct().Select(Quote);
+            var columns = keys.Concat(amounts).Distinct().ToArray();
             model.PartitionList.Add(new Partition
             {
                 Id = group.Id + ":import", Name = group.Name, Ordinal = "1",
                 MeasureGroup = group, MultiDimensionalDataSource = source,
-                SourceExpression = $"SELECT {string.Join(", ", columns)} FROM [dbo].{Quote(group.SourceName ?? group.Name)}"
+                SourceExpression = application?.Partition("dbo", group.SourceName ?? group.Name, columns)
+                    ?? $"SELECT {string.Join(", ", columns.Select(Quote))} FROM [dbo].{Quote(group.SourceName ?? group.Name)}"
             });
         }
         await WorkspaceSurface.CreateAsync(binding.Write(model, converted.Model), target, "xml");

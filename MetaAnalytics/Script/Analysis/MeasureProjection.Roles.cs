@@ -65,7 +65,18 @@ internal static partial class MeasureProjection
             {
                 var reduction = call.Operation == "mean" ? RoleOperationKind.Mean : RoleOperationKind.Sum;
                 if (population.Value is Symbol member)
+                {
+                    if (query && (frame.ContainsKey(member.Name) || !IsMemberAxis(member.Name)))
+                    {
+                        var members = Bind(member, frame, depth + 1);
+                        if (members is MixedPopulation)
+                            throw new InvalidOperationException($"Choose a role for '{member.Name}'. Use 'by role in {member.Name}'.");
+                        if (PopulationOf(members) is { } view)
+                            return RoleSeries(view, Bind(value.Value, frame, depth + 1)).Reduce(
+                                call.Operation == "mean" ? SetOperation.Mean : SetOperation.Sum);
+                    }
                     return Read(value.Value, member.Name, reduction);
+                }
                 if (population.Value is Call { Operation: "selected", Arguments: [{ Value: Symbol dimension }] })
                     return Read(value.Value, dimension.Name, reduction);
                 if (population.Value is Call { Operation: "in", Arguments: [{ Value: Symbol subject }, var restriction] } &&

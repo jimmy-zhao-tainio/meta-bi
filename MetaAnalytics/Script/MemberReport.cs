@@ -6,6 +6,7 @@ public abstract record MemberSet(string KeyId)
 {
     // A coordinate-sensitive set must be read before an iterator clears its own axis.
     public bool ReadsCurrent => this is CurrentMembers or DatedMembers ||
+        this is TransferredMembers transfer && transfer.Source.ReadsCurrent ||
         this is MatchingMembers match && match.Source.ReadsCurrent ||
         this is MemberCombination pair && (pair.Left.ReadsCurrent || pair.Right.ReadsCurrent);
     public string? Chronology => this switch
@@ -24,6 +25,8 @@ public sealed record AllMembers(string KeyId) : MemberSet(KeyId);
 public sealed record DomainMembers(string KeyId) : MemberSet(KeyId);
 // The eligible members supplied by the request, before ranking or displaying rows.
 public sealed record SelectedMembers(string KeyId) : MemberSet(KeyId);
+// Re-express a set of identities using another key of the same logical domain.
+public sealed record TransferredMembers(string KeyId, MemberSet Source) : MemberSet(KeyId);
 public abstract record MemberCombination(MemberSet Left, MemberSet Right) : MemberSet(Left.KeyId);
 public sealed record MemberIntersection(MemberSet Left, MemberSet Right) : MemberCombination(Left, Right);
 public sealed record MemberDifference(MemberSet Left, MemberSet Right) : MemberCombination(Left, Right);

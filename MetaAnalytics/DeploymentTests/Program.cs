@@ -21,6 +21,16 @@ internal static partial class Program
         File.AppendAllText(FileAt("run.log"), $"{DateTimeOffset.UtcNow:O} {text}\n");
     }
 
+    private static async Task<InMemoryWorkspace> PersistAnalysis(MetaAnalyticsModel source, string directory)
+    {
+        var original = new MetaAnalyticsWorkspaceBinding().Write(source, AnalyticsModels.LoadContract());
+        await WorkspaceSurface.CreateAsync(original, FileAt(directory), "xml");
+        var persisted = await TypedWorkspaceModelMapper.LoadStateAsync(FileAt(directory));
+        if (InMemoryWorkspaceComparer.FindDifference(original, persisted) is { } difference)
+            throw new InvalidOperationException(difference);
+        return persisted;
+    }
+
     private static async Task Prepare(string analysis = "Concentration", string? bindingModule = null, ReportBindings? bindings = null,
         IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, ReportBindings? alternate = null,
         IReadOnlyList<string>? publicationAxes = null, string? additionalReports = null)
@@ -45,16 +55,31 @@ internal static partial class Program
             text += "\n" + additionalReports;
         }
         script.ImportCode(source, text);
-        var binding = new MetaAnalyticsWorkspaceBinding();
-        var original = binding.Write(source, AnalyticsModels.LoadContract());
-        await WorkspaceSurface.CreateAsync(original, FileAt("Analytics"), "xml");
-        var persisted = await TypedWorkspaceModelMapper.LoadStateAsync(FileAt("Analytics"));
-        if (InMemoryWorkspaceComparer.FindDifference(original, persisted) is { } difference)
-            throw new InvalidOperationException(difference);
-        var roundTrip = binding.Read(persisted);
+        var persisted = await PersistAnalysis(source, "Analytics");
+        var roundTrip = new MetaAnalyticsWorkspaceBinding().Read(persisted);
         File.WriteAllText(FileAt("RoundTrip.mas"),script.ExportCode(roundTrip));
         Log("Reloaded analysis and model bindings.");
         var projection = AnalysisConversion.Project(persisted, bindings, summary, members, publicationAxes);
+        var (t, m) = await PrepareTargets(analysis, projection, bindingModule != null || additionalReports != null);
+        if (alternate != null)
+        {
+            var other = AnalysisConversion.Project(persisted, alternate, summary, members);
+            if (InMemoryWorkspaceComparer.FindDifference(projection.Measures, other.Measures) is { } mismatch)
+                throw new InvalidOperationException(mismatch);
+            // Repeat the primary report under the alternative request. Other
+            // reports can share the model without sharing the report layout.
+            var request = OtherReports(analysis, other.Reports, t, m, "alternate-summary")
+                .Single(r => r.Axes.Select(a => a.Name).Concat(r.Columns.Select(c => c.Label))
+                    .SequenceEqual(Labels(analysis)));
+            File.WriteAllText(FileAt("alternate.dax"), TabularReport.Write(t, request));
+            File.WriteAllText(FileAt("alternate.mdx"), CubeReport.Write(m, request));
+        }
+    }
+
+    private static async Task<(MetaTabularModel, MetaMultiDimensionalModel)> PrepareTargets(
+        string analysis, AnalysisProjection projection, bool withReports)
+    {
+        var binding = new MetaAnalyticsWorkspaceBinding();
         var derived = projection.Measures;
         await WorkspaceSurface.CreateAsync(derived,FileAt("Measures"),"xml");
         Log("Projected " + binding.Read(derived).RoleReadingList.Count + " role readings.");
@@ -69,17 +94,9 @@ internal static partial class Program
         File.WriteAllLines(FileAt("Measures.mdx"), m.NamedSetList.Select(x => $"{x.Name} = {x.Expression}")
             .Concat(m.MdxCalculationList.Select(x=>x.Expression)));
         Log("Multidimensional Weave complete.");
-        if (bindingModule != null || additionalReports != null)
+        if (withReports)
             PrepareQueries(analysis, binding.Read(derived), projection.Reports, t, m);
-        if (alternate != null)
-        {
-            var other = AnalysisConversion.Project(persisted, alternate, summary, members);
-            if (InMemoryWorkspaceComparer.FindDifference(derived, other.Measures) is { } mismatch)
-                throw new InvalidOperationException(mismatch);
-            var request = OtherReports(analysis, other.Reports, t, m, "alternate-summary").Single();
-            File.WriteAllText(FileAt("alternate.dax"), TabularReport.Write(t, request));
-            File.WriteAllText(FileAt("alternate.mdx"), CubeReport.Write(m, request));
-        }
+        return (t, m);
     }
 
     private static async Task<int> Main(string[] args)
@@ -97,6 +114,17 @@ internal static partial class Program
                     show typicalMarket, trend, rounded, prior, earlier by year
                     """); break;
                 case "prepare-composition": await PrepareComposition(); break;
+                case "prepare-iteration": await PrepareIteration(); break;
+                case "run-iteration": await RunReports(["Iteration"], IterationData.InitialSql, IterationData.ChangeSql); break;
+                case "check-iteration": CheckReports(["Iteration"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-applications": await PrepareApplications(); break;
+                case "prepare-policies": await PrepareApplications(policies: true); break;
+                case "run-policies": await RunPolicies(); break;
+                case "check-policies": CheckReports(PolicyExamples, "recheck-after", ReadDatabase(), true); break;
+                case "run-arrivals": await RunArrivals(); break;
+                case "check-arrivals": CheckArrivals(ReadDatabase()); break;
+                case "run-applications": await RunReports(ApplicationExamples, ApplicationData.InitialSql, ApplicationData.ChangeSql); break;
+                case "check-applications": CheckReports(ApplicationExamples, "recheck-after", ReadDatabase(), true); break;
                 case "run-composition": await RunReports(CompositionExamples,
                     Portfolio.InitialSql + "\n" + Contexts.InitialSql, Portfolio.ChangeSql + "\n" + Contexts.ChangeSql); break;
                 case "check-composition": CheckReports(CompositionExamples, "recheck-after", ReadDatabase(), true); break;

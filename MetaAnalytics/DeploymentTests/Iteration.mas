@@ -1,0 +1,33 @@
+analysis Iteration
+
+role day: Day
+role baseline: Day
+input units: Number
+
+a = selected day
+b = selected baseline
+c = a union b
+reversed = b union a
+
+days = sum(units by day in c)
+baselines = sum(units by baseline in c)
+transferred = sum(units[day: d] for d in c)
+otherDays = sum(units by day in reversed)
+otherBaselines = sum(units by baseline in reversed)
+otherTransferred = sum(units[day: d] for d in reversed)
+restrictTo(set pool) = sum(units by day in pool)
+visitAll(value pool) = sum(units[day: d] for d in pool)
+show count(c), days, baselines, transferred, count(reversed), otherDays, otherBaselines, otherTransferred, restrictTo(c), visitAll(c) by day
+
+copy = d for d in a
+x = sum(units for d in selected day)
+moved = sum(units[day: d] for d in selected day)
+analytical = sum(units by selected day)
+copied = sum(units for d in copy)
+none = b where false
+daysFirst = sum(units for d in (a union none))
+emptyFirst = sum(units for d in (none union a))
+show x, moved, analytical, copied, daysFirst, emptyFirst by day
+
+difference = units - units[day: baseline]
+show units, difference, x[day: baseline] by baseline across day

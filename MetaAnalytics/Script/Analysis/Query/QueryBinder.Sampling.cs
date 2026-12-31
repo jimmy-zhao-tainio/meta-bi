@@ -4,7 +4,7 @@ namespace MetaAnalytics.Script.Analysis.Query;
 
 internal sealed partial class QueryBinder
 {
-    private readonly Dictionary<(string Role, string? Stratum, int Size, int Seed), Bag> draws = new();
+    private readonly Dictionary<(string Role, string? Stratum, string? Column, int Size, int Seed), Bag> draws = new();
 
     private V Sampling(Call c, Frame f)
     {
@@ -28,14 +28,17 @@ internal sealed partial class QueryBinder
             throw Fail("Specify sampling without replacement and a seed.");
         var size = IntegerInput(a[0].Value);
         var seed = IntegerInput(seedTerm);
-        string? column = null;
+        string? column = null, stratumRole = null;
         if (options.TryGetValue("stratifiedBy", out var level))
         {
             if (level is not Symbol strata || !data.Roles.TryGetValue(strata.Name, out var binding))
                 throw Fail("Specify a grouping role for stratified sampling.");
-            column = data.Paths.GetValueOrDefault((role.Table, strata.Name)) ?? binding.Key;
+            column = RoleColumn(role.Table, strata.Name, binding, f)
+                ?? throw Fail($"Independent role '{strata.Name}' cannot supply strata.");
+            ValidatePath(role.Table, strata.Name, column);
+            stratumRole = strata.Name;
         }
-        var key = (axis.Name, column, size, seed);
+        var key = (axis.Name, stratumRole, column, size, seed);
         if (draws.TryGetValue(key, out var cached)) return cached;
         var bag = Domain(axis.Name, f);
         var rows = bag.Rows.ToArray();
@@ -44,7 +47,8 @@ internal sealed partial class QueryBinder
         if (size > rows.Length) throw Fail("Requested more observations than available without replacement.");
         if (size == rows.Length) return bag;
 
-        object Stratum(int i) => column == null ? 0 : Cell(Field(rows[i].Value, column)).Literal
+        object Stratum(int i) => column == null ? 0 :
+            ReferenceKey(role.Table, stratumRole!, column, Cell(Field(rows[i].Value, column))).Literal
             ?? throw Fail($"Missing stratum in '{column}'.");
         var groups = Enumerable.Range(0, rows.Length).GroupBy(Stratum).Select(g => g.ToArray()).ToArray();
         var plan = SamplingPlan.Draw(groups.Select(g => g.Length).ToArray(), size, seed);

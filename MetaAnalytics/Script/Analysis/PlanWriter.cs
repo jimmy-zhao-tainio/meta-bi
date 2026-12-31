@@ -36,7 +36,24 @@ internal static class PlanWriter
             result.Append(text).Append('\n');
             prior = kind;
         }
-        return result.ToString().ReplaceLineEndings(Environment.NewLine);
+        if (plan.Choices.Count > 0) result.AppendLine();
+        foreach (var choice in plan.Choices.OrderBy(c => c.Role, StringComparer.Ordinal))
+        {
+            result.Append("apply ").Append(Name(choice.Role)).Append(' ');
+            if (choice.Independent) result.Append("independent");
+            else if (choice.Unresolved) result.Append("unresolved");
+            else result.Append("via ").Append(string.Join(", ", choice.Routes.OrderBy(r => r.Table, StringComparer.Ordinal)
+                .Select(r => Name(r.Table) + "." + Name(r.Column) + (r.UnknownMember switch
+                {
+                    null => "",
+                    string s => " unknown " + Quote(s, '"'),
+                    long n => " unknown " + n.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    _ => throw Invalid("unknown member")
+                }))));
+            result.AppendLine();
+        }
+        // Only CR/LF delimit statements. Unicode separators are legal key data.
+        return result.ToString().Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
     }
 
     private static InvalidOperationException Invalid(string name) =>
@@ -61,11 +78,9 @@ internal static class PlanWriter
     private static string Parameters(List<Formal> parameters) => parameters.Count == 0 ? "" :
         "(" + string.Join(", ", parameters.Select(p => Name(p.Type) + " " + Name(p.Name))) + ")";
 
-    // Both an order and a calendar shift can consume a comma-separated list.
-    // Group them as operands when an enclosing argument list owns the commas.
     private static string ArgumentText(Argument part) =>
         (part.Name == null ? "" : Name(part.Name) + ": ") +
-        Show(part.Value, part.Value is Call { Operation: "ordered" or "shifted" } ? 5 : 0);
+        Show(part.Value, inList: true);
 
     private static string Commas(IEnumerable<Argument> parts) => string.Join(", ", parts.Select(ArgumentText));
 
@@ -84,7 +99,7 @@ internal static class PlanWriter
             values.Arguments.Count == 0 || values.Arguments.Any(v => v.Name != null)) throw Invalid("show");
         // Parenthesize clauses used *inside* a value so 'by' and 'where'
         // cannot be mistaken for grouping and filtering the report.
-        var text = new StringBuilder("show ").Append(string.Join(", ", values.Arguments.Select(v => Show(v.Value, 4))));
+        var text = new StringBuilder("show ").Append(string.Join(", ", values.Arguments.Select(v => Show(v.Value, 4, inList: true))));
         string separator = parts.Count > 3 ? "\n    " : " ";
         foreach (var (value, key) in parts.Skip(1))
         {
@@ -95,7 +110,7 @@ internal static class PlanWriter
                 "order" when value is Call { Operation: "ordered" } order => "order " + Order(order.Arguments, true),
                 "by" or "across" or "subtotal" when value is Call { Operation: "tuple" } tuple &&
                     tuple.Arguments.Count >= 2 && tuple.Arguments.All(a => a.Name == null) =>
-                    key + " " + string.Join(", ", tuple.Arguments.Select(a => Show(a.Value, 4))),
+                    key + " " + string.Join(", ", tuple.Arguments.Select(a => Show(a.Value, 4, inList: true))),
                 "by" or "across" or "subtotal" or "where" or "keep" => key + " " + Show(value, 4),
                 _ => throw Invalid("show clause")
             };
@@ -122,7 +137,7 @@ internal static class PlanWriter
         return text.ToString();
     }
 
-    internal static string Show(Term term, int minimum = 0)
+    internal static string Show(Term term, int minimum = 0, bool inList = false)
     {
         if (term is Number literal)
         {
@@ -133,13 +148,17 @@ internal static class PlanWriter
         }
         if (term is TextValue text) return Quote(text.Value, '"');
         if (term is Symbol name) return name.Name is "if" or "regress" or "sample" or "approximate" or "top" or "bottom"
+            or "solve" or "hierarchy"
             ? Quote(name.Name, '\u0060') : Name(name.Name);
         if (term is Property p) return Show(p.Subject, Postfix) + "." + Name(p.Name);
         if (term is not Call call) throw Invalid("term");
 
         var (op, args) = call;
         string Wrap(string value, int strength) => strength < minimum ? "(" + value + ")" : value;
-        string Part(int i, int strength = 0) => Show(args[i].Value, strength);
+        // A matching list or an order can consume the next field, even when
+        // nested in another expression such as the final branch of an if.
+        if (inList && op is "ordered" or "shifted") minimum = Math.Max(minimum, Precedence(op) + 1);
+        string Part(int i, int strength = 0) => Show(args[i].Value, strength, inList);
         bool positional = args.All(a => a.Name == null);
         int n = args.Count;
         int power = Precedence(op);
@@ -154,10 +173,10 @@ internal static class PlanWriter
             foreach (var (value, option) in args.Skip(2))
                 sample.Append(option switch
                 {
-                    "stratifiedBy" => " stratified by " + Show(value),
+                    "stratifiedBy" => " stratified by " + Show(value, inList: inList),
                     "replacement" when value is Symbol { Name: "true" } => " with replacement",
                     "replacement" when value is Symbol { Name: "false" } => " without replacement",
-                    "seed" => " seed " + Show(value),
+                    "seed" => " seed " + Show(value, inList: inList),
                     _ => throw Invalid("sample option")
                 });
             return Wrap(sample.ToString(), 0);

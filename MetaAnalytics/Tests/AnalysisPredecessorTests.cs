@@ -48,7 +48,7 @@ public sealed class AnalysisPredecessorTests
     public void PreviousCanAddressAMemberWithoutSales()
     {
         var model = Model();
-        var data = Data(2024, 2020, 2025).At("year", 2025)
+        var data = Data(2024, 2020, 2025, 2019).At("year", 2025)
             .Table("emptySales", "id year revenue").Sum("noSales", "emptySales", "revenue");
         SameCells(AnalysisQuery.Select(model, data, "2024", "noSales"),
             AnalysisQuery.Select(model, data, "previous(year)", "prior"));
@@ -100,7 +100,9 @@ public sealed class AnalysisPredecessorTests
     public void DateValuesAreNotOrderedIntegerIdentities()
     {
         var first = new DateOnly(2024, 1, 1);
-        var data = Data(first, first.AddDays(1)).At("year", first.AddDays(1));
+        var data = new AnalysisData().Table("years", "id", [first], [first.AddDays(1)])
+            .Role("year", "years").At("year", first.AddDays(1))
+            .Table("sales", "id year revenue", [1, first, 15]).Sum("revenue", "sales");
         var error = Assert.Throws<InvalidOperationException>(() => AnalysisQuery.Select(Model(), data, "prior"));
         Assert.Contains("ordered integer key", error.Message);
     }

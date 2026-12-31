@@ -29,7 +29,7 @@ internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Modul
         return row;
     }
 
-    internal void Apply(Action? bindAnalysis = null)
+    internal void Apply(Action? bindAnalysis = null, IReadOnlySet<string>? applicationDomains = null)
     {
         bool fresh = model.AnalyticsModelList.Count == 0;
         var name = module.Name.Text;
@@ -70,7 +70,8 @@ internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Modul
             BindSource(source, CreateTable(source.Name));
         }
         foreach (var domain in module.Domains)
-            if (!links.Keys.Any(pair => pair.Domain == domains[domain.Name.Text]))
+            if (!links.Keys.Any(pair => pair.Domain == domains[domain.Name.Text]) &&
+                applicationDomains?.Contains(domain.Name.Text) != true)
                 throw domain.Name.Error("A new domain must have a role bound to a source.");
 
         // A shorthand module declares its decimal inputs by first occurrence.

@@ -5,8 +5,15 @@ namespace MetaAnalytics.Core;
 
 public static class AnalyticsModels
 {
-    public static IReadOnlyList<string> AnalysisEntities { get; } = Array.AsReadOnly(new[]
-    {
+    private static readonly string[] RoleMapEntities =
+    [
+        nameof(AnalysisRoleMap), nameof(AnalysisRoleRoute), nameof(AnalysisIndependentRole),
+        nameof(AnalysisUnresolvedRole), nameof(AnalysisStrictReference),
+        nameof(AnalysisUnknownIntegerKey), nameof(AnalysisUnknownTextKey)
+    ];
+
+    public static IReadOnlyList<string> AnalysisEntities { get; } = Array.AsReadOnly<string>(
+    [
         nameof(AnalysisProgram), nameof(AnalysisStatement), nameof(AnalysisSymbol), nameof(AnalysisType),
         nameof(AnalysisInput), nameof(AnalysisRole), nameof(AnalysisRoleDomain), nameof(AnalysisDefinition), nameof(AnalysisParameter),
         nameof(AnalysisOrdering), nameof(AnalysisScenario), nameof(AnalysisReport), nameof(AnalysisDetail),
@@ -15,16 +22,15 @@ public static class AnalyticsModels
         nameof(AnalysisExpression), nameof(AnalysisNumber), nameof(AnalysisText), nameof(AnalysisReference),
         nameof(AnalysisProperty), nameof(AnalysisApplication), nameof(AnalysisArgument),
         nameof(AnalysisVariable), nameof(AnalysisField), nameof(AnalysisAssignment), nameof(AnalysisColumn),
-        nameof(AnalysisSelection), nameof(AnalysisParameterBinding),
-    });
+        nameof(AnalysisSelection), nameof(AnalysisParameterBinding), .. RoleMapEntities
+    ]);
 
     public static GenericModel LoadContract() => TypedWorkspaceModelMapper.LoadStateAsync(
         Path.Combine(AppContext.BaseDirectory, "Workspaces", "MetaAnalytics"))
         .GetAwaiter().GetResult().Model;
 
-    // Both Weaves read these relations even when the author supplied no rows.
-    // Population contracts grew in three steps. Preserve complete earlier
-    // versions only, with each subsequent group of relations empty.
+    // Conversion can supply empty relations only for complete earlier contracts.
+    // An absent role map leaves the original analytical bindings in force.
     public static InMemoryWorkspace ForConversion(InMemoryWorkspace source)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -34,7 +40,8 @@ public static class AnalyticsModels
         var needsOrder = needsSelection || source.Model.FindEntity(nameof(PopulationOrder)) == null;
         var needsAnalysis = source.Model.FindEntity(nameof(AnalysisProgram)) == null;
         var needsRoleReadings = source.Model.FindEntity(nameof(RoleReading)) == null;
-        if (!needsSum && !needsOrder && !needsAnalysis && !needsRoleReadings)
+        var needsRoleMaps = needsRoleReadings || source.Model.FindEntity(nameof(AnalysisRoleMap)) == null;
+        if (!needsSum && !needsOrder && !needsAnalysis && !needsRoleMaps)
             return source;
 
         var added = new HashSet<string>(StringComparer.Ordinal);
@@ -55,6 +62,8 @@ public static class AnalyticsModels
         if (needsRoleReadings)
             added.UnionWith([nameof(AnalysisRoleDomain), nameof(RoleReading), nameof(SelectedRoleMeasure),
                 nameof(PreviousRoleMeasure), nameof(RoleReduction), nameof(TopRoleMembers)]);
+        if (needsRoleMaps)
+            added.UnionWith(RoleMapEntities);
         if (added.Any(source.Instance.RecordsByEntity.ContainsKey))
             return source;
 

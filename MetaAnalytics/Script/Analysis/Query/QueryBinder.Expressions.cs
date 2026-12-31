@@ -21,7 +21,7 @@ internal sealed partial class QueryBinder
             if (formal.Type is "value" or "Value")
             {
                 var captured = Eval(arg.Value, caller);
-                if (captured is not (Scalar { E.MayBeText: false } or Bag { Axis: not null }))
+                if (captured is not (Scalar { E.MayBeText: false } or Bag { Domain: not null }))
                     throw Fail($"'{formal.Name}' requires a number or a set of role members.");
                 locals.Add(formal.Name, _ => captured);
             }
@@ -80,8 +80,13 @@ internal sealed partial class QueryBinder
             case "for":
                 var variable = ((Symbol)T(0)).Name;
                 var source = Many(A(1));
-                return new Bag(source.Rows.Select(row => new Item(
-                    Eval(T(2), f.Enter(source,row).Let(variable,_ => row.Value)),row.Keep,row.Position)).ToArray());
+                // Identity preserves the complete view, including ties and the
+                // type of an empty population. Other projections produce values.
+                if (T(2) is Symbol iterator && iterator.Name == variable) return source;
+                return new Bag(source.Rows.Select(row => row with
+                {
+                    Value = Eval(T(2), f.VisitItem(source,row,variable))
+                }).ToArray());
             case "scope": return Scope(call,f);
             case "grouped":
                 if (args is not [{ Name: null, Value: Symbol axis }] || f.Locals.ContainsKey(axis.Name))
@@ -106,7 +111,7 @@ internal sealed partial class QueryBinder
             case "where":
                 var subject = A(0);
                 if (subject is Bag set)
-                    return Where(set,r => Cell(Eval(T(1),f.Enter(set,r))));
+                    return Where(set.RequireCoordinate(),r => Cell(Eval(T(1),f.Enter(set,r))));
                 return S(If(X(1),Cell(subject),Null));
             case "of":
                 var target = Many(A(0));
@@ -116,13 +121,18 @@ internal sealed partial class QueryBinder
             case "intersect": case "except": case "union":
                 var left = Many(A(0));
                 var right = Many(A(1));
-                return Distinct(op == "union" ? new Bag([..left.Rows,..right.Rows],left.Axis) :
-                    Where(left,r => op == "except" ? Contains(right,r.Value).Not() : Contains(right,r.Value)));
+                Compatible(left, right);
+                var axisName = left.Axis == right.Axis ? left.Axis : null;
+                var members = op == "union" ? new Bag([..left.Rows,..right.Rows]) :
+                    Where(left,r => op == "except" ? Contains(right,r.Value).Not() : Contains(right,r.Value));
+                return Distinct(members with { Axis = axisName, Domain = left.Domain ?? right.Domain });
             case "distinct": return Distinct(Many(A(0)));
             case "in": return In(T(0),T(1),f);
             case "cross":
                 var a = Population(T(0),f);
                 var b = Population(T(1),f);
+                if (a.Axis == null || b.Axis == null || a.Axis == b.Axis)
+                    throw Fail("A cross product requires two distinct roles.");
                 return new Bag((from l in a.Rows from r in b.Rows select new Item(
                     new Fields(new() { [a.Axis!] = l.Value, [b.Axis!] = r.Value }),l.Keep.And(r.Keep))).ToArray());
             case "count": return S(Count(Many(A(0))));
@@ -147,6 +157,14 @@ internal sealed partial class QueryBinder
         }
     }
 
+    private static void Compatible(Bag first, Bag second) => Compatible(first.Domain,second.Domain);
+
+    private static void Compatible(string? first, string? second)
+    {
+        if (first != null && second != null && first != second)
+            throw Fail($"Incompatible member domains '{first}' and '{second}'.");
+    }
+
     private Bag Population(Term term, Frame f)
     {
         if (term is Symbol name && !f.Locals.ContainsKey(name.Name) && data.Roles.ContainsKey(name.Name))
@@ -155,9 +173,10 @@ internal sealed partial class QueryBinder
         {
             var all = Domain(axis.Name,f);
             var allowed = Many(Eval(selected.Value,f));
+            Compatible(all, allowed);
             return Where(all,r => Contains(allowed,r.Value));
         }
-        return Many(Eval(term,f));
+        return Many(Eval(term,f)).RequireCoordinate();
     }
 
     private static Bag Distinct(Bag b) => b with { Rows = b.Rows.Select((r,i) =>
@@ -177,7 +196,9 @@ internal sealed partial class QueryBinder
             return Distinct(new Bag(source.Rows.Select(r => new Item(
                 new Fields(fields.ToDictionary(n=>n,n=>Field(r.Value,n))),r.Keep)).ToArray()));
         }
-        return S(Contains(source,Eval(lhs,f)));
+        var candidate = Eval(lhs,f);
+        if (candidate is Fields member) Compatible(source.Domain,member.Domain);
+        return S(Contains(source,candidate));
     }
 
     // A predecessor follows the integer identities of the whole domain.
@@ -193,7 +214,7 @@ internal sealed partial class QueryBinder
             // Dates and booleans also lower to numbers. Check the original identities.
             if (table.Rows.Any(row => row[0] is not (byte or short or int or long)))
                 throw Fail($"Previous requires an ordered integer key for '{role}'.");
-            index = (new Fields(table.Columns.ToDictionary(name => name, _ => S(Null)), Null), new());
+            index = (new Fields(table.Columns.ToDictionary(name => name, _ => S(Null)), Null, Domain: domain.Domain), new());
             V prior = index.Missing;
             foreach (var row in domain.Rows.OrderBy(r => (double)Cell(r.Value).Literal!))
             {
@@ -255,6 +276,7 @@ internal sealed partial class QueryBinder
                 else
                 {
                     var value = Eval(arg.Value, f);
+                    Compatible(MemberDomain(axis), value switch { Bag b => b.Domain, Fields row => row.Domain, _ => null });
                     if (value is Bag group) filters.Add(axis, new(group));
                     else
                     {
@@ -267,8 +289,8 @@ internal sealed partial class QueryBinder
             }
             else if (arg.Value is Call { Operation:"via",Arguments:[{Value: Symbol path},{Value: Property column}] })
             {
-                if (column.Subject is not Symbol table || !data.Relations.TryGetValue(table.Name,out var relation)
-                    || !relation.Columns.Contains(column.Name)) throw Fail("Unknown relationship key.");
+                if (column.Subject is not Symbol table) throw Fail("Unknown relationship key.");
+                ValidatePath(table.Name, path.Name, column.Name);
                 next = next with {Paths = new(next.Paths) { [(table.Name,path.Name)] = column.Name }};
             }
             else if (arg.Value is Symbol scenario && defs.TryGetValue(scenario.Name,out var d) && d.Kind==Kind.Scenario)

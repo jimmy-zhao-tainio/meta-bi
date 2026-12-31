@@ -5,8 +5,17 @@ namespace MetaAnalytics.Tests;
 
 public sealed class WorkspaceRoundTripTests
 {
+    private static void RemoveRoleMaps(GenericModel model)
+    {
+        Assert.Equal(7, model.Entities.RemoveAll(entity => entity.Name is
+            nameof(AnalysisRoleMap) or nameof(AnalysisRoleRoute) or nameof(AnalysisIndependentRole) or
+            nameof(AnalysisUnresolvedRole) or nameof(AnalysisStrictReference) or
+            nameof(AnalysisUnknownIntegerKey) or nameof(AnalysisUnknownTextKey)));
+    }
+
     private static void RemoveRoleBindings(GenericModel model)
     {
+        RemoveRoleMaps(model);
         Assert.Equal(6, model.Entities.RemoveAll(entity => entity.Name is
             nameof(AnalysisRoleDomain) or nameof(RoleReading) or nameof(SelectedRoleMeasure) or
             nameof(PreviousRoleMeasure) or nameof(RoleReduction) or nameof(TopRoleMembers)));
@@ -35,6 +44,65 @@ public sealed class WorkspaceRoundTripTests
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(current,
             Script.AnalysisConversion.ForConversion(previous)));
         Assert.Null(previous.Model.FindEntity(nameof(AnalysisProgram)));
+    }
+
+    [Fact]
+    public void PreRoleMapWorkspaceKeepsItsBoundRolesWithoutInventingApplicationRules()
+    {
+        var binding = new MetaAnalyticsWorkspaceBinding();
+        var model = MetaAnalyticsModel.CreateEmpty();
+        var script = new Script.AnalyticsScriptService();
+        script.ImportCode(model, """
+            module M
+            domain Region(key regionId: Int32)
+            role region: Region
+            source lines(key id: Int64, regionId: Region, amount: Decimal) by region = regionId
+            revenue = sum(lines.amount)
+            analysis M
+            role area: Region
+            selectedAmount = revenue[area: selected]
+            """);
+        Assert.Single(model.AnalysisRoleDomainList);
+        Assert.Empty(model.AnalysisRoleMapList);
+        var current = binding.Write(model, AnalyticsModels.LoadContract());
+        var previous = current.Clone();
+        RemoveRoleMaps(previous.Model);
+        var converted = AnalyticsModels.ForConversion(previous);
+        Assert.Same(previous.Instance, converted.Instance);
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(current, converted));
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(
+            Script.AnalysisConversion.ForConversion(current), Script.AnalysisConversion.ForConversion(previous)));
+        Assert.Null(previous.Model.FindEntity(nameof(AnalysisRoleMap)));
+    }
+
+    [Theory]
+    [InlineData(nameof(AnalysisRoleMap))]
+    [InlineData(nameof(AnalysisRoleRoute))]
+    [InlineData(nameof(AnalysisUnknownTextKey))]
+    public void ForConversion_DoesNotCompletePartialRoleMaps(string missing)
+    {
+        var source = new MetaAnalyticsWorkspaceBinding().Write(TestModels.LoadSampleCommerce(), AnalyticsModels.LoadContract());
+        Assert.Equal(1, source.Model.Entities.RemoveAll(entity => entity.Name == missing));
+        Assert.Same(source, AnalyticsModels.ForConversion(source));
+    }
+
+    [Fact]
+    public void ForConversion_RequiresTheExactPreRoleMapContract()
+    {
+        var source = new MetaAnalyticsWorkspaceBinding().Write(TestModels.LoadSampleCommerce(), AnalyticsModels.LoadContract());
+        RemoveRoleMaps(source.Model);
+        var domain = source.Model.FindEntity(nameof(AnalysisRoleDomain))!;
+        Assert.Equal(1, domain.Relationships.RemoveAll(r => r.Entity == nameof(AnalysisRole)));
+        Assert.Same(source, AnalyticsModels.ForConversion(source));
+    }
+
+    [Fact]
+    public void ForConversion_DoesNotAdoptRowsOutsideThePreRoleMapContract()
+    {
+        var source = new MetaAnalyticsWorkspaceBinding().Write(TestModels.LoadSampleCommerce(), AnalyticsModels.LoadContract());
+        RemoveRoleMaps(source.Model);
+        source.Instance.GetOrCreateEntityRecords(nameof(AnalysisUnknownTextKey)).Add(new() { Id = "undeclared" });
+        Assert.Same(source, AnalyticsModels.ForConversion(source));
     }
 
     [Fact]

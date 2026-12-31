@@ -205,7 +205,8 @@ public sealed class MetaMultiDimensionalDeployService
                     table,
                     sourceColumnName,
                     MapClrDataType(catalog, attribute.DataTypeId));
-                EnsureColumn(table, AttributeNameColumnName(catalog, sourceColumnName, attribute.DataTypeId), typeof(string));
+                if (!IsFactKey(source, attribute))
+                    EnsureColumn(table, AttributeNameColumnName(catalog, sourceColumnName, attribute.DataTypeId), typeof(string));
             }
         }
 
@@ -266,7 +267,7 @@ public sealed class MetaMultiDimensionalDeployService
                 var keyColumnName = SourceName(attribute.SourceName, attribute.Name, attribute.Id);
                 var dimensionColumn = dimensionTable.Columns[keyColumnName];
                 var factColumn = factTable.Columns[FactKeyColumnName(usage, attribute)];
-                if (dimensionColumn == null || factColumn == null)
+                if (dimensionColumn == null || factColumn == null || dimensionColumn == factColumn)
                 {
                     continue;
                 }
@@ -285,6 +286,9 @@ public sealed class MetaMultiDimensionalDeployService
             }
         }
     }
+
+    private static bool IsFactKey(MetaMultiDimensionalModel model, DimensionAttribute attribute) =>
+        model.DimensionUsageList.Any(u => u.UsageKind == "Fact" && u.GranularityAttribute == attribute);
 
     private static string FactKeyColumnName(DimensionUsage usage, DimensionAttribute attribute) =>
         string.IsNullOrWhiteSpace(usage.FactKeySourceName)
@@ -389,7 +393,8 @@ public sealed class MetaMultiDimensionalDeployService
                         targetAttribute.OrderBy = orderBy;
                     }
                     targetAttribute.KeyColumns.Add(CreateDataItem(catalog, sourceTableName, sourceColumnName, attribute.DataTypeId));
-                    targetAttribute.NameColumn = new Amo.DataItem(sourceTableName, AttributeNameColumnName(catalog, sourceColumnName, attribute.DataTypeId), Amo.DataType.String);
+                    if (!IsFactKey(source, attribute))
+                        targetAttribute.NameColumn = new Amo.DataItem(sourceTableName, AttributeNameColumnName(catalog, sourceColumnName, attribute.DataTypeId), Amo.DataType.String);
                     dimension.Attributes.Add(targetAttribute);
                     targetAttributes[attribute] = targetAttribute;
                     dimensionAttributes[attribute] = targetAttribute;
@@ -603,7 +608,10 @@ public sealed class MetaMultiDimensionalDeployService
 
             foreach (var usage in source.DimensionUsageList.Where(usage => ReferenceEquals(usage.MeasureGroup, row)))
             {
-                var measureGroupDimension = new Amo.RegularMeasureGroupDimension(StableId(usage.CubeDimension.Id));
+                var axis = StableId(usage.CubeDimension.Id);
+                var measureGroupDimension = usage.UsageKind == "Fact"
+                    ? new Amo.DegenerateMeasureGroupDimension(axis)
+                    : new Amo.RegularMeasureGroupDimension(axis);
                 if (usage.GranularityAttribute is { } granularity)
                 {
                     var attribute = measureGroupDimension.Attributes.Add(StableId(granularity.Id));

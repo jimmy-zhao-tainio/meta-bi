@@ -3,6 +3,7 @@ namespace MetaAnalytics.Script.Analysis;
 // Source locations belong to the authoring surface. Names are bound before persistence.
 internal sealed record Plan(string Name, List<Declaration> Declarations)
 {
+    internal List<RoleChoice> Choices { get; init; } = [];
     // Occurrences with the same spelling can refer to different declarations.
     // Retain the reader's verified links through projection and query binding.
     internal IReadOnlyDictionary<object, AnalysisSymbol> Links { get; init; }

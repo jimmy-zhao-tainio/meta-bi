@@ -8,6 +8,7 @@ namespace MetaAnalytics.Script;
 // the source workspace remain the authoritative description of each report.
 public sealed record MemberPropertyBinding(string Input, string Role, string Attribute);
 public sealed record IndependentRoleBinding(string Role, string Table);
+public sealed record RoleSelection(string Role, IReadOnlyList<int> Keys);
 public sealed record RelatedRoleBinding(string Role, string Table);
 // The supplier provides one distinct, non-null position for every member.
 public sealed record RoleOrderBinding(string Role, string Attribute);
@@ -35,6 +36,7 @@ public sealed record MemberInputBinding(string Input, string Dimension);
 public sealed record RouteBinding(string Role, string Input, string Property, string ForeignKey);
 public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Properties, IReadOnlyList<IndependentRoleBinding> IndependentRoles)
 {
+    public IReadOnlyList<RoleSelection> RoleSelections { get; init; } = [];
     public IReadOnlyList<RelatedRoleBinding> RelatedRoles { get; init; } = [];
     public IReadOnlyList<RoleOrderBinding> InputOrders { get; init; } = [];
     public IReadOnlyList<HierarchyBinding> Hierarchies { get; init; } = [];
@@ -113,6 +115,11 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
     MemberSet? RestrictRows = null, ReportAxis? Across = null)
 {
     public IReadOnlyList<int>? SelectedKeys { get; init; }
+    // Request populations are per coordinate, independent of which one is on rows.
+    public IReadOnlyDictionary<string,IReadOnlyList<int>> Selections { get; init; } =
+        new Dictionary<string,IReadOnlyList<int>>();
+    public IReadOnlyList<int>? Selection(string key) =>
+        Selections.GetValueOrDefault(key) ?? (key == Rows?.KeyAttributeId ? SelectedKeys : null);
     // The consumer supplies the visible member keys in screen order. A refresh
     // can remove a member. Its former slot must then disappear as well.
     public IReadOnlyList<int>? DisplayKeys { get; private init; }
@@ -131,7 +138,7 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
     {
         if (DisplayKeys != null && (Rows == null || Rows.Population != null || Matrix != null ||
             RowSet != null || Across != null || AdditionalRows.Count != 0 || RestrictRows != null ||
-            DetailRows != null || SelectedKeys != null))
+            DetailRows != null || SelectedKeys != null || Selections.Count != 0))
             throw new InvalidOperationException("Bind the display on a single unrestricted row axis.");
     }
     public MemberSet? RowSet { get; init; }
@@ -158,7 +165,8 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
         var source = Details.SingleOrDefault(d => d.Subject == subject)
             ?? throw new InvalidOperationException($"No detail for '{subject}' in '{Name}'.");
         var axes = Axes.ToArray();
-        if (axes.Length != keys.Length || SelectedKeys != null && !SelectedKeys.Contains(keys[0]))
+        if (axes.Length != keys.Length || axes.Where((axis,i) =>
+                Selection(axis.KeyAttributeId) is { } selected && !selected.Contains(keys[i])).Any())
             throw new InvalidOperationException("Expected a complete coordinate in the report selection.");
         return new("detail", source.Identity, source.Columns)
         {
@@ -183,13 +191,21 @@ public static class AnalysisConversion
         IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, IReadOnlyList<string>? publicationAxes = null) =>
         Build(source, true, bindings, summary, members, publicationAxes);
 
+    public static SqlServerApplication ProjectSqlServer(InMemoryWorkspace source, ReportBindings? bindings = null)
+    {
+        var routes = new List<SqlServerApplication.Route>();
+        return new(Build(source, true, bindings, partitions: routes), routes);
+    }
+
     private static AnalysisProjection Build(InMemoryWorkspace source, bool includeReports, ReportBindings? bindings = null,
-        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, IReadOnlyList<string>? publicationAxes = null)
+        IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, IReadOnlyList<string>? publicationAxes = null,
+        List<SqlServerApplication.Route>? partitions = null)
     {
         var input = AnalyticsModels.ForConversion(source);
         if (!input.Instance.RecordsByEntity.TryGetValue(nameof(AnalysisProgram), out var programs) || programs.Count == 0)
         {
-            if (summary is { Count: > 0 } || members != null || publicationAxes != null)
+            if (summary is { Count: > 0 } || members != null || publicationAxes != null ||
+                bindings?.RoleSelections.Count > 0)
                 throw new InvalidOperationException("A report requires an analytical program.");
             if (AnalyticsModels.AnalysisEntities.Any(name =>
                 input.Instance.RecordsByEntity.TryGetValue(name, out var rows) && rows.Count > 0))
@@ -199,7 +215,21 @@ public static class AnalysisConversion
         var binding = new MetaAnalyticsWorkspaceBinding();
         var copy = binding.Read(input);
         var plan = AnalysisReader.Read(copy);
+        if (plan.Choices.Count > 0)
+        {
+            if (plan.Choices.FirstOrDefault(c => c.Unresolved) is { } pending)
+                throw new InvalidOperationException($"The application of role '{pending.Role}' is unresolved.");
+            if (bindings is { } host && (host.RelatedRoles.Count + host.IndependentRoles.Count + host.Routes.Count > 0))
+                throw new InvalidOperationException("The saved application already supplies the role bindings.");
+            bindings ??= new([], []);
+            ScriptModelBuilder.ProjectRoutes(copy, plan.Choices, partitions);
+        }
         var properties = MeasureProjection.BindReports(copy, bindings);
+        // The catalogue is already present. A host-supplied independent
+        // dimension, in contrast, is constructed inside BindReports.
+        if (plan.Choices.Count > 0)
+            bindings = bindings! with { IndependentRoles = plan.Choices.Where(c => c.Independent)
+                .Select(c => new IndependentRoleBinding(c.Role, c.Domain)).ToArray() };
         // A single relationship supplies one independent coordinate. Sharing
         // its physical dimension cannot realize two independently set roles.
         var collision = copy.AnalysisRoleDomainList.GroupBy(b => b.Table)
@@ -245,6 +275,29 @@ public static class AnalysisConversion
         var projected = binding.Write(copy, input.Model);
         foreach (var name in AnalyticsModels.AnalysisEntities)
             projected.Instance.RecordsByEntity.Remove(name);
-        return new(projected, requests.Select(request => request.Resolve(copy)).ToArray());
+        var reports = requests.Select(request => request.Resolve(copy, bindings)).ToArray();
+        if (bindings?.RoleSelections is not { Count: > 0 } selections) return new(projected, reports);
+        var keys = new Dictionary<string, IReadOnlyList<int>>();
+        foreach (var selection in selections)
+        {
+            var link = copy.AnalysisRoleDomainList.SingleOrDefault(r => r.AnalysisRole.AnalysisSymbol.Name == selection.Role)
+                ?? throw new InvalidOperationException($"Unknown selection role '{selection.Role}'.");
+            var key = copy.AttributeList.Single(a => a.Table == link.Table && a.IsKey == "true");
+            if (key.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64") ||
+                !keys.TryAdd(key.Id, selection.Keys.Distinct().ToArray()))
+                throw new InvalidOperationException($"Expected one integer selection for '{selection.Role}'.");
+            bool independent = bindings.IndependentRoles.Any(x => x.Role == selection.Role);
+            if (reports.Any(r => r.Matrix != null || r.RowSet != null || r.AdditionalRows.Count != 0 ||
+                r.Rows == null || (!independent && !r.Axes.Any(axis => axis.KeyAttributeId == key.Id))))
+                throw new InvalidOperationException($"Selection for '{selection.Role}' requires a member report " +
+                    "with each associated selection on a displayed axis.");
+        }
+        return new(projected, reports.Select(r =>
+        {
+            if (r.Rows != null && r.SelectedKeys != null && keys.TryGetValue(r.KeyAttributeId, out var supplied))
+                return r with { Selections = new Dictionary<string, IReadOnlyList<int>>(keys)
+                    { [r.KeyAttributeId] = supplied.Intersect(r.SelectedKeys).ToArray() } };
+            return r with { Selections = keys };
+        }).ToArray());
     }
 }

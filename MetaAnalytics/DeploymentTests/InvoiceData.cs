@@ -61,6 +61,13 @@ internal static class InvoiceData
     internal static readonly object?[][] Before = [[1,1,33],[1,2,0],[2,1,36],[2,2,null]];
     internal static readonly object?[][] After = [[1,1,30],[1,2,0],[2,1,45],[2,2,null]];
 
+    // At (1,1) the three lines read the same total, 33 then 30. At (2,1)
+    // one line becomes two. A refund leaves a zero denominator at (1,2).
+    internal static readonly object?[][] IterationBefore =
+        [[1,1,99,33,1,1d/3], [1,2,0,0,null,null], [2,1,36,36,1,1], [2,2,null,null,null,null]];
+    internal static readonly object?[][] IterationAfter =
+        [[1,1,90,30,1,1d/3], [1,2,0,0,null,null], [2,1,90,45,1,.5], [2,2,null,null,null,null]];
+
     internal static readonly object?[][] DetailBefore = [[1,70,1,2,2,4,8],[3,70,1,2,2,4,8],[5,71,2,1,3,6,17]];
     internal static readonly object?[][] DetailAfter = [[1,70,1,2,2,4,8],[3,70,1,2,2,4,8],[7,74,3,2,2,7,14]];
     internal static readonly object?[][] OtherBefore = [[2,72,3,1,9,4,36]];

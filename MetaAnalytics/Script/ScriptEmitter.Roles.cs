@@ -30,23 +30,28 @@ internal sealed partial class ScriptEmitter
             if (!ScriptRelationships.IsDirect(model, link))
                 throw new InvalidOperationException($"The script cannot express active relationship '{link.Id}' as a direct key binding.");
         var aliases = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var group in links.GroupBy(r => r.ToTable).OrderBy(g => g.Key.Name, StringComparer.Ordinal))
+        var byDomain = links.ToLookup(r => r.ToTable);
+        var domains = links.Select(r => r.ToTable).ToHashSet();
+        if (model.AnalysisRoleMapList.Count > 0)
+            domains.UnionWith(model.AnalysisRoleDomainList.Select(r => r.Table));
+        foreach (var domain in domains.OrderBy(d => d.Name, StringComparer.Ordinal))
         {
-            var domain = group.Key;
+            var group = byDomain[domain];
             var fields = Fields(domain);
             if (fields.Count(f => Flag(f.IsKey)) != 1 || group.Any(r => !fields.Contains(r.ToAttribute)))
                 throw new InvalidOperationException($"Expected one key on domain '{domain.Name}'.");
             var name = Name(domain.Name);
+            text.Append("domain ").Append(name).Append('(')
+                .Append(string.Join(", ", fields.Select(f => FormatField(f)))).AppendLine(")");
+            if (!group.Any() && !model.HierarchyList.Any(h => h.Table == domain)) continue;
             var alias = char.ToLowerInvariant(domain.Name[0]) + domain.Name[1..];
             while (!aliases.Add(alias)) alias += "_";
             var role = Name(alias);
-            text.Append("domain ").Append(name).Append('(')
-                .Append(string.Join(", ", fields.Select(f => FormatField(f)))).AppendLine(")");
             text.Append("role ").Append(role).Append(": ").AppendLine(name);
             WriteCalendars(domain, role, fields.Single(f => Flag(f.IsKey)));
             foreach (var r in group) roles.Add(r, role);
         }
-        if (roles.Count > 0) text.AppendLine();
+        if (names.Count > 0) text.AppendLine();
 
         var bySource = links.ToLookup(r => r.FromTable);
         foreach (var table in facts.OrderBy(t => t.Name, StringComparer.Ordinal))

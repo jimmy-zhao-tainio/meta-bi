@@ -11,5 +11,12 @@ role region: Region
 role shop: Shop
 
 revenue = sum(lines.amount)
-detail revenue = { invoice, customer, product, quantity, price, amount } for line in lines
+detail revenue = {
+    invoice: line.invoice
+    customer: line.customer
+    product: line.product
+    quantity: line.quantity
+    price: line.price
+    amount: line.amount
+} for line in lines
 show revenue by region, shop drill through detail

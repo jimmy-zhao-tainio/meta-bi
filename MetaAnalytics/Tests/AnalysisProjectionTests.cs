@@ -561,7 +561,7 @@ public sealed class AnalysisProjectionTests
     }
 
     [Fact]
-    public void ADisconnectedCoordinateCannotBeSuppliedByAnUnrelatedScope()
+    public void ADeliberatelyIndependentCoordinateDoesNotFilterAScopedReading()
     {
         var source = Source("""
             analysis Trial
@@ -570,12 +570,16 @@ public sealed class AnalysisProjectionTests
             overall = revenue[area: all]
             show overall by reference
             """);
-        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source,
-            new ReportBindings([], [new("reference", "Periods")])));
+        var report = Assert.Single(AnalysisConversion.Project(source,
+            new ReportBindings([], [new("reference", "Periods")])).Reports);
+        var reading = Assert.IsType<BoundReading>(Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns)).Expression);
+        var reset = Assert.IsType<ResetKey>(Assert.Single(reading.Coordinates));
+        Assert.NotEqual(report.KeyAttributeId, reset.Key);
+        Assert.Equal(MemberScope.EntireDomain, reset.Scope);
     }
 
     [Fact]
-    public void PlainTwoAxisReadingRequiresBothPaths()
+    public void APlainReadingUsesItsOriginalMeasureAlongAnExplicitlyIndependentAxis()
     {
         var source = Source("analysis Trial\nrole area: Regions\nrole run: Batches\nshow revenue by area across run");
         var projection = AnalysisConversion.Project(source);
@@ -585,8 +589,11 @@ public sealed class AnalysisProjectionTests
         Assert.Equal("run", report.Across!.Name);
         Assert.Equal("Regions", model.AttributeList.Single(a => a.Id == report.KeyAttributeId).Table.Name);
         Assert.Equal("Batches", model.AttributeList.Single(a => a.Id == report.Across.KeyAttributeId).Table.Name);
-        Assert.Throws<InvalidOperationException>(() =>
-            AnalysisConversion.Project(source, new ReportBindings([], [new("run","Detached")])));
+        var independent = AnalysisConversion.Project(source, new ReportBindings([], [new("run","Detached")]));
+        var repeated = Assert.Single(independent.Reports);
+        Assert.Equal(Assert.Single(report.Columns), Assert.Single(repeated.Columns));
+        Assert.Equal(report.KeyAttributeId, repeated.KeyAttributeId);
+        Assert.NotEqual(report.Across.KeyAttributeId, repeated.Across!.KeyAttributeId);
     }
 
     [Theory]

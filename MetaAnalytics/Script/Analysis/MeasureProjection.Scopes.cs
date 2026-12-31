@@ -27,11 +27,22 @@ internal static partial class MeasureProjection
             };
         }
 
+        private ReferenceKey Transfer(string role, string source)
+        {
+            var targets = model.AnalysisRoleDomainList;
+            var to = targets.Single(r => r.AnalysisRole.AnalysisSymbol.Name == role);
+            var from = targets.Single(r => r.AnalysisRole.AnalysisSymbol.Name == source);
+            if (to.AnalysisRole.Domain != from.AnalysisRole.Domain || !Independent(from.Table))
+                throw new InvalidOperationException("An independent role of the same domain is required.");
+            return new(Key(model, to.Table).Id, Key(model, from.Table).Id);
+        }
+
         private Value? ChangeRoles(Call call, Frame frame, int depth)
         {
             if (call.Arguments.Count < 2 || call.Arguments.Skip(1).Any(a => a.Name == null)) return null;
             var changes = new List<Func<MetaAnalyticsModel, Coordinate>>();
             var source = call.Arguments[0].Value;
+            Value? input = null;
             Value? Read(Term v) => Bind(v, frame, depth + 1);
 
             foreach (var argument in call.Arguments.Skip(1))
@@ -46,16 +57,14 @@ internal static partial class MeasureProjection
                 }
                 if (argument.Value is Symbol other && !frame.ContainsKey(other.Name) && IsMemberAxis(other.Name))
                 {
-                    // Capture the population using an independent coordinate.
-                    // Its members can subsequently be read at a different one.
-                    if (call.Arguments.Count != 2 || other.Name == role ||
-                        Read(source) is not RankedDomain cut || cut.Role == role) return null;
-                    var table = DomainTable(model, other.Name);
-                    var domains = model.AnalysisRoleDomainList.ToDictionary(
-                        r => r.AnalysisRole.AnalysisSymbol.Name, r => r.AnalysisRole.Domain);
-                    if (domains[role] != domains[other.Name] || model.RelationshipList.Any(r => r.ToTable == table))
-                        throw new InvalidOperationException("An independent role of the same domain is required.");
-                    return new Captured(cut, role, other.Name);
+                    if (other.Name == role) return null;
+                    var reference = Transfer(role, other.Name);
+                    // A ranking holds the chosen population. Scalar readings
+                    // transfer the same member key to the target coordinate.
+                    if (call.Arguments.Count == 2 && (input = Read(source)) is RankedDomain cut && cut.Role != role)
+                        return new Captured(cut, role, other.Name);
+                    changes.Add(_ => reference);
+                    continue;
                 }
                 if (argument.Value is Call { Operation: "previous" }) return null;
                 var selection = Read(argument.Value);
@@ -70,7 +79,7 @@ internal static partial class MeasureProjection
                 changes.Add(m => new ChooseKeys(chosen.Resolve(m)));
             }
 
-            var value = Read(source);
+            var value = input ?? Read(source);
             if (value is not (Scalar or AxisCalculation)) return null;
             if (value is TypedReading typed)
                 return new TypedReading(typed.Kind, m => new InContext(typed.Resolve(m), changes.Select(c => c(m)).ToArray()));

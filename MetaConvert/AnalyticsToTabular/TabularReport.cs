@@ -25,7 +25,7 @@ public static partial class TabularReport
         string Candidates(string key)
         {
             var column = Column(key);
-            if (report.SelectedKeys is not { } keys || key != report.Rows?.KeyAttributeId)
+            if (report.Selection(key) is not { } keys)
                 return $"VALUES({column})";
             var literals = string.Join(", ", keys.Distinct().Select(k => k.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             return keys.Count == 0 ? $"FILTER(ALL({column}), FALSE())"
@@ -180,8 +180,8 @@ public static partial class TabularReport
         {
             if (report.Across != null || report.AdditionalRows.Count > 0)
                 throw new InvalidOperationException("Explicit member selections require one axis.");
-            selected = Candidates(report.KeyAttributeId);
         }
+        if (report.Selection(report.KeyAttributeId) != null) selected = Candidates(report.KeyAttributeId);
         var rows = report.RestrictRows is { } cut ? Members(cut) : Candidates(report.KeyAttributeId);
         if (report.RowSet != null && report.RowSet is not HierarchyRows)
             rows = selected = Population(Members(report.RowSet));
@@ -217,8 +217,8 @@ public static partial class TabularReport
             return $"(VAR __ByLeft = {render(a.Left)} VAR __ByRight = {render(a.Right)} " +
                 $"RETURN IF(ISBLANK(__ByLeft) || ISBLANK(__ByRight), BLANK(), __ByLeft {op} __ByRight))";
         }
-        string Pool(string key) => report.SelectedKeys != null && key == report.Rows?.KeyAttributeId
-            ? selected : $"ALL({Column(key)})";
+        string Pool(string key) => report.Selection(key) == null ? $"ALL({Column(key)})" :
+            report.SelectedKeys != null && key == report.Rows?.KeyAttributeId ? selected : Candidates(key);
 
         string Context(MemberExpression read, Dictionary<ChooseKeys, string>? saved)
         {
@@ -297,7 +297,7 @@ public static partial class TabularReport
                     model.TabularColumnList.Single(c => c.Id == a.AttributeId).DataTypeId),
                 MemberInKeys k => InKeys(k, Column(k.KeyId)),
                 GroupedRole g => Grouped(g.KeyId) ? "1" : "0",
-                RoleFilter f when report.SelectedKeys != null && f.KeyId == report.Rows?.KeyAttributeId => "1",
+                RoleFilter f when report.Selection(f.KeyId) != null => "1",
                 RoleFilter { Scope: MemberScope.Selection } => "0",
                 RoleFilter f => $"IF(CALCULATE(ISFILTERED({Column(f.KeyId)})), 1, 0)",
                 LocalValue v => locals[v.Slot],
@@ -358,6 +358,7 @@ public static partial class TabularReport
             MatchingMembers rows => $"FILTER({Members(rows.Source, score)}, {(score ?? Expression)(rows.Predicate)} = 1)",
             ReportRanking r => Ranked(r, (score ?? Expression)(r.Score)),
             SelectedMembers eligible => Pool(eligible.KeyId),
+            TransferredMembers t => $"TREATAS({Members(t.Source, score)}, {Column(t.KeyId)})",
             LocalMembers local => locals[local.Slot],
             CurrentMembers active => $"CALCULATETABLE(VALUES({Column(active.KeyId)}))",
             AllMembers all => $"ALL({Column(all.KeyId)})",
@@ -393,7 +394,7 @@ public static partial class TabularReport
             var across = Column(other.KeyAttributeId);
             rows = other.Population is { } candidates
                 ? $"GENERATE({rows}, CALCULATETABLE({Members(candidates)}))"
-                : $"CROSSJOIN({rows}, VALUES({across}))";
+                : $"CROSSJOIN({rows}, {Candidates(other.KeyAttributeId)})";
             columns.Add($"{Label(other.Name)}, {across}");
             order += ", " + Identifier(other.Name) + " ASC";
         }

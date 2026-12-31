@@ -12,6 +12,13 @@ internal static partial class Program
     private static string output = "", folder = "";
     private static int checkNumber;
 
+    private static void Expect(Engine engine, string name, AnalysisQuery query, params object?[] expected)
+    {
+        var actual = engine.Results(query);
+        if (actual.Length != expected.Length || !expected.Zip(actual, Same).All(x => x))
+            throw new InvalidDataException($"{name} expected [{Format(expected)}], got [{Format(actual)}].");
+    }
+
     private static int Main(string[] args)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -25,6 +32,8 @@ internal static partial class Program
 
     private static int Run(string[] args)
     {
+        if (args is ["--iteration"]) return CheckIteration();
+        if (args is ["--application"]) return CheckApplication();
         var cases = Cases().ToArray();
         var names = cases.Select(x => x.Item1).ToArray();
         var examples = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Examples"), "*.mas")
@@ -167,8 +176,11 @@ internal static partial class Program
             Line("table",name,t.Columns);
             foreach (var r in t.Rows) Line("row",name,r);
         }
-        foreach (var (name,r) in d.Roles) Line("role",name,r.Table,r.Key);
+        foreach (var (name,r) in d.Roles)
+            if (r.Key == null) Line("independent",name,r.Table);
+            else Line("role",name,r.Table,r.Key);
         foreach (var (k,v) in d.Paths) Line("link",k.Table,k.Role,v);
+        foreach (var (k,v) in d.UnknownMembers) Line("unknown",k.Table,k.Role,k.Column,v);
         foreach (var (name,v) in d.Sums) Line("sum",name,v.Table,v.Column);
         foreach (var (name,v) in d.Properties) Line("property",name,v.Role,v.Column);
         foreach (var (name,v) in d.Constants) Line("constant",name,v);

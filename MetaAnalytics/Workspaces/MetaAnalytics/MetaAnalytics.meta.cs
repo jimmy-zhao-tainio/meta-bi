@@ -1107,6 +1107,54 @@ public sealed partial class RigidAttributeRelationship
     public AttributeRelationshipType AttributeRelationshipType { get; set; } = null!;
 }
 
+public sealed partial class AnalysisRoleMap
+{
+    public string Id { get; set; } = null!;
+    public AnalysisProgram AnalysisProgram { get; set; } = null!;
+}
+
+public sealed partial class AnalysisRoleRoute
+{
+    public string Id { get; set; } = null!;
+    public AnalysisRoleMap AnalysisRoleMap { get; set; } = null!;
+    public AnalysisRole AnalysisRole { get; set; } = null!;
+    public Attribute Attribute { get; set; } = null!;
+}
+
+public sealed partial class AnalysisIndependentRole
+{
+    public string Id { get; set; } = null!;
+    public AnalysisRoleMap AnalysisRoleMap { get; set; } = null!;
+    public AnalysisRole AnalysisRole { get; set; } = null!;
+}
+
+public sealed partial class AnalysisUnresolvedRole
+{
+    public string Id { get; set; } = null!;
+    public AnalysisRoleMap AnalysisRoleMap { get; set; } = null!;
+    public AnalysisRole AnalysisRole { get; set; } = null!;
+}
+
+public sealed partial class AnalysisStrictReference
+{
+    public string Id { get; set; } = null!;
+    public AnalysisRoleRoute AnalysisRoleRoute { get; set; } = null!;
+}
+
+public sealed partial class AnalysisUnknownIntegerKey
+{
+    public string Id { get; set; } = null!;
+    public AnalysisRoleRoute AnalysisRoleRoute { get; set; } = null!;
+    public string KeyValue { get; set; } = null!;
+}
+
+public sealed partial class AnalysisUnknownTextKey
+{
+    public string Id { get; set; } = null!;
+    public AnalysisRoleRoute AnalysisRoleRoute { get; set; } = null!;
+    public string KeyValue { get; set; } = null!;
+}
+
 public sealed partial class AnalysisRoleDomain
 {
     public string Id { get; set; } = null!;
@@ -1779,6 +1827,27 @@ public sealed partial class MetaAnalyticsModel
 
     public List<RigidAttributeRelationship> RigidAttributeRelationshipList { get; set; } = new();
     public RecordCollection<RigidAttributeRelationship> RigidAttributeRelationships => new(this, static model => model.RigidAttributeRelationshipList, static record => record.Id);
+
+    public List<AnalysisRoleMap> AnalysisRoleMapList { get; set; } = new();
+    public RecordCollection<AnalysisRoleMap> AnalysisRoleMaps => new(this, static model => model.AnalysisRoleMapList, static record => record.Id);
+
+    public List<AnalysisRoleRoute> AnalysisRoleRouteList { get; set; } = new();
+    public RecordCollection<AnalysisRoleRoute> AnalysisRoleRoutes => new(this, static model => model.AnalysisRoleRouteList, static record => record.Id);
+
+    public List<AnalysisIndependentRole> AnalysisIndependentRoleList { get; set; } = new();
+    public RecordCollection<AnalysisIndependentRole> AnalysisIndependentRoles => new(this, static model => model.AnalysisIndependentRoleList, static record => record.Id);
+
+    public List<AnalysisUnresolvedRole> AnalysisUnresolvedRoleList { get; set; } = new();
+    public RecordCollection<AnalysisUnresolvedRole> AnalysisUnresolvedRoles => new(this, static model => model.AnalysisUnresolvedRoleList, static record => record.Id);
+
+    public List<AnalysisStrictReference> AnalysisStrictReferenceList { get; set; } = new();
+    public RecordCollection<AnalysisStrictReference> AnalysisStrictReferences => new(this, static model => model.AnalysisStrictReferenceList, static record => record.Id);
+
+    public List<AnalysisUnknownIntegerKey> AnalysisUnknownIntegerKeyList { get; set; } = new();
+    public RecordCollection<AnalysisUnknownIntegerKey> AnalysisUnknownIntegerKeys => new(this, static model => model.AnalysisUnknownIntegerKeyList, static record => record.Id);
+
+    public List<AnalysisUnknownTextKey> AnalysisUnknownTextKeyList { get; set; } = new();
+    public RecordCollection<AnalysisUnknownTextKey> AnalysisUnknownTextKeys => new(this, static model => model.AnalysisUnknownTextKeyList, static record => record.Id);
 
     public List<AnalysisRoleDomain> AnalysisRoleDomainList { get; set; } = new();
     public RecordCollection<AnalysisRoleDomain> AnalysisRoleDomains => new(this, static model => model.AnalysisRoleDomainList, static record => record.Id);

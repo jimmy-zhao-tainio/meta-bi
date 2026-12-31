@@ -53,7 +53,7 @@ internal sealed partial class QueryBinder
         {
             if (bag.Rows.FirstOrDefault() is { } first && field(first.Value) is Fields fields)
                 return new Fields(fields.Members.Keys.ToDictionary(n=>n,n=>Choose(v=>Field(field(v),n))),
-                    fields.Key == null ? null : Select(v=>Cell(field(v))));
+                    fields.Key == null ? null : Select(v=>Cell(field(v))), Domain: fields.Domain);
             return S(Select(v=>Cell(field(v))));
         }
         Expr Select(Func<V,Expr> cell) => bag.Rows.Select((r,i) => (r,i)).Reverse().Aggregate(Null,
@@ -80,6 +80,7 @@ internal sealed partial class QueryBinder
         }
         if (at is Symbol && Eval(at,f) is Bag restriction)
         {
+            restriction.RequireCoordinate();
             if (restriction.Axis != null)
                 return Eval(body,f with {Filters = new(f.Filters) { [restriction.Axis] = new(restriction) }});
             return Eval(body,f with { Tuples = [..f.Tuples,restriction] });
@@ -109,9 +110,14 @@ internal sealed partial class QueryBinder
         if (op=="occurrence")
         {
             var rows = f.Sequence ?? throw Fail("An occurrence needs a sequence.");
-            var value = Eval(subject,f);
             var current = f.Current?.Position ?? throw Fail("An occurrence needs an order.");
-            return S(Count(Where(rows,r => r.Position!.Gt(current).Not().And(Matches(value,Eval(subject,f.Enter(rows,r)))))));
+            // Count earlier occurrences of the projected key. Rebind the local
+            // for each candidate without moving the surrounding analytical role.
+            V Key(Item item) => Eval(subject, f.Iterator is { } variable
+                ? f.VisitItem(rows,item,variable) with { Row = item.Value as Fields }
+                : f.Enter(rows,item));
+            var value = Key(f.Current);
+            return S(Count(Where(rows,r => r.Position!.Gt(current).Not().And(Matches(value,Key(r))))));
         }
         if (op is "place" or "position") return S(Position(Many(Eval(subject,f)),f,op=="place"));
         if (op=="over")

@@ -49,7 +49,7 @@ internal static partial class Program
         // 2. Winner selection uses contest. The observed points use season.
         yield return ("Defending", () => Report(new D()
             .Table("people","id", [1],[2]).Role("rider","people")
-            .Table("years","id", [2024],[2025]).Role("season","years").Role("contest","years")
+            .Table("years","id", [2024],[2025]).Role("season","years").Independent("contest","years")
             .Table("scores","id rider season points",[1,1,2024,10],[2,2,2024,4],[3,1,2025,3],[4,2,2025,8])
             .Sum("points","scores"), [2024,2024,10, 2024,2025,3, 2025,2024,4, 2025,2025,8]));
 

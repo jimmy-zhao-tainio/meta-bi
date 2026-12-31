@@ -88,9 +88,11 @@ internal static partial class MeasureProjection
                     throw new InvalidOperationException("All rows must supply the same fields.");
                 return new RowList(records);
             }
-            if (call is { Operation: "for", Arguments: [{ Value: Symbol variable }, var input, var expression] } &&
-                Read(input.Value) is RowList rows)
+            if (call is { Operation: "for", Arguments: [{ Value: Symbol variable }, var input, var expression] })
             {
+                var source = Read(input.Value);
+                if (source is not RowList rows)
+                    return MemberTraversal(source, variable, expression.Value, frame, depth);
                 Value ProjectRow(Value row) =>
                     Bind(expression.Value, new Frame(frame) { [variable.Name] = row }, depth + 1)
                     ?? throw new InvalidOperationException("Unsupported expression in a row projection.");

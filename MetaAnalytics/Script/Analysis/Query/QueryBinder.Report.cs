@@ -24,6 +24,8 @@ internal sealed partial class QueryBinder
             rows = rows.SelectMany(parent =>
             {
                 var subjects = Population(axis,parent.Scope);
+                if (subjects.Axis is { } name && parent.Axes.Contains(name))
+                    throw Fail($"Report axes require distinct roles. '{name}' is already in use.");
                 string[] grouped = subjects.Axis is { } role ? [..parent.Axes, role] : parent.Axes;
                 return subjects.Rows.Select(r => new Visit(parent.Scope.Enter(subjects,r),parent.Keep.And(r.Keep),
                     [..parent.Keys,Cell(r.Value)],grouped));
@@ -101,7 +103,9 @@ internal sealed partial class QueryBinder
                 foreach (var column in Visits(columns,parent))
                 {
                     var sorted=Order(order,column.Scope,Population(rows[depth],column.Scope));
-                    var axis = AxisName(rows[depth]);
+                    var axis = sorted.Axis ?? AxisName(rows[depth]);
+                    if (column.Axes.Contains(axis))
+                        throw Fail($"Report axes require distinct roles. '{axis}' is already in use.");
                     for (int i=1;i<=sorted.Rows.Length;i++)
                     {
                         var member=Pick(sorted,i);

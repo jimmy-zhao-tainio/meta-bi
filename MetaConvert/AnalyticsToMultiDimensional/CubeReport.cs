@@ -269,7 +269,7 @@ public static partial class CubeReport
         string Pool(string key)
         {
             var members = Members(key);
-            if (report.SelectedKeys is not { } keys || key != report.Rows?.KeyAttributeId) return members;
+            if (report.Selection(key) is not { } keys) return members;
             var test = string.Join(" OR ", keys.Distinct().Select(k =>
                 $"{Current(key)} = {k.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
             return $"Filter({members}, {(keys.Count == 0 ? "0 = 1" : test)})";
@@ -389,7 +389,7 @@ public static partial class CubeReport
                     case ReferenceKey key:
                         coordinates.Add($"LinkMember({Hierarchy(key.Source)}.CurrentMember, {Hierarchy(key.Key)})");
                         break;
-                    case ResetKey { Scope: MemberScope.Selection } r when report.SelectedKeys != null && r.Key == report.Rows?.KeyAttributeId:
+                    case ResetKey { Scope: MemberScope.Selection } r when report.Selection(r.Key) != null:
                         ranges.Add(Pool(r.Key));
                         break;
                     case ResetKey key:
@@ -453,7 +453,7 @@ public static partial class CubeReport
                 model.DimensionAttributeList.Single(c => c.Id == a.AttributeId).DataTypeId),
             MemberInKeys k => InKeys(k, Current(k.KeyId)),
             GroupedRole g => Grouped(g.KeyId),
-            RoleFilter f when report.SelectedKeys != null && f.KeyId == report.Rows?.KeyAttributeId => "1",
+            RoleFilter f when report.Selection(f.KeyId) != null => "1",
             RoleFilter { Scope: MemberScope.Selection } => "0",
             RoleFilter f => $"IIF({Hierarchy(f.KeyId)}.CurrentMember IS {Hierarchy(f.KeyId)}.DefaultMember, 0, 1)",
             LocalValue v => locals[v.Slot],
@@ -525,6 +525,8 @@ public static partial class CubeReport
             MatchingMembers rows => $"Filter({MemberRows(rows.Source, score)}, {(score ?? Expression)(rows.Predicate)} = 1)",
             ReportRanking r => Ranked(r, (score ?? IteratedValue)(r.Score), inline: score != null),
             SelectedMembers eligible => Pool(eligible.KeyId),
+            TransferredMembers t => $"Generate({MemberRows(t.Source, score)}, " +
+                $"{{LinkMember({Hierarchy(t.Source.KeyId)}.CurrentMember, {Hierarchy(t.KeyId)})}})",
             LocalMembers local => locals[local.Slot],
             CurrentMembers active => $"Exists({Members(active.KeyId)}, {{{Hierarchy(active.KeyId)}.CurrentMember}})",
             AllMembers all => Members(all.KeyId),
@@ -564,7 +566,7 @@ public static partial class CubeReport
                 var children = $"Order({MemberRows(candidates)}, {Current(second)}, BASC)";
                 rows = $"Generate({rows}, CrossJoin({{{outer}}}, {children}))";
             }
-            else rows = $"CrossJoin({rows}, Order({Members(second)}, {Current(second)}, BASC))";
+            else rows = $"CrossJoin({rows}, Order({Pool(second)}, {Current(second)}, BASC))";
             prefix.Add(Hierarchy(second) + ".CurrentMember");
             outputs.Add(Define(other.Name, Current(second)));
         }

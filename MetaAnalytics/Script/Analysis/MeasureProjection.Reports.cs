@@ -94,10 +94,14 @@ internal static partial class MeasureProjection
         internal bool MemberRequest { get; init; }
         // A definition can be reused by several reports. Each consumer has
         // to provide the coordinates its expressions read, even inside a record.
-        internal MeasureReport Resolve(MetaAnalyticsModel model)
+        internal MeasureReport Resolve(MetaAnalyticsModel model, ReportBindings? bindings)
         {
             var report = Build(model);
             var axes = report.Axes.Select(a => a.KeyAttributeId).ToHashSet();
+            // These axes can supply a reference or a local member, but do not
+            // filter observations. A missing path by itself grants no exemption.
+            var independent = (bindings?.IndependentRoles ?? [])
+                .Select(r => Key(model, DomainTable(model, r.Role)).Id).ToHashSet();
             void Require(string key)
             {
                 if (!axes.Contains(key))
@@ -107,6 +111,9 @@ internal static partial class MeasureProjection
             {
                 switch (rows)
                 {
+                    case TransferredMembers transfer:
+                        CheckScores(transfer.Source);
+                        return;
                     case DatedMembers timeline:
                         if (timeline.Start != null) Check(timeline.Start);
                         Check(timeline.End);
@@ -129,6 +136,7 @@ internal static partial class MeasureProjection
             static bool RoleKeys(MemberSet set) => set switch
             {
                 CurrentMembers or SelectedMembers or AllMembers => true,
+                TransferredMembers transfer => RoleKeys(transfer.Source),
                 MemberCombination pair => RoleKeys(pair.Left) && RoleKeys(pair.Right),
                 _ => false
             };
@@ -149,7 +157,7 @@ internal static partial class MeasureProjection
                         var input = model.MeasureList.Single(m => m.Id == scalar.MeasureId);
                         if (model.MeasureConstantList.Any(c => c.Measure == input)) break;
                         foreach (var candidate in axes)
-                            if (model.RelationshipList.Count(r => r.FromTable == input.Table &&
+                            if (!independent.Contains(candidate) && model.RelationshipList.Count(r => r.FromTable == input.Table &&
                                 r.ToAttribute.Id == candidate && ScriptRelationships.IsDirect(model, r)) != 1)
                                 throw new InvalidOperationException($"Reading '{input.Name}' needs a direct path to '{candidate}'.");
                         break;
@@ -174,7 +182,7 @@ internal static partial class MeasureProjection
                             if (binding is ChooseKeys choice) CheckScores(choice.Rows);
                         }
                         foreach (var key in axes)
-                            if (!BoundReadings.UsesReference(read, key) &&
+                            if (!independent.Contains(key) && !BoundReadings.UsesReference(read, key) &&
                                 model.RelationshipList.Count(r => r.FromTable == measure.Table &&
                                     r.ToAttribute.Id == key && ScriptRelationships.IsDirect(model, r)) != 1)
                                 throw new InvalidOperationException($"'{measure.Name}' cannot read the report coordinate '{key}'.");
@@ -251,6 +259,8 @@ internal static partial class MeasureProjection
 
     private sealed partial class Projection
     {
+        private bool Independent(Table table) => bindings?.IndependentRoles.Any(r => r.Table == table.Name) == true;
+
         private Attribute InputOrder(string role, Table table, string operation)
         {
             var order = bindings?.InputOrders.SingleOrDefault(b => b.Role == role)
@@ -302,7 +312,7 @@ internal static partial class MeasureProjection
             (string, RolePopulation?) Selection(string role, Term set)
             {
                 var bound = ConsumeTerm(set);
-                if (PopulationOf(bound) is { } population && population.Role == role) return (role, population);
+                if (RestrictedPopulation(bound,role) is { } population) return (role, population);
                 if (bound is EntitySet setRows && setRows.Key == Key(model, DomainTable(model, role)) &&
                     groups.Count == 1 && show.Arguments.Count == 2)
                 {
@@ -354,7 +364,7 @@ internal static partial class MeasureProjection
                 foreach (var name in axes)
                 {
                     var table = DomainTable(model, name);
-                    if (model.RelationshipList.Count(r => r.FromTable.Name == scalar.Fact &&
+                    if (!Independent(table) && model.RelationshipList.Count(r => r.FromTable.Name == scalar.Fact &&
                         r.ToAttribute == Key(model, table) && ScriptRelationships.IsDirect(model, r)) != 1)
                         throw new InvalidOperationException($"Report '{request.Name}' needs one direct path from '{scalar.Fact}' to '{name}'.");
                 }
@@ -451,14 +461,21 @@ internal static partial class MeasureProjection
             HashSet<string> labels = new(StringComparer.OrdinalIgnoreCase) { input.Name };
             foreach (var field in fields.Arguments)
             {
-                if (field.Value is not Symbol name || name.Name == variable.Name || !labels.Add(field.Name ?? name.Name))
-                    throw new InvalidOperationException("Expected distinct named detail fields.");
-                var label = field.Name ?? name.Name;
-                if (globals.GetValueOrDefault(name.Name) is MemberField property && property.Attribute.Table == rows.Key.Table)
-                    columns.Add(_ => new MemberColumn(label, property.Attribute.Id));
-                else if (declarations.GetValueOrDefault(name.Name)?.Kind == Kind.Role)
+                var name = field.Value switch
                 {
-                    var link = DirectLink(amount, DomainTable(model, name.Name));
+                    Property { Subject: Symbol owner } member when owner.Name == variable.Name => member.Name,
+                    // Legacy detail records used bare names for the row's bound properties and roles.
+                    Symbol s when s.Name != variable.Name => s.Name,
+                    _ => throw new InvalidOperationException($"Expected a field of '{variable.Name}' in detail.")
+                };
+                var label = field.Name ?? name;
+                if (!labels.Add(label))
+                    throw new InvalidOperationException("Expected distinct named detail fields.");
+                if (globals.GetValueOrDefault(name) is MemberField property && property.Attribute.Table == rows.Key.Table)
+                    columns.Add(_ => new MemberColumn(label, property.Attribute.Id));
+                else if (declarations.GetValueOrDefault(name)?.Kind == Kind.Role)
+                {
+                    var link = DirectLink(amount, DomainTable(model, name));
                     columns.Add(m => new RelatedKeyColumn(label, link.ToAttribute.Id, MeasureId(m, count)));
                 }
                 else throw new InvalidOperationException($"'{label}' must be an attribute or a related role of the detail row.");

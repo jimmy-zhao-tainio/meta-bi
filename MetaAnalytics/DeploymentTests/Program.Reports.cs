@@ -67,6 +67,11 @@ internal static partial class Program
         "Comparison" => Comparisons,
         "Leaders" => ["rider", "name", "team", "age"],
         "Defending" => ["contest", "season", "performance"],
+        "Origin" or "Destination" or "Independent" or "Strict" or "Fallback" => ["airport", "passengers"],
+        "Iteration" => ["day", "count(c)", "days", "baselines", "transferred", "count(reversed)",
+            "otherDays", "otherBaselines", "otherTransferred", "restrictTo(c)", "visitAll(c)"],
+        "Iteration-visits" => ["day", "x", "moved", "analytical", "copied", "daysFirst", "emptyFirst"],
+        "Iteration-matrix" => ["baseline", "day", "units", "difference", "x[day: baseline]"],
         "Airports" => ["origin", "destination", "domestic"],
         "Addresses" or "Adjusted" => ["country", "invoiced", "delivered"],
         "Unserved" => UnservedLabels,
@@ -141,6 +146,7 @@ internal static partial class Program
         "Catalogue-unused" => ["measure", "name"],
         "Session-summary" or "Session-alternate-summary" => ["today", "currency", "language"],
         "Invoice" => ["region", "shop", "revenue"],
+        "Invoice-iteration" => ["region", "shop", "repeated", "average", "shares", "typicalShare"],
         "Invoice-detail" or "Invoice-other" or "Invoice-empty" => ["lines", "invoice", "customer", "product", "quantity", "price", "amount"],
         "Regression" => ["day", "sensitivity", "explained", "expected", "residual"],
         "Uncertainty" => ["typical", "slow", "spread", "interval.lower", "interval.upper", "lateRisk"],
@@ -183,9 +189,20 @@ internal static partial class Program
             WriteReport("pairs", reports[1]);
             reports = [reports[0]];
         }
+        if (name == "Iteration")
+        {
+            WriteReport("visits", reports[1]);
+            WriteReport("matrix", reports[2]);
+            reports = [reports[0]];
+        }
         if (name == "Scorecard")
         {
             WriteReport("edits", reports[1]);
+            reports = [reports[0]];
+        }
+        if (name == "Invoice")
+        {
+            WriteReport("iteration", reports[1]);
             reports = [reports[0]];
         }
         if (name == "Codes")
@@ -322,6 +339,11 @@ internal static partial class Program
     {
         if (name == "Leaders") return changed ? Seasonal.LeadersAfter : Seasonal.LeadersBefore;
         if (name == "Defending") return changed ? Seasonal.DefendingAfter : Seasonal.DefendingBefore;
+        if (ApplicationExamples.Contains(name) || PolicyExamples.Contains(name)) return ApplicationData.Expected(name, changed);
+        if (name == "Iteration") return IterationData.Members(changed);
+        if (name == "Iteration-alternate") return IterationData.Selected(changed);
+        if (name == "Iteration-visits") return IterationData.Visits(changed);
+        if (name == "Iteration-matrix") return IterationData.Matrix(changed);
         if (name == "Airports") return changed ? Routes.AirportsAfter : Routes.AirportsBefore;
         if (name == "Addresses") return changed ? Routes.AddressesAfter : Routes.AddressesBefore;
         if (name == "Adjusted") return changed ? Routes.AdjustedAfter : Routes.AdjustedBefore;
@@ -423,6 +445,7 @@ internal static partial class Program
         if (name == "Session-alternate-summary") return [[new DateTime(2026,12,30),"EUR","fr-CA"]];
         if (name == "Expansion-proposal") return changed ? ProposalData.ProposalAfter : ProposalData.ProposalBefore;
         if (name == "Invoice") return changed ? InvoiceData.After : InvoiceData.Before;
+        if (name == "Invoice-iteration") return changed ? InvoiceData.IterationAfter : InvoiceData.IterationBefore;
         if (name == "Invoice-detail") return changed ? InvoiceData.DetailAfter : InvoiceData.DetailBefore;
         if (name == "Invoice-other") return changed ? InvoiceData.OtherAfter : InvoiceData.OtherBefore;
         if (name == "Invoice-empty") return [];
@@ -448,7 +471,8 @@ internal static partial class Program
         {
             root = Path.Combine(parent, name);
             var catalog = db + "_" + name;
-            await Deploy(catalog, db);
+            if (ApplicationExamples.Contains(name)) await DeployApplication(catalog, db);
+            else await Deploy(catalog, db);
             originals[name] = Snapshot(catalog, "before");
         }
         root = parent;
@@ -491,6 +515,7 @@ internal static partial class Program
             "Scorecard" => new[] { "request", "edits" },
             "Codes" => new[] { "request", "diagnostic" },
             "Routing" => new[] { "request", "pairs" },
+            "Iteration" => new[] { "request", "alternate", "visits", "matrix" },
             "Shares" => new[] { "request", "alternate", "eligible", "winner", "balanced", "empty", "outside", "current" },
             "Regional" => new[] { "request", "choices", "transposed", "rankings", "stages", "subset", "ahead", "predecessor", "levels", "gaps", "hurdle",
                 "capture", "filters", "implicit", "explicit", "restricted", "absent", "chosen" },
@@ -500,7 +525,7 @@ internal static partial class Program
             "Catalogue" => new[] { "request", "unused" },
             "Visits" or "Sampling" => new[] { "request", "members" },
             "Expansion" => new[] { "request", "proposal" },
-            "Invoice" => new[] { "request", "detail", "other", "empty" },
+            "Invoice" => new[] { "request", "detail", "other", "empty", "iteration" },
             _ => new[] { "request" }
         })
         foreach (var dax in new[]{true, false})

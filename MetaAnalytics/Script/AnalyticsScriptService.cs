@@ -35,15 +35,21 @@ public sealed class AnalyticsScriptService
         {
             if (model.AnalysisProgramList.Count != 0)
                 throw new InvalidOperationException("Amend the existing module and analysis separately.");
+            var domains = analysis.Declarations.Where(d => d.Kind == Kind.Role && analysis.Choices.Any(c => c.Role == d.Name))
+                .Select(d => ((Symbol)d.Body).Name).ToHashSet(StringComparer.Ordinal);
             new ScriptModelBuilder(model, new ScriptParser(prefix).Parse(suppliesAnalysis: true))
-                .Apply(() => AnalysisBinder.Attach(model, analysis));
+                .Apply(() => AnalysisBinder.Attach(model, analysis), domains);
         }
     }
 
     public string ExportCode(MetaAnalyticsModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        if (model.AnalysisProgramList.Count == 0) return new ScriptEmitter(model).Emit();
+        if (model.AnalysisProgramList.Count == 0)
+        {
+            RoleApplications.Read(model);
+            return new ScriptEmitter(model).Emit();
+        }
         var plan = PlanWriter.Write(AnalysisReader.Read(model));
         if (model.TableList.Count == 0 && model.MeasureList.Count == 0) return plan;
         return new ScriptEmitter(model).Emit() + Environment.NewLine + plan;

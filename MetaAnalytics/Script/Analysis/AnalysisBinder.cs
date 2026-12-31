@@ -124,6 +124,7 @@ internal sealed partial class AnalysisBinder(MetaAnalyticsModel source, Analytic
         serial = 0;
         foreach (var d in plan.Declarations) BindStatement(d);
         CheckDependencies();
+        RoleApplications.Bind(source, rows, plan.Choices);
         return rows;
     }
 

@@ -34,6 +34,7 @@ internal static class BoundReadings
     {
         CurrentMembers active when current != null => current(active),
         ReportRanking rank => visit(rank),
+        TransferredMembers t => t with { Source = BindSet(t.Source, visit, current, read) },
         MemberCombination pair when pair.Left.KeyId != pair.Right.KeyId =>
             throw new InvalidOperationException("Set operands require the same member key."),
         MemberCombination pair => pair with { Left = BindSet(pair.Left, visit, current, read), Right = BindSet(pair.Right, visit, current, read) },
@@ -53,6 +54,7 @@ internal static class BoundReadings
     internal static IEnumerable<ReportRanking> Rankings(MemberSet rows) => rows switch
     {
         ReportRanking rank => [rank],
+        TransferredMembers t => Rankings(t.Source),
         MatchingMembers match => Rankings(match.Source),
         MemberCombination pair => Rankings(pair.Left).Concat(Rankings(pair.Right)),
         _ => []
@@ -220,7 +222,7 @@ internal static class BoundReadings
                     };
                 case LocalValue or MemberInteger or MemberDecimal or MemberDate or MemberText or GroupedRole or MemberEmpty:
                     return expr;
-                case SetReading { Source: ReportRanking or SelectedMembers or MemberCombination or CurrentMembers or LocalMembers or DatedMembers or MatchingMembers } s:
+                case SetReading { Source: ReportRanking or SelectedMembers or MemberCombination or TransferredMembers or CurrentMembers or LocalMembers or DatedMembers or MatchingMembers } s:
                     return Across(s.Source.KeyId, () => s with
                     {
                         Source = Members(s.Source),

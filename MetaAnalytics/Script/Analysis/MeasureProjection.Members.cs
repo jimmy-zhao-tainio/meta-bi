@@ -56,7 +56,7 @@ internal static partial class MeasureProjection
         private AxisCalculation AtAxis(Scalar value, MemberScope scope)
         {
             var dimension = DomainTable(model, members!.Axis);
-            if (model.RelationshipList.Count(r => r.FromTable.Name == value.Fact && r.ToTable == dimension &&
+            if (!Independent(dimension) && model.RelationshipList.Count(r => r.FromTable.Name == value.Fact && r.ToTable == dimension &&
                 ScriptRelationships.IsDirect(model, r)) != 1)
                 throw new InvalidOperationException($"Expected a direct relationship for '{members.Axis}'.");
             var operand = Operand(value);
@@ -80,7 +80,7 @@ internal static partial class MeasureProjection
                 (query || call.Operation == "count"))
             {
                 var rows = Read(counted.Value);
-                if (query && PopulationOf(rows) is { } population)
+                if (query && TraversalPopulation(rows) is { } population)
                 {
                     var key = Key(model, DomainTable(model, population.Role));
                     if (call.Operation == "one" && key.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64"))
@@ -101,9 +101,8 @@ internal static partial class MeasureProjection
                     Arguments: [{ Value: Symbol role }, var domain] } }] } &&
                 !frame.ContainsKey(role.Name) && Read(domain.Value) is { } rowsToRead)
             {
-                if (query && PopulationOf(rowsToRead) is { } population)
+                if (query && RestrictedPopulation(rowsToRead, role.Name) is { } population)
                 {
-                    if (population.Role != role.Name) throw new InvalidOperationException("Incompatible set role.");
                     return RoleSeries(population, Read(amount.Value));
                 }
                 if (rowsToRead is RoleSlice window)
@@ -125,7 +124,7 @@ internal static partial class MeasureProjection
             // A plain role reduction belongs to RoleOperation. Only bind
             // expressions that can supply an explicitly restricted series here.
             if (call is { Operation: "sum" or "mean", Arguments: [var values] } &&
-                (values.Value is Symbol or Property or Call { Operation: "by", Arguments: [_, { Value: Call { Operation: "in" } }] }
+                (values.Value is Symbol or Property or Call { Operation: "for" } or Call { Operation: "by", Arguments: [_, { Value: Call { Operation: "in" } }] }
                     || values.Value is Call f && declarations.ContainsKey(f.Operation)) &&
                 Read(values.Value) is MemberSeries series)
                 return series.Reduce(call.Operation == "mean" ? SetOperation.Mean : SetOperation.Sum);
@@ -155,11 +154,19 @@ internal static partial class MeasureProjection
                 "union" => new MemberUnion(a, b),
                 _ => throw new InvalidOperationException("Expected a set operation.")
             };
-            if (query && combination && PopulationOf(subject) is { } lhs)
+            if (query && combination && TraversalPopulation(subject) is { } lhs)
             {
-                if (PopulationOf(Read(second.Value)) is not { } rhs || lhs.Role != rhs.Role)
-                    throw new InvalidOperationException($"Both sides of '{call.Operation}' must supply members of '{lhs.Role}'.");
-                return new RolePopulation(lhs.Role, m => Combine(lhs.Resolve(m), rhs.Resolve(m)), ReportOnly: true);
+                var other = Read(second.Value);
+                if (TraversalPopulation(other) is not { } rhs)
+                    throw new InvalidOperationException($"Both sides of '{call.Operation}' must supply members.");
+                if (subject is not MixedPopulation && other is not MixedPopulation && lhs.Role == rhs.Role)
+                    return new RolePopulation(lhs.Role, m => Combine(lhs.Resolve(m), rhs.Resolve(m)), ReportOnly: true);
+                SameDomain(lhs.Role, rhs.Role);
+                // Choose storage deterministically for counting or visiting values.
+                // Only an explicit consumer can select a coordinate for the set.
+                var carrier = string.CompareOrdinal(lhs.Role, rhs.Role) <= 0 ? lhs.Role : rhs.Role;
+                return new MixedPopulation(carrier, (m, key) =>
+                    Combine(Transfer(lhs.Resolve(m), key), Transfer(rhs.Resolve(m), key)));
             }
             if (subject is not EntitySet left) return null;
             EntitySet Filter(EntitySet set, Term test)
@@ -205,6 +212,39 @@ internal static partial class MeasureProjection
         private sealed record RolePopulation(string Role, Func<MetaAnalyticsModel, MemberSet> Resolve,
             RankedDomain? Rank = null, bool ReportOnly = false) : Value;
 
+        private sealed record MixedPopulation(string Carrier, Func<MetaAnalyticsModel, string, MemberSet> Resolve) : Value;
+
+        private void SameDomain(string left, string right)
+        {
+            AnalysisRole Role(string name) =>
+                model.AnalysisRoleDomainList.SingleOrDefault(r => r.AnalysisRole.AnalysisSymbol.Name == name)?.AnalysisRole
+                ?? throw new InvalidOperationException($"Expected a bound role for '{name}'.");
+            if (Role(left).Domain != Role(right).Domain)
+                throw new InvalidOperationException($"Roles '{left}' and '{right}' have different member domains.");
+        }
+
+        private static MemberSet Transfer(MemberSet set, string key) =>
+            set.KeyId == key ? set : new TransferredMembers(key, set);
+
+        private RolePopulation? TraversalPopulation(Value? source, string? target = null)
+        {
+            if (source is not MixedPopulation mixed) return PopulationOf(source);
+            var role = target ?? mixed.Carrier;
+            SameDomain(mixed.Carrier, role);
+            var key = Key(model, DomainTable(model, role)).Id;
+            return new(role, m => mixed.Resolve(m, key), ReportOnly: true);
+        }
+
+        private RolePopulation? RestrictedPopulation(Value? source, string role)
+        {
+            if (TraversalPopulation(source, role) is not { } members) return null;
+            if (source is not MixedPopulation && members.Role == role) return members;
+            SameDomain(role, members.Role);
+            var key = Key(model, DomainTable(model, role)).Id;
+            return new(role, m => new MemberIntersection(new SelectedMembers(key),
+                Transfer(members.Resolve(m), key)), ReportOnly: true);
+        }
+
         private RolePopulation SelectionOf(string role)
         {
             var members = new SelectedMembers(Key(model, DomainTable(model, role)).Id);
@@ -227,7 +267,7 @@ internal static partial class MeasureProjection
             return new MemberSeries(op => new AxisCalculation(m =>
                 new SetReading(population.Resolve(m), op, operand.Resolve(m)))
             {
-                Definition = !population.ReportOnly && DefinitionOf(item) is { Fact: not null } scalar &&
+                Definition = !population.ReportOnly && !Independent(target) && DefinitionOf(item) is { Fact: not null } scalar &&
                     (population.Rank == null || scalar.Fact == population.Rank.ModelScore?.Fact)
                     ? ReduceAt(scalar, target, op == SetOperation.Mean ? RoleOperationKind.Mean : RoleOperationKind.Sum,
                         population.Rank)

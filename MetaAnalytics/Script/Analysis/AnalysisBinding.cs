@@ -16,7 +16,11 @@ internal sealed partial class AnalysisBinder
             int reports = original.Declarations.Count(d => d.Kind == Kind.Report);
             foreach (var d in analysis.Declarations)
                 original.Declarations.Add(d.Kind == Kind.Report ? d with { Name = $"show{++reports}" } : d);
-            analysis = new Plan(analysis.Name, original.Declarations);
+            var resolving = analysis.Choices.Select(c => c.Role).ToHashSet(StringComparer.Ordinal);
+            analysis = new Plan(analysis.Name, original.Declarations)
+            {
+                Choices = [..original.Choices.Where(c => !c.Unresolved || !resolving.Contains(c.Role)), ..analysis.Choices]
+            };
         }
         var binder = new AnalysisBinder(target, host, analysis);
         var bound = binder.Bind();
@@ -31,6 +35,13 @@ internal sealed partial class AnalysisBinder
         target.AnalysisInputList = bound.AnalysisInputList;
         target.AnalysisRoleList = bound.AnalysisRoleList;
         target.AnalysisRoleDomainList = bound.AnalysisRoleDomainList;
+        target.AnalysisRoleMapList = bound.AnalysisRoleMapList;
+        target.AnalysisRoleRouteList = bound.AnalysisRoleRouteList;
+        target.AnalysisIndependentRoleList = bound.AnalysisIndependentRoleList;
+        target.AnalysisUnresolvedRoleList = bound.AnalysisUnresolvedRoleList;
+        target.AnalysisStrictReferenceList = bound.AnalysisStrictReferenceList;
+        target.AnalysisUnknownIntegerKeyList = bound.AnalysisUnknownIntegerKeyList;
+        target.AnalysisUnknownTextKeyList = bound.AnalysisUnknownTextKeyList;
         target.AnalysisDefinitionList = bound.AnalysisDefinitionList;
         target.AnalysisParameterList = bound.AnalysisParameterList;
         target.AnalysisOrderingList = bound.AnalysisOrderingList;

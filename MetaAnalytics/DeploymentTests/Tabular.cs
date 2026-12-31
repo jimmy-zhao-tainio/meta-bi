@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Meta.Integration;
+using MetaAnalytics.Script;
 using Meta.Operations.Domain;
 using MetaTabular;
 using MetaTabular.Core;
@@ -19,6 +20,12 @@ internal static class Tabular
         var reference = "META_ANALYTICS_SQL_" + id;
         Prepare(model, path, reference);
 
+        return await DeployPreparedAsync(path, reference, server, database, sqlServer, sqlDatabase);
+    }
+
+    internal static async Task<MetaTabularDeployResult> DeployPreparedAsync(string path, string reference,
+        string server, string database, string sqlServer, string sqlDatabase, bool process = true)
+    {
         // The deploy service resolves the source by environment variable and
         // stores the provider connection on the new database for later refreshes.
         var connection = new DbConnectionStringBuilder
@@ -34,7 +41,7 @@ internal static class Tabular
             return await new MetaTabularDeployService().DeployAsync(new MetaTabularDeployRequest
             {
                 WorkspacePath = path, Server = server, DatabaseName = database,
-                DropExisting = false, Process = true
+                DropExisting = false, Process = process
             });
         }
         finally { Environment.SetEnvironmentVariable(reference, null); }
@@ -48,7 +55,7 @@ internal static class Tabular
 
     // Keep the converter result intact. The SQL fixture supplies a dbo table
     // for each modeled table, with the same physical column names.
-    internal static void Prepare(MetaTabularModel model, string path, string connectionReference)
+    internal static void Prepare(MetaTabularModel model, string path, string connectionReference, SqlServerApplication? application = null)
     {
         var binding = new MetaTabularWorkspaceBinding();
         var contract = TabularModels.LoadContract();
@@ -66,13 +73,14 @@ internal static class Tabular
         {
             var columns = copy.TabularColumnList
                 .Where(c => c.TabularTable == table && string.IsNullOrWhiteSpace(c.Expression))
-                .Select(c => Quote(string.IsNullOrWhiteSpace(c.SourceName) ? c.Name : c.SourceName)).ToArray();
+                .Select(c => string.IsNullOrWhiteSpace(c.SourceName) ? c.Name : c.SourceName).ToArray();
             if (columns.Length == 0) throw new InvalidOperationException($"No SQL columns on '{table.Name}'.");
             copy.TabularPartitionList.Add(new TabularPartition
             {
                 Id = table.Id + ":import", Name = table.Name + " Import", Ordinal = "10", Mode = "Import",
                 TabularDataSource = source, TabularTable = table,
-                Expression = $"SELECT {string.Join(", ", columns)} FROM [dbo].{Quote(table.Name)}"
+                Expression = application?.Partition("dbo", table.Name, columns)
+                    ?? $"SELECT {string.Join(", ", columns.Select(Quote))} FROM [dbo].{Quote(table.Name)}"
             });
         }
 

@@ -17,6 +17,33 @@ namespace MetaMultiDimensional.Tests;
 public sealed class AnalyticsToMultiDimensionalConverterTests
 {
     [Fact]
+    public void AnUnrelatedReportDimensionNeverBecomesTheGrainOfTheMeasureGroup()
+    {
+        var source = MetaAnalyticsModel.CreateEmpty();
+        new AnalyticsScriptService().ImportCode(source, """
+            module Ledger
+            domain Region(key code: Int32)
+            source Entry(key serial: Int64, value: Int32)
+            amount = sum(Entry.value)
+            analysis Ledger
+            role place: Region
+            input amount: Number
+            show amount by place
+            apply place independent
+            """);
+        var graph = new MetaAnalyticsWorkspaceBinding().Write(source, MetaAnalytics.Core.AnalyticsModels.LoadContract());
+        var projected = AnalysisConversion.Project(graph);
+        var cube = AnalyticsToMultiDimensionalConverter.Convert(new MetaAnalyticsWorkspaceBinding().Read(projected.Measures));
+        var usage = Assert.Single(cube.DimensionUsageList);
+        Assert.Equal("Entry", usage.MeasureGroup.Name);
+        Assert.Equal("Entry", usage.CubeDimension.Dimension.SourceName);
+        Assert.Equal("serial", usage.FactKeySourceName);
+        Assert.Equal("meta:type:Int64", usage.GranularityAttribute!.DataTypeId);
+        Assert.Equal("false", usage.GranularityAttribute.AttributeHierarchyVisible);
+        Assert.Contains(cube.CubeDimensionList, d => d.Name == "Region");
+    }
+
+    [Fact]
     public void NullableSumsPreserveAbsenceWhetherReferencedOrExposedAlone()
     {
         var source = MetaAnalyticsModel.CreateEmpty();

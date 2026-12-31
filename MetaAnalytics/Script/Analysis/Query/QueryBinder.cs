@@ -16,8 +16,18 @@ internal sealed partial class QueryBinder
     private abstract record V;
     private sealed record Scalar(Expr E, Bag? MeanOf = null) : V;
     private sealed record Fields(Dictionary<string,V> Members, Expr? Key = null, Term[]? Labels = null,
-        bool Parameter = false) : V;
-    private sealed record Bag(Item[] Rows, string? Axis = null) : V;
+        bool Parameter = false, string? Domain = null) : V;
+    // Domain identifies comparable members. Axis is available as a shorthand
+    // only when the population has one unambiguous analytical coordinate.
+    private sealed record Bag(Item[] Rows, string? Axis = null, string? Domain = null) : V
+    {
+        internal Bag RequireCoordinate()
+        {
+            if (Domain != null && Axis == null)
+                throw Fail($"Choose a role for members of '{Domain}' before evaluating a reading. Use 'by role in members'.");
+            return this;
+        }
+    }
     // Resetting to all and supplying a set containing every member can admit
     // the same rows. Only the latter is an explicit restriction.
     private readonly record struct Filter(Bag Population, bool Cleared = false);
@@ -35,6 +45,7 @@ internal sealed partial class QueryBinder
         internal Fields? Row { get; init; }
         internal Bag? Sequence { get; init; }
         internal Item? Current { get; init; }
+        internal string? Iterator { get; init; }
         internal Frame At(string name, V value)
         {
             // The candidate occupies this role while being scored. Retaining
@@ -46,17 +57,22 @@ internal sealed partial class QueryBinder
             return next with { Filters = filters };
         }
         internal Frame Let(string name, Func<Frame,V> value) => this with { Locals = new(Locals) { [name] = value } };
+        // A lexical visit leaves all enclosing coordinates and field names alone.
+        // Retain the occurrence separately so a sequence can revisit earlier items.
+        internal Frame VisitItem(Bag bag, Item item, string variable) =>
+            Let(variable, _ => item.Value) with { Sequence = bag, Current = item, Iterator = variable };
         internal Frame Enter(Bag bag, Item item)
         {
             var f = bag.Axis == null ? this : At(bag.Axis, item.Value);
-            return f with { Row = item.Value as Fields, Sequence = bag, Current = item };
+            return f with { Row = item.Value as Fields, Sequence = bag, Current = item, Iterator = null };
         }
     }
 
-    internal QueryBinder(MetaAnalyticsModel model, AnalysisData data)
+    internal QueryBinder(MetaAnalyticsModel model, AnalysisData input)
     {
-        this.data = data;
         plan = AnalysisReader.Read(model);
+        data = ApplyBindings(model, input, plan.Choices);
+        ValidateAssociations();
         defs = plan.Declarations.Where(d => d.Kind is Kind.Definition or Kind.Scenario or Kind.Ordering)
             .ToDictionary(d => d.Name);
         foreach (var (name, value) in data.Expressions) formulas.Add(name, Parse(value));
@@ -143,8 +159,9 @@ internal sealed partial class QueryBinder
         return If(number.Gt(0), op == "mean" ? sum / number : sum, Null);
     }
 
-    private string RoleColumn(string table, string role, AnalysisData.Axis binding, Frame f) =>
-        f.Paths.GetValueOrDefault((table,role)) ?? data.Paths.GetValueOrDefault((table,role)) ?? binding.Key;
+    private string? RoleColumn(string table, string role, AnalysisData.Axis binding, Frame f) =>
+        f.Paths.GetValueOrDefault((table,role)) ?? data.Paths.GetValueOrDefault((table,role)) ??
+        (table == binding.Table ? null : binding.Key);
 
     private bool Filtered(string name, Frame f)
     {
@@ -162,11 +179,12 @@ internal sealed partial class QueryBinder
 
         // Use the same routes as Table, even for an empty fact table.
         return data.Roles.Any(p => Restricted(p.Key) &&
-            table.Columns.Contains(RoleColumn(name,p.Key,p.Value,f)));
+            RoleColumn(name,p.Key,p.Value,f) is { } path && table.Columns.Contains(path));
     }
 
     private Bag Table(string name, Frame f, string? axis = null)
     {
+        var domain = axis == null ? null : MemberDomain(axis);
         if (!data.Relations.TryGetValue(name, out var table)) throw Fail($"Missing table '{name}'.");
         // Index constant joins introduced by enumerating the domain. Keep
         // caller parameters as native predicates, even for a detail request
@@ -178,8 +196,10 @@ internal sealed partial class QueryBinder
                 if (!data.Roles.TryGetValue(role,out var binding) || f.Filters.ContainsKey(role) ||
                     member is not Fields {Parameter: false, Key: {Op:Op.Literal,Literal: { } key}}) continue;
                 var path = RoleColumn(name,role,binding,f);
+                if (path == null) continue;
                 int slot = Array.IndexOf(table.Columns,path);
-                if (slot >= 0) records = records.Where(r => Equals(AnalysisData.Cell(r[slot]).Literal,key));
+                if (slot >= 0) records = records.Where(r =>
+                    Equals(ReferenceKey(name, role, path, AnalysisData.Cell(r[slot])).Literal, key));
             }
         return new(records.Select(row =>
         {
@@ -194,26 +214,32 @@ internal sealed partial class QueryBinder
                 foreach (var (role, binding) in data.Roles)
                 {
                     var path = RoleColumn(name,role,binding,f);
-                    if (!fields.TryGetValue(path, out var foreign)) continue;
+                    if (path == null || !fields.TryGetValue(path, out var raw)) continue;
+                    var foreign = S(ReferenceKey(name, role, path, Cell(raw)));
                     if (f.Filters.TryGetValue(role, out var filter)) keep = keep.And(Contains(filter.Population,foreign));
                     else if (f.Members.TryGetValue(role, out var member))
                     {
                         if (member is not Fields {Parameter: false, Key: {Op:Op.Literal,Literal:not null}})
                             keep = keep.And(Matches(member,foreign));
                     }
-                    else if (data.Selections.TryGetValue(role, out var selected))
+                    else if (selections.TryGetValue(role, out var selected))
                         keep = keep.And(Any(selected.Select(k => Cell(foreign).Eq(AnalysisData.Cell(k)))));
                 }
             }
-            return new Item(new Fields(fields, id),keep);
-        }).ToArray(),axis);
+            return new Item(new Fields(fields, id, Domain: domain),keep);
+        }).ToArray(),axis,domain);
     }
+
+    private string? MemberDomain(string role) =>
+        data.Roles.TryGetValue(role, out var axis)
+            ? (plan.Declarations.FirstOrDefault(d => d.Kind == Kind.Role && d.Name == role)?.Body as Symbol)?.Name ?? axis.Table
+            : null;
 
     private Bag Domain(string name, Frame f, bool selected = true)
     {
         if (!data.Roles.TryGetValue(name, out var role)) throw Fail($"Missing role '{name}'.");
         var bag = Table(role.Table,f,name);
-        return selected && data.Selections.TryGetValue(name,out var keys)
+        return selected && selections.TryGetValue(name,out var keys)
             ? Where(bag, r => Any(keys.Select(k => Cell(r.Value).Eq(AnalysisData.Cell(k))))) : bag;
     }
 
@@ -233,7 +259,6 @@ internal sealed partial class QueryBinder
     {
         if (f.Locals.TryGetValue(name, out var local)) return local(f);
         if (f.Members.TryGetValue(name, out var member)) return member;
-        if (f.Row != null && f.Row.Members.TryGetValue(name, out var field)) return field;
         if (f.Overrides.TryGetValue(name,out var replacement))
             return Eval(replacement, f with { Overrides = new() });
         if (defs.TryGetValue(name, out var definition))
@@ -252,6 +277,9 @@ internal sealed partial class QueryBinder
             return AggregateColumn(sum.Table,sum.Column,f);
         if (data.Properties.TryGetValue(name, out var property))
             return Field(Name(property.Role,f),property.Column);
+        // Bare fields in predicates and detail records are a fallback for
+        // unbound inputs. A same-named attribute cannot replace a measure.
+        if (f.Row != null && f.Row.Members.TryGetValue(name, out var field)) return field;
         if (data.Roles.ContainsKey(name)) return Domain(name,f);
         if (data.Relations.ContainsKey(name)) return Table(name,f);
         if (name == "dependencies" && data.Graph != null && f.Row != null) return DirectDependencies(f.Row);

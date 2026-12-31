@@ -18,11 +18,48 @@ internal sealed partial class PlanParser
         EndLine();
         while (!End)
         {
-            plan.Declarations.Add(ReadDeclaration());
+            if (Current.Syntax == "apply" && Peek().IsName)
+            {
+                index++;
+                plan.Choices.Add(ReadChoice());
+            }
+            else plan.Declarations.Add(ReadDeclaration());
             EndLine();
         }
-        if (plan.Declarations.Count == 0) throw Current.Error("Expected an analytical declaration.");
+        if (plan.Declarations.Count == 0 && plan.Choices.Count == 0) throw Current.Error("Expected an analytical declaration.");
         return plan;
+    }
+
+    private RoleChoice ReadChoice()
+    {
+        var role = Name();
+        if (Take("independent")) return new(role, "", RoleUse.Independent, []);
+        if (Take("unresolved")) return new(role, "", RoleUse.Unresolved, []);
+        Expect("via");
+        var routes = new List<RoleRoute>();
+        do
+        {
+            var table = Name();
+            Expect(".");
+            var column = Name();
+            object? key = null;
+            if (Take("unknown"))
+            {
+                if (Current.Kind == Class.Text) key = tokens[index++].Value;
+                else
+                {
+                    var sign = Take("-") ? "-" : "";
+                    if (Current.Kind != Class.Numeric || !long.TryParse(sign + Current.Value,
+                        System.Globalization.NumberStyles.AllowLeadingSign,
+                        System.Globalization.CultureInfo.InvariantCulture, out var value))
+                        throw Current.Error("Expected an integer or text member key.");
+                    key = value;
+                    index++;
+                }
+            }
+            routes.Add(new(table, column, key));
+        } while (Take(","));
+        return new(role, "", RoleUse.Associated, routes);
     }
 
     private Declaration ReadDeclaration()

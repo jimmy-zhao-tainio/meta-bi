@@ -96,7 +96,7 @@ internal static partial class MeasureProjection
         private Token ReadingOperand(Scalar measure, params Attribute?[] keys)
         {
             foreach (var key in keys)
-                if (key != null && model.RelationshipList.Count(r => r.FromTable.Name == measure.Fact &&
+                if (key != null && !Independent(key.Table) && model.RelationshipList.Count(r => r.FromTable.Name == measure.Fact &&
                     r.ToAttribute == key && ScriptRelationships.IsDirect(model, r)) != 1)
                     throw new InvalidOperationException($"Expected one direct path from '{measure.Fact}' to '{key.Table.Name}'.");
             var operand = Operand(measure);

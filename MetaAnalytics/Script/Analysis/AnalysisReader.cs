@@ -65,6 +65,7 @@ internal sealed class AnalysisReader(MetaAnalyticsModel data)
         var result = new Plan(program.AnalyticsModel.Name, [])
         {
             Links = links,
+            Choices = [..RoleApplications.Read(data)],
             Intrinsics = data.AnalysisIntrinsicList.Select(i => i.AnalysisSymbol).ToHashSet()
         };
         foreach (var s in Ordered(data.AnalysisStatementList, s => s.PreviousStatement))

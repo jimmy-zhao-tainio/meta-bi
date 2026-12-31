@@ -11,7 +11,17 @@ internal sealed partial class QueryBinder
             !((Call)report.Arguments[0].Value).Arguments.Any(a => a.Value == new Symbol(subject)))
             throw Fail($"The report does not expose detail for '{subject}'.");
         var detail = plan.Declarations.Single(d => d.Kind==Kind.Detail && d.Name==subject);
-        var rows=Many(Eval(detail.Body,root));
+        // A detail record has always allowed bare column headings. Qualify
+        // those at the detail boundary, without granting every for a row scope.
+        var projection = detail.Body;
+        if (projection is Call {Operation:"for", Arguments:[{ Value: Symbol row },_,{ Value: Call { Operation:"record" } fields }]} loop)
+        {
+            var columns = fields.Arguments.Select(a => a.Value is Symbol column && column.Name != row.Name
+                ? new Argument(new Property(row,column.Name), a.Name ?? column.Name) : a).ToList();
+            projection = loop with { Arguments = [loop.Arguments[0],loop.Arguments[1],
+                new Argument(fields with { Arguments = columns })] };
+        }
+        var rows=Many(Eval(projection,root));
         return Results(rows.Rows.Select(r =>
         {
             if (r.Value is not Fields fields) throw Fail("A detail row must name its fields.");

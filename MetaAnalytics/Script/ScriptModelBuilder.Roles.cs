@@ -107,6 +107,67 @@ internal sealed partial class ScriptModelBuilder
             throw unknown.Field.Error($"Unknown field '{table.Name}.{unknown.Field.Text}' in role binding.");
     }
 
+    // Materialize the selected paths only on the private conversion copy.
+    // Source declarations and saved applications must remain independent.
+    internal static void ProjectRoutes(MetaAnalyticsModel target, IReadOnlyList<Analysis.RoleChoice> choices,
+        List<SqlServerApplication.Route>? partitions)
+    {
+        var owner = target.AnalysisProgramList.Single().AnalyticsModel;
+        var builder = new ScriptModelBuilder(target, new Module(new Token(owner.Name, 1, 1))) { owner = owner };
+        if (partitions == null && target.AnalysisUnknownIntegerKeyList.Count + target.AnalysisUnknownTextKeyList.Count > 0)
+            throw new InvalidOperationException("Use ProjectSqlServer to supply normalized unknown-member keys at refresh.");
+        foreach (var binding in target.AnalysisRoleDomainList)
+        {
+            var domain = binding.Table;
+            var key = target.AttributeList.Single(a => a.Table == domain && a.IsKey == "true");
+            var fields = target.AnalysisRoleRouteList.Where(r => r.AnalysisRole == binding.AnalysisRole)
+                .Select(r => r.Attribute).ToHashSet();
+            if (partitions != null)
+            {
+                var choice = choices.Single(c => c.Role == binding.AnalysisRole.AnalysisSymbol.Name);
+                foreach (var raw in fields.ToArray())
+                {
+                    var fallback = choice.Routes.Single(r => r.Table == raw.Table.Name).UnknownMember;
+                    var projected = raw;
+                    if (fallback != null)
+                    {
+                        var name = raw.Name + "_" + choice.Role;
+                        var columns = target.AttributeList.Where(a => a.Table == raw.Table).ToArray();
+                        while (columns.Any(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ||
+                               target.MeasureList.Any(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                            name += "_";
+                        var ordinal = columns.Max(c => int.Parse(c.Ordinal, System.Globalization.CultureInfo.InvariantCulture));
+                        projected = new Attribute
+                        {
+                            Id = raw.Id + ":resolved:" + Escape(choice.Role), Table = raw.Table, Name = name,
+                            DataTypeId = key.DataTypeId, IsNullable = "false", IsHidden = "true",
+                            Ordinal = checked(ordinal + 10).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        };
+                        target.AttributeList.Add(projected);
+                        fields.Remove(raw);
+                        fields.Add(projected);
+                    }
+                    partitions.Add(new(raw.Table.Name, raw.SourceName ?? raw.Name, projected.SourceName ?? projected.Name,
+                        domain.Name, key.SourceName ?? key.Name, fallback));
+                }
+            }
+            foreach (var existing in target.RelationshipList.Where(r => r.ToTable == domain && r.ExplicitFilterPath == null))
+                if (!fields.Remove(existing.FromAttribute) || !ScriptRelationships.IsDirect(target, existing))
+                    throw new InvalidOperationException($"The active path to '{domain.Name}' conflicts with the application.");
+            foreach (var field in fields)
+            {
+                var link = new Relationship
+                {
+                    Id = field.Id + ":relationship:" + Escape(domain.Name),
+                    FromTable = field.Table, FromAttribute = field, ToTable = domain, ToAttribute = key
+                };
+                builder.SetRelationshipKinds(link);
+                builder.Add(target.RelationshipList, link, x => x.Id);
+            }
+        }
+        foreach (var addition in builder.additions) addition.Insert();
+    }
+
     private void SetRelationshipKinds(Relationship link)
     {
         var id = owner.Id + ":by:";
