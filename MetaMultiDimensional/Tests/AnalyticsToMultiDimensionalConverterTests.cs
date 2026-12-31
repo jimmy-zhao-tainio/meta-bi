@@ -82,7 +82,25 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
             ratio = expense / volume
             combined = ratio[area: selected]
             """);
-        var failure = Assert.Throws<InvalidOperationException>(() => AnalyticsToMultiDimensionalConverter.Convert(model));
+        // The script can express the request by selecting both additive
+        // operands, then dividing once. Verify the actual projected graph.
+        var binding = new MetaAnalyticsWorkspaceBinding();
+        var projected = binding.Read(AnalysisConversion.ForConversion(
+            binding.Write(model, MetaAnalytics.Core.AnalyticsModels.LoadContract())));
+        var combined = projected.RatioMeasureList.Single(r => r.Measure.Name == "combined");
+        var components = projected.SelectedRoleMeasureList.Select(x => x.RoleReading)
+            .ToDictionary(r => r.Measure, r => r.SourceMeasure.Name);
+        Assert.Equal("expense", components[combined.NumeratorMeasure]);
+        Assert.Equal("volume", components[combined.DenominatorMeasure]);
+        var target = AnalyticsToMultiDimensionalConverter.Convert(projected);
+        var expression = target.MdxCalculationList.Single(c => c.Name == "[Measures].[combined]").Expression;
+        Assert.Contains($"Divide([Measures].[{combined.NumeratorMeasure.Name}], [Measures].[{combined.DenominatorMeasure.Name}])", expression);
+
+        // A hand-authored model can still request a sum of already-computed
+        // ratios. The target must reject that graph.
+        var selected = projected.RoleReadingList.Single(r => r.Measure == combined.NumeratorMeasure);
+        selected.SourceMeasure = projected.MeasureList.Single(m => m.Name == "ratio");
+        var failure = Assert.Throws<InvalidOperationException>(() => AnalyticsToMultiDimensionalConverter.Convert(projected));
         Assert.Contains("RoleReadingInvalid", failure.Message);
     }
 

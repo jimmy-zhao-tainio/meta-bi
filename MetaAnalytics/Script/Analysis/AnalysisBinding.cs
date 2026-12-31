@@ -8,15 +8,19 @@ internal sealed partial class AnalysisBinder
             throw new InvalidOperationException("An analysis requires exactly one model.");
         var host = target.AnalyticsModelList.SingleOrDefault() ?? new AnalyticsModel
             { Id = "model:" + Uri.EscapeDataString(analysis.Name), Name = analysis.Name };
+        var established = analysis.Links;
         if (target.AnalysisProgramList.Count != 0 && !replace)
         {
             var original = AnalysisReader.Read(target);
+            established = original.Links;
             int reports = original.Declarations.Count(d => d.Kind == Kind.Report);
             foreach (var d in analysis.Declarations)
                 original.Declarations.Add(d.Kind == Kind.Report ? d with { Name = $"show{++reports}" } : d);
             analysis = new Plan(analysis.Name, original.Declarations);
         }
-        var bound = new AnalysisBinder(target, host, analysis).Bind();
+        var binder = new AnalysisBinder(target, host, analysis);
+        var bound = binder.Bind();
+        if (established.Count != 0) binder.MatchBindings(established);
         // A successful import must be expressible in canonical script syntax.
         PlanWriter.Write(analysis);
         if (target.AnalyticsModelList.Count == 0) target.AnalyticsModelList.Add(host);
@@ -94,16 +98,7 @@ internal sealed partial class AnalysisBinder
             source.AnalysisSelectionList.Count != check.AnalysisSelectionList.Count ||
             source.AnalysisParameterBindingList.Count != check.AnalysisParameterBindingList.Count)
             throw Error("The stored graph contains missing or unused analytical objects.");
-        var pairs = new Dictionary<AnalysisSymbol, AnalysisSymbol>();
-        var seen = new HashSet<AnalysisSymbol>();
-        foreach (var (node, expected) in links)
-        {
-            if (!stored.TryGetValue(node, out var actual) || actual.Name != expected.Name ||
-                (pairs.TryGetValue(expected, out var known) ? actual != known : !seen.Add(actual)))
-                throw Error($"Inconsistent reference to '{expected.Name}'.");
-            pairs[expected] = actual;
-        }
-        var intrinsic = source.AnalysisIntrinsicList.Select(i => i.AnalysisSymbol).ToHashSet();
+        var pairs = MatchBindings(stored);
         foreach (var binding in check.AnalysisRoleDomainList)
             if (!source.AnalysisRoleDomainList.Any(r => r.AnalysisRole.AnalysisSymbol ==
                     pairs[binding.AnalysisRole.AnalysisSymbol] && r.Table == binding.Table))
@@ -112,7 +107,25 @@ internal sealed partial class AnalysisBinder
             if (pairs.TryGetValue(binding.AnalysisSymbol, out var symbol) &&
                 !source.AnalysisMeasureList.Any(r => r.AnalysisSymbol == symbol && r.Measure == binding.Measure))
                 throw Error("Inconsistent input measure binding.");
-        if (check.AnalysisIntrinsicList.Any(i => !intrinsic.Contains(pairs[i.AnalysisSymbol])))
-            throw Error("Inconsistent built-in binding.");
+    }
+
+    // Existing syntax nodes survive an extension. An established binding may
+    // neither split into two meanings nor merge with another. A built-in has no
+    // declaration node, so its status must also be compared explicitly.
+    private Dictionary<AnalysisSymbol, AnalysisSymbol> MatchBindings(IReadOnlyDictionary<object, AnalysisSymbol> stored)
+    {
+        var established = source.AnalysisIntrinsicList.Select(i => i.AnalysisSymbol).ToHashSet();
+        var pairs = new Dictionary<AnalysisSymbol, AnalysisSymbol>();
+        var seen = new HashSet<AnalysisSymbol>();
+        foreach (var (node, actual) in stored)
+        {
+            if (!links.TryGetValue(node, out var expected) || actual.Name != expected.Name ||
+                (pairs.TryGetValue(expected, out var known) ? actual != known : !seen.Add(actual)))
+                throw Error($"Inconsistent reference to '{actual.Name}'.");
+            if (established.Contains(actual) != (intrinsics.GetValueOrDefault(expected.Name) == expected))
+                throw Error($"The binding of built-in '{actual.Name}' has changed.");
+            pairs[expected] = actual;
+        }
+        return pairs;
     }
 }

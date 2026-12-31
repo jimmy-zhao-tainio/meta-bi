@@ -278,9 +278,22 @@ public sealed class AnalysisProjectionTests
         var source = Source($"analysis Trial\nrole area: Regions\nrole run: Batches\n{request}");
         var report = Assert.Single(AnalysisConversion.Project(source).Reports);
         var measure = Assert.IsType<MeasureColumn>(Assert.Single(report.Columns));
-        Assert.Equal(new MatrixTest(measure.MeasureId, ">", 0), report.Matrix!.Keep);
+        Assert.Equal(new MemberFunction(ScalarFunction.Greater,
+            new MemberReading(measure.MeasureId, MemberScope.Current), new MemberInteger(0)), report.Matrix!.Keep);
         Assert.Equal(request.Contains("across") ? 1 : 0, report.Matrix.Columns.Count);
         Assert.Equal(request.Contains("area, run") ? 1 : 0, report.AdditionalRows.Count);
+    }
+
+    [Fact]
+    public void KeepAcceptsAnExplicitAbsenceTestAndRejectsAnAmount()
+    {
+        MeasureReport Read(string term) => Assert.Single(AnalysisConversion.Project(
+            Source($"analysis Trial\nrole area: Regions\nshow revenue by area keep {term}")).Reports);
+        var report = Read("missing revenue");
+        var measure = Assert.IsType<MeasureColumn>(Assert.Single(report.Columns));
+        Assert.Equal(new MemberFunction(ScalarFunction.Missing,
+            new MemberReading(measure.MeasureId, MemberScope.Current)), report.Matrix!.Keep);
+        Assert.Contains("Boolean", Assert.Throws<InvalidOperationException>(() => Read("revenue")).Message);
     }
 
     [Fact]
@@ -303,12 +316,46 @@ public sealed class AnalysisProjectionTests
         }).Reports);
         var layout = report.Matrix!;
         Assert.Equal([1,0], layout.TotalDepths);
-        Assert.Equal(layout.Keep!.MeasureId, layout.Order!.MeasureId);
+        var comparison = Assert.IsType<MemberFunction>(layout.Keep);
+        Assert.Equal(Assert.IsType<MemberReading>(comparison.Operand).MeasureId, layout.Order!.MeasureId);
         Assert.True(layout.Order.Descending);
     }
 
+    [Fact]
+    public void KeepAcceptsAPublishedComparisonAndAReusableTest()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            above(measure x, measure y) = x > y
+            profitable = revenue > expense
+            show revenue by area keep profitable
+            show revenue by area keep above(revenue, expense)
+            """);
+        var projection = AnalysisConversion.Project(source);
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        MemberReading Operand(string name) =>
+            new(model.MeasureList.Single(m => m.Name == name).Id, MemberScope.Current);
+        Assert.Equal(Operand("profitable"), projection.Reports[0].Matrix!.Keep);
+        Assert.Equal(new MemberFunction(ScalarFunction.Greater, Operand("revenue"), Operand("expense")),
+            projection.Reports[1].Matrix!.Keep);
+    }
+
+    [Fact]
+    public void KeepBindsBothMeasuresEvenWhenTheSecondIsHidden()
+    {
+        var source = Source("analysis Trial\nrole area: Regions\nrole run: Batches\nshow revenue by area keep revenue > expense");
+        var projection = AnalysisConversion.Project(source);
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        var report = Assert.Single(projection.Reports);
+        MemberReading Operand(string name) =>
+            new(model.MeasureList.Single(m => m.Name == name).Id, MemberScope.Current);
+        Assert.Equal(new MemberFunction(ScalarFunction.Greater, Operand("revenue"), Operand("expense")), report.Matrix!.Keep);
+        Assert.Equal("revenue", Assert.Single(report.Columns).Label);
+    }
+
     [Theory]
-    [InlineData("show revenue by area keep revenue > expense")]
+    [InlineData("show revenue by area keep revenue > area")]
     [InlineData("show revenue by area across run where area in 1..5")]
     [InlineData("show revenue by area, run subtotal run")]
     [InlineData("show revenue by area, area")]
@@ -330,6 +377,201 @@ public sealed class AnalysisProjectionTests
         var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
         Assert.Equal(new[] { "Regions", "Batches" },
             report.Axes.Select(axis => model.AttributeList.Single(a => a.Id == axis.KeyAttributeId).Table.Name));
+    }
+
+    [Theory]
+    [InlineData("share by region")]
+    [InlineData("revenue by batch")]
+    public void StandaloneDefinitionsSurviveBothRelatedAndUnrelatedReports(string report)
+    {
+        const string analysis = """
+            analysis Trial
+            input revenue: Number
+            role region: Regions
+            role batch: Batches
+            selectedAmount = revenue[region: selected]
+            share = revenue / selectedAmount
+            """;
+        var original = AnalysisConversion.ForConversion(Source(analysis));
+        var augmented = AnalysisConversion.Project(Source(analysis + "\nshow " + report));
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(original, augmented.Measures));
+    }
+
+    [Fact]
+    public void AddingAReportPreservesPublishedConcentrationMeasures()
+    {
+        var examples = Path.Combine(AppContext.BaseDirectory, "Examples");
+        var source = File.ReadAllText(Path.Combine(examples, "ConcentrationBindings.mas")) + "\n" +
+            File.ReadAllText(Path.Combine(examples, "Analysis", "Concentration.mas"));
+        InMemoryWorkspace Import(string text)
+        {
+            var model = MetaAnalyticsModel.CreateEmpty();
+            new AnalyticsScriptService().ImportCode(model, text);
+            return new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
+        }
+        var original = AnalysisConversion.ForConversion(Import(source));
+        var augmented = AnalysisConversion.Project(Import(source + "\nshow trend by year"));
+        Assert.Null(InMemoryWorkspaceComparer.FindDifference(original, augmented.Measures));
+        var field = Assert.Single(Assert.Single(augmented.Reports).Columns);
+        Assert.Equal("trend", field.Label);
+    }
+
+    [Theory]
+    [InlineData("top", "revenue / revenue[run: all]")]
+    [InlineData("top", "round(revenue / revenue[run: all], 2)")]
+    [InlineData("bottom", "revenue")]
+    [InlineData("bottom", "revenue / revenue[run: selected]")]
+    public void TheSameScoreCanBeDisplayedAndUsedInAllThreeRankConsumers(string direction, string formula)
+    {
+        var source = Source($$"""
+            analysis Trial
+            role area: Regions
+            role run: Batches
+            score = {{formula}}
+            leaders = {{direction}} 1 area by score with ties
+            total = revenue[area: leaders]
+            component = sum(expense by area in leaders)
+            show score by area in leaders
+            show total, component by run
+            """);
+        var projection = AnalysisConversion.Project(source);
+        Assert.NotNull(projection.Reports[0].RestrictRows);
+        Assert.Equal(2, projection.Reports[1].Columns.Count);
+    }
+
+    [Fact]
+    public void RebindingAPublishedPredecessorKeepsTheSelectionOutsideTheShift()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            role run: Batches
+            best = top 1 area by revenue with ties
+            earlier = revenue[run: previous(run)]
+            currentThen = earlier[area: best]
+            show currentThen by run
+            """);
+        var projection = AnalysisConversion.Project(source);
+        var report = Assert.Single(projection.Reports);
+        var held = Assert.IsType<HeldReading>(Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns)).Expression);
+        var prior = Assert.IsType<PreviousReading>(held.Operand);
+        var cell = Assert.IsType<BoundReading>(prior.Operand);
+        Assert.Same(Assert.Single(held.Choices), Assert.Single(cell.Coordinates));
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        var published = Assert.Single(model.PreviousRoleMeasureList).RoleReading;
+        Assert.Equal(published.SourceMeasure.Id, cell.MeasureId);
+        Assert.Equal(published.Relationship.ToAttribute.Id, prior.KeyId);
+    }
+
+    [Fact]
+    public void MemberChoicesComposeWithIterationAndNavigationInBothOrders()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            role run: Batches
+            best = top 1 area by revenue with ties
+            typical = mean(revenue by selected run)
+            once = typical[area: best]
+            perRun = mean(revenue[area: best] by selected run)
+            old = typical[run: previous(run)]
+            currentThen = old[area: best]
+            priorThen = once[run: previous(run)]
+            show once, perRun, currentThen, priorThen by run
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source).Reports);
+        MemberExpression At(int i) => Assert.IsType<ExpressionColumn>(report.Columns[i]).Expression;
+        var held = Assert.IsType<HeldReading>(At(0));
+        var fold = Assert.IsType<SetReading>(held.Operand);
+        Assert.Same(Assert.Single(held.Choices), Assert.Single(Assert.IsType<BoundReading>(fold.Operand).Coordinates));
+        Assert.IsType<BoundReading>(Assert.IsType<SetReading>(At(1)).Operand);
+        Assert.IsType<PreviousReading>(Assert.IsType<HeldReading>(At(2)).Operand);
+        Assert.IsType<HeldReading>(Assert.IsType<PreviousReading>(At(3)).Operand);
+    }
+
+    [Fact]
+    public void ReplacingTheAnchorWithASetCannotDefineAPredecessor()
+    {
+        var source = Source("""
+            analysis Trial
+            role run: Batches
+            prior = revenue[run: previous(run)]
+            invalid = prior[run: all]
+            show invalid by run
+            """);
+        var error = Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source));
+        Assert.Contains("one current member", error.Message);
+    }
+
+    [Fact]
+    public void ComposedRoleSetsRemainAvailableForRowsCoordinatesAndIteration()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            leaders = top 2 area by profit with ties
+            laggards = bottom 2 area by profit with ties
+            rest(set chosen) = (selected area) except chosen
+            middle = leaders intersect laggards
+            sides = rest(middle)
+            pool = leaders union laggards
+            total = revenue[area: sides]
+            typical = mean(expense by area in pool)
+            show total, typical, count(sides), one(middle) by area in sides
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source).Reports);
+        Assert.NotNull(report.RestrictRows);
+        Assert.Equal(4, report.Columns.Count);
+    }
+
+    [Theory]
+    [InlineData("intersect")]
+    [InlineData("union")]
+    [InlineData("except")]
+    public void SetOperationsRequireTheSameRoleEvenWhenTheKeysMatch(string operation)
+    {
+        var source = Source($$"""
+            analysis Trial
+            role origin: Regions
+            role destination: Regions
+            start = top 2 origin by revenue with ties
+            endAt = top 2 destination by revenue with ties
+            wrong = start {{operation}} endAt
+            show revenue by origin in wrong
+            """);
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source));
+    }
+
+    [Fact]
+    public void ChoosingAMemberCanBeRepeatedThroughAFunction()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            role run: Batches
+            pick(set members, measure m) = m[area: members]
+            leaders = top 2 area by revenue with ties
+            strongest = top 1 run by revenue with ties
+            earlier = pick(leaders, expense)
+            answer = pick(leaders, earlier[run: strongest])
+            show answer by run across area
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source).Reports);
+        Assert.Equal("answer", Assert.Single(report.Columns).Label);
+    }
+
+    [Fact]
+    public void ADisconnectedCoordinateCannotBeSuppliedByAnUnrelatedScope()
+    {
+        var source = Source("""
+            analysis Trial
+            role area: Regions
+            role reference: Batches
+            overall = revenue[area: all]
+            show overall by reference
+            """);
+        Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source,
+            new ReportBindings([], [new("reference", "Periods")])));
     }
 
     [Fact]
@@ -375,13 +617,17 @@ public sealed class AnalysisProjectionTests
         string TableOf(string id) => m.AttributeList.Single(a => a.Id == id).Table.Name;
         Assert.Equal("Periods", TableOf(report.KeyAttributeId));
         Assert.Equal("Batches", TableOf(report.Across!.KeyAttributeId));
-        var field = Assert.IsType<MeasureColumn>(Assert.Single(report.Columns));
-        var rank = field.EvaluateAtRow!;
+        var field = Assert.IsType<BoundReading>(Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns)).Expression);
+        var chosen = Assert.IsType<ChooseKeys>(Assert.Single(field.Coordinates)).Rows;
+        var rank = Assert.IsType<ReportRanking>(chosen);
+        var score = Assert.IsType<BoundReading>(rank.Score);
+        Assert.Null(rank.ScoreId);
+        Assert.Equal(new ReferenceKey(report.Across.KeyAttributeId, report.KeyAttributeId), Assert.Single(score.Coordinates));
         Assert.Equal("Regions", TableOf(rank.KeyAttributeId));
         var position = m.AttributeList.Single(a => a.Table.Name == "Regions" && a.Name == "position");
         Assert.Equal(clause == "" ? position.Id : null, rank.InputOrderAttributeId);
         Assert.Equal(2, rank.Count);
-        Assert.Equal("revenue", m.MeasureList.Single(v => v.Id == rank.ScoreId).Name);
+        Assert.Equal("revenue", m.MeasureList.Single(v => v.Id == score.MeasureId).Name);
         Assert.Equal("expense", m.MeasureList.Single(v => v.Id == field.MeasureId).Name);
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(saved, source));
     }
@@ -401,8 +647,9 @@ public sealed class AnalysisProjectionTests
             new ReportBindings([new("code","run","BatchKey")], [])));
         var projection = AnalysisConversion.Project(source, new ReportBindings([new("code","area","RegionKey")], []));
         var report = Assert.Single(projection.Reports);
-        Assert.Equal(report.KeyAttributeId, report.RestrictRows!.KeyAttributeId);
-        Assert.Equal(2, report.RestrictRows.Count);
+        var ranking = Assert.IsType<ReportRanking>(report.RestrictRows);
+        Assert.Equal(report.KeyAttributeId, ranking.KeyAttributeId);
+        Assert.Equal(2, ranking.Count);
         Assert.Equal(report.KeyAttributeId, Assert.IsType<MemberColumn>(Assert.Single(report.Columns)).AttributeId);
     }
 

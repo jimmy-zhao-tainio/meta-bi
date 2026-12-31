@@ -20,7 +20,16 @@ public static partial class TabularReport
 
     private static string ScalarExpression(MemberFunction call, Func<MemberExpression, string> expression)
     {
-        bool unary = call.Function is ScalarFunction.Trim or ScalarFunction.Upper or ScalarFunction.Text or ScalarFunction.Not;
+        if (call.Function is ScalarFunction.Sin or ScalarFunction.BitAnd or ScalarFunction.Shift
+            or ScalarFunction.Choose or ScalarFunction.Radix)
+            return NumberExpression(call, expression);
+        if (call.Function is ScalarFunction.ParseInteger or ScalarFunction.ExactText or ScalarFunction.FindText
+            or ScalarFunction.CharacterCode or ScalarFunction.Character)
+            return TextExpression(call, expression);
+        if (call is { Function: ScalarFunction.Missing, Other: null })
+            return $"IF(ISBLANK({expression(call.Operand)}), 1, 0)";
+        bool unary = call.Function is ScalarFunction.Trim or ScalarFunction.Upper or ScalarFunction.Text or ScalarFunction.Not
+            or ScalarFunction.Floor or ScalarFunction.Log or ScalarFunction.Exp;
         if (unary != (call.Other == null)) throw new InvalidOperationException("Wrong number of scalar operands.");
         var vars = $"VAR __ByArg = {expression(call.Operand)} ";
         var missing = "ISBLANK(__ByArg)";
@@ -43,6 +52,11 @@ public static partial class TabularReport
                 "YEAR(__ByOther) - YEAR(__ByArg) - IF(MONTH(__ByOther) * 100 + DAY(__ByOther) " +
                 "< MONTH(__ByArg) * 100 + DAY(__ByArg), 1, 0)",
             ScalarFunction.Round => "ROUND(__ByArg, __ByOther)",
+            ScalarFunction.Floor => "INT(__ByArg)",
+            ScalarFunction.Log => "IF(__ByArg > 0, LN(__ByArg))",
+            ScalarFunction.Exp => "EXP(__ByArg)",
+            ScalarFunction.Power => "IF((__ByArg < 0 && __ByOther <> INT(__ByOther)) || " +
+                "(__ByArg = 0 && __ByOther <= 0), BLANK(), POWER(__ByArg, __ByOther))",
             ScalarFunction.Concat => "__ByArg & __ByOther",
             ScalarFunction.Equal => "IF(__ByArg == __ByOther, 1, 0)",
             ScalarFunction.NotEqual => "IF(__ByArg <> __ByOther, 1, 0)",

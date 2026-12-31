@@ -65,7 +65,7 @@ internal static class Sequences
 
     // On Jan 10 sample 4 is still unreported. Of the Jan 7 readings, sample 2
     // comes last in the feed. Approving sample 5 admits the Jan 8 reading reported on Jan 10.
-    internal static readonly object?[][] NoObservation = [[null,null,null]];
-    internal static readonly object?[][] ObservationsBefore = [[21,1009,3]];
-    internal static readonly object?[][] ObservationsAfter = [[18,1002,2]];
+    internal static readonly object?[][] NoObservation = [[null,null,null,null]];
+    internal static readonly object?[][] ObservationsBefore = [[21,1009,3,2]];
+    internal static readonly object?[][] ObservationsAfter = [[18,1002,2,5]];
 }

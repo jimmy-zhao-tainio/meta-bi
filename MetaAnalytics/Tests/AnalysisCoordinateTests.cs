@@ -6,6 +6,300 @@ namespace MetaAnalytics.Tests;
 
 public sealed class AnalysisCoordinateTests
 {
+    [Theory]
+    [InlineData("echo(value x) = x", "echo(\"north\")")]
+    [InlineData("label(value x) = \"north\"", "label(volume)")]
+    public void ValueParametersCannotProduceTextThroughNumericBindings(string definition, string call)
+    {
+        var source = Source($"{definition}\nanswer = {call}\nshow answer by start");
+        Assert.Contains("value parameter", Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(source, Both)).Message);
+    }
+
+    [Fact]
+    public void ValueArgumentsBindAtTheCallEvenWhenAnotherFunctionChangesTheSameRole()
+    {
+        var source = Source("""
+            compare(value origin, value next) = next - origin
+            visit(value origin) = sum(compare(next: volume, origin: origin) by selected start)
+            answer = visit(volume)
+            show answer by start
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        var origin = Assert.IsType<LetValue>(Assert.IsType<ExpressionColumn>(report.Columns[0]).Expression);
+        var visit = Assert.IsType<SetReading>(origin.Body);
+        var inner = Assert.IsType<LetValue>(visit.Operand);
+        var forwarded = Assert.IsType<LetValue>(inner.Body);
+        Assert.Same(origin.Slot, Assert.IsType<LocalValue>(forwarded.Argument).Slot);
+        Assert.NotSame(origin.Slot, forwarded.Slot);
+        var difference = Assert.IsType<MemberArithmetic>(forwarded.Body);
+        Assert.Same(inner.Slot, Assert.IsType<LocalValue>(difference.Left).Slot);
+        Assert.Same(forwarded.Slot, Assert.IsType<LocalValue>(difference.Right).Slot);
+    }
+
+    [Fact]
+    public void CapturedSetsRetainTheRoleEvenWhenKeysHaveIdenticalTypes()
+    {
+        var source = Source("""
+            amount(value members) = volume[finish: members]
+            show amount(current(start)) by start across finish
+            """);
+        Assert.Contains("Wrong role", Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(source, Both)).Message);
+    }
+
+    [Fact]
+    public void PlaceDependsOnlyOnTheDeclaredKeysWhilePositionsAndVisitsRequireFeedOrder()
+    {
+        var source = Source("""
+            order field = start by volume desc within finish
+            ranked = place(field)
+            ordinal = position(field)
+            leader = volume[at(field, 1)]
+            priorRank = ranked[field - 1]
+            """);
+        MeasureReport Alone(string expression) =>
+            Assert.Single(AnalysisConversion.Project(Source($"order field = start by volume desc within finish\nanswer = {expression}"),
+                Both, members: new MemberRequest("start", ["answer"], "finish")).Reports);
+        static OrderedWindowReading Reading(MeasureReport report, int i) =>
+            Assert.IsType<OrderedWindowReading>(Assert.IsType<ExpressionColumn>(report.Columns[i]).Expression);
+        Assert.Single(Reading(Alone("place(field)"), 0).Sorts);
+        Assert.Contains("input order", Assert.Throws<InvalidOperationException>(() => Alone("position(field)")).Message);
+        Assert.Contains("input order", Assert.Throws<InvalidOperationException>(() => Alone("volume[at(field,1)]")).Message);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both with { InputOrders = [new("start", "feed")] },
+            members: new MemberRequest("start", ["ranked", "ordinal", "leader", "priorRank"], "finish")).Reports);
+        Assert.Single(Reading(report, 0).Sorts);
+        Assert.Equal(2, Reading(report, 1).Sorts.Count);
+        Assert.False(Reading(report, 2).Relative);
+        Assert.Equal(1, Reading(report, 2).Start);
+        Assert.Single(Assert.IsType<OrderedWindowReading>(Reading(report, 3).Operand).Sorts);
+    }
+
+    [Fact]
+    public void AbsoluteSlotsSupplyTheirOwnMemberAndKeepThePartition()
+    {
+        var binding = Both with { InputOrders = [new("start", "feed")] };
+        MeasureReport Read(string term, string axis = "finish") => Assert.Single(AnalysisConversion.Project(
+            Source($"order field = start by volume desc within finish\nanswer = {term}\nshow answer by {axis}"), binding).Reports);
+        Assert.Single(Read("place(field)[at(field, 3)]").Columns);
+        Assert.Contains("axis", Assert.Throws<InvalidOperationException>(() => Read("volume[field - 1]")).Message);
+        Assert.Contains("axis", Assert.Throws<InvalidOperationException>(() => Read("volume[at(field, 1)]", "start")).Message);
+        Assert.Contains("positive", Assert.Throws<InvalidOperationException>(() => Read("volume[at(field, 0)]")).Message);
+    }
+
+    [Fact]
+    public void GroupingIsAnObservationOfTheDisplayWhileABranchStillNeedsItsCoordinates()
+    {
+        var source = Source("""
+            atEnd = grouped(finish)
+            shown = if atEnd then volume else 0
+            show shown by start
+            show shown by start across finish
+            """);
+        var reports = AnalysisConversion.Project(source, Both).Reports;
+        Assert.Equal(2, reports.Count);
+        foreach (var report in reports)
+        {
+            var column = Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns));
+            Assert.IsType<GroupedRole>(Assert.IsType<MemberChoice>(column.Expression).Test);
+        }
+        var invalid = Source("""
+            order route = start by volume desc within finish
+            test = if grouped(finish) then place(route) else 0
+            show test by start
+            """);
+        Assert.Contains("axis", Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(invalid, Both)).Message);
+    }
+
+    [Fact]
+    public void DirectRoleFiltersAndFiltersReachingTheFactRemainDistinctFromGrouping()
+    {
+        var source = Source("""
+            fromStart = if filtered(start) then 1 else 0
+            fromEnd = if filtered(finish) then 1 else 0
+            onEvents = if filtered(entries) then 1 else 0
+            displayed = if grouped(start) then 1 else 0
+            show fromStart, fromEnd, onEvents, displayed by start
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        MemberExpression Test(int i) =>
+            Assert.IsType<MemberChoice>(Assert.IsType<ExpressionColumn>(report.Columns[i]).Expression).Test;
+
+        // Events has a direct relationship to each endpoint, even with only start displayed.
+        Assert.NotEqual(Test(0), Test(1));
+        Assert.NotEqual(Test(0), Test(2));
+        Assert.NotEqual(Test(1), Test(2));
+        Assert.NotEqual(Test(0), Test(3));
+    }
+
+    [Fact]
+    public void AMeasureOrDimensionInputDoesNotSupplyAFactFilter()
+    {
+        var binding = Both with { Members = [new("points", "Point")] };
+        AnalysisProjection Project(string input) => AnalysisConversion.Project(Source($"""
+            input points: Points
+            restricted = if filtered({input}) then 1 else 0
+            show restricted by start
+            """), binding);
+        Assert.Single(Project("entries").Reports);
+        Assert.Throws<InvalidOperationException>(() => Project("volume"));
+        Assert.Throws<InvalidOperationException>(() => Project("points"));
+    }
+
+    [Theory]
+    [InlineData("filtered()")]
+    [InlineData("filtered(start, finish)")]
+    public void FilterObservationRequiresExactlyOneSubjectAtImport(string expression)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Source($"restricted = {expression}"));
+        Assert.Contains("number of arguments", error.Message);
+    }
+
+    [Fact]
+    public void AuthoredFilteredFunctionKeepsItsMeasureArgumentAndResult()
+    {
+        var source = Source("""
+            filtered(measure x) = x
+            reading = filtered(volume)
+            show volume, reading by start
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        var original = Assert.IsType<MeasureColumn>(report.Columns[0]);
+        var result = Assert.IsType<MeasureColumn>(report.Columns[1]);
+        Assert.Equal(original.MeasureId, result.MeasureId);
+    }
+
+    [Fact]
+    public void CurrentMembersUseTheIncomingSelectionForRowsAndTheActiveCoordinateForCells()
+    {
+        var source = Source("""
+            leaders = top 2 start by volume with ties
+            eligible = current(start) intersect leaders
+            here = one(current(start))
+            chosen = here[start: leaders]
+            restored = here[start: selected][start: leaders]
+            unrestricted = here[start: all]
+            show here, chosen, restored, unrestricted, count(eligible) by start in eligible
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        SetReading Read(int i) => Assert.IsType<SetReading>(Assert.IsType<ExpressionColumn>(report.Columns[i]).Expression);
+        var rows = Assert.IsType<MemberIntersection>(report.RestrictRows);
+        Assert.False(rows.ReadsCurrent);
+        Assert.Equal(new SelectedMembers(report.KeyAttributeId), rows.Left);
+        var rank = Assert.IsType<ReportRanking>(rows.Right);
+
+        Assert.Equal(SetOperation.One, Read(0).Operation);
+        Assert.Equal(new CurrentMembers(report.KeyAttributeId), Read(0).Source);
+        Assert.Equal(rank, Read(1).Source);
+        Assert.Equal(rows.Left, Read(2).Source);
+        Assert.Equal(new AllMembers(report.KeyAttributeId), Read(3).Source);
+        var cell = Assert.IsType<MemberIntersection>(Read(4).Source);
+        Assert.True(cell.ReadsCurrent);
+        Assert.Equal(Read(0).Source, cell.Left);
+        Assert.Equal(rank, cell.Right);
+    }
+
+    [Fact]
+    public void IterationSuppliesItsOwnCurrentMemberWhileGroupingStaysWithTheReport()
+    {
+        var source = Source("""
+            local = if grouped(start) then 0 else one(current(start))
+            leaders = top 2 start by volume with ties
+            total = sum(local by selected start)
+            show total[start: leaders] by finish
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        var total = Assert.IsType<SetReading>(Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns)).Expression);
+        var selected = Assert.IsType<SelectedMembers>(total.Source);
+        Assert.NotEqual(report.KeyAttributeId, selected.KeyId);
+        var local = Assert.IsType<MemberChoice>(total.Operand);
+        Assert.Equal(new GroupedRole(selected.KeyId), local.Test);
+        Assert.Equal(new CurrentMembers(selected.KeyId), Assert.IsType<SetReading>(local.No).Source);
+    }
+
+    [Fact]
+    public void TheCurrentSetAndTheMeasureUseOneChoiceAcrossAVisit()
+    {
+        var source = Source("""
+            best = top 1 finish by volume with ties
+            identity = one(current(finish))
+            fixedKeys = sum((volume + identity) by selected start)[finish: best]
+            localKeys = sum(identity[finish: best] by selected start)
+            show fixedKeys, localKeys by start
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        var held = Assert.IsType<HeldReading>(Assert.IsType<ExpressionColumn>(report.Columns[0]).Expression);
+        var choice = Assert.Single(held.Choices);
+        var row = Assert.IsType<MemberArithmetic>(Assert.IsType<SetReading>(held.Operand).Operand);
+        Assert.Same(choice, Assert.Single(Assert.IsType<BoundReading>(row.Left).Coordinates));
+        var keys = Assert.IsType<LocalMembers>(Assert.IsType<SetReading>(row.Right).Source);
+        Assert.Same(choice.Slot, keys.Slot);
+
+        var local = Assert.IsType<SetReading>(Assert.IsType<ExpressionColumn>(report.Columns[1]).Expression);
+        Assert.IsType<ReportRanking>(Assert.IsType<SetReading>(local.Operand).Source);
+    }
+
+    [Fact]
+    public void TheNextSelectorScoresCandidatesAgainstTheIncomingChoice()
+    {
+        var source = Source("""
+            best = top 1 finish by volume with ties
+            ranked = top 1 start by one(current(finish)) with ties
+            peerCount = count(current(start))[start: ranked][finish: best]
+            show peerCount by start
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        var held = Assert.IsType<HeldReading>(Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns)).Expression);
+        var ranking = Assert.IsType<ReportRanking>(Assert.IsType<SetReading>(held.Operand).Source);
+        var captured = Assert.IsType<LocalMembers>(Assert.IsType<SetReading>(ranking.Score).Source);
+        Assert.Same(Assert.Single(held.Choices).Slot, captured.Slot);
+    }
+
+    [Fact]
+    public void NestedDisplacementsKeepTheOuterChoiceInSetOperations()
+    {
+        var source = Source("""
+            best = top 1 finish by volume with ties
+            order route = start by volume desc
+            eligible = current(finish) intersect selected finish
+            seen = count(eligible)
+            before = seen[route - 1][start: previous(start)][finish: best]
+            show before by start
+            """);
+        var binding = Both with { InputOrders = [new("start", "feed")] };
+        var report = Assert.Single(AnalysisConversion.Project(source, binding).Reports);
+        var held = Assert.IsType<HeldReading>(Assert.IsType<ExpressionColumn>(Assert.Single(report.Columns)).Expression);
+        var prior = Assert.IsType<PreviousReading>(held.Operand);
+        var window = Assert.IsType<OrderedWindowReading>(prior.Operand);
+        var intersection = Assert.IsType<MemberIntersection>(Assert.IsType<SetReading>(window.Operand).Source);
+        Assert.Same(Assert.Single(held.Choices).Slot, Assert.IsType<LocalMembers>(intersection.Left).Slot);
+        Assert.IsType<SelectedMembers>(intersection.Right);
+    }
+
+    [Fact]
+    public void AChoiceCanApplyToTheOrderAndTheReadingTogetherOrBeScoredPerCandidate()
+    {
+        var source = Source("""
+            topEnd = top 1 finish by volume with ties
+            picked = volume[finish: topEnd]
+            order localOrder = start by picked desc
+            order byVolume = start by volume desc
+            local = picked[localOrder - 1]
+            fixedEnd = volume[byVolume - 1][finish: topEnd]
+            """);
+        var binding = Both with { InputOrders = [new("start", "feed")] };
+        var report = Assert.Single(AnalysisConversion.Project(source, binding,
+            members: new MemberRequest("start", ["local", "fixedEnd"])).Reports);
+        var local = Assert.IsType<OrderedWindowReading>(Assert.IsType<ExpressionColumn>(report.Columns[0]).Expression);
+        var score = Assert.IsType<BoundReading>(local.Sorts[0].Value);
+        Assert.IsType<ChooseKeys>(Assert.Single(score.Coordinates));
+        var held = Assert.IsType<HeldReading>(Assert.IsType<ExpressionColumn>(report.Columns[1]).Expression);
+        var window = Assert.IsType<OrderedWindowReading>(held.Operand);
+        var choice = Assert.Single(held.Choices);
+        Assert.Same(choice, Assert.Single(Assert.IsType<BoundReading>(window.Sorts[0].Value).Coordinates));
+        Assert.Same(choice, Assert.Single(Assert.IsType<BoundReading>(window.Operand).Coordinates));
+    }
+
     private static readonly ReportBindings Both = new([], [])
     {
         RelatedRoles = [new("finish", "Ending")],
@@ -143,10 +437,93 @@ public sealed class AnalysisCoordinateTests
         Assert.All(values, v =>
         {
             Assert.Equal((-1, 8), (v.RootMarker, v.MaxDepth));
+            Assert.Null(v.Generation);
             Assert.Equal("zone", model.AttributeList.Single(a => a.Id == v.ParentId).Name);
         });
         Assert.All(values.Take(3), v => Assert.Null(v.MeasureId));
         Assert.Equal(model.MeasureList.Single(m => m.Name == "volume").Id, values[3].MeasureId);
+    }
+
+    [Fact]
+    public void AuthoredFunctionsKeepTheirMeaningWhenAReportFunctionIsAdded()
+    {
+        var source = Source("""
+            current(measure x) = x
+            expand(measure x, measure y) = x + y
+            combined = expand(current(volume), volume)
+            show combined by start
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both).Reports);
+        Assert.Equal("combined", Assert.Single(report.Columns).Label);
+    }
+
+    [Fact]
+    public void AHierarchyAxisRetainsItsRoleAndBindsExpansionBeforeReadingTheDisplayedRows()
+    {
+        var binding = Both with { Hierarchies = [new("start", -1, 8)] };
+        var source = Source("""
+            network = hierarchy start under start.zone
+            best = top 2 start by volume with ties
+            visible = expand(network, current(start) intersect best)
+            show volume by network
+            show volume by visible
+            """);
+        var reports = AnalysisConversion.Project(source, binding).Reports;
+        var all = Assert.IsType<HierarchyRows>(reports[0].RowSet);
+        Assert.Null(all.Expanded);
+        Assert.Equal("start", reports[0].Axis);
+        Assert.Equal((-1, 8), (all.Chain.RootMarker, all.Chain.MaxDepth));
+        var cut = Assert.IsType<HierarchyRows>(reports[1].RowSet);
+        Assert.Equal(all.Chain, cut.Chain);
+        var eligible = Assert.IsType<MemberIntersection>(cut.Expanded);
+        Assert.Equal(new SelectedMembers(all.KeyId), eligible.Left);
+        Assert.IsType<ReportRanking>(eligible.Right);
+
+        var other = Source("""
+            network = hierarchy start under start.zone
+            show volume by expand(network, selected finish)
+            """);
+        Assert.Contains("own role", Assert.Throws<InvalidOperationException>(() =>
+            AnalysisConversion.Project(other, binding)).Message);
+    }
+
+    [Fact]
+    public void ExactGenerationSurvivesIdentityCountAndAmountReadingsIndependentlyOfTheDepthBound()
+    {
+        var source = Source("""
+            network = hierarchy start under start.zone
+            parent = one(ancestors(start, 1))
+            second = descendants(start, 2)
+            branch = volume[start: second]
+            show parent, count(second), branch by start
+            """);
+        var report = Assert.Single(AnalysisConversion.Project(source, Both with
+        {
+            Hierarchies = [new("start", -1, 8)]
+        }).Reports);
+        var cells = report.Columns.Cast<ExpressionColumn>().Select(c => Assert.IsType<FamilyReading>(c.Expression)).ToArray();
+        Assert.All(cells, c => Assert.Equal(8, c.MaxDepth));
+        Assert.Equal([Kin.Ancestors, Kin.Descendants, Kin.Descendants], cells.Select(c => c.Relation));
+        Assert.Equal(new int?[] { 1, 2, 2 }, cells.Select(c => c.Generation));
+        Assert.Equal([SetOperation.One, SetOperation.Count, SetOperation.Sum], cells.Select(c => c.Operation));
+        Assert.Null(cells[0].MeasureId);
+        Assert.Null(cells[1].MeasureId);
+        Assert.NotNull(cells[2].MeasureId);
+    }
+
+    [Theory]
+    [InlineData("ancestors(start, 0)", "positive integer")]
+    [InlineData("descendants(start, -1)", "positive integer")]
+    [InlineData("ancestors(start, 1.5)", "positive integer")]
+    [InlineData("descendants(start, volume)", "positive integer")]
+    [InlineData("ancestors(start, 1, 2)", "number of arguments")]
+    [InlineData("siblings(start, 1)", "number of arguments")]
+    [InlineData("current(start, finish)", "number of arguments")]
+    [InlineData("current(volume)", "expects a role")]
+    public void NavigationRejectsInvalidArgumentsAtImport(string expression, string reason)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Source($"invalid = {expression}"));
+        Assert.Contains(reason, error.Message);
     }
 
     [Fact]
@@ -238,8 +615,12 @@ public sealed class AnalysisCoordinateTests
         var current = Assert.IsType<MemberReading>(ratios[0].Numerator);
         Assert.Equal(MemberScope.Current, current.Scope);
         Assert.Equal(current, ratios[1].Numerator);
-        Assert.Equal(current with { Scope = MemberScope.Selection }, ratios[0].Denominator);
-        Assert.Equal(current with { Scope = MemberScope.EntireDomain }, ratios[1].Denominator);
+        foreach (var (ratio, scope) in ratios.Zip(new[] {MemberScope.Selection, MemberScope.EntireDomain}))
+        {
+            var denominator = Assert.IsType<BoundReading>(ratio.Denominator);
+            Assert.Equal(current.MeasureId, denominator.MeasureId);
+            Assert.Equal(new ResetKey(report.KeyAttributeId, scope), Assert.Single(denominator.Coordinates));
+        }
         Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source, Both,
             members: new("finish", ["oneShare", "otherShare"])));
     }

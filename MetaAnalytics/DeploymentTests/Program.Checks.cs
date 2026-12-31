@@ -143,5 +143,19 @@ internal static partial class Program
         }
         Log($"{phase} checked {checkedCells} native cells, {failures} failures.");
         if (failures != 0) throw new InvalidDataException($"Inspect {directory}.");
+        // The same calculations as authored report expressions. The 2026
+        // predecessor is 2024. The three 2027 markets give (1+1+27/24)/3.
+        object?[][] annual = probes == After
+            ? [
+                [2023, 1, null, 1, null, null],
+                [2024, UpdatedMean, UpdatedMean-1, .90, 1, null],
+                [2026, 35d/38, 35d/38-UpdatedMean, .92, .90, 1],
+                [2027, 25d/24, 25d/24-35d/38, 1.04, .92, .90]
+              ]
+            : [
+                [2023, 1, null, 1, null, null],
+                [2024, 31d/32, -1d/32, .97, 1, null]
+              ];
+        CheckReports(["Concentration"], phase + "-report", db, probes == After, annual);
     }
 }

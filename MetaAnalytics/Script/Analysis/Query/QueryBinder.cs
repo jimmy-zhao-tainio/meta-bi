@@ -18,11 +18,16 @@ internal sealed partial class QueryBinder
     private sealed record Fields(Dictionary<string,V> Members, Expr? Key = null, Term[]? Labels = null,
         bool Parameter = false) : V;
     private sealed record Bag(Item[] Rows, string? Axis = null) : V;
+    // Resetting to all and supplying a set containing every member can admit
+    // the same rows. Only the latter is an explicit restriction.
+    private readonly record struct Filter(Bag Population, bool Cleared = false);
     private sealed record Item(V Value, Expr Keep, Expr? Position = null, Expr? Rank = null);
     private sealed record Frame
     {
+        // A cell retains its report grain through coordinate changes and iteration.
+        internal string[] Grouped { get; init; } = [];
         internal Dictionary<string, V> Members { get; init; } = new();
-        internal Dictionary<string, Bag> Filters { get; init; } = new();
+        internal Dictionary<string, Filter> Filters { get; init; } = new();
         internal Dictionary<string, Func<Frame,V>> Locals { get; init; } = new();
         internal Dictionary<(string Table, string Role),string> Paths { get; init; } = new();
         internal Dictionary<string,Term> Overrides { get; init; } = new();
@@ -30,7 +35,16 @@ internal sealed partial class QueryBinder
         internal Fields? Row { get; init; }
         internal Bag? Sequence { get; init; }
         internal Item? Current { get; init; }
-        internal Frame At(string name, V value) => this with { Members = new(Members) { [name] = value } };
+        internal Frame At(string name, V value)
+        {
+            // The candidate occupies this role while being scored. Retaining
+            // the older filter here would score the same group for every row.
+            var next = this with { Members = new(Members) { [name] = value } };
+            if (!Filters.ContainsKey(name)) return next;
+            var filters = new Dictionary<string, Filter>(Filters);
+            filters.Remove(name);
+            return next with { Filters = filters };
+        }
         internal Frame Let(string name, Func<Frame,V> value) => this with { Locals = new(Locals) { [name] = value } };
         internal Frame Enter(Bag bag, Item item)
         {
@@ -129,6 +143,28 @@ internal sealed partial class QueryBinder
         return If(number.Gt(0), op == "mean" ? sum / number : sum, Null);
     }
 
+    private string RoleColumn(string table, string role, AnalysisData.Axis binding, Frame f) =>
+        f.Paths.GetValueOrDefault((table,role)) ?? data.Paths.GetValueOrDefault((table,role)) ?? binding.Key;
+
+    private bool Filtered(string name, Frame f)
+    {
+        bool Restricted(string role) => f.Filters.TryGetValue(role, out var filter)
+            ? !filter.Cleared : f.Members.ContainsKey(role) || data.Selections.ContainsKey(role);
+
+        if (data.Roles.TryGetValue(name, out var role))
+        {
+            if (!data.Relations.ContainsKey(role.Table)) throw Fail($"Missing table '{role.Table}'.");
+            return Restricted(name);
+        }
+        if (!plan.Declarations.Any(d => d.Kind == Kind.Input && d.Name == name && d.Body is not Symbol("Number")) ||
+            !data.Relations.TryGetValue(name, out var table))
+            throw Fail($"Expected a bound role or fact table input for '{name}'.");
+
+        // Use the same routes as Table, even for an empty fact table.
+        return data.Roles.Any(p => Restricted(p.Key) &&
+            table.Columns.Contains(RoleColumn(name,p.Key,p.Value,f)));
+    }
+
     private Bag Table(string name, Frame f, string? axis = null)
     {
         if (!data.Relations.TryGetValue(name, out var table)) throw Fail($"Missing table '{name}'.");
@@ -141,7 +177,7 @@ internal sealed partial class QueryBinder
             {
                 if (!data.Roles.TryGetValue(role,out var binding) || f.Filters.ContainsKey(role) ||
                     member is not Fields {Parameter: false, Key: {Op:Op.Literal,Literal: { } key}}) continue;
-                var path = f.Paths.GetValueOrDefault((name,role)) ?? data.Paths.GetValueOrDefault((name,role)) ?? binding.Key;
+                var path = RoleColumn(name,role,binding,f);
                 int slot = Array.IndexOf(table.Columns,path);
                 if (slot >= 0) records = records.Where(r => Equals(AnalysisData.Cell(r[slot]).Literal,key));
             }
@@ -157,9 +193,9 @@ internal sealed partial class QueryBinder
                         tuple.Keep, (answer,p) => answer.And(Matches(p.Value,fields[p.Key]))))));
                 foreach (var (role, binding) in data.Roles)
                 {
-                    var path = f.Paths.GetValueOrDefault((name,role)) ?? data.Paths.GetValueOrDefault((name,role)) ?? binding.Key;
+                    var path = RoleColumn(name,role,binding,f);
                     if (!fields.TryGetValue(path, out var foreign)) continue;
-                    if (f.Filters.TryGetValue(role, out var filter)) keep = keep.And(Contains(filter,foreign));
+                    if (f.Filters.TryGetValue(role, out var filter)) keep = keep.And(Contains(filter.Population,foreign));
                     else if (f.Members.TryGetValue(role, out var member))
                     {
                         if (member is not Fields {Parameter: false, Key: {Op:Op.Literal,Literal:not null}})
@@ -181,6 +217,17 @@ internal sealed partial class QueryBinder
             ? Where(bag, r => Any(keys.Select(k => Cell(r.Value).Eq(AnalysisData.Cell(k))))) : bag;
     }
 
+    private Bag CurrentMembers(string name, Frame f)
+    {
+        // A replacement may reach outside the selection. Read identities from
+        // the role's own domain, including members without any matching facts.
+        if (f.Filters.TryGetValue(name, out var filter))
+            return Where(Domain(name,f,false), r => Contains(filter.Population,S(Cell(r.Value))));
+        if (f.Members.TryGetValue(name, out var member))
+            return Where(Domain(name,f,false), r => Matches(r.Value,member));
+        return Domain(name,f);
+    }
+
     private readonly Dictionary<string,int> expanding = new();
     private V Name(string name, Frame f)
     {
@@ -189,7 +236,12 @@ internal sealed partial class QueryBinder
         if (f.Row != null && f.Row.Members.TryGetValue(name, out var field)) return field;
         if (f.Overrides.TryGetValue(name,out var replacement))
             return Eval(replacement, f with { Overrides = new() });
-        if (defs.TryGetValue(name, out var definition)) return Eval(definition.Body,f with { Locals = new() });
+        if (defs.TryGetValue(name, out var definition))
+        {
+            if (definition.Parameters.Count != 0)
+                throw Fail($"'{name}' requires {definition.Parameters.Count} argument(s).");
+            return Eval(definition.Body,f with { Locals = new() });
+        }
         if (formulas.TryGetValue(name, out var body))
         {
             if (!expanding.TryAdd(name,1)) throw Fail($"Circular host formula '{name}'.");
@@ -234,9 +286,10 @@ internal sealed partial class QueryBinder
 
     private V Property(Property p, Frame f)
     {
-        static string? PathOf(Term t) => t switch
+        string? PathOf(Term t) => t switch
         {
-            Symbol s => s.Name, Property q when PathOf(q.Subject) is { } path => path + "." + q.Name, _ => null
+            Symbol s when !f.Locals.ContainsKey(s.Name) => s.Name,
+            Property q when PathOf(q.Subject) is { } path => path + "." + q.Name, _ => null
         };
         if (PathOf(p) is { } path && (data.Sums.ContainsKey(path) || data.Constants.ContainsKey(path) ||
             data.Relations.ContainsKey(path) || formulas.ContainsKey(path))) return Name(path,f);

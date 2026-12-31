@@ -62,7 +62,11 @@ internal sealed class AnalysisReader(MetaAnalyticsModel data)
         foreach (var r in data.AnalysisReportList)
             statements.Add(r.AnalysisStatement, () => new Declaration(Kind.Report, $"show{++reports}", [], ReadTerm(r.Layout)));
 
-        var result = new Plan(program.AnalyticsModel.Name, []);
+        var result = new Plan(program.AnalyticsModel.Name, [])
+        {
+            Links = links,
+            Intrinsics = data.AnalysisIntrinsicList.Select(i => i.AnalysisSymbol).ToHashSet()
+        };
         foreach (var s in Ordered(data.AnalysisStatementList, s => s.PreviousStatement))
             result.Declarations.Add(statements.TryGetValue(s, out var make) ? make()
                 : throw new InvalidOperationException($"Missing statement body '{s.Id}'."));

@@ -59,15 +59,18 @@ internal static class CashFlowsData
     // PaymentKey orders the flows. Each complete 365-day year discounts by 50/53 at 6%.
     // With x = 1 + rate, the first two equations factor as (x - 1.1)(x - 1.2)
     // and (x - 1.1)². Only the repeated root gives a unique positive rate.
-    internal static readonly object?[][] TwoRoots = [[-1400d/2809,2,null]];
-    internal static readonly object?[][] RepeatRoot = [[-400d/2809,1,.1]];
+    internal static readonly object?[][] TwoRoots = [[-1400d/2809,2,null, -1400d/2809,2,null]];
+    internal static readonly object?[][] RepeatRoot = [[-400d/2809,1,.1, -400d/2809,1,.1]];
 
     // Leap day is 182 days after the outlay. Value is -100 + 90 / 1.06^(182/365).
     // The sole rate, 0.9^(365/182) - 1, is negative.
-    internal static readonly object?[][] Negative = [[-12.57729454908781,1,null]];
+    // The periodic reading keeps either sign. One interval gives 90/100 - 1.
+    internal static readonly object?[][] Negative = [[-12.57729454908781,1,null, -800d/53,1,-.1]];
 
     // At 10%, receipts in years 1 and 2 discount to 40 and 60. After refresh
     // the receipts in years 1, 2 and 4 discount to 20, 30 and 50 respectively.
-    internal static readonly object?[][] Before = [[17200d/2809,1,.1]];
-    internal static readonly object?[][] After = [[87164600d/7890481,1,.1]];
+    // The fourth entry falls in period 3, even though its date is four years
+    // after the outlay. Its periodic equation is 100x^3 - 22x^2 - 36.3x - 73.205 = 0.
+    internal static readonly object?[][] Before = [[17200d/2809,1,.1, 17200d/2809,1,.1]];
+    internal static readonly object?[][] After = [[87164600d/7890481,1,.1, 2162575d/148877,1,.1233072910359523]];
 }

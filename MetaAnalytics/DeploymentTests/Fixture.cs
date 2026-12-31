@@ -28,6 +28,12 @@ internal static class Fixture
             throw new ArgumentException("Expected a local MetaBiBy20 fixture name.", nameof(database));
     }
 
+    internal static SqlConnection OpenFixture(string database)
+    {
+        Validate(database);
+        return Open(database);
+    }
+
     private static SqlConnection Open(string database)
     {
         var connection = new SqlConnection(new SqlConnectionStringBuilder

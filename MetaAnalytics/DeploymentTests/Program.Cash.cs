@@ -20,7 +20,14 @@ internal static partial class Program
                 Members = [new("contract","Payment")],
                 InputOrders = [new("contract","PaymentKey")],
                 Series = [new("contract", 4)]
-            }, summary: [new("value"), new("returns", Count: true), new("yield")]);
+            }, summary: [
+                new("value"), new("returns", Count: true), new("yield"),
+                new("periodValue"), new("periodReturns", Count: true), new("periodYield")
+            ], additionalReports: """
+                periodValue = presentValue(flows, rate: 6%, basis: periodic)
+                periodReturns = solve periodRate where presentValue(flows, periodRate, basis: periodic) = 0
+                periodYield = one(periodReturns)
+                """);
         root = parent;
     }
 }

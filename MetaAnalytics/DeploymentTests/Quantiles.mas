@@ -1,0 +1,11 @@
+analysis Quantiles
+
+role draw: Variate
+
+uniform = draw.u
+standard = quantile(normal(0, 1), uniform)
+curve = normal(draw.centre, draw.spread)
+outcome = quantile(curve, uniform)
+upper = 2 * draw.centre - outcome
+
+show uniform, standard, outcome, upper by draw

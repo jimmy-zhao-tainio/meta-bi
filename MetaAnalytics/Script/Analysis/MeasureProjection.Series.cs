@@ -57,7 +57,7 @@ internal static partial class MeasureProjection
             static AxisCalculation Reading(Expr e) => new(_ => new SeriesReading(e));
             if (call is { Operation: "presentValue", Arguments: [var schedule, { Name: null or "rate" } rate, ..] } &&
                 Read(schedule.Value) is CashSeries present && Literal(rate.Value, out double discount))
-                return Reading(Statistics.PresentValue(present.Flows, discount, QueryBinder.DayBasis(call)));
+                return Reading(Statistics.PresentValue(present.Flows, discount, QueryBinder.DiscountBasis(call), packed: true));
 
             if (call is { Operation: "solve", Arguments: [{ Value: Symbol variable }, { Value: Call
                     { Operation: "=", Arguments: [var x, var y] } }] })
@@ -66,7 +66,7 @@ internal static partial class MeasureProjection
                 if (Literal(y.Value, out double rhs) && rhs == 0 &&
                     x.Value is Call { Operation: "presentValue", Arguments: [{ Value: Symbol source }, { Name: null or "rate" } unknown, ..] } pv &&
                     unknown.Value == variable && source != variable && Read(source) is CashSeries series)
-                    return new Roots(variable.Name, Statistics.Rates(series.Flows, QueryBinder.DayBasis(pv), packed: true));
+                    return new Roots(variable.Name, Statistics.Rates(series.Flows, QueryBinder.DiscountBasis(pv), packed: true));
             }
             if (call is { Operation: "where", Arguments: [var subject, { Value: Call
                     { Operation: ">" or "<", Arguments: [{ Value: Symbol candidate }, var boundary] } test }] } &&

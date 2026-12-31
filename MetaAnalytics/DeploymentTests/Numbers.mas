@@ -1,0 +1,21 @@
+analysis Numbers
+
+role sample: Reading
+
+oddInteger(measure n) = n - 2 * floor(n / 2) = 1
+radians(measure degrees) = degrees * pi() / 180
+sinh(measure x) = (exp(x) - 1 / exp(x)) / 2
+
+flags = bitAnd(sample.code, sample.maskBits)
+moved = shift(flags, sample.distance)
+odd = oddInteger(sample.code)
+hex = radix(sample.code, 16)
+digits = radix(moved, sample.radixBase)
+combinations = choose(sample.units, sample.picks)
+
+angle = radians(sample.degrees)
+sine = sin(angle)
+cosine = sin(angle + pi() / 2)
+hyperbolic = sinh(ln(sample.ratio))
+
+show flags, moved, odd, hex, digits, combinations, sine, cosine, hyperbolic by sample

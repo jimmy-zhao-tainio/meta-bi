@@ -6,7 +6,18 @@ internal static partial class MeasureProjection
         string Input) : Value;
     private sealed record MemberField(Attribute Attribute) : Value;
     private sealed record MemberSeries(Func<SetOperation, AxisCalculation> Reduce) : Value;
-    private record AxisCalculation(Func<MetaAnalyticsModel, MemberExpression> Resolve) : Value;
+    private record AxisCalculation(Func<MetaAnalyticsModel, MemberExpression> Resolve) : Value
+    {
+        // A report can retain its expression as well as an equivalent measure.
+        internal Scalar? Definition { get; init; }
+    }
+
+    private static Scalar? DefinitionOf(Value? value) => value switch
+    {
+        Scalar s => s,
+        AxisCalculation cell => cell.Definition,
+        _ => null
+    };
 
     private sealed partial class Projection
     {
@@ -56,17 +67,45 @@ internal static partial class MeasureProjection
         private Value? MemberOperation(Call call, Frame frame, int depth)
         {
             Value? Read(Term v) => Bind(v, frame, depth + 1);
-            if (call is { Operation: "count", Arguments: [{ Name: null } counted] })
+            if (query && call is { Operation: "selected", Arguments: [{ Value: Symbol pick }] } &&
+                !frame.ContainsKey(pick.Name) && IsMemberAxis(pick.Name))
+                return new SelectedRole(pick.Name);
+            if (query && call is { Operation: "current", Arguments: [{ Value: Symbol active }] } &&
+                !frame.ContainsKey(active.Name) && IsMemberAxis(active.Name))
+            {
+                var key = Key(model, DomainTable(model, active.Name));
+                return new RolePopulation(active.Name, _ => new CurrentMembers(key.Id), ReportOnly: true);
+            }
+            if (call is { Operation: "count" or "one", Arguments: [{ Name: null } counted] } &&
+                (query || call.Operation == "count"))
             {
                 var rows = Read(counted.Value);
+                if (query && PopulationOf(rows) is { } population)
+                {
+                    var key = Key(model, DomainTable(model, population.Role));
+                    if (call.Operation == "one" && key.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64"))
+                        throw new InvalidOperationException("Expected numeric identity.");
+                    var op = call.Operation == "one" ? SetOperation.One : SetOperation.Count;
+                    return new AxisCalculation(m => new SetReading(population.Resolve(m), op));
+                }
+                if (rows is Family family)
+                    return ReadFamily(family, null, call.Operation == "one" ? SetOperation.One : SetOperation.Count);
+                if (call.Operation == "one") return null;
+                if (rows is Pairs routes) return new AxisCalculation(m => new PairCount(routes.Resolve(m)));
                 if (rows is RoleSlice slice) return ReadSlice(slice, WindowReduction.Count);
-                if (rows is Family family) return ReadFamily(family, null);
+                if (rows is RoleSequence sequence)
+                    return ReadSlice(new(sequence, 1, int.MaxValue, false), WindowReduction.Count);
                 if (rows is EntitySet { Fact: null } set) return new MemberCount(set);
             }
             if (call is { Operation: "by", Arguments: [var amount, { Value: Call { Operation: "in",
                     Arguments: [{ Value: Symbol role }, var domain] } }] } &&
                 !frame.ContainsKey(role.Name) && Read(domain.Value) is { } rowsToRead)
             {
+                if (query && PopulationOf(rowsToRead) is { } population)
+                {
+                    if (population.Role != role.Name) throw new InvalidOperationException("Incompatible set role.");
+                    return RoleSeries(population, Read(amount.Value));
+                }
                 if (rowsToRead is RoleSlice window)
                 {
                     if (role.Name != window.Sequence.Axis)
@@ -94,15 +133,35 @@ internal static partial class MeasureProjection
                 Bind(sourceSet.Value, frame, depth + 1) is GraphRoots roots)
                 return roots.Graph.Nodes with { Resolve = _ => new ReachableMembers(roots.Graph.Layout) };
             if (call.Arguments is not [var first, var second]) return null;
-            if (members != null && call.Operation == "scope" && second.Name == members.Axis &&
-                second.Value is Symbol { Name: "selected" or "all" } marker &&
-                !frame.ContainsKey(marker.Name) && model.AnalysisIntrinsicList.Any(i => i.AnalysisSymbol.Name == marker.Name) &&
-                Read(first.Value) is Scalar scalar)
-                return AtAxis(scalar, marker.Name == "selected" ? MemberScope.Selection : MemberScope.EntireDomain);
 
             if (first.Name != null || second.Name != null) return null;
-            if (call.Operation is not ("where" or "intersect" or "except" or "of") ||
-                Read(first.Value) is not EntitySet left) return null;
+            bool combination = call.Operation is "intersect" or "except" or "union";
+            if (!combination && call.Operation is not ("where" or "of")) return null;
+            var subject = Read(first.Value);
+            if (query && call.Operation == "where" && PopulationOf(subject) is { } filtered)
+            {
+                if (Read(second.Value) is not TypedReading { Kind: CellKind.Boolean } condition)
+                    throw new InvalidOperationException("A member condition must be Boolean.");
+                return new RolePopulation(filtered.Role, m => new MatchingMembers(filtered.Resolve(m), condition.Resolve(m)),
+                    ReportOnly: true);
+            }
+            // Dispatch on the bound left operand once, even in a chain of pair operations.
+            if (combination && subject is Pairs pairs)
+                return CombinePairs(call.Operation, pairs, Read(second.Value));
+            MemberSet Combine(MemberSet a, MemberSet b) => call.Operation switch
+            {
+                "intersect" => new MemberIntersection(a, b),
+                "except" => new MemberDifference(a, b),
+                "union" => new MemberUnion(a, b),
+                _ => throw new InvalidOperationException("Expected a set operation.")
+            };
+            if (query && combination && PopulationOf(subject) is { } lhs)
+            {
+                if (PopulationOf(Read(second.Value)) is not { } rhs || lhs.Role != rhs.Role)
+                    throw new InvalidOperationException($"Both sides of '{call.Operation}' must supply members of '{lhs.Role}'.");
+                return new RolePopulation(lhs.Role, m => Combine(lhs.Resolve(m), rhs.Resolve(m)), ReportOnly: true);
+            }
+            if (subject is not EntitySet left) return null;
             EntitySet Filter(EntitySet set, Term test)
             {
                 if (test is Call { Operation: "and", Arguments: [var a, var b] })
@@ -130,10 +189,8 @@ internal static partial class MeasureProjection
             if (call.Operation == "where") return Filter(left, second.Value);
 
             if (Read(second.Value) is not EntitySet right) return null;
-            if (call.Operation == "intersect" && left.Key == right.Key && left.Fact == right.Fact)
-                return left with { Resolve = m => new MemberIntersection(left.Resolve(m), right.Resolve(m)) };
-            if (call.Operation == "except" && left.Key == right.Key && left.Fact == right.Fact)
-                return left with { Resolve = m => new MemberDifference(left.Resolve(m), right.Resolve(m)) };
+            if (call.Operation is "intersect" or "except" or "union" && left.Key == right.Key && left.Fact == right.Fact)
+                return left with { Resolve = m => Combine(left.Resolve(m), right.Resolve(m)) };
             if (call.Operation == "of" && right.Fact is { } source &&
                 model.RelationshipList.Count(r => r.FromTable == source && r.ToAttribute == left.Key &&
                     ScriptRelationships.IsDirect(model, r)) == 1)
@@ -145,10 +202,43 @@ internal static partial class MeasureProjection
             return null;
         }
 
+        private sealed record RolePopulation(string Role, Func<MetaAnalyticsModel, MemberSet> Resolve,
+            RankedDomain? Rank = null, bool ReportOnly = false) : Value;
+
+        private RolePopulation SelectionOf(string role)
+        {
+            var members = new SelectedMembers(Key(model, DomainTable(model, role)).Id);
+            return new(role, _ => members);
+        }
+
+        private RolePopulation? PopulationOf(Value? rows) => rows switch
+        {
+            RolePopulation combined => combined,
+            SelectedRole selected => SelectionOf(selected.Role),
+            RankedDomain rank => new(rank.Role, RankingOf(rank), rank),
+            Captured c => new(c.Population.Role, RankingOf(c.Population, c), c.Population, true),
+            _ => null
+        };
+
+        private MemberSeries RoleSeries(RolePopulation population, Value? item)
+        {
+            var target = DomainTable(model, population.Role);
+            var operand = IteratedReading(item, Key(model, target));
+            return new MemberSeries(op => new AxisCalculation(m =>
+                new SetReading(population.Resolve(m), op, operand.Resolve(m)))
+            {
+                Definition = !population.ReportOnly && DefinitionOf(item) is { Fact: not null } scalar &&
+                    (population.Rank == null || scalar.Fact == population.Rank.ModelScore?.Fact)
+                    ? ReduceAt(scalar, target, op == SetOperation.Mean ? RoleOperationKind.Mean : RoleOperationKind.Sum,
+                        population.Rank)
+                    : null
+            });
+        }
+
         private MemberSeries DomainSeries(Attribute key, AxisCalculation value)
         {
             var operand = AsReading(value);
-            return new(op => new(m => new SetReading(new DomainMembers(key.Id), op, operand.Resolve(m))));
+            return new(op => new(m => new SetReading(new SelectedMembers(key.Id), op, operand.Resolve(m))));
         }
 
         private AxisCalculation IteratedReading(Value? value, params Attribute?[] keys)
@@ -166,7 +256,7 @@ internal static partial class MeasureProjection
         {
             AxisCalculation c when IsNumeric(c) => c,
             Scalar { Body: Integer n } => new(_ => new MemberInteger(int.Parse(n.Value.Text, System.Globalization.CultureInfo.InvariantCulture))),
-            Scalar s => members == null ? CurrentReading(s) : AtAxis(s, MemberScope.Current),
+            Scalar s => CurrentReading(s),
             _ => throw new InvalidOperationException("Expected a numeric member reading.")
         };
         private AxisCalculation MemberArithmeticValue(string operation, Value? left, Value? right)
@@ -175,13 +265,15 @@ internal static partial class MeasureProjection
                 throw new InvalidOperationException("Arithmetic requires numeric operands.");
             var a = AsReading(left);
             var b = AsReading(right);
-            if (operation == "/") return new(m => new MemberRatio(a.Resolve(m), b.Resolve(m)));
+            Scalar? definition = DefinitionOf(left) is { } l && DefinitionOf(right) is { } r
+                ? new Scalar(new Arithmetic(Name(operation), l.Body, r.Body), l.Fact ?? r.Fact) : null;
+            if (operation == "/") return new(m => new MemberRatio(a.Resolve(m), b.Resolve(m))) { Definition = definition };
             var op = operation switch
             {
                 "+" => MemberOperator.Add, "-" => MemberOperator.Subtract, "*" => MemberOperator.Multiply,
                 _ => throw new InvalidOperationException("Unsupported member operation.")
             };
-            return new(m => new MemberArithmetic(a.Resolve(m), op, b.Resolve(m)));
+            return new(m => new MemberArithmetic(a.Resolve(m), op, b.Resolve(m))) { Definition = definition };
         }
 
         private readonly Dictionary<Table, Token> counts = [];
@@ -227,7 +319,8 @@ internal static partial class MeasureProjection
                 else throw new InvalidOperationException($"Cannot evaluate '{name}' on '{request.Axis}'.");
             }
             if (columns.Count == 0) throw new InvalidOperationException("Expected at least one requested field.");
-            return new(m => new MeasureReport("members", request.Axis, key.Id, columns.Select(c => c(m)).ToArray(), across: across));
+            return new(m => new MeasureReport("members", request.Axis, key.Id, columns.Select(c => c(m)).ToArray(), across: across))
+                { MemberRequest = true };
         }
     }
 }

@@ -50,6 +50,11 @@ dotnet test MetaTabular/Tests --filter FullyQualifiedName~AnalyticsToTabularConv
 dotnet test MetaMultiDimensional/Tests --filter FullyQualifiedName~AnalyticsToMultiDimensionalConverterTests
 ```
 
+The [offline reader](../Internal/Verification/README.md#read-several-analyses-together)
+can show the returned values beside the queries. In the report TSV files,
+row numbers begin at one. A `RowCount` entry at row zero records that the
+query returned exactly zero rows with the expected number of columns.
+
 ## Where the calculation lives
 
 | Responsibility | Owner |
@@ -104,6 +109,12 @@ The run includes both source files, `RoundTrip.mas`, `Analytics`, `Measures`,
 SQL scripts, the server definitions and `run.log`. Each of `before`,
 `unrefreshed` and `after` contains the exact native queries with a
 `readings.tsv` recording expected and observed values and native types.
+
+The [client](Program.cs) also appends a report to the original analysis.
+Compare `request.dax` and `request.mdx` with `after-report.tsv`.
+The columns include the rounded mean for each year and its two predecessors.
+In 2026 those keys are 2024 and 2023. The [projection check](../Tests/AnalysisProjectionTests.cs)
+compares the full measure graph with and without a trend report.
 
 This path supports unambiguous regular key relationships to one fact,
 independent dimensions, single integer period coordinates and tied top
@@ -200,13 +211,17 @@ dotnet test MetaAnalytics/Tests --filter "FullyQualifiedName~AnalysisProjectionT
 adjusted revenue formula, the fact for each relational input and the foreign
 key for each route. Plain SQL views expose separate copies of the same keys.
 The model provider guarantees that those copies represent the same domain.
-The client requests three counts and the value of `potential` because
-Unserved declares no report. The query writers generate the filters, set
+Unserved declares no report. The client requests its counts and `potential`
+and adds definitions for cross-border requests. Combining those pairs with
+served routes gives 211 across seven routes and eight requests, then 388
+across ten routes and eleven requests. The empty selection has zero requests
+and a missing average. The query writers generate the filters, set
 operations and coordination of billing and shipping. SQL partitions select
 the columns of each measure group independently.
 
 Pair products use the full key domains and can grow quadratically. The cube
-writer currently accepts additive readings of pair sets. A route that must
+writer sums the additive inputs to ratios and arithmetic over the selected
+pairs, then evaluates the calculation. A route that must
 clear the original row filter is rejected for a calculation involving other
 facts. Separate related dimensions let the row keep filtering those facts.
 
@@ -246,6 +261,22 @@ The unrestricted denominator rises from 1000 to 1250 in both. The client
 supplies integer keys. The target writers compute the totals and ratios.
 The cube sums additive measures for the explicit selection. The full domain
 is the dimension available to the query under the current permissions.
+
+[MarketRankings](MarketRankings.mas) extends Shares. With shops 1 and 2
+selected, both score 9,600 on revenue times remaining market revenue.
+Using the whole market breaks the tie. Both a simple sum and a sum of
+rounded values must use the selected market. The empty selection has no rows.
+
+In the `outside` request, choose shops 1, 2 and 3. Intersect the top two
+and bottom two by share, then remove that intersection from the selection.
+The displayed pair changes from (1, 3) to (2, 3). The union includes the
+middle shop once. Compare the pooled cost rate of the outside pair with
+the mean of their rates in the [expected rows](Portfolio.cs).
+
+`current` reads the current shop set before choosing its complement,
+inside an iteration, at an explicit pair and after restoring the selected
+or entire domain. After refresh the three selected shops stay fixed,
+the full domain grows to seven and the two outside keys sum to five.
 
 **Performance** specifies its own report. The binding supplies the line
 table and cost measure. The script calculates volume, revenue, profit and
@@ -306,8 +337,10 @@ positions break ties after the authored ordering fields.
   Swapping two tied arrivals changes the second station from Mill to Park.
 * **Observations** binds 10 January 2026 as the reporting date. Initially
   no reading qualifies. The first approval admits two samples taken on
-  the same day. The last of those supplies temperature, pressure and age
-  together. The next approval admits a later sample reported on the cutoff.
+  the same day. The last of those supplies temperature, pressure, age and
+  its key together. The next approval admits a later sample reported on
+  the cutoff. The added reading `readingKey = latest.SampleKey` changes
+  from missing to 2 to 5.
 
 These queries use non-null member attributes. A missing position returns
 an empty cell. The reporting date is a request input, so it can be changed
@@ -431,6 +464,42 @@ After refresh another region offsets it exactly. Both engines must report
 a zero margin for the quarter and an empty margin for a period with no
 sales. Each expected row specifies all four coordinates in order.
 
+The `choices` and `transposed` queries distinguish changing two coordinates
+together from changing them in succession. [RegionalRankings](RegionalRankings.mas)
+compares shops by the fraction of each shop's revenue earned in the current
+region. In region 1 in 2020, 80/100 beats 90/130. Rounding those scores to
+whole numbers creates a tie. Retaining both yields 170, while the declared
+feed order picks 80 for an exact cutoff.
+
+The remaining [regional reports](RegionalRankings.mas) move the same choice
+across a mean, an order and a previous-year calculation. `subset` limits the
+shops to 2 and 3. `stages` and `predecessor` distinguish choosing a region
+before changing year from choosing it afterwards. `ahead` checks the value
+one position earlier under both orders. The expected rows include missing
+scores, a tie with different shop populations and a gap in the year keys.
+See the [hand calculation](../Internal/Verification/Examples.md#when-does-the-winner-get-chosen).
+
+`capture` compares a caller's reading with a fresh reading inside nested
+iterations. `restricted` repeats the comparison without the overall winner.
+It also ranks shops by their distance from half the caller's revenue.
+`implicit` and `explicit` supply the same members two ways. `filters` follows
+the restrictions through each role to the sales input. `absent` checks
+that a missing reading survives a call, even when the quarter becomes
+populated after refresh. See [the two parameter choices](../Internal/Verification/Examples.md#one-choice-or-several).
+
+Three requests test the relationship between the displayed rows and the
+values in them. In `levels`, `grouped(shop)` distinguishes the only visible
+shop from its regional subtotal. In `gaps`, a zero profit has a value and
+stays out of the list of missing quarters. In `hurdle`, a quarter can
+drop out even as profit increases because the comparison amount rises
+faster. Each expectation is in [RegionalData](RegionalData.cs).
+
+The [chosen](../Internal/Verification/Examples.md#does-a-choice-survive-another-ranking)
+request follows the winning region into a sum and a nested ranking.
+Each outer shop elects its own region. Ranking all shops by that fixed
+region key must leave all three tied. Repeating the election inside
+the ranking incorrectly leaves shop 3 alone.
+
 ## Parent hierarchies
 
 Use `"$step-organisation"` with a fresh directory. [OrganisationData](OrganisationData.cs)
@@ -444,9 +513,88 @@ payroll over descendants. Employee 20 moves between roots, taking three
 employees along. Two payments to one employee contribute to the sum.
 Zero pay and a missing payment have different results.
 
+`navigation` reads exact generations, including one child without a pay
+row. `tree` checks the full preorder, including a new negative key under
+90. `expanded` opens only the three highest paid employees with ties.
+`roots` closes every branch and reads salaries directly. The harness
+compares rows in server order.
+
 The test then changes a parent to create an excessive depth, a cycle
-and an orphan in turn. It restores the valid data, refreshes the same
+and an orphan in turn. It checks rejection with the original query,
+partial expansion and all branches closed. It restores the valid data, refreshes the same
 models and checks the final values again.
+
+## Calendars and contract terms
+
+Use the [shared data commands](#reports-on-shared-data) with `balances`,
+`terms` and `cash` as the three loop values. Each group has one analysis.
+
+- [Balances](Balances.mas) uses a sparse calendar with keys deliberately
+  out of order. The [fixture](BalanceData.cs) supplies three accounts,
+  dates and observations. Compare the April row (key 9) before and after
+  refresh. The selected-date request supplies keys 3, 4, 6, 7 and 9.
+  The remaining reports use the full role. The clock, choice of reporting
+  days, closing balances and aggregation requests are in the script.
+- [Terms](Terms.mas) reads the [contract terms](TermsData.cs) directly.
+  The script defines accrual, straight-line depreciation, a payment in
+  arrears, a coupon price at a payment boundary, a quotation in 32nds
+  and growth factors. The second contract starts at zero interest.
+  The growth report checks logarithm and root domains and combines
+  positive annual factors across both contracts.
+
+## Matching, display and definitions
+
+Use the [shared data commands](#reports-on-shared-data) with `routing`,
+`crosswalk`, `trace`, `scorecard`, `codes`, `numbers` and `quantiles`.
+Each directory contains one model per engine. The client supplies the
+two orders for Trace and selects which authored requests to run in
+[Program.Reports.cs](Program.Reports.cs).
+
+| Analysis | What to compare |
+|---|---|
+| [Routing](Routing.mas) | [Tickets and desks](RoutingData.cs) have no required transaction between them. The assignment report retains five tickets. The pairs report expands four matches before refresh and six after it. |
+| [Crosswalk](Crosswalk.mas) | [Two trees](CrosswalkData.cs) describe the same units with different keys. Compare depth and descendant count when one tree changes shape. |
+| [Trace](Trace.mas) | [The client](Program.Reports.cs) supplies 4,2,1,6,3 and 3,2,6,4,1. In the [observations](TraceData.cs), station 5 changes from 999 to 234. It contributes only to the off-screen total. Station 6 enters after refresh. The script chooses neighbours, coverage positions and the printed path. |
+| [Scorecard](Scorecard.mas) | The [input module](Program.Scorecard.cs) defines two base measures and two equivalent totals with different dependencies. Compare the scenario effect on both with the individual changes in [the expected rows](ScorecardData.cs). No inventory is supplied to the report. |
+| [Codes](Codes.mas) | [Inputs](CodesData.cs) include a sign, malformed text, case differences and literal punctuation. In the diagnostic query an absent character and a failed parse produce different flags. |
+| [Numbers](Numbers.mas) | [Rows](NumbersData.cs) exercise byte overflow, invalid bases, zero choices, angles and negative integers. The script derives parity, cosine and hyperbolic sine. |
+| [Quantiles](Quantiles.mas) | The [SQL fixture](QuantileData.cs) supplies two uniform draws from the Park–Miller sequence with seed 1 and fixed probabilities including 0 and 1. By transforms the draws. Refresh changes the distribution of draw 10 while keeping the draw itself. |
+
+## Storage and permissions
+
+Use `cataloguefacts` in the [shared data commands](#reports-on-shared-data).
+The [fixture](CatalogueFactsData.cs) creates three tables and two empty
+roles in the isolated database. SQL views expose partition settings,
+role identities and explicit object permissions from the SQL Server
+catalogue. [CatalogueFacts](CatalogueFacts.mas) identifies compressed
+tables and counts direct SELECT and UPDATE grants. A DENY and an
+UPDATE-only role check that the mere presence of a row is insufficient.
+
+The [run](Program.CatalogueFacts.cs) first rebuilds the Journals index
+with PAGE compression and checks that its contents are unchanged.
+It then transfers the SELECT grant on Vouchers without moving the UPDATE
+grant. At each change, compare the stale reading with the next refresh.
+The partition setting is observable even if the table saves no space.
+The test does not determine a user's effective access.
+
+## External scoring
+
+Use `transit` in the [same commands](#reports-on-shared-data).
+[Transit](Transit.mas) specifies the inputs to a timetable and the
+comparison to make with its answers. [The host](Program.Transit.cs)
+binds the journey key and result measure. It runs `features.dax` and
+`features.mdx` against their respective models, submits each batch to
+the deployed SQL function and checks the answers before replacing
+`dbo.Estimates` in one transaction. This example uses whole numbers
+for the features and scores.
+
+The [SQL function](TransitData.cs) owns the distance rule and the mean
+over tied neighbours. The generated queries own the journey totals,
+leg counts, signed delays and their mean. Compare `before-dax-inputs.tsv`
+with `after-dax-inputs.tsv` and do the same for MDX. Neither input file
+changes when the second training time changes. In the corresponding
+`*-scores.tsv` files, keys 2 and 4 change by six and three minutes.
+Before refresh both reports still read the old predictions.
 
 ## Cash flows
 
@@ -454,7 +602,14 @@ Run `"$step-cash"` with a fresh directory. [CashFlowsData](CashFlowsData.cs)
 changes one contract five times including the initial load. Only dates,
 amounts and identities are supplied. Payment key defines input order.
 The native queries have capacity for four payments, reject overflow and
-use actual days over 365. The posting table provides the fact relationship.
+compare actual days over 365 with equal periods. The posting table
+provides the fact relationship.
+
+[The additional By definitions](Program.Cash.cs) discount the first
+payment at position zero and read the following payments in key order.
+After refresh, the four dates are at years 0, 1, 2 and 4. Periodic
+discounting uses exponents 0, 1, 2 and 3. At 6% the two present values
+are about 11.047 and 14.526 respectively.
 
 Two positive solutions leave yield empty. A repeated root counts once.
 The February payment then gives a single negative rate, excluded by
@@ -509,6 +664,12 @@ the same fresh directory. The three analyses share a relational fixture.
 own predecessor, who can be outside the window. A tied rider contributes
 zero. The race leader contributes no gap. On the same row, `mean(gap by rider)`
 includes the entire race and keeps the races separate.
+
+The three further requests reuse this order. `competition` compares
+place with position under one and two explicit keys. `cut` decides who
+qualifies and who fits in two seats. `slots` reads absolute positions
+with only race on the display. The refresh moves rider 4 ahead of rider 1
+in feed order. Both tie for second in race 2. No rider holds slot seven.
 
 [Incidents](Incidents.mas) passes three groups of buyers through one
 definition. An order that is both late and damaged qualifies for the

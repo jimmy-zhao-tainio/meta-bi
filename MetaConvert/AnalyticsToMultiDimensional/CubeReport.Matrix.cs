@@ -1,4 +1,3 @@
-using System.Globalization;
 using MetaAnalytics.Script;
 
 namespace MetaConvert.AnalyticsToMultiDimensional;
@@ -8,7 +7,8 @@ public static partial class CubeReport
     // Build row tuples at their own coordinates. A subtotal replaces the
     // dropped axes with their All members, so even ratios are recalculated.
     private static string MatrixRows(ReportAxis[] rows, MatrixLayout matrix, Func<string,string> hierarchy,
-        Func<string,string> members, Func<string,string> current, IReadOnlyDictionary<string,string> measures)
+        Func<string,string> members, Func<string,string> current, IReadOnlyDictionary<string,string> measures,
+        Func<MemberExpression, string> expression)
     {
         static string Product(IEnumerable<string> sets) => sets.Aggregate((a,b) => $"CrossJoin({a}, {b})");
         string Ordered(ReportAxis axis)
@@ -27,15 +27,7 @@ public static partial class CubeReport
             var axes = rows.SkipLast(1).Select(At).Append(Ordered(rows[^1]));
             var set = Product(axes.Concat(matrix.Columns.Select(c => byColumn ? At(c) : Ordered(c))));
             if (matrix.Keep is { } test)
-            {
-                var cell = measures[test.MeasureId];
-                var op = test.Operator switch
-                {
-                    "!=" => "<>", "=" or ">" or ">=" or "<" or "<=" => test.Operator,
-                    _ => throw new InvalidOperationException("Unsupported detail comparison.")
-                };
-                set = $"Filter({set}, NOT IsEmpty({cell}) AND {cell} {op} {test.Value.ToString(CultureInfo.InvariantCulture)})";
-            }
+                set = $"Filter({set}, ({expression(test)}) = 1)";
             if (matrix.Order is { } order)
             {
                 var score = measures[order.MeasureId];

@@ -6,14 +6,13 @@ public static partial class TabularReport
 {
     private static string WriteMatrix(MeasureReport report, MatrixLayout matrix,
         Func<string, string> column, Func<string, string> measure,
-        Func<string, string> label, Func<string, string> identifier)
+        Func<string, string> label, Func<string, string> identifier, Func<MemberExpression, int, string> expression)
     {
         if (report.Rows == null || report.Across != null || report.SelectedKeys != null ||
             report.DetailRows != null || report.RestrictRows != null)
             throw new InvalidOperationException("Incompatible matrix selection.");
         var axes = report.Axes.ToArray();
         int rowCount = axes.Length - matrix.Columns.Count;
-        var measures = report.Columns.Cast<MeasureColumn>().ToArray();
 
         string Members(ReportAxis axis)
         {
@@ -29,20 +28,18 @@ public static partial class TabularReport
         {
             var fields = axes.Select((axis, i) =>
                 $"{label(axis.Name)}, {(i >= depth && i < rowCount ? "BLANK()" : column(axis.KeyAttributeId))}");
-            var projection = string.Join(",\n    ", fields.Concat(measures.Select(m => $"{label(m.Label)}, {measure(m.MeasureId)}")));
+            string Read(ReportColumn field) => field switch
+            {
+                MeasureColumn m => measure(m.MeasureId),
+                ExpressionColumn e => expression(e.Expression, depth),
+                _ => throw new InvalidOperationException("Unsupported matrix column.")
+            };
+            var projection = string.Join(",\n    ", fields.Concat(report.Columns.Select(m => $"{label(m.Label)}, {Read(m)}")));
             var domains = axes.Take(depth).Concat(matrix.Columns).Select(Members).ToArray();
             if (domains.Length == 0) return $"ROW(\n    {projection})";
             var cells = domains.Length == 1 ? domains[0] : $"CROSSJOIN({string.Join(", ", domains)})";
             if (depth == rowCount && matrix.Keep is { } test)
-            {
-                var op = test.Operator switch
-                {
-                    "=" => "==", "!=" => "<>", ">" or ">=" or "<" or "<=" => test.Operator,
-                    _ => throw new InvalidOperationException("Unsupported matrix comparison.")
-                };
-                var keep = FormattableString.Invariant($"NOT ISBLANK(__ByKeep) && __ByKeep {op} {test.Value}");
-                cells = $"FILTER({cells}, VAR __ByKeep = {measure(test.MeasureId)} RETURN {keep})";
-            }
+                cells = $"FILTER({cells}, ({expression(test, depth)}) == 1)";
             return $"SELECTCOLUMNS({cells},\n    {projection})";
         }
 
@@ -59,7 +56,7 @@ public static partial class TabularReport
         order.AddRange(matrix.Columns.Select(c => $"{identifier(c.Name)} ASC"));
         if (matrix.Order is { } sort)
         {
-            var score = identifier(measures.First(m => m.MeasureId == sort.MeasureId).Label);
+            var score = identifier(report.Columns.OfType<MeasureColumn>().First(m => m.MeasureId == sort.MeasureId).Label);
             var inner = axes[rowCount - 1];
             order.Add($"IF(ISBLANK({score}), 1, 0) ASC");
             order.Add($"{score} {(sort.Descending ? "DESC" : "ASC")}");

@@ -32,6 +32,37 @@ internal static partial class MeasureProjection
         private TypedReading? ScalarOperation(Call call, Frame frame, int depth)
         {
             if (call.Arguments.Any(a => a.Name != null)) return null;
+            if (call is { Operation: "filtered", Arguments: [{ Value: Symbol subject }] } &&
+                !frame.ContainsKey(subject.Name))
+            {
+                if (IsMemberAxis(subject.Name))
+                {
+                    var id = Key(model, DomainTable(model, subject.Name)).Id;
+                    return new(CellKind.Boolean, _ => new RoleFilter(id));
+                }
+                if (BoundFact(subject.Name, frame) is not { } fact)
+                    throw new InvalidOperationException("filtered expects a role or a bound fact input.");
+                var sources = model.RelationshipList.Where(r => r.FromTable == fact && ScriptRelationships.IsDirect(model, r))
+                    .Select(r => r.ToAttribute.Id).Distinct().Select(id => (MemberExpression)new RoleFilter(id));
+                var restriction = sources.DefaultIfEmpty(new MemberInteger(0))
+                    .Aggregate((left, right) => new MemberFunction(ScalarFunction.Or, left, right));
+                return new(CellKind.Boolean, _ => restriction);
+            }
+            if (call is { Operation: "grouped", Arguments: [{ Value: Symbol role }] } &&
+                !frame.ContainsKey(role.Name) && IsMemberAxis(role.Name))
+            {
+                var key = Key(model, DomainTable(model, role.Name));
+                return new(CellKind.Boolean, _ => new GroupedRole(key.Id));
+            }
+            if (call is { Operation: "if", Arguments: [var test, var yes, var no] } &&
+                Bind(test.Value, frame, depth + 1) is TypedReading { Kind: CellKind.Boolean } condition)
+            {
+                AxisCalculation Branch(Term term) => term is Symbol("missing")
+                    ? new(_ => new MemberEmpty()) : AsReading(Bind(term, frame, depth + 1));
+                var a = Branch(yes.Value);
+                var b = Branch(no.Value);
+                return new(CellKind.Number, m => new MemberChoice(condition.Resolve(m), a.Resolve(m), b.Resolve(m)));
+            }
             if (call is { Operation: "today", Arguments.Count: 0 })
             {
                 var day = bindings?.Today ?? throw new InvalidOperationException("Bind today's date for this request.");
@@ -44,13 +75,13 @@ internal static partial class MeasureProjection
                 if (axis.Name != bound.Role) throw new InvalidOperationException($"Incompatible member set for '{axis.Name}'.");
                 return new(CellKind.Boolean, _ => new MemberInKeys(bound.Key.Id, bound.Keys));
             }
-            if (call.Operation is not ("trim" or "upper" or "text" or "years" or "round" or "&" or
-                "=" or "!=" or ">" or ">=" or "<" or "<=" or "and" or "or" or "not")) return null;
+            if (call.Operation is not ("trim" or "upper" or "text" or "years" or "round" or "&" or "^" or "floor" or "ln" or "exp" or
+                "=" or "!=" or ">" or ">=" or "<" or "<=" or "and" or "or" or "not" or "missing")) return null;
             if (call.Arguments.Count is < 1 or > 2) return null;
             var first = Bind(call.Arguments[0].Value, frame, depth + 1);
             var second = call.Arguments.Count == 2 ? Bind(call.Arguments[1].Value, frame, depth + 1) : null;
             // Plain comparisons between measures are publishable model definitions.
-            if (members == null && first is Scalar && second is Scalar &&
+            if (!frame.Predicate && members == null && first is Scalar && second is Scalar &&
                 call.Operation is "=" or "!=" or ">" or ">=" or "<" or "<=") return null;
 
             TypedReading? Read(Value? value)
@@ -58,6 +89,7 @@ internal static partial class MeasureProjection
                 return value switch
                 {
                     TypedReading typed => typed,
+                    Scalar { IsPredicate: true } flag => new(CellKind.Boolean, CurrentReading(flag).Resolve),
                     DateLiteral date => new(CellKind.Date, _ => new MemberDate(date.Value)),
                     Scalar { Body: Integer } => new(CellKind.Integer, AsReading(value).Resolve),
                     Scalar or AxisCalculation => new(CellKind.Number, AsReading(value).Resolve),
@@ -79,9 +111,14 @@ internal static partial class MeasureProjection
                 ("&", CellKind.Text, CellKind.Text) => Apply(ScalarFunction.Concat, CellKind.Text),
                 ("years", CellKind.Date, CellKind.Date) => Apply(ScalarFunction.CompletedYears, CellKind.Integer),
                 ("round", CellKind.Integer or CellKind.Number, CellKind.Integer) => Apply(ScalarFunction.Round, CellKind.Number),
+                ("floor", CellKind.Integer or CellKind.Number, null) => Apply(ScalarFunction.Floor, CellKind.Integer),
+                ("ln", CellKind.Integer or CellKind.Number, null) => Apply(ScalarFunction.Log, CellKind.Number),
+                ("exp", CellKind.Integer or CellKind.Number, null) => Apply(ScalarFunction.Exp, CellKind.Number),
+                ("^", CellKind.Integer or CellKind.Number, CellKind.Integer or CellKind.Number) => Apply(ScalarFunction.Power, CellKind.Number),
                 ("and", CellKind.Boolean, CellKind.Boolean) => Apply(ScalarFunction.And),
                 ("or", CellKind.Boolean, CellKind.Boolean) => Apply(ScalarFunction.Or),
                 ("not", CellKind.Boolean, null) => Apply(ScalarFunction.Not),
+                ("missing", _, null) => Apply(ScalarFunction.Missing),
                 (var op, CellKind.Integer or CellKind.Number, CellKind.Integer or CellKind.Number) => op switch
                 {
                     "=" => Apply(ScalarFunction.Equal), "!=" => Apply(ScalarFunction.NotEqual),

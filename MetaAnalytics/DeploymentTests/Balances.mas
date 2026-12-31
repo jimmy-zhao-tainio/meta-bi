@@ -1,0 +1,45 @@
+analysis Balances
+
+role account: Account
+role day: TradingDay
+input balance: Number
+input least: Number
+input greatest: Number
+
+elapsed = monthStart(day.traded)..day.traded
+thisMonth = during(day.traded, elapsed)
+history = through(day.traded)
+reported = thisMonth where not missing balance
+
+closing(measure x, set days) = last(known(x by day in days))
+
+exact = balance
+monthLast = closing(balance, thisMonth)
+throughLast = closing(balance, history)
+carried = sum(throughLast by selected account)
+monthFirstKey = first(one(current(day)) by day in reported)
+monthLastKey = last(one(current(day)) by day in reported)
+
+show exact, monthLast, throughLast, carried, monthFirstKey, monthLastKey by day
+
+calendarMonth = monthStart(day.traded)..monthEnd(day.traded)
+opens = first(calendarMonth)
+closes = last(calendarMonth)
+civilDays = count(calendarMonth)
+listedDays = count(during(day.traded, calendarMonth))
+remaining = daysBetween(day.traded, closes)
+prior = shiftMonths(day.traded, -1)
+yearNumber = year(day.traded)
+monthNumber = month(day.traded)
+dayNumber = day(day.traded)
+review = at(calendarMonth, 30)
+show opens, closes, prior, civilDays, listedDays, remaining, yearNumber, monthNumber, dayNumber, review by day
+
+earliest = min(day.traded by selected day)
+latest = max(day.traded by selected day)
+show earliest, latest, throughLast by day
+
+low = least[day: thisMonth]
+high = greatest[day: thisMonth]
+combined = balance[day: thisMonth]
+show low, high, combined by day

@@ -37,7 +37,8 @@ internal static partial class Program
                 Members = [new("samples","SampleDetail")],
                 InputOrders = [new("samples","FeedPosition")],
                 Dates = [new("asOf", new DateOnly(2026,1,10))]
-            }, summary: [new("temperature"), new("pressure"), new("age")]);
+            }, summary: [new("temperature"), new("pressure"), new("age"), new("readingKey")],
+            additionalReports: "readingKey = latest.SampleKey");
         root = parent;
     }
 }

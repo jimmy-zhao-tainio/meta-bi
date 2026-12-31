@@ -17,13 +17,19 @@ internal static partial class MeasureProjection
             return links[0];
         }
 
+        private static void RequireOrderedKey(Attribute key)
+        {
+            if (key.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64"))
+                throw new InvalidOperationException($"Previous requires an ordered integer key on '{key.Table.Name}'.");
+        }
+
         private Scalar ReduceAt(Scalar value, Table target, RoleOperationKind operation, RankedDomain? ranked = null)
         {
             var link = DirectLink(value, target);
-            if (operation == RoleOperationKind.Previous && link.ToAttribute.DataTypeId is not ("meta:type:Int32" or "meta:type:Int64"))
-                throw new InvalidOperationException($"Previous requires an ordered integer key on '{target.Name}'.");
+            if (operation == RoleOperationKind.Previous) RequireOrderedKey(link.ToAttribute);
             return new Scalar(new DomainReading(Operand(value), link, operation,
-                ranked == null ? null : Operand(ranked.Score), ranked?.Count), value.Fact);
+                ranked == null ? null : Operand(ranked.ModelScore ??
+                    throw new InvalidOperationException("This ranking requires a report.")), ranked?.Count), value.Fact);
         }
 
         private Table? BoundFact(string input, Frame frame) =>

@@ -13,9 +13,15 @@ internal sealed class Expr
     internal Op Op { get; }
     internal object? Literal { get; }
     internal Expr[] Args { get; }
-    private Expr(object? literal) => (Op, Literal, Args) = (Op.Literal, literal, []);
+    internal bool MayBeText { get; }
+    private Expr(object? literal) => (Op, Literal, Args, MayBeText) = (Op.Literal, literal, [], literal is string);
     internal static Expr Input(SeriesCell cell) => new((object)cell);
-    internal Expr(Op op, params Expr[] args) => (Op, Args) = (op, args);
+    internal Expr(Op op, params Expr[] args)
+    {
+        (Op, Args) = (op, args);
+        MayBeText = op is Op.Upper or Op.Trim or Op.Text or Op.Concat ||
+            op == Op.If && (args[1].MayBeText || args[2].MayBeText);
+    }
     internal static readonly Expr Null = new((object?)null);
     internal static readonly Expr True = new((object)1d), False = new((object)0d);
     public static implicit operator Expr(double v) => new((object)v);

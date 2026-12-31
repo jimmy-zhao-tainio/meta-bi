@@ -11,13 +11,26 @@ internal static partial class MeasureProjection
     // Ordered pairs carry both keys through every operation. In particular,
     // a projection onto two independent lists of keys loses correlation.
     private sealed record Pairs(PairAxes Axes, Func<MetaAnalyticsModel, PairSet> Resolve) : Value;
-    private sealed record Restricted(Scalar Amount, Pairs Set) : Value;
 
     private sealed partial class Projection
     {
+        private static Pairs CombinePairs(string operation, Pairs left, Value? operand)
+        {
+            if (operand is not Pairs right || left.Axes != right.Axes)
+                throw new InvalidOperationException($"Both sides of '{operation}' require the same roles in the same order.");
+            PairSet Combine(PairSet a, PairSet b) => operation switch
+            {
+                "intersect" => new PairIntersection(a, b),
+                "except" => new PairDifference(a, b),
+                "union" => new PairUnion(a, b),
+                _ => throw new InvalidOperationException("Expected a set operation.")
+            };
+            return left with { Resolve = m => Combine(left.Resolve(m), right.Resolve(m)) };
+        }
+
         private Value? CoordinateOperation(Call call, Frame frame, int depth)
         {
-            if (call.Operation is not ("cross" or "where" or "in" or "except" or "scope") ||
+            if (call.Operation is not ("cross" or "where" or "in" or "scope") ||
                 call.Arguments is not [{ Name: null } first, { Name: null } second]) return null;
 
             Value? Read(Term v) => Bind(v, frame, depth + 1);
@@ -41,13 +54,6 @@ internal static partial class MeasureProjection
                 // measured amount. Count the non-null key, including zero sales.
                 var count = Occurrences(source);
                 return new Pairs(observed, m => new ObservedPairs(observed, MeasureId(m, count)));
-            }
-
-            if (call.Operation == "except" && Read(first.Value) is Pairs left && Read(second.Value) is Pairs right)
-            {
-                if (left.Axes != right.Axes)
-                    throw new InvalidOperationException("Set difference requires the same roles in the same order.");
-                return new Pairs(left.Axes, m => new PairDifference(left.Resolve(m), right.Resolve(m)));
             }
 
             if (call.Operation == "where" && second.Value is Call { Operation: "=" or "!=",
@@ -102,7 +108,20 @@ internal static partial class MeasureProjection
             if (Read(second.Value) is Pairs pairs && Read(first.Value) is Scalar { Fact: { } table } value)
             {
                 RequirePaths(facts[table], pairs.Axes);
-                return new Restricted(value, pairs);
+                var name = Operand(value);
+                RequireName(name);
+                return new AxisCalculation(m =>
+                {
+                    var set = pairs.Resolve(m);
+                    return BoundReadings.AtSelection(m, m.MeasureList.Single(v => v.Name == name.Text), leaf =>
+                    {
+                        foreach (var key in new[] { set.Axes.LeftKeyId, set.Axes.RightKeyId })
+                            if (m.RelationshipList.Count(r => r.FromTable == leaf.Table && r.ToAttribute.Id == key &&
+                                ScriptRelationships.IsDirect(m, r)) != 1)
+                                throw new InvalidOperationException($"'{leaf.Name}' needs a direct path to each endpoint.");
+                        return new PairReading(set, leaf.Id);
+                    });
+                });
             }
             return null;
         }
@@ -183,14 +202,13 @@ internal static partial class MeasureProjection
                     columns.Add(m => new OrderedMeasureColumn(label, MeasureId(m, operand),
                         pick.Key.Id, pick.Position.Id, pick.Last));
                 }
-                else if (!item.Count && value is Restricted selected)
-                {
-                    var operand = Operand(selected.Amount);
-                    RequireName(operand);
-                    columns.Add(m => new SetMeasureColumn(label, selected.Set.Resolve(m), MeasureId(m, operand)));
-                }
                 else if (!item.Count && value is AxisCalculation calculation)
-                    columns.Add(m => new ExpressionColumn(label, calculation.Resolve(m)));
+                    columns.Add(m => calculation.Resolve(m) switch
+                    {
+                        PairReading p => new SetMeasureColumn(label, p.Set, p.MeasureId),
+                        PairCount p => new CardinalityColumn(label, p.Set),
+                        var expression => new ExpressionColumn(label, expression)
+                    });
                 else if (!item.Count && value is Scalar { Fact: not null } scalar)
                 {
                     var operand = Operand(scalar);

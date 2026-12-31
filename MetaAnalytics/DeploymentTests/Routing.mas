@@ -1,0 +1,15 @@
+analysis Routing
+
+role ticket: Ticket
+role desk: Desk
+
+options = selected desk where same(desk.label, ticket.wanted)
+reserve = selected desk where desk.standby = 1
+available = count(options)
+uniqueDesk = one(options)
+assigned = if available = 0 then one(reserve) else uniqueDesk
+
+show available, uniqueDesk, assigned by ticket
+
+name = desk.label
+show name by ticket, desk in options

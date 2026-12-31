@@ -4,23 +4,39 @@ namespace MetaAnalytics.Script.Analysis.Query;
 
 internal sealed partial class QueryBinder
 {
+    private V Invoke(Declaration fn, List<Argument> args, Frame caller)
+    {
+        if (args.Count != fn.Parameters.Count)
+            throw Fail($"'{fn.Name}' expects {fn.Parameters.Count} argument(s).");
+        var locals = new Dictionary<string,Func<Frame,V>>();
+        for (int i = 0; i < args.Count; i++)
+        {
+            var arg = args[i];
+            var formal = arg.Name == null ? fn.Parameters[i] : fn.Parameters.Find(p => p.Name == arg.Name);
+            if (formal == null || locals.ContainsKey(formal.Name))
+                throw Fail($"Invalid argument '{arg.Name ?? fn.Parameters[i].Name}' for '{fn.Name}'.");
+
+            // Both forms use the caller's lexical names. A value also keeps
+            // its caller's coordinates, including each member's admission test.
+            if (formal.Type is "value" or "Value")
+            {
+                var captured = Eval(arg.Value, caller);
+                if (captured is not (Scalar { E.MayBeText: false } or Bag { Axis: not null }))
+                    throw Fail($"'{formal.Name}' requires a number or a set of role members.");
+                locals.Add(formal.Name, _ => captured);
+            }
+            else locals.Add(formal.Name, at => Eval(arg.Value, at with { Locals = caller.Locals }));
+        }
+        return Eval(fn.Body,caller with { Locals = locals });
+    }
+
     private V Apply(Call call, Frame f)
     {
         var (op,args) = call;
         Term T(int i) => args[i].Value;
         V A(int i) => Eval(T(i),f);
         Expr X(int i) => Cell(A(i));
-        if (defs.TryGetValue(op,out var fn) && fn.Parameters.Count != 0)
-        {
-            var locals = new Dictionary<string,Func<Frame,V>>();
-            for (int i = 0; i < args.Count; i++)
-            {
-                var body = T(i);
-                locals.Add(args[i].Name ?? fn.Parameters[i].Name,
-                    at => Eval(body,at with { Locals = f.Locals }));
-            }
-            return Eval(fn.Body,f with { Locals = locals });
-        }
+        if (defs.TryGetValue(op,out var fn) && fn.Parameters.Count != 0) return Invoke(fn,args,f);
         switch (op)
         {
             case "+": return args.Count == 1 ? A(0) : S(X(0) + X(1));
@@ -45,28 +61,48 @@ internal sealed partial class QueryBinder
                 var local = f;
                 for (int i=0; i<args.Count; i++)
                 {
-                    var item = Eval(T(i),local);
-                    var name = args[i].Name ?? (op == "record" && T(i) is Symbol id ? id.Name :
+                    var expression = T(i);
+                    var captured = local;
+                    var item = Eval(expression, captured);
+                    var name = args[i].Name ?? (op == "record" && expression is Symbol id ? id.Name :
                         (i+1).ToString(System.Globalization.CultureInfo.InvariantCulture));
                     fields.Add(name,item);
-                    if (op == "record") local = local.Let(name,_ => item);
+                    // Reuse a computed field at the same coordinate. A scoped
+                    // sibling reference must retain its lexical environment,
+                    // but read the field under the caller's coordinates.
+                    if (op == "record") local = local.Let(name, at =>
+                    {
+                        var next = at with { Locals = captured.Locals };
+                        return next == captured ? item : Eval(expression, next);
+                    });
                 }
                 return new Fields(fields, Labels: op == "tuple" ? args.Select(a => a.Value).ToArray() : null);
             case "for":
                 var variable = ((Symbol)T(0)).Name;
                 var source = Many(A(1));
                 return new Bag(source.Rows.Select(row => new Item(
-                    Eval(T(2), f.Enter(source,row).Let(variable,_ => row.Value)),row.Keep)).ToArray());
+                    Eval(T(2), f.Enter(source,row).Let(variable,_ => row.Value)),row.Keep,row.Position)).ToArray());
             case "scope": return Scope(call,f);
+            case "grouped":
+                if (args is not [{ Name: null, Value: Symbol axis }] || f.Locals.ContainsKey(axis.Name))
+                    throw Fail("Grouped requires a role.");
+                if (!data.Roles.TryGetValue(axis.Name, out var binding)) throw Fail($"Missing role '{axis.Name}'.");
+                if (!data.Relations.ContainsKey(binding.Table)) throw Fail($"Missing table '{binding.Table}'.");
+                return S(f.Grouped.Contains(axis.Name) ? True : False);
             case "previous":
-                var role = ((Symbol)T(0)).Name;
-                var domain = Domain(role,f,false);
-                var index = Array.FindIndex(domain.Rows,r => Equals(Cell(r.Value).Literal,X(0).Literal));
-                return index <= 0 ? S(Null) : domain.Rows[index-1].Value;
+                return T(0) is Symbol role ? Previous(role.Name,f) : throw Fail("Previous requires a role.");
             case "by":
                 var group = Population(T(1),f);
                 return new Bag(group.Rows.Select(r => new Item(Eval(T(0), f.Enter(group,r)),r.Keep)).ToArray());
             case "selected": return Domain(((Symbol)T(0)).Name,f);
+            case "current" when defs.GetValueOrDefault(op)?.IsCallable != true:
+                if (args is not [{ Name: null, Value: Symbol coordinate }] || f.Locals.ContainsKey(coordinate.Name))
+                    throw Fail("Current requires a role.");
+                return CurrentMembers(coordinate.Name,f);
+            case "filtered" when defs.GetValueOrDefault(op)?.IsCallable != true:
+                if (args is not [{ Name: null, Value: Symbol subjectName }] || f.Locals.ContainsKey(subjectName.Name))
+                    throw Fail("Filtered requires a role or fact table input.");
+                return S(Filtered(subjectName.Name,f) ? True : False);
             case "where":
                 var subject = A(0);
                 if (subject is Bag set)
@@ -113,7 +149,8 @@ internal sealed partial class QueryBinder
 
     private Bag Population(Term term, Frame f)
     {
-        if (term is Symbol name && data.Roles.ContainsKey(name.Name)) return Domain(name.Name,f);
+        if (term is Symbol name && !f.Locals.ContainsKey(name.Name) && data.Roles.ContainsKey(name.Name))
+            return Domain(name.Name,f);
         if (term is Call {Operation:"in",Arguments:[{Value: Symbol axis},var selected]})
         {
             var all = Domain(axis.Name,f);
@@ -143,25 +180,89 @@ internal sealed partial class QueryBinder
         return S(Contains(source,Eval(lhs,f)));
     }
 
+    // A predecessor follows the integer identities of the whole domain.
+    // Keep this index separate from occurrence order and report ranking.
+    private readonly Dictionary<string, (Fields Missing, Dictionary<double,V> ByKey)> predecessors = new();
+
+    private V Previous(string role, Frame f)
+    {
+        if (!predecessors.TryGetValue(role, out var index))
+        {
+            var domain = Domain(role,f,false);
+            var table = data.Relations[data.Roles[role].Table];
+            // Dates and booleans also lower to numbers. Check the original identities.
+            if (table.Rows.Any(row => row[0] is not (byte or short or int or long)))
+                throw Fail($"Previous requires an ordered integer key for '{role}'.");
+            index = (new Fields(table.Columns.ToDictionary(name => name, _ => S(Null)), Null), new());
+            V prior = index.Missing;
+            foreach (var row in domain.Rows.OrderBy(r => (double)Cell(r.Value).Literal!))
+            {
+                index.ByKey.Add((double)Cell(row.Value).Literal!, prior);
+                prior = row.Value;
+            }
+            predecessors.Add(role,index);
+        }
+
+        var current = Name(role,f);
+        if (current is Bag) throw Fail("Previous requires one current member on its role.");
+        if (index.ByKey.Count == 0) return index.Missing;
+        var anchor = Cell(current);
+        if (anchor.Op == Op.Literal)
+            return anchor.Literal is double key && index.ByKey.TryGetValue(key,out var member) ? member : index.Missing;
+
+        // A report ordered by a measure chooses its current member on the server.
+        // Project the whole predecessor there, including its member attributes.
+        return Pick(new Bag(index.ByKey.Select(p => new Item(p.Value,True,p.Key)).ToArray()),anchor);
+    }
+
+    private static V GuardReading(V value, Expr present)
+    {
+        Expr Read(Expr e) => If(present,e,Null);
+        Bag Rows(Bag b) => b with { Rows = b.Rows.Select(r => r with { Keep = present.And(r.Keep) }).ToArray() };
+        return value switch
+        {
+            Scalar s => new Scalar(Read(s.E), s.MeanOf == null ? null : Rows(s.MeanOf)),
+            Fields fields => fields with
+            {
+                Members = fields.Members.ToDictionary(p => p.Key, p => GuardReading(p.Value,present)),
+                Key = fields.Key == null ? null : Read(fields.Key)
+            },
+            Bag bag => Rows(bag),
+            Tree t => t with { Nodes = Rows(t.Nodes) },
+            Normal n => new Normal(Read(n.Mean),Read(n.Spread)),
+            _ => throw Fail("Unknown reading.")
+        };
+    }
+
     private V Scope(Call call, Frame f)
     {
         var body = call.Arguments[0].Value;
         var next = f;
+        var present = True;
         foreach (var arg in call.Arguments.Skip(1))
         {
             if (arg.Name is string axis)
             {
                 var members = new Dictionary<string,V>(next.Members);
-                var filters = new Dictionary<string,Bag>(next.Filters);
+                var filters = new Dictionary<string,Filter>(next.Filters);
                 members.Remove(axis);
                 filters.Remove(axis);
-                if (arg.Value is Symbol {Name:"all" or "selected"} reset)
+                if (plan.Reset(arg) is { } reset)
                 {
-                    if (reset.Name == "all" && data.Selections.ContainsKey(axis))
-                        filters.Add(axis,Domain(axis,f,false));
+                    if (reset == MemberScope.EntireDomain && data.Selections.ContainsKey(axis))
+                        filters.Add(axis,new(Domain(axis,f,false), Cleared: true));
                 }
-                else if (Eval(arg.Value,f) is Bag group) filters.Add(axis,group);
-                else members.Add(axis, Eval(arg.Value,f));
+                else
+                {
+                    var value = Eval(arg.Value, f);
+                    if (value is Bag group) filters.Add(axis, new(group));
+                    else
+                    {
+                        members.Add(axis, value);
+                        if (value is Fields { Key: { } key })
+                            present = present.And(key == Null ? False : key.Op == Op.Literal ? True : key.Missing().Not());
+                    }
+                }
                 next = next with {Members = members, Filters = filters};
             }
             else if (arg.Value is Call { Operation:"via",Arguments:[{Value: Symbol path},{Value: Property column}] })
@@ -174,6 +275,9 @@ internal sealed partial class QueryBinder
                 next = next with { Overrides = ((Call)d.Body).Arguments.ToDictionary(a=>a.Name!,a=>a.Value) };
             else return ReadSequence(body,arg.Value,f);
         }
-        return Eval(body,next);
+        // An absent coordinate blanks the complete reading, including terms
+        // that clear the role internally. Retain the report's field shape.
+        var reading = Eval(body,next);
+        return present == True ? reading : GuardReading(reading,present);
     }
 }

@@ -91,6 +91,7 @@ internal static partial class MeasureProjection
     // measure dependencies. No generated name is part of the authored script.
     internal sealed record PendingReport(Func<MetaAnalyticsModel, MeasureReport> Build, params string[] Details)
     {
+        internal bool MemberRequest { get; init; }
         // A definition can be reused by several reports. Each consumer has
         // to provide the coordinates its expressions read, even inside a record.
         internal MeasureReport Resolve(MetaAnalyticsModel model)
@@ -102,36 +103,147 @@ internal static partial class MeasureProjection
                 if (!axes.Contains(key))
                     throw new InvalidOperationException($"Report '{report.Name}' needs the '{model.AttributeList.Single(a => a.Id == key).Table.Name}' axis.");
             }
+            void CheckScores(MemberSet rows)
+            {
+                switch (rows)
+                {
+                    case DatedMembers timeline:
+                        if (timeline.Start != null) Check(timeline.Start);
+                        Check(timeline.End);
+                        return;
+                    case MatchingMembers match:
+                        CheckScores(match.Source);
+                        var supplied = axes.Add(match.KeyId);
+                        Check(match.Predicate);
+                        if (supplied) axes.Remove(match.KeyId);
+                        return;
+                    case MemberCombination pair:
+                        CheckScores(pair.Left);
+                        CheckScores(pair.Right);
+                        return;
+                }
+                var axis = axes.Add(rows.KeyId);
+                foreach (var rank in BoundReadings.Rankings(rows)) Check(rank.Score);
+                if (axis) axes.Remove(rows.KeyId);
+            }
+            static bool RoleKeys(MemberSet set) => set switch
+            {
+                CurrentMembers or SelectedMembers or AllMembers => true,
+                MemberCombination pair => RoleKeys(pair.Left) && RoleKeys(pair.Right),
+                _ => false
+            };
             void Check(MemberExpression e)
             {
+                if (report.Matrix != null && e is not (GroupedRole or RoleFilter or MemberChoice or MemberFunction
+                    or LocalValue or LetValue or LetMembers
+                    or MemberInteger or MemberDecimal or MemberDate or MemberText or MemberArithmetic or MemberEmpty
+                    or MemberRatio or MemberReading { Scope: MemberScope.Current }) &&
+                    !(e is SetReading { Operand: null, Operation: SetOperation.One or SetOperation.Count } keys &&
+                        RoleKeys(keys.Source)))
+                    throw new InvalidOperationException("A matrix calculation needs a value defined at every displayed level.");
                 switch (e)
                 {
+                    case PairCount or PairReading when axes.Count != 0:
+                        throw new InvalidOperationException("Pair sets require a summary without member axes.");
+                    case MemberReading scalar:
+                        var input = model.MeasureList.Single(m => m.Id == scalar.MeasureId);
+                        if (model.MeasureConstantList.Any(c => c.Measure == input)) break;
+                        foreach (var candidate in axes)
+                            if (model.RelationshipList.Count(r => r.FromTable == input.Table &&
+                                r.ToAttribute.Id == candidate && ScriptRelationships.IsDirect(model, r)) != 1)
+                                throw new InvalidOperationException($"Reading '{input.Name}' needs a direct path to '{candidate}'.");
+                        break;
+                    case LetValue v:
+                        Check(v.Argument);
+                        Check(v.Body);
+                        break;
+                    case LetMembers v:
+                        CheckScores(v.Argument);
+                        Check(v.Body);
+                        break;
+                    case HeldReading held:
+                        foreach (var choice in held.Choices) CheckScores(choice.Rows);
+                        Check(held.Operand);
+                        break;
+                    case BoundReading read:
+                        var measure = model.MeasureList.Single(m => m.Id == read.MeasureId);
+                        foreach (var binding in read.Coordinates)
+                        {
+                            if (binding is ReferenceKey reference) Require(reference.Source);
+                            if (binding is ResetKey reset && MemberRequest) Require(reset.Key);
+                            if (binding is ChooseKeys choice) CheckScores(choice.Rows);
+                        }
+                        foreach (var key in axes)
+                            if (!BoundReadings.UsesReference(read, key) &&
+                                model.RelationshipList.Count(r => r.FromTable == measure.Table &&
+                                    r.ToAttribute.Id == key && ScriptRelationships.IsDirect(model, r)) != 1)
+                                throw new InvalidOperationException($"'{measure.Name}' cannot read the report coordinate '{key}'.");
+                        break;
                     case MemberAttribute a:
                         Require(Key(model, model.AttributeList.Single(x => x.Id == a.AttributeId).Table).Id);
                         break;
                     case MemberInKeys k: Require(k.KeyId); break;
                     case FamilyReading f: Require(f.KeyId); break;
                     case ToDateReading t: Require(t.KeyId); break;
-                    case SetReading { Operand: { } inner } s:
+                    case SetReading s:
                         // The iterator supplies its key even on a report with no displayed axes.
+                        CheckScores(s.Source);
                         var supplied = axes.Add(s.Source.KeyId);
-                        Check(inner);
+                        if (s.Operand != null) Check(s.Operand);
                         if (supplied) axes.Remove(s.Source.KeyId);
                         break;
+                    case PreviousReading prior: Require(prior.KeyId); Check(prior.Operand); break;
                     case OrderedWindowReading w:
-                        Require(w.KeyId);
+                        if (w.Displayed && (report.Rows?.KeyAttributeId != w.KeyId || axes.Count != 1))
+                            throw new InvalidOperationException("A display reading needs its own single row axis.");
+                        // Relative offsets and membership need a current member.
+                        // An absolute slice binds the member for its own operands.
+                        if (w.Relative || w.Reduction == WindowReduction.Member) Require(w.KeyId);
                         if (w.PartitionKeyId != null) Require(w.PartitionKeyId);
+                        var suppliedByOrder = axes.Add(w.KeyId);
                         if (axes.Count != (w.PartitionKeyId == null ? 1 : 2))
                             throw new InvalidOperationException("Declare the partition for a two-axis order.");
+                        foreach (var sort in w.Sorts) Check(sort.Value);
                         if (w.Operand != null) Check(w.Operand);
+                        if (suppliedByOrder) axes.Remove(w.KeyId);
                         break;
                     case MemberFunction f: Check(f.Operand); if (f.Other != null) Check(f.Other); break;
+                    case CalendarScalar d: Check(d.Operand); if (d.Other != null) Check(d.Other); break;
+                    case MemberChoice c: Check(c.Test); Check(c.Yes); Check(c.No); break;
                     case MemberArithmetic a: Check(a.Left); Check(a.Right); break;
                     case MemberRatio r: Check(r.Numerator); Check(r.Denominator); break;
                     case SampleReading { At: { } at }: Check(at); break;
                     case NormalProbability p: Check(p.Centre); Check(p.Spread); Check(p.Threshold); break;
+                    case NormalQuantile q: Check(q.Centre); Check(q.Spread); Check(q.Probability); break;
                 }
             }
+            MemberSet ForRows(MemberSet set) => BoundReadings.BindSet(set,
+                rank => rank with { Score = BoundReadings.Resolve(model, rank.Score) },
+                active => new SelectedMembers(active.KeyId), (expr, _) => BoundReadings.Resolve(model, expr));
+            report = report with
+            {
+                RestrictRows = report.RestrictRows is { } restriction ? ForRows(restriction) : null,
+                AdditionalRows = report.AdditionalRows.Select(row => row.Population is { } population
+                    ? row with { Population = ForRows(population) } : row).ToArray(),
+                RowSet = report.RowSet is HierarchyRows { Expanded: { } open } tree
+                    ? tree with { Expanded = ForRows(open) } : report.RowSet,
+                Columns = report.Columns.Select(c => c is ExpressionColumn e
+                    ? e with { Expression = BoundReadings.Resolve(model, e.Expression) } : c).ToArray()
+            };
+            if (report.RestrictRows != null) CheckScores(report.RestrictRows);
+            if (report.AdditionalRows.Any(row => row.Population != null))
+            {
+                var displayed = axes;
+                axes = [report.KeyAttributeId];
+                foreach (var row in report.AdditionalRows)
+                {
+                    if (row.Population != null) CheckScores(row.Population);
+                    axes.Add(row.KeyAttributeId);
+                }
+                axes = displayed;
+            }
+            if (report.RowSet is HierarchyRows { Expanded: { } branches }) CheckScores(branches);
+            if (report.Matrix?.Keep is { } predicate) Check(predicate);
             foreach (var column in report.Columns.OfType<ExpressionColumn>()) Check(column.Expression);
             return report;
         }
@@ -164,13 +276,33 @@ internal static partial class MeasureProjection
                 { Name: "drill", Value: Symbol("detail") })))
                 return MatrixReport(request.Name, show, rows.Value, values, Consume);
 
+            Value? ConsumeTerm(Term term)
+            {
+                if (term is Symbol name) return Consume(name);
+                var previous = reading;
+                reading = new(StringComparer.Ordinal);
+                var value = Bind(term, new Frame(), 0);
+                foreach (var dependency in reading)
+                    if (aliases.Contains(dependency) && consumed.Add(dependency)) pending.Push(dependency);
+                reading = previous;
+                return value;
+            }
             var groups = rows.Value is Call { Operation: "tuple" } tuple ? tuple.Arguments : [rows];
+            TreeDisplay? tree = null;
+            if (groups.Count == 1 && show.Arguments.Count == 2 &&
+                (rows.Value is Symbol axisName && !IsMemberAxis(axisName.Name) || rows.Value is Call { Operation: "expand" }))
+                tree = ConsumeTerm(rows.Value) switch
+                {
+                    ParentMap map => new TreeDisplay(map, null),
+                    TreeDisplay display => display,
+                    _ => throw new InvalidOperationException("Expected a role or a hierarchy on the row axis.")
+                };
             IReadOnlyList<int>? selected = null;
             EntitySet? rowSet = null;
-            (string, RankedDomain?) Selection(string role, Term set)
+            (string, RolePopulation?) Selection(string role, Term set)
             {
-                var bound = set is Symbol symbol ? Consume(symbol) : Bind(set, new Frame(), 0);
-                if (bound is RankedDomain rank && rank.Role == role) return (role, rank);
+                var bound = ConsumeTerm(set);
+                if (PopulationOf(bound) is { } population && population.Role == role) return (role, population);
                 if (bound is EntitySet setRows && setRows.Key == Key(model, DomainTable(model, role)) &&
                     groups.Count == 1 && show.Arguments.Count == 2)
                 {
@@ -184,7 +316,8 @@ internal static partial class MeasureProjection
             }
             var (axis, cut) = groups[0].Value switch
             {
-                Symbol s => (s.Name, (RankedDomain?)null),
+                _ when tree != null => (tree.Map.Storage.Role, (RolePopulation?)null),
+                Symbol s => (s.Name, (RolePopulation?)null),
                 Call {Operation: "in", Arguments: [{Value: Symbol s}, var set]} => Selection(s.Name, set.Value),
                 _ => throw new InvalidOperationException("Expected a role or a ranked subset of that role.")
             };
@@ -192,11 +325,20 @@ internal static partial class MeasureProjection
             var key = Key(model, dimension);
             var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { axis };
             List<ReportAxis> nested = [];
+            Dictionary<string, RolePopulation> populations = [];
             foreach (var group in groups.Skip(1))
             {
-                if (group.Value is not Symbol inner || !labels.Add(inner.Name) || cut != null)
-                    throw new InvalidOperationException("Expected distinct unranked row roles.");
-                nested.Add(new(inner.Name, Key(model, DomainTable(model, inner.Name)).Id));
+                var (role, rowsForParent) = group.Value switch
+                {
+                    Symbol inner => (inner.Name, (RolePopulation?)null),
+                    Call { Operation: "in", Arguments: [{ Value: Symbol inner }, var domain] }
+                        => Selection(inner.Name, domain.Value),
+                    _ => throw new InvalidOperationException("Expected a role or a member selection.")
+                };
+                if (!labels.Add(role) || cut != null)
+                    throw new InvalidOperationException("Expected distinct row roles under an unrestricted first role.");
+                if (rowsForParent != null) populations.Add(role, rowsForParent);
+                nested.Add(new(role, Key(model, DomainTable(model, role)).Id));
             }
             ReportAxis? across = null;
             if (show.Arguments.SingleOrDefault(a => a.Name == "across")?.Value is Symbol second)
@@ -223,14 +365,6 @@ internal static partial class MeasureProjection
 
             List<Func<MetaAnalyticsModel, ReportColumn>> fields = [];
             string Id(MetaAnalyticsModel m, string name) => m.MeasureList.Single(v => v.Name == name).Id;
-            ReportRanking Ranking(RankedDomain rank, string scoreId)
-            {
-                var table = DomainTable(model, rank.Role);
-                var keyId = Key(model, table).Id;
-                if (rank.WithTies) return new(keyId, scoreId, rank.Count);
-                var position = InputOrder(rank.Role, table, "Exact top");
-                return new(keyId, scoreId, rank.Count, position.Id);
-            }
 
             void Expand(string label, Value? value)
             {
@@ -263,33 +397,12 @@ internal static partial class MeasureProjection
                     var operand = Use(condition.Amount, axis, across.Name);
                     fields.Add(m => new ConditionalColumn(label, Id(m, operand), condition.Test));
                 }
-                else if (across != null && value is ReadingAt reading &&
-                    reading.Selection.At == axis && reading.Selection.Role == across.Name)
-                {
-                    var roles = model.AnalysisRoleDomainList.ToDictionary(r => r.AnalysisRole.AnalysisSymbol.Name, r => r.AnalysisRole.Domain);
-                    if (roles[axis] != roles[across.Name] || model.RelationshipList.Any(r => r.ToTable == dimension))
-                        throw new InvalidOperationException("An independent coordinate is required for the captured selection.");
-                    var population = reading.Selection.Population;
-                    var score = Use(population.Score, population.Role, across.Name);
-                    var measure = Use(reading.ValueAtMember, population.Role, across.Name);
-                    fields.Add(m => new MeasureColumn(label, Id(m, measure), Ranking(population, Id(m, score))));
-                }
                 else throw new InvalidOperationException($"Unsupported field '{label}' in '{request.Name}'.");
             }
 
             foreach (var field in values.Arguments)
             {
-                if (field.Value is Symbol symbol) Expand(symbol.Name, Consume(symbol));
-                else
-                {
-                    var previous = reading;
-                    reading = new(StringComparer.Ordinal);
-                    var value = Bind(field.Value, new Frame(), 0);
-                    foreach (var dependency in reading)
-                        if (aliases.Contains(dependency) && consumed.Add(dependency)) pending.Push(dependency);
-                    reading = previous;
-                    Expand(PlanWriter.Show(field.Value), value);
-                }
+                Expand(field.Value is Symbol symbol ? symbol.Name : PlanWriter.Show(field.Value), ConsumeTerm(field.Value));
             }
             Dictionary<string, Func<MetaAnalyticsModel, ReportDetail>> details = [];
             if (show.Arguments.Any(a => a.Name == "drill"))
@@ -303,13 +416,15 @@ internal static partial class MeasureProjection
                 }
                 if (details.Count == 0) throw new InvalidOperationException("No displayed measure exposes detail.");
             }
-            var sort = cut == null ? null : Use(cut.Score, axis);
             return new(m => new MeasureReport(request.Name, axis, key.Id, fields.Select(field => field(m)).ToArray(),
-                cut == null ? null : Ranking(cut, Id(m, sort!)), across)
+                cut?.Resolve(m), across)
             {
-                AdditionalRows = nested.ToArray(),
+                AdditionalRows = nested.Select(row => populations.TryGetValue(row.Name, out var population)
+                    ? row with { Population = population.Resolve(m) } : row).ToArray(),
                 SelectedKeys = selected,
-                RowSet = rowSet?.Resolve(m),
+                RowSet = tree == null ? rowSet?.Resolve(m) : new HierarchyRows(
+                    new(key.Id, tree.Map.Parent.Id, tree.Map.Storage.RootMarker, tree.Map.Storage.MaxDepth),
+                    tree.Expanded?.Resolve(m)),
                 Details = details.Values.Select(resolve => resolve(m)).ToArray()
             }, details.Keys.ToArray());
         }

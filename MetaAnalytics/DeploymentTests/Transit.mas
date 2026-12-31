@@ -1,0 +1,13 @@
+analysis Transit
+
+role journey: Journey
+input distance: Number
+input calls: Number
+input elapsed: Number
+input timetable: Predictor
+
+features = {stops: calls, length: distance}
+expected = predict(timetable, features)
+delay = elapsed - expected
+bias = mean(delay by selected journey)
+show elapsed, expected, delay, bias by journey

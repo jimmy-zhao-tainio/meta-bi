@@ -23,3 +23,23 @@ pace(measure x) = {
 
 result = pace(time)
 show bib, time, result by rider across race
+
+order clock = rider by time asc within race
+clockPlace = place(clock)
+clockPosition = position(clock)
+fieldPlace = place(field)
+fieldPosition = position(field)
+firstTime = time[at(clock, 1)]
+lastOfTwo = time[at(clock, 2)]
+rankAhead = clockPlace[clock - 1]
+raceMeanPlace = mean(clockPlace by rider)
+show clockPlace, clockPosition, fieldPlace, fieldPosition, firstTime, lastOfTwo, rankAhead, raceMeanPlace by rider across race
+
+qualifies = clockPlace <= 2
+seated = clockPosition <= 2
+reserve = if qualifies and not seated then time else 0
+show qualifies, seated, reserve by rider across race
+
+lastPlace = clockPlace[at(clock, 6)]
+pastEnd = time[at(clock, 7)]
+show firstTime, lastOfTwo, lastPlace, pastEnd by race

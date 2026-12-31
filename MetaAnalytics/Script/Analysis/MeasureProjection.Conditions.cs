@@ -55,7 +55,7 @@ internal static partial class MeasureProjection
                 (yes, no) = (no, null);
             }
             return new Scalar(new Choice(Name(op), left.Body, right.Body, yes.Body, no?.Body),
-                yes.Fact ?? no?.Fact ?? left.Fact ?? right.Fact);
+                yes.Fact ?? no?.Fact ?? left.Fact ?? right.Fact, IsPredicate: call.Operation != "if");
         }
     }
 }

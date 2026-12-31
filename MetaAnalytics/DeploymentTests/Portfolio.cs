@@ -75,11 +75,51 @@ internal static class Portfolio
     internal static readonly object?[][] SharesAfter =
         [[1,180,500,1250,.36,.144], [2,120,500,1250,.24,.096], [3,200,500,1250,.4,.16]];
 
+    // At a row, here is the shop itself. On the outside pair there is no
+    // single key. Iterating the same definition gives 1 + 3, then 2 + 3.
+    internal static readonly object?[][] CurrentBefore =
+    [
+        [1,1,320,1,0,1,0,3,6,null,4],
+        [2,2,280,1,1,1,0,3,6,null,4],
+        [3,3,200,1,0,1,0,3,6,null,4]
+    ];
+    internal static readonly object?[][] CurrentAfter =
+    [
+        [1,1,320,1,1,1,0,3,7,null,5],
+        [2,2,380,1,0,1,0,3,7,null,5],
+        [3,3,300,1,0,1,0,3,7,null,5]
+    ];
+
     // Neither of these shops changes revenue. Only the unrestricted denominator changes.
     internal static readonly object?[][] AlternateBefore =
         [[2,120,470,1000,12d/47,.12], [6,350,470,1000,35d/47,.35]];
     internal static readonly object?[][] AlternateAfter =
         [[2,120,470,1250,12d/47,.096], [6,350,470,1250,35d/47,.28]];
+
+    // Shop 6 leads the whole market at 350 but only shops 1 and 2 qualify.
+    // The winning shop changes after refresh. Hiding the runner-up leaves
+    // the selected market intact.
+    internal static readonly object?[][] EligibleBefore = [[1,80,200,1000,120], [2,120,200,1000,120]];
+    internal static readonly object?[][] EligibleAfter = [[1,180,300,1250,180], [2,120,300,1250,180]];
+
+    // With only two eligible shops, either local amount times the rest of
+    // the selected market is their product. Using world instead breaks the tie.
+    internal static readonly object?[][] BalancedBefore =
+        [[1,80,9600,200,120,200,200], [2,120,9600,200,120,200,200]];
+    internal static readonly object?[][] BalancedAfter =
+        [[1,180,21600,300,180,300,300], [2,120,21600,300,180,300,300]];
+
+    // Of the selected three the middle shop belongs to both pairs. It is
+    // excluded from the displayed rows, but counted once in the union.
+    // Costs of the three shops change from (40,96,50) to (135,12,50).
+    // The final columns compare the pooled rate for all selected shops,
+    // the pooled rate for the outside pair and the mean of their two rates.
+    internal static readonly object?[][] OutsideBefore =
+        [[1,80,400,2,280,140,3,400,186d/400,90d/280,.375],
+         [3,200,400,2,280,140,3,400,186d/400,90d/280,.375]];
+    internal static readonly object?[][] OutsideAfter =
+        [[2,120,500,1,320,160,3,500,197d/500,62d/320,.175],
+         [3,200,500,1,320,160,3,500,197d/500,62d/320,.175]];
 
     // Both shops score 20%. Shop 5 precedes shop 2 in the feed, then only
     // position changes. The rows below are displayed in shop key order.

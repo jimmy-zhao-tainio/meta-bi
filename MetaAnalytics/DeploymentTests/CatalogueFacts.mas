@@ -1,0 +1,24 @@
+analysis CatalogueFacts
+
+role asset: CatalogueAsset
+role grantee: CatalogueRole
+role privilege: PermissionKind
+input entries: Number
+
+tableName = asset.title
+roleName = grantee.title
+catalogueRows = asset.partitionRows
+encoding = asset.compression
+compressed = not same(encoding, "NONE")
+
+grants = selected privilege where same(privilege.decision, "GRANT")
+reads = grants where same(privilege.operation, "SELECT")
+writes = grants where same(privilege.operation, "UPDATE")
+granted(set rights) = entries[privilege: rights]
+orZero(measure n) = if missing n then 0 else n
+
+directRead = orZero(granted(reads))
+directWrite = orZero(granted(writes))
+readers = directRead[grantee: all]
+
+show tableName, roleName, catalogueRows, encoding, compressed, directRead, directWrite, readers by asset across grantee

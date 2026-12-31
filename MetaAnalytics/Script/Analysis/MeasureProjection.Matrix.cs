@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace MetaAnalytics.Script.Analysis;
 
 internal static partial class MeasureProjection
@@ -34,16 +32,23 @@ internal static partial class MeasureProjection
             var rows = Roles(by).Select(Axis).ToArray();
             var columns = Roles(clauses.GetValueOrDefault("across")).Select(Axis).ToArray();
             var sourceKeys = keys.Values.ToArray();
-            Token Reading(Symbol s) => consume(s) is Scalar { Fact: not null } amount
-                ? ReadingOperand(amount, sourceKeys)
-                : throw new InvalidOperationException($"Expected a measure for '{s.Name}'.");
 
-            Dictionary<string, Token> fields = new(StringComparer.Ordinal);
+            Dictionary<string, Token> measures = new(StringComparer.Ordinal);
+            List<Func<MetaAnalyticsModel, ReportColumn>> fields = [];
             foreach (var item in values.Arguments)
             {
                 if (item.Value is not Symbol symbol || !labels.Add(symbol.Name))
                     throw new InvalidOperationException("Expected distinct measure names in a matrix.");
-                fields.Add(symbol.Name, Reading(symbol));
+                var value = consume(symbol);
+                if (DefinitionOf(value) is { Fact: not null } amount)
+                {
+                    var token = ReadingOperand(amount, sourceKeys);
+                    measures.Add(symbol.Name, token);
+                    fields.Add(m => new MeasureColumn(symbol.Name, MeasureId(m, token)));
+                }
+                else if (value is AxisCalculation cell)
+                    fields.Add(m => new ExpressionColumn(symbol.Name, cell.Resolve(m)));
+                else throw new InvalidOperationException($"Expected a matrix reading for '{symbol.Name}'.");
             }
             MatrixRange? range = null;
             if (clauses.TryGetValue("where", out var filter))
@@ -55,15 +60,22 @@ internal static partial class MeasureProjection
                 range = new(keys[axis.Name].Id, a, b);
             }
 
-            Func<MetaAnalyticsModel, MatrixTest>? test = null;
+            TypedReading? test = null;
             if (clauses.TryGetValue("keep", out var predicate))
             {
-                if (predicate is not Call { Operation: ">" or ">=" or "<" or "<=" or "=" or "!=",
-                    Arguments: [{ Value: Symbol s }, { Value: Number n }] } comparison ||
-                    !decimal.TryParse(n.Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var threshold))
-                    throw new InvalidOperationException("Expected a comparison between a measure and a number.");
-                var token = Reading(s);
-                test = m => new(MeasureId(m, token), comparison.Operation, threshold);
+                var previous = reading;
+                var references = reading = new HashSet<string>(StringComparer.Ordinal);
+                try
+                {
+                    test = Bind(predicate, new Frame { Predicate = true }, 0) switch
+                    {
+                        TypedReading { Kind: CellKind.Boolean } condition => condition,
+                        Scalar { IsPredicate: true } flag => new(CellKind.Boolean, CurrentReading(flag).Resolve),
+                        _ => throw new InvalidOperationException("Keep requires a Boolean expression at detail level.")
+                    };
+                }
+                finally { reading = previous; }
+                foreach (var nameRead in references) consume(new Symbol(nameRead));
             }
 
             Func<MetaAnalyticsModel, MatrixOrder>? order = null;
@@ -71,7 +83,7 @@ internal static partial class MeasureProjection
             {
                 if (ordering is not Call { Operation: "ordered", Arguments: [
                     { Value: Symbol axis }, { Value: Call { Operation: "asc" or "desc", Arguments: [{ Value: Symbol score }] } sort },
-                    ..] } call || axis.Name != rows[^1].Name || !fields.TryGetValue(score.Name, out var token) ||
+                    ..] } call || axis.Name != rows[^1].Name || !measures.TryGetValue(score.Name, out var token) ||
                     !(rows.Length == 1 && call.Arguments.Count == 2 ||
                       rows.Length > 1 && call.Arguments is [_, _, { Name: "within", Value: Symbol parent }] && parent.Name == rows[^2].Name))
                     throw new InvalidOperationException("Order the last row role by a displayed measure within its parent.");
@@ -88,11 +100,10 @@ internal static partial class MeasureProjection
                 depths.Add(depth);
             }
             if (clauses.ContainsKey("total")) depths.Add(0);
-            return new(m => new MeasureReport(name, rows[0], fields.Select(p =>
-                new MeasureColumn(p.Key, MeasureId(m, p.Value))).ToArray())
+            return new(m => new MeasureReport(name, rows[0], fields.Select(field => field(m)).ToArray())
             {
                 AdditionalRows = rows[1..],
-                Matrix = new(columns, range, test?.Invoke(m), order?.Invoke(m), depths.ToArray())
+                Matrix = new(columns, range, test?.Resolve(m), order?.Invoke(m), depths.ToArray())
             });
         }
     }

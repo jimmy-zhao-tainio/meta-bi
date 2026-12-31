@@ -1,0 +1,27 @@
+analysis Terms
+
+role deal: Agreement
+
+growth(measure rate, measure periods) = (1 + rate) ^ periods
+annuity(measure rate, measure periods) = if rate = 0 then periods else (1 - 1 / growth(rate, periods)) / rate
+
+factor = annuity(deal.rate, deal.periods)
+redemption = deal.principal / growth(deal.rate, deal.periods)
+accrued = deal.principal * deal.rate * deal.frequency * daysBetween(deal.opened, deal.settled) / 365
+depreciation = (deal.principal - deal.residual) / deal.periods
+payment = deal.principal / factor
+price = deal.coupon * factor + redemption
+annualRate = growth(deal.rate, deal.frequency) - 1
+
+whole = floor(deal.quote)
+ticks = round((deal.quote - whole) * 100, 0)
+decimalQuote = if ticks < 32 then whole + ticks / 32 else missing
+
+show accrued, depreciation, payment, price, decimalQuote, annualRate by deal
+
+periodRate = (1 + annualRate) ^ (1 / deal.frequency) - 1
+horizon = ln(growth(deal.rate, deal.periods)) / ln(1 + deal.rate)
+typical = exp(mean(ln(1 + annualRate) by selected deal)) - 1
+logRate = ln(deal.rate)
+root = (0 - deal.rate) ^ 0.5
+show periodRate, horizon, typical, logRate, root by deal

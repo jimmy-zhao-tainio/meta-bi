@@ -45,6 +45,7 @@ public sealed record ReportBindings(IReadOnlyList<MemberPropertyBinding> Propert
     public DependencyBinding? Dependencies { get; init; }
     public IReadOnlyList<DateInputBinding> Dates { get; init; } = [];
     public IReadOnlyList<ModelMeasureBinding> ModelMeasures { get; init; } = [];
+    public IReadOnlyList<PredictorBinding> Predictors { get; init; } = [];
     public IReadOnlyList<MemberKeyBinding> Keys { get; init; } = [];
     public IReadOnlyList<KeySetBinding> KeySets { get; init; } = [];
     public DateOnly? Today { get; init; }
@@ -60,15 +61,26 @@ public sealed record MemberRequest(string Axis, IReadOnlyList<string> Fields, st
 {
     public IReadOnlyList<string> Counts { get; init; } = [];
 }
-public sealed record ReportAxis(string Name, string KeyAttributeId);
+public sealed record ReportAxis(string Name, string KeyAttributeId)
+{
+    // A nested axis may depend on the coordinates to its left.
+    public MemberSet? Population { get; init; }
+}
 public sealed record MatrixRange(string KeyId, int Low, int High);
-public sealed record MatrixTest(string MeasureId, string Operator, decimal Value);
 public sealed record MatrixOrder(string MeasureId, bool Descending, string InputOrderId);
 // A depth of n retains the first n row coordinates. Zero is the grand total.
-public sealed record MatrixLayout(IReadOnlyList<ReportAxis> Columns, MatrixRange? Range, MatrixTest? Keep,
+public sealed record MatrixLayout(IReadOnlyList<ReportAxis> Columns, MatrixRange? Range, MemberExpression? Keep,
     MatrixOrder? Order, IReadOnlyList<int> TotalDepths);
-public sealed record ReportRanking(string KeyAttributeId, string ScoreId, int Count, string? InputOrderAttributeId = null)
+// The same ranked population can restrict a report, supply an iterator or
+// change a coordinate. Its score is evaluated in the candidate's context.
+public sealed record ReportRanking(string KeyId, MemberExpression Score, int Count,
+    string? InputOrderAttributeId = null, bool Ascending = false) : MemberSet(KeyId)
 {
+    public ReportRanking(string KeyAttributeId, string ScoreId, int Count, string? InputOrderAttributeId = null)
+        : this(KeyAttributeId, new MemberReading(ScoreId, MemberScope.Current), Count, InputOrderAttributeId) { }
+
+    public string KeyAttributeId => KeyId;
+    public string? ScoreId => Score is MemberReading { Scope: MemberScope.Current } m ? m.MeasureId : null;
     public bool WithTies => InputOrderAttributeId == null;
 }
 public abstract record ReportColumn(string Label);
@@ -87,20 +99,47 @@ public abstract record PairSet(PairAxes Axes);
 public sealed record PairProduct(PairAxes Axes) : PairSet(Axes);
 public sealed record MatchingPairs(PairSet Source, CoordinateTest Test) : PairSet(Source.Axes);
 public sealed record ObservedPairs(PairAxes Axes, string OccurrencesId) : PairSet(Axes);
-public sealed record PairDifference(PairSet Left, PairSet Right) : PairSet(Left.Axes);
+public abstract record PairCombination(PairSet Left, PairSet Right) : PairSet(Left.Axes);
+public sealed record PairIntersection(PairSet Left, PairSet Right) : PairCombination(Left, Right);
+public sealed record PairDifference(PairSet Left, PairSet Right) : PairCombination(Left, Right);
+public sealed record PairUnion(PairSet Left, PairSet Right) : PairCombination(Left, Right);
+public sealed record PairReading(PairSet Set, string MeasureId) : MemberExpression;
+public sealed record PairCount(PairSet Set) : MemberExpression;
 public sealed record CardinalityColumn(string Label, PairSet Set) : ReportColumn(Label);
 public sealed record SetMeasureColumn(string Label, PairSet Set, string MeasureId) : ReportColumn(Label);
 public sealed record OrderedMeasureColumn(string Label, string MeasureId, string KeyAttributeId,
     string OrderAttributeId, bool Last) : ReportColumn(Label);
 public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<ReportColumn> Columns,
-    ReportRanking? RestrictRows = null, ReportAxis? Across = null)
+    MemberSet? RestrictRows = null, ReportAxis? Across = null)
 {
     public IReadOnlyList<int>? SelectedKeys { get; init; }
+    // The consumer supplies the visible member keys in screen order. A refresh
+    // can remove a member. Its former slot must then disappear as well.
+    public IReadOnlyList<int>? DisplayKeys { get; private init; }
+    public MeasureReport WithDisplay(params int[] keys)
+    {
+        if (keys.Distinct().Count() != keys.Length)
+            throw new InvalidOperationException("A display cannot repeat a member identity.");
+        var bound = this with { DisplayKeys = Array.AsReadOnly(keys.ToArray()) };
+        bound.ValidateDisplay();
+        return bound;
+    }
+
+    // A caller can still change the report with a record copy after WithDisplay.
+    // Validate the final shape before a writer builds either rows or windows.
+    public void ValidateDisplay()
+    {
+        if (DisplayKeys != null && (Rows == null || Rows.Population != null || Matrix != null ||
+            RowSet != null || Across != null || AdditionalRows.Count != 0 || RestrictRows != null ||
+            DetailRows != null || SelectedKeys != null))
+            throw new InvalidOperationException("Bind the display on a single unrestricted row axis.");
+    }
     public MemberSet? RowSet { get; init; }
     public IReadOnlyList<ReportAxis> AdditionalRows { get; init; } = [];
     public MatrixLayout? Matrix { get; init; }
     public IReadOnlyList<ReportDetail> Details { get; init; } = [];
     public PublicationTarget? Destination { get; init; }
+    public PredictionTarget? Prediction { get; init; }
     public DetailSelection? DetailRows { get; private init; }
     public IEnumerable<ReportAxis> Axes
     {
@@ -127,7 +166,7 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
         };
     }
     public MeasureReport(string name, string axis, string keyAttributeId, IReadOnlyList<ReportColumn> columns,
-        ReportRanking? restrictRows = null, ReportAxis? across = null)
+        MemberSet? restrictRows = null, ReportAxis? across = null)
         : this(name, new ReportAxis(axis, keyAttributeId), columns, restrictRows, across) { }
     public string Axis => Rows?.Name ?? throw new InvalidOperationException("A summary has no row axis.");
     public string KeyAttributeId => Rows?.KeyAttributeId ?? throw new InvalidOperationException("A summary has no row key.");
@@ -180,6 +219,7 @@ public static class AnalysisConversion
             Kind.Input => !properties.ContainsKey(d.Name) && bindings?.Facts.Any(f => f.Input == d.Name) != true &&
                 bindings?.Dates.Any(b => b.Input == d.Name) != true &&
                 bindings?.ModelMeasures.Any(b => b.Input == d.Name) != true &&
+                bindings?.Predictors.Any(b => b.Input == d.Name) != true &&
                 !plan.Declarations.Any(p => p.Kind == Kind.Publication &&
                     p.Body is Property { Subject: Symbol owner } && owner.Name == d.Name) &&
                 bindings?.Keys.Any(b => b.Input == d.Name) != true &&

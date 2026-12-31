@@ -83,6 +83,7 @@ internal static class Contexts
             THROW 51001, 'Missing contexts fixture key.', 1;
         UPDATE dbo.Results SET elapsed = 9 WHERE id = 6;
         UPDATE dbo.Results SET elapsed = 23 WHERE id = 10;
+        UPDATE dbo.Rider SET FeedPosition = 100 WHERE RiderKey = 4;
         DELETE FROM dbo.Results WHERE id = 12;
 
         UPDATE dbo.Sales SET amount = 201 WHERE id = 3;

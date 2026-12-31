@@ -58,4 +58,63 @@ internal static class CompositionData
         [6,1,13,9,null,null,null,3,10,-1,1,6d/5],
         [6,2,13,null,28,null,null,3,26.5,null,2.5,7d/4]
     ];
+
+    // Both events have six entries even when the last rider has no time.
+    internal static readonly object?[][] SlotsBefore = [[1,10,11,6,null],[2,21,21,6,null]];
+    internal static readonly object?[][] SlotsAfter = [[1,9,10,6,null],[2,21,23,6,null]];
+
+    // Two seats. The joint leaders of race 2 initially fit. After refresh
+    // rider 1 ties for second but arrives later in the feed than rider 4.
+    internal static readonly object?[][] CutBefore =
+    [
+        [1,1,0,0,0],[1,2,0,0,0],[2,1,0,0,0],[2,2,1,1,0],
+        [3,1,1,1,0],[3,2,0,0,0],[4,1,1,1,0],[4,2,0,0,0],
+        [5,1,0,0,0],[5,2,0,0,0],[6,1,0,0,0],[6,2,1,1,0]
+    ];
+
+    internal static readonly object?[][] CutAfter =
+    [
+        [1,1,0,0,0],[1,2,1,0,23],[2,1,0,0,0],[2,2,1,1,0],
+        [3,1,0,0,0],[3,2,0,0,0],[4,1,1,1,0],[4,2,1,1,0],
+        [5,1,0,0,0],[5,2,0,0,0],[6,1,1,1,0],[6,2,0,0,0]
+    ];
+
+    // Rider, race, clock place and position, field place and position,
+    // first and second time, preceding clock place, mean clock place.
+    // Clock order is 4,3,1,5,2,6 and 2,6,1,5,3,4. The tied times give
+    // places 1,2,3,3,5,6 and 1,1,3,4,5,6. Bib reverses both pairs in field.
+    internal static readonly object?[][] CompetitionBefore =
+    [
+        [1,1,3,3,4,4,10,11,2,20d/6],
+        [1,2,3,3,3,3,21,21,1,20d/6],
+        [2,1,5,5,5,5,10,11,3,20d/6],
+        [2,2,1,1,2,2,21,21,null,20d/6],
+        [3,1,2,2,2,2,10,11,1,20d/6],
+        [3,2,5,5,5,5,21,21,4,20d/6],
+        [4,1,1,1,1,1,10,11,null,20d/6],
+        [4,2,6,6,6,6,21,21,5,20d/6],
+        [5,1,3,4,3,3,10,11,3,20d/6],
+        [5,2,4,4,4,4,21,21,3,20d/6],
+        [6,1,6,6,6,6,10,11,5,20d/6],
+        [6,2,1,2,1,1,21,21,1,20d/6]
+    ];
+
+    // Clock order becomes 6,4,3,1,5,2 and 2,4,1,5,3,6. The places are
+    // 1,2,3,4,4,6 and 1,2,2,4,5,6. Rider 6 has no time in race 2 but
+    // still contributes sixth place and follows the fifth-placed rider.
+    internal static readonly object?[][] CompetitionAfter =
+    [
+        [1,1,4,4,5,5,9,10,3,20d/6],
+        [1,2,2,3,3,3,21,23,2,20d/6],
+        [2,1,6,6,6,6,9,10,4,20d/6],
+        [2,2,1,1,1,1,21,23,null,20d/6],
+        [3,1,3,3,3,3,9,10,2,20d/6],
+        [3,2,5,5,5,5,21,23,4,20d/6],
+        [4,1,2,2,2,2,9,10,1,20d/6],
+        [4,2,2,2,2,2,21,23,1,20d/6],
+        [5,1,4,5,4,4,9,10,4,20d/6],
+        [5,2,4,4,4,4,21,23,2,20d/6],
+        [6,1,1,1,1,1,9,10,null,20d/6],
+        [6,2,6,6,6,6,21,23,5,20d/6]
+    ];
 }

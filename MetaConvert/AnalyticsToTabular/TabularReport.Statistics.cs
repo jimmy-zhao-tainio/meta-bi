@@ -76,6 +76,12 @@ public static partial class TabularReport
         throw new InvalidOperationException("Unsupported sample reading.");
     }
 
+    private static string QuantileExpression(NormalQuantile q, Func<MemberExpression, string> read) =>
+        $"(VAR __ByCentre = {read(q.Centre)} VAR __BySpread = {read(q.Spread)} " +
+        $"VAR __ByP = {read(q.Probability)} " +
+        "VAR __ByValid = NOT ISBLANK(__ByCentre) && __BySpread > 0 && __ByP > 0 && __ByP < 1 " +
+        "RETURN IF(__ByValid, __ByCentre + __BySpread * NORM.S.INV(IF(__ByValid, __ByP, 0.5)), BLANK()))";
+
     private static string NormalTail(string centre, string spread, string threshold, bool above)
     {
         // Reflect the upper tail so small probabilities use the CDF directly.

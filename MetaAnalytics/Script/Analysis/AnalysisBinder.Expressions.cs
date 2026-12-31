@@ -4,7 +4,8 @@ namespace MetaAnalytics.Script.Analysis;
 
 internal sealed partial class AnalysisBinder
 {
-    private AnalysisExpression BindTerm(Term term, Dictionary<string, AnalysisSymbol> locals, int depth = 0)
+    private AnalysisExpression BindTerm(Term term, Dictionary<string, AnalysisSymbol> locals, int depth = 0,
+        bool marker = false)
     {
         if (depth > 256) throw Error("Expression too deep.");
         var expression = new AnalysisExpression { Id = Id() };
@@ -12,7 +13,7 @@ internal sealed partial class AnalysisBinder
         switch (term)
         {
             case Symbol s:
-                var value = Resolve(s.Name, locals);
+                var value = marker ? Builtin(s.Name) : Resolve(s.Name, locals);
                 if (parameters.TryGetValue(value, out var signature) && signature.Count != 0)
                     throw Error($"'{s.Name}' requires {signature.Count} argument(s).");
                 links[s] = value;
@@ -131,7 +132,21 @@ internal sealed partial class AnalysisBinder
                 rows.AnalysisAssignmentList.Add(new() { Id = Id(), AnalysisArgument = arg, Target = target });
                 arg.Name = null;
             }
-            arg.Value = BindTerm(a.Value, env, depth);
+            // These positions encode grammatical choices, never references
+            // to a variable (even if a declaration shares their spelling).
+            bool marker = op switch
+            {
+                "top" or "bottom" => i == 3,
+                "presentValue" => i == 2 && a.Value is Symbol("periodic"),
+                "over" => i == 2,
+                "show" => a.Name == "total" && a.Value is Symbol("true"),
+                "sample" => a.Name == "replacement" && a.Value is Symbol("true" or "false"),
+                _ => false
+            };
+            arg.Value = BindTerm(a.Value, env, depth, marker);
+            if (op is "grouped" or "current" && !declarations.ContainsKey(function) &&
+                (a.Value is not Symbol observed || declarations.GetValueOrDefault(links[observed])?.Kind != Kind.Role))
+                throw Error($"'{op}' expects a role.");
             if (op == "scope" && a.Name != null && a.Value is Symbol member &&
                 declarations.GetValueOrDefault(links[member]) is { Kind: Kind.Role } other &&
                 declarations[links[a]].Body != other.Body)
@@ -151,7 +166,7 @@ internal sealed partial class AnalysisBinder
     private static (int Min, int Max) Arity(string op) => op switch
         {
             "today" => (0, 0),
-            "+" or "-" or "first" or "last" or "deviation" => (1, 2),
+            "+" or "-" or "first" or "last" or "deviation" or "ancestors" or "descendants" => (1, 2),
             "if" or "for" or "over" or "regress" or "approximate" => (3, 3),
             "top" or "bottom" => (3, 4),
             "sample" => (2, 5),
@@ -163,9 +178,9 @@ internal sealed partial class AnalysisBinder
                 "solve" or "hierarchy" or "period" or "corresponding" or "trailing" or "at" => (2, 2),
             "percent" or "asc" or "desc" or "relative" or "distinct" or "count" or "sum" or "mean" or
                 "min" or "max" or "known" or "empty" or "any" or "missing" or "not" or "selected" or
-                "ancestors" or "descendants" or "siblings" or "occurrence" or "toDate" or "previous" or
+                "siblings" or "occurrence" or "toDate" or "previous" or
                 "upper" or "trim" or "text" or "median" or "probability" or "one" or "dependencies" or
-                "original" or "place" or "position" => (1, 1),
+                "original" or "place" or "position" or "grouped" => (1, 1),
             _ when PlanParser.Precedence(op) > 0 => (2, 2),
             _ => (-1, -1)
         };
@@ -175,10 +190,29 @@ internal sealed partial class AnalysisBinder
         string op = call.Operation;
         int n = call.Arguments.Count;
         var (min, max) = Arity(op);
+        // New functions can fall back to an intrinsic without reserving
+        // names that existing analyses already use for their own functions.
+        if (min < 0 && !locals.ContainsKey(op) &&
+            (!globals.TryGetValue(op, out var symbol) || declarations.GetValueOrDefault(symbol)?.IsCallable != true))
+            (min, max) = op switch
+            {
+                "current" or "filtered" or "floor" or "ln" or "exp" => (1, 1),
+                "year" or "month" or "day" or "monthStart" or "monthEnd" or "through" => (1, 1),
+                "shiftMonths" or "daysBetween" or "during" => (2, 2),
+                "pi" or "measures" or "functions" => (0, 0),
+                "columns" or "observe" or "assignments" => (1, 1),
+                "rows" => (1, int.MaxValue),
+                "code" or "character" or "sin" or "displayed" => (1, 1),
+                "join" => (2, 2),
+                "integer" => (1, 2),
+                "expand" or "same" or "find" or "bitAnd" or "shift" or "choose" or "radix" or "quantile" or "predict" => (2, 2),
+                _ => (-1, -1)
+            };
         if (min >= 0)
         {
             if (n < min || n > max) throw Error($"Wrong number of arguments for '{op}'.");
             ValidateArguments(call);
+            if (op is "ancestors" or "descendants" or "siblings") _ = call.Generation();
             return Builtin(op);
         }
         var function = Resolve(op, locals);

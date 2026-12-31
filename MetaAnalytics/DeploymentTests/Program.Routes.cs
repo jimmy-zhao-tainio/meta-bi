@@ -5,6 +5,12 @@ namespace MetaAnalytics.DeploymentTests;
 internal static partial class Program
 {
     private static readonly string[] RouteExamples = ["Airports", "Addresses", "Unserved", "Adjusted"];
+    private static readonly string[] UnservedLabels =
+    [
+        "count(possible)", "count(served)", "count(unserved)", "potential",
+        "count(crossBorder)", "count(both)", "count(either)", "overlapDemand", "combinedDemand", "exclusiveDemand",
+        "perRoute", "perRequest", "difference", "emptyCount", "emptyMean"
+    ];
 
     private static async Task PrepareRoutes()
     {
@@ -70,8 +76,29 @@ internal static partial class Program
             source Requests(key id: Int32, origin: Airport, destination: ArrivalAirport, amount: Int64)
                 by departure = origin, arrival = destination
             demand = sum(Requests.amount)
-            """, endpoints with { Facts = [new("flights", "Flights")] },
-            [new("possible", Count: true), new("served", Count: true), new("unserved", Count: true), new("potential")]);
+            requestCount = count(Requests.id)
+            requestMean = demand / requestCount
+            """, endpoints with { Facts = [new("flights", "Flights"), new("requests", "Requests")] },
+            [new("possible", Count: true), new("served", Count: true), new("unserved", Count: true), new("potential"),
+                new("crossBorder", Count: true), new("both", Count: true), new("either", Count: true),
+                new("overlapDemand"), new("combinedDemand"), new("exclusiveDemand"),
+                new("perRoute"), new("perRequest"), new("difference"), new("emptyCount"), new("emptyMean")],
+            additionalReports: """
+                input requests: Requests
+                requested = distinct (origin, destination) in requests
+                crossBorder = requested where origin.country != destination.country
+                both = served intersect crossBorder
+                either = served union crossBorder
+                overlapDemand = demand[both]
+                combinedDemand = demand[either]
+                exclusiveDemand = demand[either except both]
+                perRoute = combinedDemand / count(either)
+                perRequest = requestMean[either]
+                difference = perRoute - perRequest
+                emptyRoutes = served except served
+                emptyCount = requestCount[emptyRoutes]
+                emptyMean = requestMean[emptyRoutes]
+                """);
         root = parent;
     }
 }

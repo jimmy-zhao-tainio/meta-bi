@@ -23,7 +23,9 @@ internal static partial class MeasureProjection
             model.AnalyticsModelList.Count == 1 && model.AnalyticsModelList[0].Name != plan.Name)
             return result;
 
-        var builder = new Projection(plan, model, result, names, bindings, members);
+        var query = reports != null && (members != null || summary is { Count: > 0 } ||
+            plan.Declarations.Any(d => d.Kind == Kind.Report));
+        var builder = new Projection(plan, model, result, names, bindings, members, query);
         builder.Build(consumed, reports, properties, summary, publicationAxes);
         return result;
     }
@@ -33,21 +35,30 @@ internal static partial class MeasureProjection
     // Keep an unevaluated calculation until a concrete measure actually uses it.
     // A named record can have fields outside the scope of the measure language.
     private abstract record Value;
-    private sealed record Scalar(Expression Body, string? Fact) : Value;
+    private sealed record Scalar(Expression Body, string? Fact, bool IsPredicate = false) : Value;
     private sealed record Fields(Dictionary<string, Value?> Members) : Value;
     private sealed record Window(Hierarchy Hierarchy, string Level, string Operation, int Argument) : Value;
-    private sealed record RankedDomain(string Role, Scalar Score, int Count, bool WithTies) : Value;
+    private sealed record RankedDomain(string Role, Value Score, int Count, bool WithTies, bool Ascending) : Value
+    {
+        // The measure Weave represents top-with-ties over a deployed score.
+        // Keep the original value for report evaluation, including selections.
+        internal Scalar? ModelScore => WithTies && !Ascending ? DefinitionOf(Score) : null;
+    }
     private sealed record Captured(RankedDomain Population, string Role, string At) : Value;
-    private sealed record ReadingAt(Scalar ValueAtMember, Captured Selection) : Value;
     private sealed class Frame : Dictionary<string, Value?>
     {
         internal HashSet<Attribute> Present { get; } = [];
+        internal bool Predicate { get; init; }
         public Frame() : base(StringComparer.Ordinal) { }
-        public Frame(Frame parent) : base(parent, StringComparer.Ordinal) => Present.UnionWith(parent.Present);
+        public Frame(Frame parent) : base(parent, StringComparer.Ordinal)
+        {
+            Predicate = parent.Predicate;
+            Present.UnionWith(parent.Present);
+        }
     }
 
     private sealed partial class Projection(Plan plan, MetaAnalyticsModel model, Module result, HashSet<string> names,
-        ReportBindings? bindings, MemberRequest? members)
+        ReportBindings? bindings, MemberRequest? members, bool query)
     {
         private readonly Dictionary<string, Declaration> declarations = plan.Declarations
             .Where(d => d.Kind is Kind.Definition or Kind.Input or Kind.Role or Kind.Ordering or Kind.Scenario)
@@ -91,6 +102,10 @@ internal static partial class MeasureProjection
             if (reports != null)
                 foreach (var request in plan.Declarations.Where(d => d.Kind == Kind.Publication))
                     reports.Add(Publication(request, publicationAxes ?? [], pending, consumed));
+            if (reports != null && bindings != null)
+                foreach (var provider in bindings.Predictors)
+                    reports.Add(predictions.GetValueOrDefault(provider.Input)
+                        ?? throw new InvalidOperationException($"Missing prediction request for '{provider.Input}'."));
             while (pending.TryPop(out var name))
                 if (dependencies.TryGetValue(name, out var references))
                     foreach (var refName in references)
@@ -110,19 +125,23 @@ internal static partial class MeasureProjection
 
             // The measure model requires a real definition. A reference can be
             // reused as an operand, but creating a new measure alias is unsupported.
-            if (value is Scalar { Body: Reference r } && helpers.TryGetValue(r.Name.Text, out var body))
-                value = body;
-            if (value is Scalar { Body: not Reference, Fact: not null } scalar)
+            // An authored calculation can have both a publishable measure and
+            // an expression that can be rebound for each report. Keep both.
+            var definition = DefinitionOf(value);
+            if (definition is { Body: Reference r } && helpers.TryGetValue(r.Name.Text, out var body))
+                definition = body;
+            if (definition is { Body: not Reference, Fact: not null })
             {
-                Publish(name, scalar, hidden: false);
+                Publish(name, definition, hidden: false);
                 names.Add(name);
-                value = new Scalar(new Reference(Name(name)), scalar.Fact);
+                var published = definition with { Body = new Reference(Name(name)) };
+                value = value is AxisCalculation cell ? cell with { Definition = published } : published;
             }
-            else if (value is Fields or Window or RankedDomain or Captured or ReadingAt or Scalar { Body: Reference }
-                or Pairs or Restricted or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
+            else if (value is Fields or Window or RankedDomain or Captured or SelectedRole or RolePopulation or Scalar { Body: Reference }
+                or Pairs or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
                 or Sequence or AtPosition or MemberSeries or RoleSequence or RoleSlice or PeriodSelection
-                or Sample or NormalSample or Fit or KeySet or Instant or Offset or ParentMap or Family
-                or CashSeries or Roots)
+                or Sample or NormalSample or Fit or KeySet or Instant or Offset or ParentMap or Family or TreeDisplay
+                or CashSeries or Roots or DateInterval or RowList)
                 aliases.Add(name);
             return globals[name] = value;
         }
@@ -145,7 +164,7 @@ internal static partial class MeasureProjection
             do name = "__analysis_" + (++sequence).ToString(CultureInfo.InvariantCulture);
             while (!reserved.Add(name));
             helpers.Add(name, scalar);
-            return new Scalar(new Reference(Name(name)), scalar.Fact);
+            return scalar with { Body = new Reference(Name(name)) };
         }
 
         private void Publish(string name, Scalar scalar, bool hidden)
@@ -222,6 +241,13 @@ internal static partial class MeasureProjection
 
             if (declarations.TryGetValue(call.Operation, out var function) && function.Parameters.Count != 0)
                 return Apply(function, call.Arguments, frame, depth + 1);
+            if (query && call is { Operation: "predict", Arguments: [{ Value: Symbol predictor }, var argument] })
+            {
+                if (frame.ContainsKey(predictor.Name) || globals.GetValueOrDefault(predictor.Name) is not Predictor provider ||
+                    Bind(argument.Value, frame, depth + 1) is not Fields fields)
+                    throw new InvalidOperationException("Prediction requires a bound predictor and a feature record.");
+                return Predict(provider.Binding, fields);
+            }
             if (call.Operation == "record")
             {
                 // Fields are bound in declaration order. Even an unprojectable
@@ -239,11 +265,21 @@ internal static partial class MeasureProjection
                 }
                 return new Fields(values);
             }
+            if (query && call.Operation == "scope" && ChangeRoles(call, frame, depth) is { } changedRoles)
+                return changedRoles;
+            if (query && call is { Operation: "observe", Arguments: [var observed] })
+                return Observe(Bind(observed.Value, frame, depth + 1) as AxisCalculation ??
+                    throw new InvalidOperationException("Observe requires a report expression."));
             if (ScenarioOperation(call, frame, depth) is { } changed) return changed;
+            if (query && CollectionOperation(call, frame, depth) is { } collection) return collection;
             if (SamplingOperation(call, frame, depth) is { } draw) return draw;
             if (FamilyOperation(call, frame, depth) is { } relative) return relative;
             if (SeriesOperation(call, frame, depth) is { } series) return series;
             if (StatisticalOperation(call, frame, depth) is { } statistic) return statistic;
+            if (query && DateOperation(call, frame, depth) is { } date) return date;
+            if (query && CalendarOperation(call, frame, depth) is { } timeline) return timeline;
+            if (query && NumberOperation(call, frame, depth) is { } math) return math;
+            if (query && TextOperation(call, frame, depth) is { } textValue) return textValue;
             if (ScalarOperation(call, frame, depth) is { } scalarResult) return scalarResult;
             if (ContextOperation(call, frame, depth) is { } context) return context;
             if (MemberOperation(call, frame, depth) is { } memberValue) return memberValue;
@@ -274,14 +310,17 @@ internal static partial class MeasureProjection
         {
             if (function.Kind != Kind.Definition || function.Parameters.Count == 0 ||
                 function.Parameters.Count != args.Count) return null;
-            var locals = new Frame();
+            var locals = new Frame { Predicate = caller.Predicate };
+            var bindings = new List<Func<MetaAnalyticsModel, MemberExpression, MemberExpression>>();
             for (int i = 0; i < args.Count; i++)
             {
                 var formal = args[i].Name is { } named
                     ? function.Parameters.Find(p => p.Name == named)
                     : function.Parameters[i];
                 if (formal == null) return null;
-                var argument = BindArgument(formal.Type, Bind(args[i].Value, caller, depth));
+                var supplied = Bind(args[i].Value, caller, depth);
+                var argument = formal.Type is "value" or "Value" && query
+                    ? Capture(supplied, bindings) : BindArgument(formal.Type, supplied);
                 if (argument == null || !locals.TryAdd(formal.Name, argument)) return null;
             }
             // Only formal names enter the callee. Free variables refer to the
@@ -289,7 +328,46 @@ internal static partial class MeasureProjection
             if (!active.Add(function.Name)) return null;
             var answer = Bind(function.Body, locals, depth);
             active.Remove(function.Name);
-            return answer;
+            if (bindings.Count == 0) return answer;
+            Value? Close(Value? result)
+            {
+                if (result == null) return null;
+                if (result is Fields fields)
+                    return new Fields(fields.Members.ToDictionary(p => p.Key, p => Close(p.Value)));
+                if (result is RowList rows)
+                    return new RowList(rows.Items.Select(v => Close(v)!).ToArray(), Close(rows.EmptyShape));
+                if (result is not (AxisCalculation or Scalar) || result is TypedReading { Kind: CellKind.Text or CellKind.Date })
+                    throw new InvalidOperationException("A report definition with value parameters must return numbers or predicates.");
+                var reading = result as AxisCalculation ?? IteratedReading(result);
+                MemberExpression Resolve(MetaAnalyticsModel m)
+                {
+                    var body = reading.Resolve(m);
+                    for (int i = bindings.Count - 1; i >= 0; i--) body = bindings[i](m, body);
+                    return body;
+                }
+                return reading is TypedReading typed
+                    ? new TypedReading(typed.Kind, Resolve) : new AxisCalculation(Resolve);
+            }
+            return Close(answer);
+        }
+
+        private Value Capture(Value? supplied,
+            List<Func<MetaAnalyticsModel, MemberExpression, MemberExpression>> bindings)
+        {
+            var slot = new ValueSlot();
+            if (PopulationOf(supplied) is { } rows)
+            {
+                var key = Key(model, DomainTable(model, rows.Role)).Id;
+                bindings.Add((m, body) => new LetMembers(slot, rows.Resolve(m), body));
+                return new RolePopulation(rows.Role, m => new LocalMembers(key, slot, rows.Resolve(m).Chronology), ReportOnly: true);
+            }
+            if (supplied is not (AxisCalculation or Scalar) || supplied is TypedReading { Kind: CellKind.Text or CellKind.Date })
+                throw new InvalidOperationException("A value parameter expects a number, predicate or set of role members.");
+            var source = supplied as AxisCalculation ?? IteratedReading(supplied);
+            bindings.Add((m, body) => new LetValue(slot, source.Resolve(m), body,
+                m.AnalysisRoleDomainList.Select(r => Key(m, r.Table).Id).Distinct().ToArray()));
+            return source is TypedReading typed ? new TypedReading(typed.Kind, _ => new LocalValue(slot))
+                : new AxisCalculation(_ => new LocalValue(slot));
         }
 
         private Value? BindArgument(string type, Value? value) => (type, value) switch
@@ -297,7 +375,7 @@ internal static partial class MeasureProjection
             ("measure" or "Measure", Scalar scalar) => scalar.Fact == null ? scalar : Named(scalar),
             ("measure" or "Measure", AxisCalculation cell) when IsNumeric(cell) => cell,
             ("record" or "Record", Fields) => value,
-            ("set" or "Set", EntitySet or RoleSlice or Family) => value,
+            ("set" or "Set", EntitySet or Pairs or RoleSlice or Family or RankedDomain or Captured or SelectedRole or RolePopulation or RowList) => value,
             ("window" or "Window", Window or PeriodSelection) => value,
             _ => null
         };

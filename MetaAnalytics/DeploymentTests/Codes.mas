@@ -1,0 +1,20 @@
+analysis Codes
+
+role entry: Specimen
+
+parsed = integer(entry.digits)
+equalNumber = parsed = entry.expected
+fallback = integer(entry.digits, -1)
+literal = same(entry.token, entry.pattern)
+folded = same(upper(entry.token), upper(entry.pattern))
+offset = find(entry.pattern, entry.token)
+initial = code(entry.token)
+symbol = character(entry.point)
+failed = missing(parsed)
+absent = integer(symbol, -1)
+
+show parsed, equalNumber, fallback, literal, folded, offset, initial, symbol, failed, absent by entry
+
+check = observe(integer(symbol))
+recovered = if check.failed then -1 else check.value
+show check, recovered by entry

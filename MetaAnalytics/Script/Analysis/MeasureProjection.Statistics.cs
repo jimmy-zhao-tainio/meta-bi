@@ -101,6 +101,16 @@ internal static partial class MeasureProjection
             }
             if (call is { Operation: "normal", Arguments: [var mean, var spread] })
                 return new NormalSample(AsReading(Read(mean.Value)), AsReading(Read(spread.Value)));
+            if (call is { Operation: "quantile", Arguments: [var distribution, var probability] })
+            {
+                if (Read(distribution.Value) is not NormalSample curve)
+                    throw new InvalidOperationException("Expected a normal distribution for the quantile.");
+                var p = probability.Value is Call { Operation: "percent", Arguments: [var amount] }
+                    ? MemberArithmeticValue("/", Read(amount.Value), new AxisCalculation(_ => new MemberInteger(100)))
+                    : AsReading(Read(probability.Value));
+                return new AxisCalculation(m => new NormalQuantile(curve.Centre.Resolve(m),
+                    curve.Spread.Resolve(m), p.Resolve(m)));
+            }
             if (call is { Operation: "probability", Arguments: [
                     { Value: Call { Operation: ">" or ">=" or "<" or "<=", Arguments: [var left, var right] } test }] })
             {

@@ -139,8 +139,9 @@ internal static partial class Program
             .At("rider",3).Property("bib","rider")
             .Table("results","id rider race time",[1,1,1,12],[2,2,1,12],[3,3,1,15],[4,4,1,10],[5,5,1,17],[6,1,2,8])
             .Sum("time","results"),
-            ["position(field)","count(podium)","3 in podium","ahead","gap","localPace","field[2].bib","field[3].bib"],
-            4,3,0,12,3,14,10,12));
+            ["position(field)","count(podium)","3 in podium","ahead","gap","localPace","field[2].bib","field[3].bib",
+                "place(field)","time[at(field,1)]","time[at(field,99)]"],
+            4,3,0,12,3,14,10,12,4,10,null));
 
         // 15. Empty, incomplete, and genuinely zero are distinct observations.
         yield return ("Missing", () =>
@@ -175,8 +176,20 @@ internal static partial class Program
             .Table("years","id",[2024],[2025]).Role("year","years")
             .Table("sales","id year revenue profit",[1,2024,100,20],[2,2025,150,45])
             .Sum("revenue","sales").Sum("profit","sales");
-        yield return ("Comparison", () => Report(Comparisons(),
-            [2024,100,null,null,null,20,null,null,null, 2025,150,100,50,.5,45,20,25,1.25]));
+        yield return ("Comparison", () =>
+        {
+            Report(Comparisons(), [2024,100,null,null,null,20,null,null,null, 2025,150,100,50,.5,45,20,25,1.25]);
+            // The input neighbour is 2019. The preceding key is 2020,
+            // absent from the selection but still in the ordered domain.
+            D Sparse() => new D()
+                .Table("years","id",[2019],[2025],[2020]).Role("year","years")
+                .Table("sales","id year revenue profit",[1,2019,90,4],[2,2020,80,10],[3,2025,60,15])
+                .Sum("revenue","sales").Sum("profit","sales");
+            Report(Sparse().Selected("year",2025), [2025,60,80,-20,-.25,15,10,5,.5]);
+            Check(Sparse().At("year",2025).Selected("year",2025),
+                ["sales.previous", "sales.previous[year: previous(year)]", "earnings.previous[year: previous(year)]"],
+                80,90,4);
+        });
         yield return ("Change", () => Check(Comparisons().At("year",2025),
             ["margin","marginChange","incrementalMargin"],.3,.1,.5));
 

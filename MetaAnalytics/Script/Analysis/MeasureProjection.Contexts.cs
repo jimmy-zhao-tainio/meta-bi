@@ -5,7 +5,7 @@ internal static partial class MeasureProjection
     private sealed record KeySelection(string Role, Attribute Key, int ValueAt) : Value;
     private sealed record PeriodSelection(string Role, Attribute Key, Attribute Period, PeriodShift? Shift = null) : Value;
     private sealed record RoleSequence(string Axis, Attribute Key, Attribute? Partition,
-        Func<MetaAnalyticsModel, WindowSort[]> Resolve) : Value;
+        Func<MetaAnalyticsModel, bool, WindowSort[]> Resolve, bool Displayed = false) : Value;
     private sealed record RoleSlice(RoleSequence Sequence, int Start, int End, bool Relative) : Value;
 
     private sealed partial class Projection
@@ -19,6 +19,12 @@ internal static partial class MeasureProjection
                     || bindings.Properties.Any(p => p.Input == name) || bindings.Facts.Any(f => f.Input == name)
                     || globals.ContainsKey(name))
                     throw new InvalidOperationException($"Expected one {type} binding for '{name}'.");
+            }
+
+            foreach (var provider in bindings.Predictors)
+            {
+                CheckInput(provider.Input, "Predictor");
+                globals.Add(provider.Input, new Predictor(provider));
             }
 
             foreach (var group in bindings.ModelMeasures.GroupBy(b => b.Input))
@@ -162,6 +168,27 @@ internal static partial class MeasureProjection
 
         private Value? WindowOperation(Call call, Frame frame, Func<Term, Value?> read)
         {
+            if (call is { Operation: "displayed", Arguments: [{ Value: Symbol axis }] } &&
+                !frame.ContainsKey(axis.Name) && IsMemberAxis(axis.Name))
+                return new RoleSequence(axis.Name, Key(model, DomainTable(model, axis.Name)), null,
+                    (_, _) => [], Displayed: true);
+
+            if (call is { Operation: "join", Arguments: [
+                { Value: Call { Operation: "by", Arguments: [var element, { Value: Call { Operation: "in",
+                    Arguments: [{ Value: Symbol row }, var domain] } }] } },
+                { Value: TextValue separator }] })
+            {
+                var span = read(domain.Value) switch
+                {
+                    RoleSequence sequence => new RoleSlice(sequence, 1, int.MaxValue, false),
+                    RoleSlice slice => slice,
+                    _ => throw new InvalidOperationException("Joining text needs an ordered sequence.")
+                };
+                if (row.Name != span.Sequence.Axis || read(element.Value) is not TypedReading { Kind: CellKind.Text } text)
+                    throw new InvalidOperationException("Expected text for each member of the sequence.");
+                var result = ReadSlice(span, WindowReduction.Join, text, separator.Value);
+                return new TypedReading(CellKind.Text, result.Resolve);
+            }
             if (call is { Operation: "ordered", Arguments: [{ Value: Symbol role }, _, ..] } &&
                 !frame.ContainsKey(role.Name) &&
                 declarations.GetValueOrDefault(role.Name)?.Kind == Kind.Role)
@@ -188,19 +215,36 @@ internal static partial class MeasureProjection
                         var id = RowAttribute(key, field.Attribute).Id;
                         keys.Add(_ => new(id, false, desc));
                     }
-                    else if (read(sort.Value) is Scalar { Fact: not null } score)
+                    else if (read(sort.Value) is { } score &&
+                        (score is Scalar { Fact: not null } || score is AxisCalculation cell && IsNumeric(cell)))
                     {
-                        var operand = ReadingOperand(score, key, partition);
-                        keys.Add(m => new(MeasureId(m, operand), true, desc));
+                        var operand = IteratedReading(score, key, partition);
+                        keys.Add(m => new(operand.Resolve(m), desc));
                     }
                     else throw new InvalidOperationException("Expected a member property or measure as order key.");
                 }
-                var position = InputOrder(role.Name, key.Table, "Stable ordering");
-                keys.Add(_ => new(position.Id, false, false));
-                return new RoleSequence(role.Name, key, partition, m => keys.Select(k => k(m)).ToArray());
+                return new RoleSequence(role.Name, key, partition, (m, stable) =>
+                {
+                    // Only the authored keys determine which members tie.
+                    var declared = keys.Select(k => k(m)).ToArray();
+                    if (!stable) return declared;
+                    var position = InputOrder(role.Name, key.Table, "Stable ordering");
+                    return [..declared, new WindowSort(position.Id, false, false)];
+                });
             }
+            if (call is { Operation: "place" or "position", Arguments: [var target] } &&
+                read(target.Value) is RoleSequence named)
+                return ReadSlice(new(named, 0, 0, true),
+                    call.Operation == "place" ? WindowReduction.Place : WindowReduction.Position);
             if (call is { Operation: "scope", Arguments: [var source, { Name: null } at] })
             {
+                if (at.Value is Call { Operation: "at", Arguments: [var ordered, var index] } &&
+                    read(ordered.Value) is RoleSequence absolute && read(source.Value) is { } reading)
+                {
+                    var slot = index.Value.AbsolutePosition();
+                    return ReadSlice(new(absolute, slot, slot, false), WindowReduction.Sum,
+                        IteratedReading(reading, absolute.Key, absolute.Partition));
+                }
                 var range = at.Value is Call { Operation: "relative", Arguments: [var inner] } ? inner.Value : at.Value;
                 if (range is Call { Operation: "..", Arguments: [var start, var end] } &&
                     TryInteger(start.Value, out var low) && TryInteger(end.Value, out var high) &&
@@ -219,11 +263,13 @@ internal static partial class MeasureProjection
             return null;
         }
 
-        private static AxisCalculation ReadSlice(RoleSlice slice, WindowReduction reduction, AxisCalculation? value = null)
+        private static AxisCalculation ReadSlice(RoleSlice slice, WindowReduction reduction,
+            AxisCalculation? value = null, string? separator = null)
         {
             var order = slice.Sequence;
-            return new(m => new OrderedWindowReading(order.Key.Id, order.Partition?.Id, order.Resolve(m),
-                slice.Start, slice.End, slice.Relative, reduction, value?.Resolve(m)));
+            return new(m => new OrderedWindowReading(order.Key.Id, order.Partition?.Id, order.Resolve(m, reduction != WindowReduction.Place),
+                slice.Start, slice.End, slice.Relative, reduction, value?.Resolve(m))
+                { Displayed = order.Displayed, Separator = separator });
         }
     }
 }

@@ -13,6 +13,7 @@
     <None Include="../Script/Examples/Analysis/Concentration.mas" Link="Concentration.mas" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Change.mas;../Script/Examples/Analysis/Comparison.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Annual.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="RegionalRankings.mas;MarketRankings.mas" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Incidents.mas;Outlook.mas;Standing.mas" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Expansion.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Labels.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -31,5 +32,16 @@
     <None Include="../Script/Examples/Analysis/Airports.mas;../Script/Examples/Analysis/Addresses.mas;../Script/Examples/Analysis/Unserved.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Script/Examples/Analysis/Leaders.mas;../Script/Examples/Analysis/Defending.mas" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Bindings.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Balances.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Terms.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Transit.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="CatalogueFacts.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Crosswalk.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Scorecard.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Trace.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Quantiles.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Numbers.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Codes.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Routing.mas" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -108,8 +108,8 @@ internal static partial class Program
             "The additional ordering must preserve membership. The sixth shop ties but is outside the cut."),
         "Comparison" => (
             "First-year previous values and changes are missing. Sales rise from 100 to 150, up 50 or 50%. Profit rises from 20 to 45, up 25 or 125%.",
-            "Binds sales columns by sum and supplies the chronological year order.",
-            "The binder resolves previous by position in the supplied domain. The two records reuse one authored calculation."),
+            "Binds sales columns by sum. The second fixture supplies 2019, 2025, 2020 in that order and selects only 2025.",
+            "The previous member is the next lower domain key. From 2025 the two steps reach 2020 (80 sales, 10 profit) and 2019 (90 sales, 4 profit). The 2025 changes are -20 and +5."),
         "Change" => (
             "Margins are .2 and .3 so the change is .1. Incremental margin is the additional 25 of profit divided by the additional 50 of sales, or .5.",
             "Binds the two additive inputs and pins 2025 in the ordered year domain.",

@@ -23,7 +23,7 @@ internal static partial class Program
 
     private static async Task Prepare(string analysis = "Concentration", string? bindingModule = null, ReportBindings? bindings = null,
         IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, ReportBindings? alternate = null,
-        IReadOnlyList<string>? publicationAxes = null)
+        IReadOnlyList<string>? publicationAxes = null, string? additionalReports = null)
     {
         if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
         Directory.CreateDirectory(root);
@@ -38,8 +38,13 @@ internal static partial class Program
         }
         // A relational binding can supply only keys and attributes. The
         // analysis supplies the calculations, so import them as one module.
-        script.ImportCode(source, File.ReadAllText(FileAt("Bindings.mas")) + "\n" +
-            File.ReadAllText(FileAt(analysis + ".mas")));
+        var text = File.ReadAllText(FileAt("Bindings.mas")) + "\n" + File.ReadAllText(FileAt(analysis + ".mas"));
+        if (additionalReports != null)
+        {
+            File.WriteAllText(FileAt("Reports.mas"), additionalReports);
+            text += "\n" + additionalReports;
+        }
+        script.ImportCode(source, text);
         var binding = new MetaAnalyticsWorkspaceBinding();
         var original = binding.Write(source, AnalyticsModels.LoadContract());
         await WorkspaceSurface.CreateAsync(original, FileAt("Analytics"), "xml");
@@ -64,7 +69,7 @@ internal static partial class Program
         File.WriteAllLines(FileAt("Measures.mdx"), m.NamedSetList.Select(x => $"{x.Name} = {x.Expression}")
             .Concat(m.MdxCalculationList.Select(x=>x.Expression)));
         Log("Multidimensional Weave complete.");
-        if (bindingModule != null)
+        if (bindingModule != null || additionalReports != null)
             PrepareQueries(analysis, binding.Read(derived), projection.Reports, t, m);
         if (alternate != null)
         {
@@ -85,7 +90,12 @@ internal static partial class Program
             root = Path.GetFullPath(args[1]);
             switch (args[0])
             {
-                case "prepare": await Prepare(); break;
+                case "prepare": await Prepare(additionalReports: """
+                    rounded = round(typicalMarket, 2)
+                    prior = rounded[year: previous(year)]
+                    earlier = prior[year: previous(year)]
+                    show typicalMarket, trend, rounded, prior, earlier by year
+                    """); break;
                 case "prepare-composition": await PrepareComposition(); break;
                 case "run-composition": await RunReports(CompositionExamples,
                     Portfolio.InitialSql + "\n" + Contexts.InitialSql, Portfolio.ChangeSql + "\n" + Contexts.ChangeSql); break;
@@ -115,6 +125,39 @@ internal static partial class Program
                 case "prepare-regional": await PrepareRegional(); break;
                 case "prepare-organisation": await PrepareOrganisation(); break;
                 case "prepare-cash": await PrepareCash(); break;
+                case "prepare-balances": await PrepareBalances(); break;
+                case "prepare-terms": await PrepareTerms(); break;
+                case "prepare-transit": await PrepareTransit(); break;
+                case "run-transit": await RunTransit(); break;
+                case "check-transit": CheckReports(["Transit"], "recheck-after", ReadDatabase(), true); break;
+                case "run-terms": await RunReports(["Terms"], TermsData.InitialSql, TermsData.ChangeSql); break;
+                case "check-terms": CheckReports(["Terms"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-cataloguefacts": await PrepareCatalogueFacts(); break;
+                case "run-cataloguefacts": await RunCatalogueFacts(); break;
+                case "check-cataloguefacts": CheckReports(["CatalogueFacts"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-crosswalk": await PrepareCrosswalk(); break;
+                case "run-crosswalk": await RunReports(["Crosswalk"], CrosswalkData.InitialSql, CrosswalkData.ChangeSql); break;
+                case "check-crosswalk": CheckReports(["Crosswalk"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-scorecard": await PrepareScorecard(); break;
+                case "run-scorecard": await RunReports(["Scorecard"], ScorecardData.InitialSql, ScorecardData.ChangeSql); break;
+                case "check-scorecard": CheckReports(["Scorecard"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-trace": await PrepareTrace(); break;
+                case "run-trace": await RunReports(["Trace"], TraceData.InitialSql, TraceData.ChangeSql); break;
+                case "check-trace": CheckReports(["Trace"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-quantiles": await PrepareQuantiles(); break;
+                case "run-quantiles": await RunReports(["Quantiles"], QuantileData.InitialSql, QuantileData.ChangeSql); break;
+                case "check-quantiles": CheckReports(["Quantiles"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-numbers": await PrepareNumbers(); break;
+                case "run-numbers": await RunReports(["Numbers"], NumbersData.InitialSql, NumbersData.ChangeSql); break;
+                case "check-numbers": CheckReports(["Numbers"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-codes": await PrepareCodes(); break;
+                case "run-codes": await RunReports(["Codes"], CodesData.InitialSql, CodesData.ChangeSql); break;
+                case "check-codes": CheckReports(["Codes"], "recheck-after", ReadDatabase(), true); break;
+                case "prepare-routing": await PrepareRouting(); break;
+                case "run-routing": await RunReports(["Routing"], RoutingData.InitialSql, RoutingData.ChangeSql); break;
+                case "check-routing": CheckReports(["Routing"], "recheck-after", ReadDatabase(), true); break;
+                case "run-balances": await RunReports(["Balances"], BalanceData.InitialSql, BalanceData.ChangeSql); break;
+                case "check-balances": CheckReports(["Balances"], "recheck-after", ReadDatabase(), true); break;
                 case "prepare-catalogue": await PrepareCatalogue(); break;
                 case "prepare-sampling": await PrepareSampling(); break;
                 case "run-sampling": await RunSampling(); break;

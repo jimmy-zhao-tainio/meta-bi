@@ -23,6 +23,13 @@ internal sealed partial class QueryBinder
                 var half = Statistics.Confidence(Values(sample), ScalarAt(1));
                 return new Fields(new() { ["lower"] = S(centre.E - half), ["upper"] = S(centre.E + half) });
             case "normal": return new Normal(ScalarAt(0), ScalarAt(1));
+            case "quantile":
+                if (Value(0) is not Normal curve)
+                    throw Fail("Expected a normal distribution for the quantile.");
+                var p = ScalarAt(1);
+                if (curve.Mean.MayBeText || curve.Spread.MayBeText || p.MayBeText)
+                    throw Fail("A normal quantile requires numeric parameters and probability.");
+                return S(Statistics.Quantile(curve.Mean, curve.Spread, p));
             case "probability":
                 if (args[0].Value is Call { Operation: ">" or ">=" or "<" or "<=", Arguments: [var a, var b] } test)
                 {
@@ -42,7 +49,8 @@ internal sealed partial class QueryBinder
                     ["slope"] = S(line.Slope), ["intercept"] = S(line.Intercept), ["r2"] = S(line.R2)
                 });
             case "presentValue":
-                return S(Statistics.PresentValue(Payments(Value(0)), ScalarAt(1), DayBasis(c)));
+                var basis = DiscountBasis(c);
+                return S(Statistics.PresentValue(Payments(Value(0), basis), ScalarAt(1), basis));
             case "solve": return SolveRate(c, f);
             case "one":
                 var bag = Many(Value(0));
@@ -74,21 +82,30 @@ internal sealed partial class QueryBinder
         throw Fail("Expected a named observation column.");
     }
 
-    private static (Expr Date, Expr Amount, Expr Keep)[] Payments(V value) =>
-        Many(value).Rows.Select(r => r.Value is Fields { Members.Count: 2 } pair
+    private static (Expr Date, Expr Amount, Expr Keep)[] Payments(V value, FlowBasis basis)
+    {
+        var rows = Many(value).Rows;
+        if (basis == FlowBasis.Periodic && rows.Any(r => r.Position != null))
+            throw Fail("Periodic payments require supplied input order. A calculated ranking is unsupported.");
+        return rows.Select(r => r.Value is Fields { Members.Count: 2 } pair
             ? (Cell(Field(pair, "1")), Cell(Field(pair, "2")), r.Keep)
             : throw Fail("Expected (date, amount) pairs.")).ToArray();
+    }
 
     private static bool IsNumber(Term term, decimal expected) =>
         term is Number number && decimal.TryParse(number.Value, NumberStyles.AllowDecimalPoint,
             CultureInfo.InvariantCulture, out var value) && value == expected;
 
-    internal static Expr DayBasis(Call pv)
+    internal static FlowBasis DiscountBasis(Call pv)
     {
-        if (pv.Arguments.Count == 2 || pv.Arguments is [_, _, { Value: Call
+        if (pv.Arguments is not [{ Name: null }, { Name: null or "rate" }, ..])
+            throw Fail("Expected a schedule and a discount rate.");
+        if (pv.Arguments.Count == 2 || pv.Arguments is [_, _, { Name: null or "basis", Value: Call
             { Operation: "/", Arguments: [{ Value: Symbol("actual") }, var days] } }] && IsNumber(days.Value, 365))
-            return 365;
-        throw Fail("Present value supports the actual/365 day basis.");
+            return FlowBasis.Actual365;
+        if (pv.Arguments is [_, _, { Name: null or "basis", Value: Symbol("periodic") }])
+            return FlowBasis.Periodic;
+        throw Fail("Present value supports actual/365 or periodic discounting.");
     }
 
     private V SolveRate(Call c, Frame f)
@@ -101,8 +118,9 @@ internal sealed partial class QueryBinder
             pv.Arguments.Count < 2 || pv.Arguments[1].Value != variable)
             throw Fail("Expected the rate that makes present value zero.");
         var independent = f.Let(variable.Name, _ => throw Fail("Payments cannot depend on the unknown rate."));
-        var flows = Payments(Eval(pv.Arguments[0].Value, independent));
-        var rates = Statistics.Rates(flows, DayBasis(pv));
+        var basis = DiscountBasis(pv);
+        var flows = Payments(Eval(pv.Arguments[0].Value, independent), basis);
+        var rates = Statistics.Rates(flows, basis);
         return new Bag(rates.Select(rate => new Item(
             new Fields(new() { [variable.Name] = S(rate) }, rate), rate.Missing().Not())).ToArray());
     }

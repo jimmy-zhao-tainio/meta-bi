@@ -1,0 +1,43 @@
+analysis Scorecard
+
+role site: Depot
+input received: Number
+input shipped: Number
+input throughput: Number
+input independent: Number
+
+targets = rows(
+    {actual: received, goal: site.receivingGoal},
+    {actual: shipped, goal: site.shippingGoal}
+)
+progress(record indicator) = indicator.actual / indicator.goal
+met(record indicator) = if progress(indicator) >= 1 then 1 else 0
+hits = sum(met(k) for k in targets)
+attainment = mean(progress(k) for k in targets)
+
+inventory = measures()
+fields = columns(site)
+width = count(fields)
+headings = join(c.name for c in fields, ",")
+total = count(inventory)
+base = sum((if m.calculated then 0 else 1) for m in inventory)
+names = join(m.name for m in inventory, ",")
+gap(measure x) = x - x[site: all] / count(selected site)
+aboveMean = sum((if m.calculated then 0 else gap(m.value)) for m in inventory)
+reported = mean((if m.calculated then m.value else missing) for m in inventory)
+
+signature(record fn) = fn.name & "(" & join(p.type for p in fn.parameters, ",") & ")"
+definitions = join(signature(fn) for fn in functions(), ", ")
+show hits, attainment, width, headings, total, base, names, aboveMean, reported, definitions by site
+
+scenario reroute {
+    received = original(shipped)
+    shipped = original(received) / 2
+}
+changes = assignments(reroute)
+affected = join(a.name for a in changes, ",")
+increases = sum((if a.value > a.original then 1 else 0) for a in changes)
+net = sum(a.value - a.original for a in changes)
+check = throughput[reroute] - throughput
+control = independent[reroute] - independent
+show affected, increases, net, check, control by site

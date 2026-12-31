@@ -1,0 +1,19 @@
+analysis Trace
+
+role point: Station
+input magnitude: Number
+
+screen = displayed(point)
+slot = position(screen)
+previousValue = magnitude[screen - 1]
+neighbours = screen[-1..+1 relative]
+localMean = mean(magnitude by point in neighbours)
+
+size = count(screen)
+middle = floor((size + 1) / 2)
+keepPoint = slot = 1 or slot = middle or slot = size
+pair = text(point.StationKey) & ":" & text(point.height)
+path = join(pair by point in screen, ",")
+
+offScreen = sum((if missing(slot) then magnitude else 0) by selected point)
+show slot, previousValue, localMean, keepPoint, path, offScreen by point

@@ -69,6 +69,8 @@ internal sealed partial class QueryBinder
 
     private V ReadSequence(Term body,Term at,Frame f)
     {
+        if (at is Call { Operation: "at", Arguments: [var ordered, var slot] })
+            return ReadAt(body, Many(Eval(ordered.Value, f)), slot.Value.AbsolutePosition(), f);
         if (at is Call {Operation:"+" or "-",Arguments:[var sequence,var offset]} delta)
         {
             var bag = Many(Eval(sequence.Value,f));
@@ -79,7 +81,7 @@ internal sealed partial class QueryBinder
         if (at is Symbol && Eval(at,f) is Bag restriction)
         {
             if (restriction.Axis != null)
-                return Eval(body,f with {Filters = new(f.Filters) { [restriction.Axis] = restriction }});
+                return Eval(body,f with {Filters = new(f.Filters) { [restriction.Axis] = new(restriction) }});
             return Eval(body,f with { Tuples = [..f.Tuples,restriction] });
         }
         var values = Many(Eval(body,f));

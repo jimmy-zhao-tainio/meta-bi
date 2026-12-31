@@ -96,7 +96,12 @@ internal static class Routes
 
     // Both 2->1 (zero people) and 3->3 are served. Only off-diagonal pairs are possible.
     // Demand before: 2->3 (5), 3->1 (7), 3->2 (8 + 3).
-    internal static readonly object?[][] UnservedBefore = [[6,4,3,23]];
+    // Of four requested cross-border pairs only 1->3 (13) is served.
+    // The six exclusive pairs contribute 100 + 50 + 25 + 5 + 7 + 11.
+    // Two requests on 3->2. Eight individual requests, seven routes.
+    internal static readonly object?[][] UnservedBefore = [[6,4,3,23, 4,1,7, 13,211,198, 211d/7,211d/8,211d/56,0,null]];
     // Demand after: 1->3 (13), 2->4 (19), 3->2 (8 + 3), 4->3 (17). No requests for 1->4 or 4->2.
-    internal static readonly object?[][] UnservedAfter = [[12,7,6,60]];
+    // Of six requested cross-border pairs, 3->1, 2->3 and 4->1 overlap (7 + 5 + 88).
+    // The other seven contribute 100 + 50 + 25 + 70 + 13 + 19 + 11.
+    internal static readonly object?[][] UnservedAfter = [[12,7,6,60, 6,3,10, 100,388,288, 388d/10,388d/11,388d/110,0,null]];
 }

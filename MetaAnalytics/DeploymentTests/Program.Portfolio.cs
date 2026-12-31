@@ -36,7 +36,14 @@ internal static partial class Program
             module Shares
             {sales}
             revenue = sum(Lines.amount)
-            """, members: new("shop", ["local","market","world","marketShare","globalShare"]));
+            cost = sum(Lines.lineCost)
+            """, members: new("shop", ["local","market","world","marketShare","globalShare"]),
+            additionalReports: """
+            leaders = top 1 shop by revenue with ties
+            winning = revenue[shop: leaders]
+            show local, market, world, winning by shop
+            show local, market, world, winning by shop in leaders
+            """ + "\n" + File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "MarketRankings.mas")));
 
         root = Path.Combine(parent, "Performance");
         await Prepare("Performance", $"""

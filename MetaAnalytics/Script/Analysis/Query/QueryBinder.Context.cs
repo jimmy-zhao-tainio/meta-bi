@@ -55,6 +55,7 @@ internal sealed partial class QueryBinder
 
     private Bag Relatives(Call c, Frame f)
     {
+        var generation = c.Generation();
         if (c.Arguments[0].Value is not Symbol role || !f.Members.TryGetValue(role.Name, out var member))
             throw Fail("Hierarchy navigation requires a current member.");
         var trees = defs.Values.Where(d => d.Parameters.Count == 0).Select(d => d.Body).OfType<Call>()
@@ -70,22 +71,25 @@ internal sealed partial class QueryBinder
                 Parent(r.Value).Eq(link).And(Matches(member, r.Value).Not()));
         }
 
+        if (generation > height) return nodes with { Rows = [] };
         var frontier = rows.Select(r => Matches(r.Value, member)).ToArray();
         var reached = Enumerable.Repeat(False, rows.Length).ToArray();
         var links = rows.Select(child => rows.Select(candidate => Parent(child.Value) == Null
             ? False : Parent(child.Value).Eq(Cell(candidate.Value))).ToArray()).ToArray();
-        for (int step = 0; step < height; step++)
+        for (int step = 1; step <= (generation ?? height); step++)
         {
             var next = new Expr[rows.Length];
             for (int i = 0; i < rows.Length; i++)
             {
                 next[i] = Any(frontier.Select((here, j) =>
                     here.And(c.Operation == "ancestors" ? links[j][i] : links[i][j])));
-                reached[i] = reached[i].Or(next[i]);
+                // A specified distance exposes only the final frontier.
+                if (generation == null) reached[i] = reached[i].Or(next[i]);
             }
             frontier = next;
         }
-        return nodes with { Rows = rows.Select((r, i) => r with { Keep = reached[i] }).ToArray() };
+        var selected = generation == null ? reached : frontier;
+        return nodes with { Rows = rows.Select((r, i) => r with { Keep = selected[i] }).ToArray() };
     }
 
     private (Bag Days, string Level) CalendarLevel(Term term, Frame f)

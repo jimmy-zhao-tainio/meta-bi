@@ -22,10 +22,11 @@ internal static partial class Program
                 Fixture.Change(db, FormattableString.Invariant($"UPDATE dbo.Employee SET manager={manager} WHERE EmployeeKey=80;"));
                 await Refresh(catalog, original, phase);
                 foreach (var (ext, server) in new[] { ("dax",TabServer), ("mdx",CubeServer) })
+                foreach (var query in new[] { "request", "expanded", "roots" })
                 {
                     using var connection = new AdomdConnection($"Data Source={server};Initial Catalog={catalog};Integrated Security=SSPI");
                     connection.Open();
-                    using var command = new AdomdCommand(File.ReadAllText(FileAt("request." + ext)),connection);
+                    using var command = new AdomdCommand(File.ReadAllText(FileAt($"{query}.{ext}")),connection);
                     try
                     {
                         if (ext == "dax")
@@ -43,10 +44,10 @@ internal static partial class Program
                         error.Message.Contains("Invalid hierarchy", StringComparison.OrdinalIgnoreCase) ||
                         error.Message.Contains("Invalid parent hierarchy", StringComparison.OrdinalIgnoreCase))
                     {
-                        Log($"{ext} rejected {phase}.");
+                        Log($"{query}.{ext} rejected {phase}.");
                         continue;
                     }
-                    throw new InvalidDataException($"{ext} failed to reject {phase}.");
+                    throw new InvalidDataException($"{query}.{ext} failed to reject {phase}.");
                 }
             }
         }
@@ -74,7 +75,24 @@ internal static partial class Program
             members: new("employee", ["team","peers","management","payroll"])
             {
                 Counts = ["team","peers","management"]
-            });
+            }, additionalReports: """
+                depth = count(management)
+                parent = ancestors(employee, 1)
+                children = descendants(employee, 1)
+                managerKey = one(parent)
+                managerPay = salary[employee: parent]
+                grandparentKey = one(ancestors(employee, 2))
+                childCount = count(children)
+                childPay = salary[employee: children]
+                grandchildCount = count(descendants(employee, 2))
+                onlyChildKey = one(children)
+                show depth, managerKey, managerPay, grandparentKey, childCount, childPay, grandchildCount, onlyChildKey by employee
+                show depth, childCount by organisation
+                leaders = top 3 employee by salary with ties
+                show depth, childCount by expand(organisation, leaders)
+                closed = expand(organisation, leaders except leaders)
+                show salary by closed
+                """);
         root = parent;
     }
 }

@@ -13,7 +13,7 @@ internal sealed partial class QueryBinder
         _ => Statistical(c,f)
     };
 
-    private sealed record Visit(Frame Scope, Expr Keep, List<Expr> Keys);
+    private sealed record Visit(Frame Scope, Expr Keep, List<Expr> Keys, string[] Axes);
     private sealed record Result(Expr Keep, List<KeyValuePair<string,Expr>> Cells);
 
     private IEnumerable<Visit> Visits(Term[] axes,Visit start)
@@ -24,8 +24,9 @@ internal sealed partial class QueryBinder
             rows = rows.SelectMany(parent =>
             {
                 var subjects = Population(axis,parent.Scope);
+                string[] grouped = subjects.Axis is { } role ? [..parent.Axes, role] : parent.Axes;
                 return subjects.Rows.Select(r => new Visit(parent.Scope.Enter(subjects,r),parent.Keep.And(r.Keep),
-                    [..parent.Keys,Cell(r.Value)]));
+                    [..parent.Keys,Cell(r.Value)],grouped));
             });
         }
         return rows;
@@ -73,15 +74,16 @@ internal sealed partial class QueryBinder
 
         Result Read(Visit row,bool detail)
         {
+            var scope = row.Scope with { Grouped = row.Axes };
             var keep = row.Keep;
-            if (clauses.TryGetValue("where",out var before)) keep=keep.And(Cell(Eval(before,row.Scope)));
+            if (clauses.TryGetValue("where",out var before)) keep=keep.And(Cell(Eval(before,scope)));
             // KEEP suppresses displayed detail only. Totals re-evaluate the
             // measure in the parent coordinate, including hidden losses.
-            if (detail && clauses.TryGetValue("keep",out var after)) keep=keep.And(Cell(Eval(after,row.Scope)));
+            if (detail && clauses.TryGetValue("keep",out var after)) keep=keep.And(Cell(Eval(after,scope)));
             List<KeyValuePair<string,Expr>> cells = [];
             foreach (var key in row.Keys) cells.Add(new("axis",key));
             foreach (var value in values.Arguments)
-                Flatten(cells,value.Value is Symbol s ? s.Name : "value",Eval(value.Value,row.Scope));
+                Flatten(cells,value.Value is Symbol s ? s.Name : "value",Eval(value.Value,scope));
             return new(keep,cells);
         }
 
@@ -106,7 +108,7 @@ internal sealed partial class QueryBinder
                         var keys=new List<Expr>(column.Keys);
                         keys.Insert(depth,Cell(member));
                         var keep=column.Keep.And(Cell(member).Missing().Not());
-                        yield return Read(new(column.Scope.At(axis,member),keep,keys),true);
+                        yield return Read(new(column.Scope.At(axis,member),keep,keys,[..column.Axes,axis]),true);
                     }
                 }
             }
@@ -120,6 +122,6 @@ internal sealed partial class QueryBinder
                 foreach (var column in Visits(columns,total)) yield return Read(column,false);
             }
         }
-        return Results(Walk(0,new(root,True,[])));
+        return Results(Walk(0,new(root,True,[],[])));
     }
 }

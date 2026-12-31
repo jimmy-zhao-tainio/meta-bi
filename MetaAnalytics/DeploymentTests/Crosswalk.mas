@@ -1,0 +1,14 @@
+analysis Crosswalk
+
+role former: Legacy
+role currentUnit: Proposed
+
+oldTree = hierarchy former under former.parent
+newTree = hierarchy currentUnit under currentUnit.parent
+counterparts = selected currentUnit where currentUnit.identity = former.identity
+oldDepth = count(ancestors(former))
+newDepth = count(ancestors(currentUnit))
+oldScope = count(descendants(former))
+newScope = count(descendants(currentUnit))
+
+show oldDepth, newDepth, oldScope, newScope by former, currentUnit in counterparts
