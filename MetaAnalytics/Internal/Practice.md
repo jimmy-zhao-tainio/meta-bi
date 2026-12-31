@@ -14,8 +14,26 @@ ride more kilometres per day?**
 | 2 | 3 | 470 |
 | 3 | 8 | 570 |
 
-`Taken` is a day number. The `Day` domain contains the three observed
-keys, 1, 3 and 8. There is one reading per recorded day.
+`Taken` is a day number. There is one reading per recorded day.
+
+## Write the model
+
+Start a new file, `Cycling.mas`. Write the model and the declarations
+for its analysis before looking at the solution.
+
+- Name the model `Cycling`. Give the `Day` domain an integer key named
+  `DayKey`. Its members are the three days with readings, 1, 3 and 8.
+- Describe `Logbook` using the column names above. Use `id` as the key
+  of a reading. Connect the role `day` to the column that identifies
+  the day of the reading.
+- Define `odometer` as a sum of `Kilometres`. Start the analysis with
+  the role and the numeric input it needs.
+
+Which side of the source's `=` sign takes `Taken`? Where does `DayKey`
+appear?
+
+<details>
+<summary>Compare your model and analysis declarations</summary>
 
 ```mas
 module Cycling
@@ -28,12 +46,12 @@ source Logbook(key id: Int32, Taken: Day, Kilometres: Int64)
 odometer = sum(Logbook.Kilometres)
 ```
 
-Group the report by day so that `odometer` returns a single reading on
-each row. Summing the display across different days would count the
-same kilometres repeatedly.
+In the cinema, both the domain key and the source column were called
+`NightID`. Here they have different names. `DayKey` belongs to `Day`.
+`Taken: Day` says what the source column contains. In `by day = Taken`,
+the role goes on the left and the **source column** on the right.
 
-Start a new analysis beneath the model. Keep these declarations for
-all three steps.
+The analysis uses `Day` again. It need not mention either key name.
 
 ```mas
 analysis Cycling
@@ -41,6 +59,11 @@ analysis Cycling
 role day: Day
 input odometer: Number
 ```
+
+</details>
+
+Use `by day` so that each group contains one reading. Summing the
+display across days would count the same kilometres repeatedly.
 
 ## 1. Find the distance
 

@@ -83,8 +83,15 @@ local to the section that declares it. The upper-case name identifies
 the domain. This naming convention makes the two easy to distinguish.
 
 In the model, `by movie = MovieID` links the role to a source column.
-In a report, `by movie` asks for a row per movie. A model definition in a script allows one role per domain. An analysis that uses several roles for the
-same domain needs distinct bindings supplied by its host.
+In a report, `by movie` asks for a row per movie. A model definition
+in a script allows one role per domain. An analysis that uses several
+roles for the same domain needs distinct bindings supplied by its host.
+
+A measure such as `sold` is available by name when the analysis and
+model are together. Writing `input sold: Number` also makes the
+dependency visible when you read the analysis on its own. Model roles
+have a different scope. Declare the roles you use in the analysis even
+if the model uses exactly the same names.
 
 A cell's **context** determines which members contribute to its value.
 The report selection sets the starting scope. Rows and columns narrow it
@@ -119,15 +126,26 @@ each night's total.
 |---|---|
 | `by movie` | One row per movie. |
 | `by night, movie` | One row per combination of keys. |
-| `across night` | One column group per night. |
-| `where` | Restrict the members used by the report. |
-| `keep` | Choose which rows to display after evaluation. |
-| `order` | Set the display order. |
-| `subtotal`, `total` | Re-evaluate the measures for broader groups. |
+| `across night` | Use night as a column axis. The result carries the night key on each row. |
+| `where night in 1..2` | Limit the column axis to an inclusive range of integer keys. |
+| `keep sold > 20` | Show a detail cell only if its sales exceed 20. Totals retain the full group. |
+| `order movie by sold desc` | Sort the innermost row role by a displayed measure. Supply an input order to break ties. |
+| `subtotal night` | With `by night, movie`, keep the night key and evaluate again across movies. |
+| `total` | Drop all row keys and evaluate again at each column key. |
 
-A row hidden by a display condition can still contribute to a total.
-`grouped(movie)` tests whether the current cell is grouped by movie.
-With just one movie selected, this test can still be false on a total row.
+The examples in the table are alternatives. For a matrix, use distinct
+role names with integer keys and give each displayed calculation a name.
+With several row roles, specify the immediate parent when sorting, as in
+`order movie by sold desc within night` for `by night, movie`.
+
+The [matrix in lesson 2](Totals.md#put-nights-in-columns) shows the
+query rows and their layout on the page. `grouped(movie)` asks whether
+the cell still identifies a movie. It is false on the total even if
+only one movie passes `keep`.
+
+The application can supply explicit member keys for a report with a
+single row role. A matrix or a report with multiple axes cannot take
+that list. See [two requests for the same movie](Examples.md#share-of-the-audience).
 
 ## Sets and series
 
@@ -145,13 +163,15 @@ be defined with an expression such as `others = (selected movie) except current(
 | `a union b` | Members in either set |
 | `a intersect b` | Members common to both sets |
 | `a except b` | Members of `a` outside `b` |
-| `a cross b` | Pairs drawn from the two sets |
+| `night cross movie` | Pairs of members from two distinct roles |
 | `count(a)` | Number of members |
 | `one(a)` | Key of the only member, missing unless there is exactly one |
 | `sum(sold by movie in a)` | Sum of the sales totals evaluated separately for each movie in `a` |
 | `mean(fill by selected movie)` | Mean of the known occupancy rates, one per movie |
 
-Set operations on pairs require the same roles in the same order.
+For `cross`, give two distinct role names. Operations that combine two
+sets of pairs require the same roles in the same order. Reports that
+read a set of pairs require a summary without member axes.
 Compare `fill[movie: selected]` with `mean(fill by selected movie)`.
 The first divides once for the selected group. The second divides for
 each movie before averaging the results. See [lesson 2](Totals.md).
@@ -233,27 +253,50 @@ against it as a measure. See [Keep a number while visiting other movies](Example
 
 ### Records
 
-A record groups several named results. With Tuesday selected, this
-report gives the remaining seats and a sold-out flag for each movie.
+A record groups several named results. This report gives the remaining
+seats and a sold-out flag for each combination of night and movie.
 
 ```mas
 room = {
     spare: seats - sold
     full: spare = 0
 }
-show room by movie
+show room by night, movie
 ```
 
-A field becomes available to the following fields. Outside the record,
-write `room.spare` and `room.full`. In a report, `show room by movie`
-expands the record into columns. With Tuesday selected, the first
-column shows 2 and 70 empty seats. Both rows show `false` in the second.
-In `full: spare = 0`, `=` tests equality. The outer `room =` defines a name.
+Later fields can use the names of earlier fields. In `full: spare = 0`,
+`=` tests equality. The outer `room =` defines a name. Outside the
+record, write `room.spare` and `room.full`. A report expands `room`
+into those two columns. Here the guide writes the logical values as
+`true` and `false`.
+
+| night | movie | room.spare | room.full |
+|---:|---:|---:|---|
+| 1 | 1 | 20 | false |
+| 1 | 2 | 16 | false |
+| 2 | 1 | 2 | false |
+| 2 | 2 | 70 | false |
 
 ## Order and time
 
-For the position and rank examples, declare the order called `queue` first.
-The host must supply a tie-breaking order for exact positions.
+A named order lets a calculation compare movies. The report can still
+display them in key order. Try this example with the declarations above.
+
+```mas
+order queue = movie by sold desc within night
+rankBySales = place(queue)
+show sold, rankBySales by night, movie
+```
+
+| night | movie | sold | rankBySales |
+|---:|---:|---:|---:|
+| 1 | 1 | 80 | 1 |
+| 1 | 2 | 4 | 2 |
+| 2 | 1 | 18 | 2 |
+| 2 | 2 | 30 | 1 |
+
+On Tuesday the last row has first place. `within night` restarts the
+ranking for each night, so the report must supply a night axis.
 
 | Question | Form |
 |---|---|
@@ -265,10 +308,14 @@ The host must supply a tie-breaking order for exact positions.
 | Which movies occupy the first two slots? | `queue[1..2]` |
 | Which movies are at most one slot away? | `queue[-1..+1 relative]` |
 
+`place(queue)` uses only the declared sort keys. A position, a neighbour,
+a slice or an exact cutoff also requires an **input order** supplied by
+the application. It assigns a separate slot to each tied movie. The
+binding is required even if today's scores are all different.
+`with ties` keeps the whole group at the cutoff.
+
 Positions start at 1. In a relative range, 0 is the current position.
-Ranges include both ends. `within night` restarts the order each night.
-An exact cutoff also needs a tie-breaking order. `with ties` keeps the whole group at the cutoff.
-Missing scores follow numeric scores.
+Ranges include both ends. Missing scores follow numeric scores.
 
 `previous(night)` selects the greatest integer key below the current one.
 The order of the rows on screen has no effect. Calendar calculations

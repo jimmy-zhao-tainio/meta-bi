@@ -2,7 +2,6 @@
 
 By is a language for writing analytical reports. You define a calculation
 once and choose how to group the results each time you use it.
-MetaAnalytics can translate these reports into DAX and MDX.
 
 A cinema needs ticket sales **by night** and **by movie**. Both reports
 use the same four screenings.
@@ -16,14 +15,19 @@ use the same four screenings.
 | 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
 | 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
 
+The first report is `show sold by night`. The name `sold` tells By
+what to calculate. The name `night` tells it which screenings belong
+together.
+
+A By script can contain two parts. The **model** describes the data
+and the calculations it supplies. The **analysis** requests reports
+and can define further calculations.
+
 ## The model
 
-A **model** describes the data available to a report. The first line,
-`module Festival`, defines a model named `Festival`.
-
-The model has two **domains**, `Movie` and `Night`. A domain is a set of
-members identified by a key. Two movies with the same title still get
-separate results if their keys differ.
+Start a new text file called `First.mas` with the following model.
+The keyword `module` begins the definition. `Festival` is the name
+of the model.
 
 ```mas
 module Festival
@@ -44,11 +48,19 @@ sold = sum(Screening.Tickets)
 seats = sum(Screening.Capacity)
 ```
 
-`source Screening` declares the columns in the table. Each column has
-a name followed by its type. The keyword `key` marks `id` as the key
-of a screening.
+Read the definition from the calculation back to the data.
+`sold = sum(Screening.Tickets)` defines a **measure**, a calculation
+that By evaluates for each group. `Screening.Tickets` means the
+`Tickets` column of the source named `Screening`.
 
-Four parts of the definition connect a screening to the `Night` domain.
+The source lists each column as `name: type`. `Int32` and `Int64` are
+integer types, and `String` holds text. The key `id` identifies a
+screening. Which key identifies a night?
+
+The first two screenings have different values of `id` and the same
+`NightID`. They belong to the same night. A **domain** is a set of
+members identified by keys. Here the members of `Night` are Monday
+and Tuesday, with keys 1 and 2.
 
 | Declaration | What it establishes |
 |---|---|
@@ -57,18 +69,14 @@ Four parts of the definition connect a screening to the `Night` domain.
 | `NightID: Night` | The `NightID` column in `Screening` holds a key from the `Night` domain. |
 | `night = NightID` | The `by` clause on the source connects the role to that column. |
 
-`Night: String` holds the label. The report below returns the key.
-The same distinction applies to `Movie` and `MovieID`.
-
-The last two lines of the model define **measures**. By evaluates a
-measure for each group in a report. Here `sold` sums ticket sales and
-`seats` sums capacity.
+`Night: String` holds the label, such as Monday. The report returns
+the key, 1. Movies work the same way. Two movies with the same title
+would still form separate groups if their keys differed.
 
 ## The analysis
 
-An **analysis** uses the model to define calculations and request reports.
-When the two parts belong to the same script, the name after `analysis`
-must match the name after `module`.
+Add this block below the model in `First.mas`. The name after `analysis`
+must match the name after `module` exactly, including case.
 
 ```mas
 analysis Festival
@@ -80,9 +88,16 @@ role movie: Movie
 show sold by night
 ```
 
-`input sold: Number` declares a numeric input. The model supplies the
-measure of the same name. `show` requests a report, and `by night`
-gives one row per night.
+`input sold: Number` tells you which numeric input this analysis uses.
+The model supplies the measure `sold`. In a combined script, By can
+also find `sold` without the `input` line. Keeping the line lets you
+read the analysis on its own.
+
+The two `role` lines give the analysis names for grouping by night
+and by movie. An analysis must declare the roles it uses.
+
+`show sold by night` asks for one result per night. These are the
+expected rows for the four screenings above.
 
 | night | sold |
 |---:|---:|
@@ -104,14 +119,23 @@ show sold by movie
 
 ## Why declare the role twice?
 
-The model uses `night` to connect `Screening.NightID` to the domain
-`Night`. The analysis gives that domain a name to use in reports.
-The two names can differ. If the analysis declares `role screeningNight: Night`,
-its report uses `screeningNight`. The model stays the same.
+In the model, `night` connects the source column `NightID` to `Night`.
+In the analysis, `night` is the name you put after `by`. The link
+between the two declarations is the domain name, `Night`.
+
+To see which name matters, replace **only the analysis** with this one.
 
 ```mas
+analysis Festival
+
+input sold: Number
+role screeningNight: Night
+
 show sold by screeningNight
 ```
+
+The first column is now called `screeningNight`. The keys and sales
+are unchanged. The model still says `by movie = MovieID, night = NightID`.
 
 ## Continue
 
@@ -121,10 +145,11 @@ show sold by screeningNight
 | [2. Choose what to average](Totals.md) | A table with a total and a separate calculation that weights each movie equally. |
 | [3. Compare two nights](Comparison.md) | A calculation that changes the night for just one part of an expression. |
 | [Five worked examples](Examples.md) | Shares, sets, rankings and functions in a single analysis. |
-| [Practice on a bicycle log](Practice.md) | An analysis of readings taken at irregular intervals. |
+| [Practice on a bicycle log](Practice.md) | A new model and an analysis of readings taken at irregular intervals. |
 
-[Working with the files](Local.md)
-explains how to import and export the scripts and what you need to run a query.
+MetaAnalytics translates these reports into DAX for tabular models
+and MDX for cubes. [Working with the files](Local.md) explains how
+to check a script and what you need to run a query.
 
 [Language reference](Language.md) · [Functions](Operations.md) · [Syntax](Grammar.md) · [DAX and MDX](Translation.md)
 

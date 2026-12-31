@@ -41,9 +41,10 @@ seats = sum(Screening.Capacity)
 
 ## Choose the inputs
 
-The block below extends the [first report](README.md#the-analysis)
-with `input seats: Number`. This input uses the model's sum of
-`Screening.Capacity`, just as `sold` uses the sum of `Screening.Tickets`.
+Keep the model in `First.mas` and replace everything from
+`analysis Festival` onwards with this block. If you started here, copy
+the model above first. The new input, `seats`, uses the model's sum of
+`Screening.Capacity`.
 
 ```mas
 analysis Festival
@@ -56,7 +57,7 @@ role movie: Movie
 show sold by night
 ```
 
-Keep this block. Append the new calculations and reports in lessons 1–3
+From here on, append the new calculations and reports in lessons 1–3
 to this analysis. Try the exercises in a separate copy.
 [Festival.mas](Lessons/Festival.mas) already contains the finished sequence.
 

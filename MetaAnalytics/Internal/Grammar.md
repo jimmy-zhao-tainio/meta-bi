@@ -40,8 +40,13 @@ The suffix `%` divides by 100. The built-in names `true`, `false` and
 Some words have special meaning only in certain positions. For instance,
 `input order: Number` names an input, while `order` at the start of an
 ordering declaration introduces a sequence. Local names take precedence
-over outer names. Avoid reusing built-in names. Some built-in function names are reserved. For others, including `current`
-and `expand`, a user-defined function takes precedence.
+over outer names. Some built-in function names are reserved. For others,
+including `current` and `expand`, a user-defined function takes precedence.
+
+Use distinct names for the model's measures, tables, calendars,
+populations and orders. An analysis looks them up in one list. A
+measure called `Night` and a domain called `Night` would clash even
+if the report never used the measure.
 
 ## Model declarations
 
@@ -144,9 +149,13 @@ clause       = "by" expressions | "across" expressions
              | "subtotal" expressions | "total" | "drill" "through" name
 ```
 
-- `input sold: Number` can take its value from a model measure named
-  `sold`. In `role movie: Movie`, the analysis looks up the domain
-  `Movie`. The name `movie` belongs to the analysis.
+- The analysis can refer directly to a measure of the same model.
+  `input sold: Number` makes that dependency explicit and reuses the
+  measure's name. A separate analysis needs a declaration for `sold`
+  if no model supplies it.
+- Declare each role the analysis uses. In `role movie: Movie`, the
+  analysis looks up the domain `Movie`. The name `movie` belongs to
+  the analysis.
 - `measure x` and `x: measure` declare the same parameter. Top-level
   definitions can refer to later definitions. Cycles are invalid.
 - Use each report clause at most once. The DAX and MDX report writers
@@ -238,14 +247,18 @@ groups from the right.
 | 2 | `by` `ordered by` |
 | 1 | `for` |
 
-`not` includes a comparison but stops before `and` or `or`.
-Unary signs bind before exponentiation.
+With an unparenthesised operand, `not` includes a comparison but stops
+before `and` or `or`. If a parenthesis follows `not`, the closing
+parenthesis ends its argument. Unary signs bind before exponentiation.
 
 | Written | Parsed as |
 |---|---|
 | `not a = b and c` | `(not (a = b)) and c` |
+| `not x > 0` | `not (x > 0)` |
+| `not (x) > 0` | `(not x) > 0` |
 | `-x ^ 2` | `(-x) ^ 2` |
 | `x ^ y ^ z` | `x ^ (y ^ z)` |
 
-Write `-(x ^ 2)` to negate a square. See [the language reference](Language.md)
-for how evaluation depends on the report context.
+These examples describe grouping. For numeric `x`, write `not (x > 0)`
+to negate the comparison. Applying `not` to `x` alone would ask for a
+logical operation on a number. Write `-(x ^ 2)` to negate a square.

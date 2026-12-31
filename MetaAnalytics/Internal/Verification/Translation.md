@@ -404,8 +404,10 @@ and the [report checks](../../DeploymentTests/Program.Reports.cs).
 A report expression may depend on information supplied only by the
 request. For example, an exact cutoff uses the report's
 declared input order. A ranked row restriction currently takes one row role.
-An ordered window requires a current member. A selection of several keys
-cannot supply that anchor. Pair selections currently produce summaries and
+A relative window needs a current member. An absolute slice such as
+`field[1..3]` supplies the members for its own calculation. A declared
+partition such as `within race` still needs its race axis.
+Pair selections currently produce summaries and
 the cube writer needs additive leaves for their arithmetic and ratios.
 The generated examples establish specific compositions on the
 given bindings. To check a new composition, inspect the target queries and run

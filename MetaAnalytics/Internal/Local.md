@@ -9,7 +9,8 @@ no report rows.
 
 ## Choose a file
 
-All paths below start at `MetaAnalytics/Internal/Lessons`.
+The supplied files live in `MetaAnalytics/Internal/Lessons`.
+`First.mas` is the working copy you create in the introduction.
 
 | File | How to use it |
 |---|---|
@@ -17,7 +18,7 @@ All paths below start at `MetaAnalytics/Internal/Lessons`.
 | [Festival.mas](Lessons/Festival.mas) | Completed analysis for lessons 1–3. The seven `show` statements are in lesson order. |
 | [Programme.mas](Lessons/Programme.mas) | Alternative analysis for the same model. Contains the five worked examples. |
 | [Cycling.mas](Lessons/Cycling.mas) | Complete practice solution. Includes its own model. |
-| `Screening.csv` | Four input rows for the cinema example, reproduced below. |
+| [Screening.csv](Lessons/Screening.csv) | Four input rows for the cinema example, reproduced below. The model describes their columns. It has no file path to load them from. |
 
 **Screening**
 
@@ -73,6 +74,28 @@ statements ending with `show sold, sameRooms by night`. Formatting may
 change during export. To check your own copy, supply its complete
 contents in `$work.mas` in place of the two-file assembly step.
 
+## Check the exported script
+
+The first import checked the script you supplied. To check whether the
+export itself can be read, use a fresh workspace for a second import.
+Continue in the same PowerShell session.
+
+```powershell
+dotnet $cli from script-file --path "$work-export.mas" --output-xml "$work-again"
+if ($LASTEXITCODE) { throw 'Re-import failed' }
+dotnet $cli to script-path --workspace "$work-again" --out "$work-again.mas"
+if ($LASTEXITCODE) { throw 'Second export failed' }
+$first = Get-Content "$work-export.mas" -Raw -Encoding utf8
+$second = Get-Content "$work-again.mas" -Raw -Encoding utf8
+if ($first -cne $second) { throw 'The two exports differ' }
+```
+
+This checks whether the exported text is stable. Also compare the
+first export with the original report. Check the names, the number
+of fields after `show` and which expression each pair of brackets
+encloses. A change during the first export could survive the second
+unchanged.
+
 ## Diagnose an unexpected result
 
 | Symptom | Check |
@@ -80,6 +103,9 @@ contents in `$work.mas` in place of the two-file assembly step.
 | Package restore fails | Check access to the package versions in [Directory.Build.props](../../Directory.Build.props) before investigating the script. |
 | The analysis name fails to match | Compare both header names, including case. The file name has no effect. |
 | A declaration is duplicated | Check whether a complete example was appended to an analysis that already contained its inputs or roles. |
+| A name is ambiguous | Look for a measure, table, calendar, population or order with the same spelling. The analysis looks these up together. |
+| A report needs a declared input order | Check whether the expression asks for a position or an exact cutoff. For a shared rank, see [`place`](Language.md#order-and-time). |
+| Explicit member selections require one axis | Use a single role for a list of selected keys. For an integer range on a matrix column, see [`where`](Totals.md#put-nights-in-columns). |
 | An export path already exists | Choose a fresh file. The exporter creates a new file each time. |
 | The output contains code when you expected a table | Import and export store and retrieve definitions. To evaluate the reports, use a corresponding model and data on the target engine. |
 

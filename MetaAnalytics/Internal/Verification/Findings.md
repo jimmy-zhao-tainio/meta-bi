@@ -6,6 +6,8 @@ These notes distinguish proposed language changes from behaviour the
 manual needs to explain. The examples describe the current implementation.
 An open question carries no commitment to change the language.
 
+[Design questions](#open-design-questions) · [Round-trip risks](#round-trip-risks) · [Current rules](#surprising-rules) · [Manual corrections](#corrections-in-the-manual)
+
 ## Open design questions
 
 ### 1. The model keyword
@@ -78,6 +80,67 @@ The immediate risk is an ambiguous report field. The
 the inner expression. Check whether diagnostics tell the writer which
 `by` the parser interpreted as the report clause.
 
+## Round-trip risks
+
+These are predictions from the parser and writer at revision
+`f05b348`. They still need a run through the C# implementation. Test
+each by parsing the input, writing the resulting plan, parsing the
+output and comparing the declarations and expression trees. The
+[import path](../../Script/Analysis/AnalysisBinding.cs) calls the writer
+but does not perform that last comparison.
+
+### R1. A quoted name can absorb the next declaration
+
+```mas
+analysis Trial
+
+input solve: Number
+x = `solve`
+y = 1
+```
+
+The [lexer](../../Script/Analysis/PlanParser.Lexing.cs) distinguishes a
+quoted name from a keyword. The [writer](../../Script/Analysis/PlanWriter.cs)
+can emit the reference as `x = solve`. The
+[expression parser](../../Script/Analysis/PlanParser.Expressions.cs)
+then looks one token ahead, sees the name `y` on the next line and can
+interpret it as the variable in `solve y where …`. The next token is `=`.
+
+**Pass condition.** The second parse still has an input and two
+definitions. The body of `x` refers to the input. Repeat with
+`hierarchy`, whose next keyword would be `under`.
+
+### R2. A calendar shift can absorb the next report field
+
+This is a parser test. It makes no claim that a target can display a
+shifted set as a report value.
+
+```text
+analysis Trial
+
+show (elapsed shifted -1 fiscal.Year matching week, weekday), x by day
+```
+
+The inner comma separates matching properties. The outer comma separates
+report fields. The [writer](../../Script/Analysis/PlanWriter.cs) groups a
+shift inside a function argument but can drop its parentheses in a report
+field. On a second parse the [matching list](../../Script/Analysis/PlanParser.Expressions.cs)
+can consume `x` as a third property.
+
+**Pass condition.** Both plans contain two report fields, with exactly
+two matching properties in the first field. The second field is `x`.
+A test that only checks for a successful parse would miss this change.
+
+## Surprising rules
+
+| Observation | Evidence and consequence |
+|---|---|
+| An analysis can use the model's measures directly. It still has to declare its own roles. | The [binder](../../Script/Analysis/AnalysisBinder.cs) indexes model measures. An explicit `input sold: Number` reuses the measure. The analysis still declares `role night: Night`. See [roles](../Language.md#roles-and-members). |
+| A model measure and a domain can collide even if the report mentions neither one. | The same binder enters both into a single list of names before it reads the report. Check for duplicate names such as `Night` if the analysis reports an ambiguity. |
+| Adding parentheses around just one operand of `not` can change the grouping. | The [expression parser](../../Script/Analysis/PlanParser.Expressions.cs) takes the call form when the next token is `(`. Compare `not x > 0` with `not (x) > 0` in [precedence](../Grammar.md#precedence). |
+| Adding a second role to `by` can invalidate a request that supplied explicit member keys. | The [DAX](../../../MetaConvert/AnalyticsToTabular/TabularReport.cs) and [MDX](../../../MetaConvert/AnalyticsToMultiDimensional/CubeReport.cs) writers reject explicit `SelectedKeys` on multiple axes. |
+| A position needs an input order even if the data have no ties. | The [order calculation](../../Script/Analysis/MeasureProjection.Contexts.cs) asks for stable positions before the engine sees the scores. [Place](../Language.md#order-and-time) uses the declared keys alone. |
+
 ## Corrections in the manual
 
 | Finding | Where to check the correction |
@@ -91,6 +154,10 @@ the inner expression. Check whether diagnostics tell the writer which
 | A positive amount in the test description was negative in the fixture. The buyer fraction also had the groups reversed. | [Concentration](../../DeploymentTests/README.md#independent-expectations) and [Incidents](../../DeploymentTests/README.md#composing-analytical-definitions) document the corrected expectations. |
 | The coverage summary described a separate cube-only group even though Q074 shares its group with the cube settings. | The [ledger](../Ledger.md#coverage) distinguishes 130 analytical questions and five physical settings across 28 groups. |
 | A query that succeeds on a deployed model was easy to confuse with support for a reusable model measure. | The [capability groups](../../MeasureSupport/Groups.md) separate those claims. The [cube conversion notes](../../../MetaConvert/Weaves/AnalyticsToMultiDimensional/README.md) also distinguish physical `Average` from calculated `Avg`. |
+| The identical spellings of `NightID` hid the difference between a domain key and a source column. | [Write the model](../Practice.md#write-the-model) uses `DayKey` and `Taken` and asks the reader to choose the correct name for the link. |
+| The guide implied that `across` returned a separate field for each night. | [Lesson 2](../Totals.md#put-nights-in-columns) shows the six query rows, their matrix layout and a two-row example after `where` and `keep`. |
+| The audience example implied that the caller could select a movie on a two-axis report. | [Share of the audience](../Examples.md#share-of-the-audience) compares two requests on one axis. [Records](../Language.md#records) now shows both nights. |
+| A clause table conflated filtering the column axis, hiding a detail cell and ordering the display. | [Reports](../Language.md#reports) gives a concrete form and its restrictions for each clause. |
 
 When closing a design question, link the decision and the smallest
 example that demonstrates the new behaviour. Keep the teaching pages

@@ -59,7 +59,10 @@ brackets affect other roles.
 | `displayed(role)` | Surviving members in the display order supplied by the caller for a single unrestricted row axis. |
 | `occurrence(field)` | Number of appearances of the current field value up to and including this item. In an ordered sequence, `where occurrence(field) > 1` keeps repeat visits. |
 | `place(orderName)` | One plus the number of members strictly ahead. Equal scores share a place. |
-| `position(orderName)` | One-based slot. To separate ties, supply the input order for the role. |
+| `position(orderName)` | One-based slot. Requires the role's input order even if every score is different. |
+
+A [named order](Language.md#order-and-time) can give the last row first
+place. The order used in a calculation and the display order are independent.
 
 ### Hierarchies
 

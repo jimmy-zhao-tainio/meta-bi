@@ -45,11 +45,25 @@ fill = sold / seats
 show fill by movie across night total
 ```
 
-`by movie` puts movies on rows. `across night` gives each night a column.
-`total` adds a row that evaluates `fill` across the selected movies for each night.
+`by movie` identifies the rows of a matrix. `across night` identifies
+the columns. `total` asks for a fresh evaluation of `fill` over both
+movies for **each night**.
 
-The tables from here on use names for the keys and display ratios as
-percentages. These are formatting choices in the guide.
+The DAX and MDX queries return a row for each cell in this example.
+Here are the expected values. A dash marks an absent movie key. That
+row gives the total for the night.
+
+| movie | night | fill |
+|---:|---:|---:|
+| 1 | 1 | 0.80 |
+| 1 | 2 | 0.90 |
+| 2 | 1 | 0.20 |
+| 2 | 2 | 0.30 |
+| — | 1 | 0.70 |
+| — | 2 | 0.40 |
+
+To display the matrix, put each value under its night. The guide adds
+the names and formats the ratios as percentages.
 
 | Movie | Monday | Tuesday |
 |---|---:|---:|
@@ -60,6 +74,34 @@ percentages. These are formatting choices in the guide.
 Both movies improved. Why did the total fall? By evaluates `sold / seats`
 again for the whole night, giving each seat equal weight. On Tuesday
 the movie with lower occupancy moved into the larger room.
+
+<details>
+<summary>What happens to the total if you hide one screening?</summary>
+
+Try this variation in a separate copy. Which value will you see in the
+total for Tuesday, 30% or 40%?
+
+```mas
+show sold, fill by movie across night
+    where night in 2..2
+    keep sold > 20
+    total
+```
+
+`where night in 2..2` retains only Tuesday. The two ends of the key
+range are inclusive. `keep` tests each movie on that night. Only
+*A Wedding in June* passes.
+
+| movie | night | sold | fill |
+|---:|---:|---:|---:|
+| 2 | 2 | 30 | 0.30 |
+| — | 2 | 48 | 0.40 |
+
+The total still includes the 18 tickets for *The Last Train to Kiruna*.
+`keep` affects which detail cells you see. By evaluates the total for
+the whole night, even when only one detail cell remains.
+
+</details>
 
 ## Give each movie equal weight
 

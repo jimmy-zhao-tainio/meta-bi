@@ -339,8 +339,8 @@ firstTime = time[at(clock, 1)]
 | `position(clock)` | One-based slot of this rider. The model's input order breaks ties. |
 | `x[at(clock, n)]` | Read `x` at slot `n` using the same tie rule. Supply a positive integer literal. A slot past the end returns missing. |
 
-Both positional readings require a bound input order to resolve ties.
-It has no effect on place. Adding bib as an explicit key makes `place(field)`
+Both positional readings require a bound input order, even on data with
+no ties. It has no effect on place. Adding bib as an explicit key makes `place(field)`
 compare both time and bib. See [who came third](Examples.md#who-came-third).
 
 ### Ordering by a calculation
@@ -465,10 +465,17 @@ show revenue, profit, margin
     total
 ```
 
-`where` limits the column years. `keep` decides which shop rows appear. The subtotal reads the
-region again, including loss-making shops. In one quarter no shop qualifies
-and the region still reports a loss of 5. Summing the visible rows would give
-the wrong answer.
+`where` limits the column years. `keep` tests each shop separately
+for each region, year and quarter. The same shop can appear in one
+quarter and disappear in another. The subtotal reads the region again,
+including loss-making shops. In one quarter no shop qualifies and the
+region still reports a loss of 5.
+
+Both [DAX](../../../MetaConvert/AnalyticsToTabular/TabularReport.Matrix.cs)
+and [MDX](../../../MetaConvert/AnalyticsToMultiDimensional/CubeReport.cs)
+return a row per cell, including the column keys. At a region subtotal
+the shop key is absent. At the total both region and shop keys are
+absent. The year and quarter remain on both kinds of row.
 
 Use `grouped(role)` to ask whether a row or column still identifies a
 member of that role in the displayed cell.
@@ -498,8 +505,10 @@ bound fact input through any of its direct role relationships.
 This table assumes only region and shop supply restrictions. Even if
 the region has no sales, it still restricts the sales input. To inspect
 the request itself, write `filtered(shop)[shop: selected]`. Explicitly
-selecting all shops counts as a selection. Omitting the selection does
-not. Both requests can display precisely the same rows.
+selecting all shops counts as a selection. Omitting the selection leaves
+the request unfiltered. Compare those two requests with a single
+`by shop` axis. The report writers reject explicit `SelectedKeys` on
+the regional matrix and on other reports with multiple axes.
 
 `keep` takes a Boolean expression evaluated on detail cells. Use
 `keep missing profit` to find gaps or `keep profit > hurdle` to compare

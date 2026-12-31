@@ -59,9 +59,37 @@ show sold, house, share by night, movie
 | Tuesday | The Last Train to Kiruna | 18 | 48 | 37.5% |
 | Tuesday | A Wedding in June | 30 | 48 | 62.5% |
 
-With only *A Wedding in June* selected, `house` would include just
-that movie and its share would be 100%. Use `sold[movie: all]` for a
-denominator that includes every movie available to the query.
+Here the report includes both movies. To see the difference between
+`selected` and `all`, use a report with a single grouping role. The
+current query writers accept an explicit list of selected keys only
+for that form.
+
+<details>
+<summary>What if the application selects just movie 2?</summary>
+
+Keep `house` and `share`. Try this report in a separate copy.
+
+```mas
+festivalSales = sold[movie: all]
+festivalShare = sold / festivalSales
+show sold, house, share, festivalSales, festivalShare by movie
+```
+
+This time each movie covers **both nights**. The application running
+the report supplies the selection. Compare the row for *A Wedding in
+June* under two requests.
+
+| Movie keys requested | sold | house | share | festivalSales | festivalShare |
+|---|---:|---:|---:|---:|---:|
+| 1 and 2 | 34 | 132 | 25.8% | 132 | 25.8% |
+| 2 only | 34 | 34 | 100% | 132 | 25.8% |
+
+The same 34 tickets account for all sales in the second selection.
+`[movie: all]` still includes every movie available to the query.
+The [Shares case](Verification/README.md#reading-a-calculation) shows
+how a caller supplies a selection.
+
+</details>
 
 ## Everyone else
 
