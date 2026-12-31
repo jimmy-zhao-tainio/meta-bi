@@ -1,0 +1,5 @@
+id,MovieID,Movie,NightID,Night,Tickets,Capacity
+1,1,The Last Train to Kiruna,1,Monday,80,100
+2,2,A Wedding in June,1,Monday,4,20
+3,1,The Last Train to Kiruna,2,Tuesday,18,20
+4,2,A Wedding in June,2,Tuesday,30,100

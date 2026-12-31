@@ -1,0 +1,26 @@
+module Cycling
+
+-- Each Logbook row is one odometer reading.
+-- id   Taken (day)   Kilometres
+--  1             1          410
+--  2             3          470
+--  3             8          570
+
+domain Day(key DayKey: Int32)
+role day: Day
+source Logbook(key id: Int32, Taken: Day, Kilometres: Int64)
+    by day = Taken
+
+odometer = sum(Logbook.Kilometres)
+
+analysis Cycling
+
+role day: Day
+input odometer: Number
+
+elapsed(measure x) = x - x[day: previous(day)]
+dayNumber = one(current(day))
+days = elapsed(dayNumber)
+distance = elapsed(odometer)
+pace = distance / days
+show odometer, days, distance, pace by day
