@@ -1,4 +1,4 @@
-analysis Buyers
+model Buyers
 
 input orders: Orders
 input delivered: Date

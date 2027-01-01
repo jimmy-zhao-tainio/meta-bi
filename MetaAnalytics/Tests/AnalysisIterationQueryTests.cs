@@ -19,7 +19,7 @@ public sealed class AnalysisIterationQueryTests
     }
 
     private static readonly Lazy<MetaAnalyticsModel> Calendar = new(() => Parse("""
-        analysis Compare
+        model Compare
         role day: Day
         role baseline: Day
         role period: Period
@@ -42,6 +42,7 @@ public sealed class AnalysisIterationQueryTests
     {
         var data = new AnalysisData().Table("sales", "id day amount", [11,1,2],[12,2,7])
             .Sum("units","sales","amount").Role("day","dates").Independent("baseline","dates")
+            .Link("sales","day","day")
             .Independent("period","dates").At("day",2);
         return extra ? data.Table("dates","id units",[1,100],[2,200]) : data.Table("dates","id",[1],[2]);
     }
@@ -116,7 +117,7 @@ public sealed class AnalysisIterationQueryTests
     public void OneCoordinateCannotVaryIndependentlyOfItself(string across)
     {
         var m = Parse($"""
-            analysis Compare
+            model Compare
             role day: Day
             input units: Number
             days = selected day
@@ -130,7 +131,7 @@ public sealed class AnalysisIterationQueryTests
     public void ARowFieldNeedsItsLocalNameAndAnOccurrenceHasACurrentPosition()
     {
         var model = Parse("""
-            analysis Travel
+            model Travel
             input stops: Stops
             input station: Station
             input arrival: Number

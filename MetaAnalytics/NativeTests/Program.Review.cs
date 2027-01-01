@@ -174,12 +174,16 @@ internal static partial class Program
         }
         foreach (var (name,t) in d.Relations)
         {
+            if (t.Domain != null)
+            {
+                Line("members",name,t.Rows.Select(r=>r[0]).Prepend(t.Domain).ToArray());
+                continue;
+            }
             Line("table",name,t.Columns);
             foreach (var r in t.Rows) Line("row",name,r);
         }
         foreach (var (name,r) in d.Roles)
-            if (r.Key == null) Line("independent",name,r.Table);
-            else Line("role",name,r.Table,r.Key);
+            Line(r.Independent ? "independent" : "role",name,r.Table);
         foreach (var (k,v) in d.Paths) Line("link",k.Table,k.Role,v);
         foreach (var (k,v) in d.UnknownMembers) Line("unknown",k.Table,k.Role,k.Column,v);
         foreach (var (name,v) in d.Sums) Line("sum",name,v.Table,v.Column);
@@ -189,7 +193,7 @@ internal static partial class Program
         foreach (var (name,v) in d.Coordinates) Line("at",name,v);
         foreach (var (name,v) in d.Selections) Line("selected",name,v);
         foreach (var (name,v) in d.Calendars) Line("calendar",name,v);
-        if (d.Graph is { } g) Line("dependencies",g.Edges,g.Nodes,g.Label);
+        if (d.Graph is { } g) Line("dependencies",g.Edges,g.NodeRole,g.Label);
         return s.ToString();
     }
 }

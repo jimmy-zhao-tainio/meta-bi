@@ -45,15 +45,16 @@ public sealed class AnalysisQuantileTests
     {
         var script = new AnalyticsScriptService();
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, """
-            module Quantiles
-            domain Variate(key id: Int32, centre: Double, spread: Double, u: Double)
-            role draw: Variate
-            source Ledger(key id: Int32, item: Variate) by draw = item
-            draws = count(Ledger.id)
-            """);
-        script.ImportCode(model, $"""
-            analysis Quantiles
+        script.ImportApplication(model, """
+            model Quantiles
+            stored {
+                domain Variate(key id: Int32, centre: Double, spread: Double, u: Double)
+                role draw: Variate
+                source Ledger(key id: Int32, item: Variate) by draw = item
+                draws = count(Ledger.id)
+            }
+            """, $"""
+            model Quantiles
             role draw: Variate
             {definitions}
             show answer by draw

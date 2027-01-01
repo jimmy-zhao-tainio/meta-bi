@@ -1,4 +1,4 @@
-analysis Addresses
+model Addresses
 
 role country: Country
 input order: Order

@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace MetaAnalytics.Script;
 
-internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Module module)
+internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, ModelDefinition schema)
 {
     private readonly Dictionary<string, Table> tables = new(StringComparer.Ordinal);
     private readonly HashSet<TableKind> facts = model.FactTableList.Select(f => f.TableKind).ToHashSet();
@@ -24,7 +24,7 @@ internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Modul
         if (!ids.TryGetValue(rows, out var keys))
             ids[rows] = keys = new HashSet<string>(rows.Select(key), StringComparer.Ordinal);
         if (!keys.Add(key(row)))
-            throw module.Name.Error($"Workspace identity '{key(row)}' already exists.");
+            throw schema.Name.Error($"Workspace identity '{key(row)}' already exists.");
         additions.Add((row, () => rows.Add(row), () => rows.RemoveAt(rows.Count - 1)));
         return row;
     }
@@ -32,7 +32,7 @@ internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Modul
     internal void Apply(Action? bindAnalysis = null, IReadOnlySet<string>? applicationDomains = null)
     {
         bool fresh = model.AnalyticsModelList.Count == 0;
-        var name = module.Name.Text;
+        var name = schema.Name.Text;
         if (fresh)
             owner = Add(model.AnalyticsModelList, new AnalyticsModel
                 { Id = "model:" + Escape(name), Name = name }, x => x.Id);
@@ -40,21 +40,21 @@ internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Modul
         {
             var matches = model.AnalyticsModelList.Where(m => m.Name == name).ToArray();
             if (matches.Length != 1)
-                throw module.Name.Error($"Expected exactly one analytics model named '{name}' in this workspace.");
+                throw schema.Name.Error($"Expected exactly one analytics model named '{name}' in this workspace.");
             owner = matches[0];
         }
 
         foreach (var table in model.TableList.Where(t => t.AnalyticsModel == owner && facts.Contains(t.TableKind)))
             if (!tables.TryAdd(table.Name, table))
-                throw module.Name.Error($"Ambiguous source '{table.Name}'.");
+                throw schema.Name.Error($"Ambiguous source '{table.Name}'.");
         foreach (var column in model.AttributeList.Where(a => a.Table.AnalyticsModel == owner && facts.Contains(a.Table.TableKind)))
             if (!columns.TryAdd((column.Table, column.Name), column))
-                throw module.Name.Error($"Ambiguous column '{column.Table.Name}.{column.Name}'.");
+                throw schema.Name.Error($"Ambiguous column '{column.Table.Name}.{column.Name}'.");
         foreach (var measure in model.MeasureList.Where(m => m.Table.AnalyticsModel == owner))
             if (!measures.TryAdd(measure.Name, measure))
-                throw module.Name.Error($"Ambiguous measure '{measure.Name}'.");
+                throw schema.Name.Error($"Ambiguous measure '{measure.Name}'.");
 
-        foreach (var d in module.Definitions)
+        foreach (var d in schema.Definitions)
             if (measures.ContainsKey(d.Name.Text) || !declarations.TryAdd(d.Name.Text, d))
                 throw d.Name.Error($"Measure '{d.Name.Text}' is already defined.");
 
@@ -62,34 +62,32 @@ internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Modul
         IndexOrders();
         BindDomains();
         BindCalendars();
-        foreach (var source in module.Sources)
+        foreach (var source in schema.Sources)
         {
             if (tables.ContainsKey(source.Name.Text) || domains.ContainsKey(source.Name.Text)
                 || model.TableList.Any(t => t.AnalyticsModel == owner && t.Name == source.Name.Text))
                 throw source.Name.Error($"Source '{source.Name.Text}' is already defined.");
             BindSource(source, CreateTable(source.Name));
         }
-        foreach (var domain in module.Domains)
+        foreach (var domain in schema.Domains)
             if (!links.Keys.Any(pair => pair.Domain == domains[domain.Name.Text]) &&
                 applicationDomains?.Contains(domain.Name.Text) != true)
                 throw domain.Name.Error("A new domain must have a role bound to a source.");
 
-        // A shorthand module declares its decimal inputs by first occurrence.
-        // Never create a field from a misspelling against an explicit or existing schema.
-        foreach (var d in module.Definitions)
+        foreach (var d in schema.Definitions)
         {
             if (d.Role is Token role && d.Body is not (Choice { Left: RowCount } or Reference))
                 throw role.Error("A role on a measure declaration requires a keyed score.");
-            BindInputs(d.Body, fresh && module.Sources.Count == 0);
+            BindInputs(d.Body);
         }
 
-        foreach (var d in module.Definitions) Resolve(d.Name);
-        foreach (var p in module.Populations) ResolvePopulation(p.Name, 0);
-        foreach (var order in module.Orders) ResolveOrder(order.Name, 0);
-        if (module.Populations.Count != 0)
+        foreach (var d in schema.Definitions) Resolve(d.Name);
+        foreach (var p in schema.Populations) ResolvePopulation(p.Name, 0);
+        foreach (var order in schema.Orders) ResolveOrder(order.Name, 0);
+        if (schema.Populations.Count != 0)
         {
             var counts = new OccurrenceCounts(model, additions.Select(a => a.Row));
-            foreach (var p in module.Populations)
+            foreach (var p in schema.Populations)
                 if (!counts.Accepts(populations[p.Name.Text].Occurrences))
                     throw p.Occurrences.Error("An occurrence measure must supply non-negative integer counts or missing values.");
         }
@@ -149,32 +147,26 @@ internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Modul
         _ => throw type.Error($"Unsupported column type '{type.Text}'.")
     };
 
-    private void BindInputs(Expression e, bool shorthand, int depth = 0)
+    private void BindInputs(Expression e, int depth = 0)
     {
         if (depth > Expression.MaxDepth) throw e.At.Error("Expression nested too deeply.");
         switch (e)
         {
             case Aggregate a:
                 if (!tables.TryGetValue(a.Table.Text, out var table))
-                {
-                    if (!shorthand) throw a.Table.Error($"Unknown source '{a.Table.Text}'.");
-                    table = CreateTable(a.Table);
-                }
+                    throw a.Table.Error($"Unknown source '{a.Table.Text}'.");
                 if (!columns.ContainsKey((table, a.Column.Text)))
-                {
-                    if (!shorthand) throw a.Column.Error($"Unknown column '{table.Name}.{a.Column.Text}'.");
-                    AddColumn(table, a.Column, "meta:type:Decimal", false, false);
-                }
+                    throw a.Column.Error($"Unknown column '{table.Name}.{a.Column.Text}'.");
                 break;
             case Arithmetic op:
-                BindInputs(op.Left, shorthand, depth + 1);
-                BindInputs(op.Right, shorthand, depth + 1);
+                BindInputs(op.Left, depth + 1);
+                BindInputs(op.Right, depth + 1);
                 break;
             case Choice c:
-                BindInputs(c.Left, shorthand, depth + 1);
-                BindInputs(c.Right, shorthand, depth + 1);
-                BindInputs(c.Yes, shorthand, depth + 1);
-                if (c.No != null) BindInputs(c.No, shorthand, depth + 1);
+                BindInputs(c.Left, depth + 1);
+                BindInputs(c.Right, depth + 1);
+                BindInputs(c.Yes, depth + 1);
+                if (c.No != null) BindInputs(c.No, depth + 1);
                 break;
         }
     }
@@ -277,7 +269,7 @@ internal sealed partial class ScriptModelBuilder(MetaAnalyticsModel model, Modul
                     break;
                 default: throw e.At.Error("Expected an analytical definition.");
             }
-            // Generated operands belong to the graph, outside this module's lexical scope.
+            // Generated operands belong to the graph, outside this schema's lexical scope.
             if (root) measures.Add(label, m);
             return Add(model.MeasureList, m, x => x.Id);
         }

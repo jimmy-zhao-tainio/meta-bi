@@ -2,19 +2,19 @@ using System.Globalization;
 
 namespace MetaAnalytics.Script.Analysis;
 
-// A projection is a set of ordinary module definitions. The host can inspect which
+// A projection is a set of ordinary model definitions. The host can inspect which
 // names were representable before it asks the standard builder to publish anything.
 internal static partial class MeasureProjection
 {
-    internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected) =>
+    internal static ModelDefinition Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected) =>
         Project(plan, model, out projected, out _, out _);
 
-    internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected,
+    internal static ModelDefinition Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected,
         out IReadOnlySet<string> intermediates, out IReadOnlySet<string> readings, List<PendingReport>? reports = null,
         IReadOnlyDictionary<string, Attribute>? properties = null, ReportBindings? bindings = null,
         IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, IReadOnlyList<string>? publicationAxes = null)
     {
-        var result = new Module(Name(plan.Name));
+        var result = new ModelDefinition(Name(plan.Name));
         var names = new HashSet<string>(StringComparer.Ordinal);
         projected = names;
         var consumed = new HashSet<string>(StringComparer.Ordinal);
@@ -59,7 +59,7 @@ internal static partial class MeasureProjection
         }
     }
 
-    private sealed partial class Projection(Plan plan, MetaAnalyticsModel model, Module result, HashSet<string> names,
+    private sealed partial class Projection(Plan plan, MetaAnalyticsModel model, ModelDefinition result, HashSet<string> names,
         ReportBindings? bindings, MemberRequest? members, bool query)
     {
         private readonly Dictionary<string, Declaration> declarations = plan.Declarations
@@ -261,7 +261,7 @@ internal static partial class MeasureProjection
             if (call.Operation == "record")
             {
                 // Fields are bound in declaration order. Even an unprojectable
-                // field shadows a module name for the remainder of this record.
+                // field shadows a model name for the remainder of this record.
                 var locals = new Frame(frame);
                 var values = new Dictionary<string, Value?>(StringComparer.Ordinal);
                 foreach (var a in call.Arguments)
@@ -334,7 +334,7 @@ internal static partial class MeasureProjection
                 if (argument == null || !locals.TryAdd(formal.Name, argument)) return null;
             }
             // Only formal names enter the callee. Free variables refer to the
-            // declaration's module even if the caller has shadowed them.
+            // declaration's model even if the caller has shadowed them.
             if (!active.Add(function.Name)) return null;
             var answer = Bind(function.Body, locals, depth);
             active.Remove(function.Name);

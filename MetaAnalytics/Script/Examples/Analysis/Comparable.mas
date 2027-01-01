@@ -1,4 +1,4 @@
-analysis Comparable
+model Comparable
 
 input fiscal: Calendar
 input week: Week

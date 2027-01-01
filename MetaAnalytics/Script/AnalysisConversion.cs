@@ -203,11 +203,12 @@ public static class AnalysisConversion
         return new(Build(source, true, bindings, partitions: routes), routes);
     }
 
-    private static AnalysisProjection Build(InMemoryWorkspace source, bool includeReports, ReportBindings? bindings = null,
+    private static AnalysisProjection Build(InMemoryWorkspace input, bool includeReports, ReportBindings? bindings = null,
         IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, IReadOnlyList<string>? publicationAxes = null,
         List<SqlServerApplication.Route>? partitions = null)
     {
-        var input = AnalyticsModels.ForConversion(source);
+        ArgumentNullException.ThrowIfNull(input);
+        AnalyticsModels.RequireCurrentContract(input.Model);
         if (!input.Instance.RecordsByEntity.TryGetValue(nameof(AnalysisProgram), out var programs) || programs.Count == 0)
         {
             if (summary is { Count: > 0 } || members != null || publicationAxes != null ||

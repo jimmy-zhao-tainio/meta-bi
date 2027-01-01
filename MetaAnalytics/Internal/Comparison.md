@@ -6,51 +6,84 @@ Both movies filled a larger share of their seats on Tuesday, yet sales
 fell from 84 to 48. The movies also swapped rooms. **How many tickets
 would Tuesday's occupancy rates represent with Monday's room assignments?**
 
+**Movie**
+
+| MovieID | Title |
+|---:|---|
+| 1 | The Last Train to Kiruna |
+| 2 | A Wedding in June |
+
+**Night**
+
+| NightID | Name |
+|---:|---|
+| 1 | Monday |
+| 2 | Tuesday |
+
 **Screening**
 
-| id | MovieID | Movie | NightID | Night | Tickets | Capacity |
-|---:|---:|---|---:|---|---:|---:|
-| 1 | 1 | The Last Train to Kiruna | 1 | Monday | 80 | 100 |
-| 2 | 2 | A Wedding in June | 1 | Monday | 4 | 20 |
-| 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
-| 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
+| id | MovieID | NightID | Tickets | Capacity |
+|---:|---:|---:|---:|---:|
+| 1 | 1 | 1 | 80 | 100 |
+| 2 | 2 | 1 | 4 | 20 |
+| 3 | 1 | 2 | 18 | 20 |
+| 4 | 2 | 2 | 30 | 100 |
 
-The [Festival model](README.md#the-model) connects `night` to `NightID`
-and `movie` to `MovieID`. It defines
-`sold = sum(Screening.Tickets)` and `seats = sum(Screening.Capacity)`.
+Continue in `Tickets.mas` from [lesson 2](Totals.md). We'll use
+the same occupancy measure, `fill = sold / seats`.
 
 <details>
-<summary>Starting a new analysis on this page?</summary>
+<summary>Starting here? Copy the model from lesson 2.</summary>
 
-Use these lines with the [model definition](README.md#the-model).
-If you followed lesson 2, you already have them.
+Save this as `Tickets.mas`.
 
 ```mas
-analysis Festival
+model Festival
 
-input sold: Number
-input seats: Number
-role night: Night
-role movie: Movie
+table Movie(key MovieID: Int32, Title: String)
+table Night(key NightID: Int32, Name: String)
+
+table Screening(
+    key id: Int32,
+    MovieID: Movie,
+    NightID: Night,
+    Tickets: Int64,
+    Capacity: Int64
+)
+
+sold = sum(Screening.Tickets)
+seats = sum(Screening.Capacity)
+
+show sold by Screening.NightID
+
+vacant = seats - sold
+show seats, sold, vacant by Screening.NightID
 
 fill = sold / seats
+show fill by Screening.MovieID across Screening.NightID total
+
+typical = mean(fill by selected Screening.MovieID)
+show fill, typical by Screening.NightID
 ```
 
 </details>
 
 ## Change one role
 
-Keep `fill = sold / seats` from [lesson 2](Totals.md). Append these lines.
+Each row has two **roles** that determine which screenings count.
+`Screening.NightID` chooses the night and `Screening.MovieID` chooses
+the movie. To compare a movie with itself on the previous night,
+change just the night. Append these lines to `Tickets.mas`.
 
 ```mas
-earlier = fill[night: previous(night)]
+earlier = fill[Screening.NightID: previous(Screening.NightID)]
 gain = fill - earlier
-show fill, earlier, gain by night, movie
+show fill, earlier, gain by Screening.NightID, Screening.MovieID
 ```
 
-The brackets change the night for the expression immediately to their
-left. `previous(night)` chooses the preceding key in the night domain.
-The movie stays fixed.
+The brackets apply to the expression immediately to their left, `fill`.
+Before the colon, `Screening.NightID` names the role to change. After it,
+`previous(Screening.NightID)` supplies the preceding key in `Night`.
 
 | Night | Movie | fill | earlier | gain |
 |---|---|---:|---:|---:|
@@ -61,7 +94,7 @@ The movie stays fixed.
 
 On the last row, `earlier` comes from the **second** row. The row just
 above it belongs to a different movie. Reordering the display would
-leave `previous(night)` unchanged.
+leave `previous(Screening.NightID)` unchanged.
 
 A dash means **missing**. Monday has no predecessor. A zero gain would
 mean both rates were known and equal. The table shows changes in
@@ -73,9 +106,9 @@ For the proposed comparison we need Tuesday's `fill` and Monday's
 `seats`. Which of those expressions should carry the brackets?
 
 ```mas
-oldSeats = seats[night: previous(night)]
+oldSeats = seats[Screening.NightID: previous(Screening.NightID)]
 estimate = fill * oldSeats
-show oldSeats, fill, estimate by night, movie
+show oldSeats, fill, estimate by Screening.NightID, Screening.MovieID
 ```
 
 The Tuesday rows give the two estimates.
@@ -92,15 +125,15 @@ happens in these two reports.
 
 | Expression | When does the multiplication happen? |
 |---|---|
-| `show estimate by night` | Once for the whole night, after pooling both movies |
-| `show sum(estimate by selected movie) by night` | Once per movie, before the products are added |
+| `show estimate by Screening.NightID` | Once for the whole night, after pooling both movies |
+| `show sum(estimate by selected Screening.MovieID) by Screening.NightID` | Once per movie, before the products are added |
 
 The second keeps each movie's rate paired with its own previous
-capacity. Append this version to the analysis to compare it with actual sales.
+capacity. Append this version to `Tickets.mas` to compare it with actual sales.
 
 ```mas
-sameRooms = sum(estimate by selected movie)
-show sold, sameRooms by night
+sameRooms = sum(estimate by selected Screening.MovieID)
+show sold, sameRooms by Screening.NightID
 ```
 
 | Night | sold | sameRooms |
@@ -115,8 +148,9 @@ tell us how many tickets people would actually have bought.
 
 ## Move the brackets
 
-What would `(fill * seats)[night: previous(night)]` measure on the
-Tuesday row for *A Wedding in June*? Compare it with `estimate`.
+What would `(fill * seats)[Screening.NightID: previous(Screening.NightID)]`
+measure on the Tuesday row for *A Wedding in June*? Compare it with
+`estimate`.
 
 <details>
 <summary>Check which operands moved</summary>
@@ -127,4 +161,4 @@ only capacity to Monday and keeps Tuesday's rate, giving **6**.
 
 </details>
 
-[← Choose what to average](Totals.md) · [Complete analysis](Lessons/Festival.mas) · [Next · Worked examples →](Examples.md)
+[← Choose what to average](Totals.md) · [Complete model](Lessons/Festival.mas) · [Next · Worked examples →](Examples.md)

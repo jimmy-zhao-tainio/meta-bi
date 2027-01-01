@@ -10,11 +10,13 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "CashFlows");
         await Prepare("CashFlows", """
-            module CashFlows
-            domain Payment(key PaymentKey: Int32, date: Date, amount: Double)
-            role entry: Payment
-            source Posting(key id: Int32, payment: Payment) by entry = payment
-            postings = count(Posting.id)
+            model CashFlows
+            stored {
+                domain Payment(key PaymentKey: Int32, date: Date, amount: Double)
+                role entry: Payment
+                source Posting(key id: Int32, payment: Payment) by entry = payment
+                postings = count(Posting.id)
+            }
             """, new ReportBindings([], [])
             {
                 Members = [new("contract","Payment")],

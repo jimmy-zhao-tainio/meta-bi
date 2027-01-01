@@ -10,7 +10,7 @@ public sealed class FrameQueryTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(model, $"""
-            analysis Trial
+            model Trial
             role shop: Shop
             role region: Region
             input revenue: Number
@@ -25,6 +25,7 @@ public sealed class FrameQueryTests
         .Table("shops", "id", [1], [2]).Role("shop", "shops")
         .Table("regions", "id", [3]).Role("region", "regions")
         .Table("orders", "id shop revenue", [1, 1, 10], [2, 2, 30]).Sum("revenue", "orders")
+        .Link("orders", "shop", "shop")
         .Table("invoices", "id issuer");
 
     // Compare the entire finite projection. Native evaluation happens separately.

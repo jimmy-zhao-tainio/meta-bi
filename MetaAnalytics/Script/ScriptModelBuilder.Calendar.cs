@@ -11,7 +11,7 @@ internal sealed partial class ScriptModelBuilder
     private void BindCalendars()
     {
         HierarchyKind? kind = null;
-        foreach (var declaration in module.Calendars)
+        foreach (var declaration in schema.Calendars)
         {
             var name = declaration.Name;
             var domain = DomainFor(declaration.Role);

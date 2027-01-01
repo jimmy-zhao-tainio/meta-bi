@@ -66,11 +66,13 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Organisation");
         await Prepare("Organisation", """
-            module Organisation
-            domain Employee(key EmployeeKey: Int32, manager: Int32)
-            role employee: Employee
-            source Pay(key id: Int32, employee: Employee, amount: Int64) by employee = employee
-            salary = sum(Pay.amount)
+            model Organisation
+            stored {
+                domain Employee(key EmployeeKey: Int32, manager: Int32)
+                role employee: Employee
+                source Pay(key id: Int32, employee: Employee, amount: Int64) by employee = employee
+                salary = sum(Pay.amount)
+            }
             """, new ReportBindings([], []) { Hierarchies = [new("employee", 0, 6)] },
             members: new("employee", ["team","peers","management","payroll"])
             {

@@ -10,18 +10,19 @@ public sealed class AnalysisConditionalPublicationTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         var script = new AnalyticsScriptService();
-        script.ImportCode(model, """
-            module Trial
-            domain Regions(key RegionKey: Int64)
-            role region: Regions
-            domain Batches(key BatchKey: Int32)
-            role batch: Batches
-            source lines(key id: Int64, RegionKey: Regions, BatchKey: Batches, amount: Decimal)
-                by region = RegionKey, batch = BatchKey
-            revenue = sum(lines.amount)
-            """);
-        script.ImportCode(model, $"""
-            analysis Trial
+        script.ImportApplication(model, """
+            model Trial
+            stored {
+                domain Regions(key RegionKey: Int64)
+                role region: Regions
+                domain Batches(key BatchKey: Int32)
+                role batch: Batches
+                source lines(key id: Int64, RegionKey: Regions, BatchKey: Batches, amount: Decimal)
+                    by region = RegionKey, batch = BatchKey
+                revenue = sum(lines.amount)
+            }
+            """, $"""
+            model Trial
             input revenue: Number
             role region: Regions
             role batch: Batches

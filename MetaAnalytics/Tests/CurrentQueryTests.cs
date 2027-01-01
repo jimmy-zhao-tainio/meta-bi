@@ -10,7 +10,7 @@ public sealed class CurrentQueryTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(model, """
-            analysis Trial
+            model Trial
             role shop: Shop
             here = one(current(shop))
             chosen = selected shop where shop = 2
@@ -21,7 +21,7 @@ public sealed class CurrentQueryTests
 
     private static AnalysisData Data() => new AnalysisData()
         .Table("shops", "id", [1], [2], [3]).Role("shop", "shops")
-        .Table("orders", "id shop", [7, 1]);
+        .Table("orders", "id shop", [7, 1]).Link("orders", "shop", "shop");
 
     private static void SameCells(AnalysisQuery expected, AnalysisQuery actual)
     {

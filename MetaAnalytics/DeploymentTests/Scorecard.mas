@@ -1,4 +1,4 @@
-analysis Scorecard
+model Scorecard
 
 role site: Depot
 input received: Number

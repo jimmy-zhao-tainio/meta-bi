@@ -2,51 +2,39 @@
 
 [By](README.md) · [Lessons](Tutorial.md) · [Reference](Language.md) · [DAX and MDX](Translation.md)
 
-For the lessons you need only a text editor. To check a script with
-the MetaAnalytics command line, import it into a workspace and export
-it again. This checks definitions. It leaves the CSV unread and produces
-no report rows.
+Each lesson comes with a complete `.mas` file. You can read it in a
+text editor or check it with the MetaAnalytics command line. The
+commands below save and reopen the model. Running a report against
+data is a separate step.
 
 ## Choose a file
 
-The supplied files live in `MetaAnalytics/Internal/Lessons`.
-`First.mas` is the working copy you create in the introduction.
+Each file in `MetaAnalytics/Internal/Lessons` begins with `model` and
+includes the table definitions, calculations and reports it needs.
+Start with just one file.
 
-| File | How to use it |
-|---|---|
-| [Cinema.mas](Lessons/Cinema.mas) | Model definition for both cinema analyses. Start a new working copy with this text. |
-| [Festival.mas](Lessons/Festival.mas) | Completed analysis for lessons 1–3. The seven `show` statements are in lesson order. |
-| [Programme.mas](Lessons/Programme.mas) | Alternative analysis for the same model. Contains the five worked examples. |
-| [Trailers.mas](Lessons/Trailers.mas) | Complete [feature and trailer example](Tables.md#the-data). Its two tables and nine reports belong in a file of their own. |
-| [Cycling.mas](Lessons/Cycling.mas) | Complete practice solution. Includes its own model. |
-
-**Screening** for `Cinema.mas`
-
-| id | MovieID | Movie | NightID | Night | Tickets | Capacity |
-|---:|---:|---|---:|---|---:|---:|
-| 1 | 1 | The Last Train to Kiruna | 1 | Monday | 80 | 100 |
-| 2 | 2 | A Wedding in June | 1 | Monday | 4 | 20 |
-| 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
-| 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
+| Script | What it contains | Input tables |
+|---|---|---|
+| [Tickets.mas](Lessons/Tickets.mas) | Two reports of ticket sales | [Movie, Night and Screening](README.md#the-data) |
+| [Trailers.mas](Lessons/Trailers.mas) | Nine reports that distinguish the feature from the trailer | [Movie and Screening](Tables.md#the-data) |
+| [Festival.mas](Lessons/Festival.mas) | The seven reports from lessons 1–3, in order | [Movie, Night and Screening](README.md#the-data) |
+| [Programme.mas](Lessons/Programme.mas) | The five worked examples | [Movie, Night and Screening](Examples.md) |
+| [Cycling.mas](Lessons/Cycling.mas) | The bicycle exercise and its solution | [Day and Logbook](Practice.md) |
 
 ## Assemble a script
 
-For a fresh copy of the lessons, paste the analysis from
-[lesson 1](Tutorial.md#choose-the-inputs) below the model in a copy
-of `Cinema.mas`. Append the new blocks as you go. The analysis starts
-with `analysis Festival` exactly once.
-
-For the finished version, combine `Cinema.mas` with **one** of
-`Festival.mas` or `Programme.mas`. The file names can differ. The
-names in the headers, `module Festival` and `analysis Festival`, must
-match. Both analyses already declare their inputs and roles.
+To follow the numbered lessons, start with a copy of `Tickets.mas`.
+[Lesson 1](Tutorial.md#choose-the-inputs) changes the second report.
+Lessons 2 and 3 build on those changes. The finished file should
+match `Festival.mas`. Both are complete scripts, so keep them in
+separate files.
 
 ## Save and reopen an analysis
 
 Run this example in PowerShell from the repository root. You need the
 .NET 8 SDK and access to the Meta foundation packages referenced by the
-[CLI project](../Cli/MetaAnalytics.Cli.csproj). The commands create fresh paths
-under `artifacts` and use the finished seven-report analysis.
+[CLI project](../Cli/MetaAnalytics.Cli.csproj). The commands use fresh
+paths under `artifacts`.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -54,36 +42,21 @@ dotnet build MetaAnalytics/Cli -c Debug
 if ($LASTEXITCODE) { throw 'Build failed' }
 
 $cli = "MetaAnalytics/Cli/bin/Debug/net8.0/meta-analytics.dll"
-$lessons = "MetaAnalytics/Internal/Lessons"
+$source = "MetaAnalytics/Internal/Lessons/Festival.mas"
 New-Item -ItemType Directory -Force artifacts | Out-Null
 $work = "artifacts/festival-" + [guid]::NewGuid().ToString("N")
 
-$model = Get-Content "$lessons/Cinema.mas" -Raw -Encoding utf8
-$analysis = Get-Content "$lessons/Festival.mas" -Raw -Encoding utf8
-Set-Content "$work.mas" -Value ($model + "`n" + $analysis) -Encoding utf8
-
-dotnet $cli from script-file --path "$work.mas" --output-xml $work
+dotnet $cli from script-file --path $source --output-xml $work
 if ($LASTEXITCODE) { throw 'Import failed' }
 dotnet $cli to script-path --workspace $work --out "$work-export.mas"
 if ($LASTEXITCODE) { throw 'Export failed' }
 Get-Content "$work-export.mas"
 ```
 
-The output should include `analysis Festival` and seven `show`
-statements ending with `show sold, sameRooms by night`. Formatting may
-change during export. To check your own copy, supply its complete
-contents in `$work.mas` in place of the two-file assembly step.
-
-For the [two-table lesson](Tables.md), replace the three lines that
-read `$model` and `$analysis` and write `$work.mas` with this one line.
-Use a fresh `$work` path for each run.
-
-```powershell
-Copy-Item -LiteralPath "$lessons/Trailers.mas" -Destination "$work.mas"
-```
-
-The export starts with `model Festival` and contains nine `show`
-statements. The last one groups ticket sales by trailer.
+The export begins with `model Festival` and has seven `show` statements.
+The last is `show sold, sameRooms by Screening.NightID`. The order of
+the table declarations and their formatting can change. To check a
+different script, change `$source` and use a fresh `$work` path.
 
 ## Check the exported script
 
@@ -112,8 +85,7 @@ unchanged.
 | Symptom | Check |
 |---|---|
 | Package restore fails | Check access to the package versions in [Directory.Build.props](../../Directory.Build.props) before investigating the script. |
-| The analysis name fails to match | Compare both header names, including case. The file name has no effect. |
-| A declaration is duplicated | Check whether a complete example was appended to an analysis that already contained its inputs or roles. |
+| A declaration is duplicated | Check whether you pasted a second copy of the table or measure into an existing model. |
 | A name is ambiguous | Look for a measure, table, calendar, population or order with the same spelling. The analysis looks these up together. |
 | A report needs a declared input order | Check whether the expression asks for a position or an exact cutoff. For a shared rank, see [`place`](Language.md#order-and-time). |
 | `SelectedKeys` requires one axis | Use one row role for a single list of keys. To select keys separately for rows and columns, see [`RoleSelections`](Language.md#reports). For a range on a column axis, see [`where`](Totals.md#put-nights-in-columns). |

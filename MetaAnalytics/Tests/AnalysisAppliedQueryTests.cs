@@ -13,12 +13,12 @@ public sealed class AnalysisAppliedQueryTests
         var script = new AnalyticsScriptService();
         var original = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(original, $$"""
-            module Travel
-            domain Airport(key AirportID: Int32)
-            source Flight(key id: Int32, Origin: Int32, Destination: Int32, Passengers: Int64)
-            passengers = sum(Flight.Passengers)
-
-            analysis Travel
+            model Travel
+            stored {
+                domain Airport(key AirportID: Int32)
+                source Flight(key id: Int32, Origin: Int32, Destination: Int32, Passengers: Int64)
+                passengers = sum(Flight.Passengers)
+            }
             role airport: Airport
             input passengers: Number
             show passengers by airport
@@ -85,7 +85,7 @@ public sealed class AnalysisAppliedQueryTests
     public void AnUnresolvedApplicationCannotBeCompletedByAnIncidentalHostBinding()
     {
         var model = Travel("unresolved");
-        foreach (var data in new[] { Flights(), Flights().Role("airport","Airport","Origin") })
+        foreach (var data in new[] { Flights(), Flights().Role("airport","Airport").Link("Flight","airport","Origin") })
             Assert.Contains("airport",Assert.Throws<InvalidOperationException>(() =>
                 AnalysisQuery.Select(model,data,"passengers")).Message);
     }
@@ -96,7 +96,7 @@ public sealed class AnalysisAppliedQueryTests
         var model = Travel("via Flight.Origin");
         foreach (var input in new[]
         {
-            Flights().Role("airport","Airport","Origin"),
+            Flights().Role("airport","Airport"),
             Flights().Independent("airport","Airport"),
             Flights().Link("Flight","airport","Destination"),
             Flights().Sum("passengers","Flight","Destination"),

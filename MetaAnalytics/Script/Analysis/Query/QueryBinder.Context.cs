@@ -169,7 +169,7 @@ internal sealed partial class QueryBinder
     {
         var rate = Null;
         HashSet<(object, object)> keys = [];
-        foreach (var row in Table("rates", f, "rates").Rows)
+        foreach (var row in Table("rates", f, unfiltered: true).Rows)
         {
             var code = Cell(Field(row.Value, "currency"));
             var date = Cell(Field(row.Value, "day"));

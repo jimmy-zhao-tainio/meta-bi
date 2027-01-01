@@ -1,4 +1,4 @@
-analysis Transit
+model Transit
 
 role journey: Journey
 input distance: Number

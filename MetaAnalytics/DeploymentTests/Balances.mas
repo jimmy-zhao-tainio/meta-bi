@@ -1,4 +1,4 @@
-analysis Balances
+model Balances
 
 role account: Account
 role day: TradingDay

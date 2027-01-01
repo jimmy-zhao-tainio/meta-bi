@@ -208,18 +208,9 @@ and bound the generated peer set in the query. A separate sum fixture
 confirmed zero for a key without facts and a missing sum when every
 selected score is missing.
 
-The two `meta-convert` routes can read the immediately preceding
-MetaAnalytics contract. If the sole difference is the absence of
-`KeyedMeasureSum`, conversion supplies an empty collection in memory.
-The source workspace stays unchanged. To author sums in an older XML
-workspace, first add the entity and its two required relationships.
-For example, on a working copy called `Commerce` run
-
-```powershell
-meta model add-entity KeyedMeasureSum --workspace Commerce
-meta model add-relationship KeyedMeasureSum KeyedMeasure --required true --workspace Commerce
-meta model add-relationship KeyedMeasureSum Measure --required true --workspace Commerce
-```
+Both `meta-convert` routes require the current MetaAnalytics contract.
+If a definition such as `KeyedMeasureSum` is absent, conversion stops
+and leaves the workspace unchanged.
 
 ## Reusable populations
 
@@ -351,9 +342,11 @@ explicitly. A second author can use the same month-to-date window in the
 saved workspace.
 
 ```text
-module Retail
-closing = last(sales[toDate(fiscal.Month)])
-lastSale = last(known(sales[toDate(fiscal.Month)]))
+model Retail
+stored {
+    closing = last(sales[toDate(fiscal.Month)])
+    lastSale = last(known(sales[toDate(fiscal.Month)]))
+}
 ```
 
 `closing` reads the last calendar day even when its value is missing.

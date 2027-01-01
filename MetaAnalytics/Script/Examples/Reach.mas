@@ -1,15 +1,17 @@
-module Reach
+model Reach
 
-domain PurchaseMonths(key MonthKey: Text)
-role month: PurchaseMonths
+stored {
+    domain PurchaseMonths(key MonthKey: Text)
+    role month: PurchaseMonths
 
-source Purchases(MonthKey: PurchaseMonths, CustomerKey: Int64)
-    by month = MonthKey
+    source Purchases(MonthKey: PurchaseMonths, CustomerKey: Int64)
+        by month = MonthKey
 
--- A returning customer counts once across the period.
-customers = count(distinct(Purchases.CustomerKey))
+    -- A returning customer counts once across the period.
+    customers = count(distinct(Purchases.CustomerKey))
 
--- Count that customer once in each month they bought something.
-monthly by month = customers
-customerMonths = sum(known(monthly by selected month))
-averageMonth = mean(known(monthly by selected month))
+    -- Count that customer once in each month they bought something.
+    monthly by month = customers
+    customerMonths = sum(known(monthly by selected month))
+    averageMonth = mean(known(monthly by selected month))
+}

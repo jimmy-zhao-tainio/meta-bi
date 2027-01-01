@@ -1,4 +1,4 @@
-analysis Leaders
+model Leaders
 
 role rider: Rider
 input points: Number

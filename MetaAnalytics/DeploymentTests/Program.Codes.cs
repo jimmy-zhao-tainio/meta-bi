@@ -10,12 +10,14 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Codes");
         await Prepare("Codes", """
-            module Codes
-            domain Specimen(key SpecimenKey: Int32, digits: Text, expected: Int64,
-                token: Text, pattern: Text, point: Int32)
-            role entry: Specimen
-            source Entries(key id: Int32, item: Specimen) by entry = item
-            samples = count(Entries.id)
+            model Codes
+            stored {
+                domain Specimen(key SpecimenKey: Int32, digits: Text, expected: Int64,
+                    token: Text, pattern: Text, point: Int32)
+                role entry: Specimen
+                source Entries(key id: Int32, item: Specimen) by entry = item
+                samples = count(Entries.id)
+            }
             """, new ReportBindings([], []));
         root = parent;
     }

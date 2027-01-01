@@ -764,7 +764,7 @@
       <Name>xml</Name>
     </Parameter>
     <Parameter Id="param-from-script-code-code" ValueShapeId="shape-script">
-      <Description>Analytics script text. On a new model, omitting source declarations introduces non-nullable Decimal inputs.</Description>
+      <Description>By text starting with model and the model name.</Description>
       <IsRequired>true</IsRequired>
       <Name>code</Name>
     </Parameter>

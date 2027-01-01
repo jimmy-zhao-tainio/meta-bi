@@ -9,7 +9,7 @@ public sealed class AnalysisBindingScopeTests
     private static MetaAnalyticsModel Import(string body)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        new AnalyticsScriptService().ImportCode(model, "analysis Trial\n" + body);
+        new AnalyticsScriptService().ImportCode(model, "model Trial\n" + body);
         var binding = new MetaAnalyticsWorkspaceBinding();
         return binding.Read(binding.Write(model, AnalyticsModels.LoadContract()));
     }
@@ -20,9 +20,9 @@ public sealed class AnalysisBindingScopeTests
         var script = new AnalyticsScriptService();
         var model = Import("answer = missing");
         var before = script.ExportCode(model);
-        Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, "analysis Trial\nmissing = 42"));
+        Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, "model Trial\nmissing = 42"));
         Assert.Equal(before, script.ExportCode(model));
-        script.ImportCode(model, "analysis Trial\nother = 42");
+        script.ImportCode(model, "model Trial\nother = 42");
         Assert.Same(Assert.Single(model.AnalysisIntrinsicList).AnalysisSymbol,
             Assert.Single(model.AnalysisReferenceList).AnalysisSymbol);
     }
@@ -66,6 +66,7 @@ public sealed class AnalysisBindingScopeTests
         var model = Import("role shop: Shop\ninput revenue: Number\n" + body);
         var data = new AnalysisData().Table("shops", "id", [1], [2], [3]).Role("shop", "shops")
             .Table("orders", "id shop revenue", [1, 1, 20], [2, 2, 30], [3, 3, 50]).Sum("revenue", "orders")
+            .Link("orders", "shop", "shop")
             .At("shop", 1).Selected("shop", 1, 2);
         return AnalysisQuery.Select(model, data, "answer");
     }

@@ -5,29 +5,14 @@ internal sealed partial class PlanParser
     private int reports;
     private PlanParser(string code) => tokens = Scan(code);
 
-    internal static Plan Parse(string code)
+    internal sealed record Document(Plan Body, ModelDefinition? Tables = null, ModelDefinition? Stored = null)
     {
-        ArgumentNullException.ThrowIfNull(code);
-        return new PlanParser(code).ReadPlan();
+        internal bool HasBody => Body.Declarations.Count != 0 || Body.Choices.Count != 0;
     }
 
-    private Plan ReadPlan()
-    {
-        Expect("analysis");
-        var plan = new Plan(Name(), []);
-        EndLine();
-        ReadBody(plan);
-        if (plan.Declarations.Count == 0 && plan.Choices.Count == 0) throw Current.Error("Expected an analytical declaration.");
-        return plan;
-    }
+    internal static Document ParseDocument(string code) => new PlanParser(code).ReadModel();
 
-    internal static (Module Tables, Plan Analysis) ParseModel(string code)
-    {
-        var parser = new PlanParser(code);
-        return parser.ReadModel();
-    }
-
-    private (Module, Plan) ReadModel()
+    private Document ReadModel()
     {
         Token Identifier()
         {
@@ -35,8 +20,22 @@ internal sealed partial class PlanParser
             return new(Name(), start.Line, start.Column, start.Kind == Class.QuotedName);
         }
         Expect("model");
-        var module = new Module(Identifier());
+        if (NewLine) throw Current.Error("Write the name on the same line as 'model'.");
+        var name = Identifier();
         EndLine();
+        var body = new Plan(name.Text, []);
+        if (Current.Syntax == "stored" && Peek().Syntax == "{")
+        {
+            index += 2;
+            var stored = new ModelDefinition(name);
+            new ScriptParser(tokens, ref index).Parse(stored);
+            Expect("}");
+            EndLine();
+            ReadBody(body);
+            return new Document(body, Stored: stored);
+        }
+
+        var schema = new ModelDefinition(name);
         while (Current.Syntax == "table" && Peek().IsName)
         {
             index++;
@@ -51,12 +50,13 @@ internal sealed partial class PlanParser
             } while (Take(","));
             Expect(")");
             EndLine();
-            module.Sources.Add(table);
+            schema.Sources.Add(table);
         }
-        if (module.Sources.Count == 0) throw Current.Error("Expected a table declaration.");
-        var plan = new Plan(module.Name.Text, []);
-        ReadBody(plan);
-        return (module, plan);
+        ReadBody(body);
+        if (schema.Sources.Count != 0) return new Document(body, Tables: schema);
+        var document = new Document(body);
+        if (!document.HasBody) throw Current.Error("Expected a model declaration.");
+        return document;
     }
 
     private void ReadBody(Plan plan)

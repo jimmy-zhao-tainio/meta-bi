@@ -9,6 +9,7 @@ internal static partial class Program
         var customers = Enumerable.Range(1, 502).Select(i => new object?[] { i, i % 2 }).ToArray();
         var data = new D().Table("customers", "id region", customers).Role("customer", "customers")
             .Table("regions", "id", [0], [1]).Role("region", "regions")
+            .Link("customers", "region", "region")
             .Table("visits", "id person", [1,"a"], [2,"b"], [3,"a"], [4,"c"]).Formula("visitor", "visits.person");
         // Following just the last priority through the seed-42 swaps gives
         // position 89 among odd IDs and position 81 among even IDs.

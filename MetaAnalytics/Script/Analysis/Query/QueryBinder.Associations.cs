@@ -23,7 +23,7 @@ internal sealed partial class QueryBinder
             var key = model.AttributeList.Single(a => a.Table == domain && a.IsKey == "true");
             if (data.Relations.TryGetValue(choice.Domain, out var catalogue) && catalogue.Columns[0] != key.Name)
                 throw Fail($"Catalogue '{choice.Domain}' must start with its declared key '{key.Name}'.");
-            data.Roles.Add(role, new(choice.Domain, null, choice.Independent));
+            data.Roles.Add(role, new(choice.Domain, choice.Independent));
             foreach (var route in choice.Routes)
             {
                 if (route.UnknownMember is { } member)
@@ -54,6 +54,29 @@ internal sealed partial class QueryBinder
         fallbackKeys.TryGetValue((table, role, column), out var fallback) &&
             !Catalogue(role).Contains(raw.Literal!) ? fallback : raw;
 
+    // Both observing a pair and reading a measure at that pair require the
+    // roles' paths on the particular source. Resolve them before visiting any
+    // rows, including when a filter leaves no observations.
+    private Func<string,V,V> TupleReader(string? table, ItemShape? item, Frame f)
+    {
+        var routes = new Dictionary<string,(string Role,string Column)>();
+        if (item?.Fields is { } fields)
+            foreach (var (name, field) in fields)
+            {
+                if (field?.Axis is not { } role)
+                {
+                    if (field?.Domain != null) throw Fail($"Choose a role for tuple field '{name}'.");
+                    continue;
+                }
+                if (table == null || RoleColumn(table,role,f) is not { } column)
+                    throw Fail($"Reading a tuple requires a route from '{table ?? "the source"}' to role '{role}'.");
+                routes.Add(name,(role,column));
+            }
+        return (name, row) => routes.TryGetValue(name, out var route)
+            ? S(ReferenceKey(table!,route.Role,route.Column,Cell(Field(row,route.Column))))
+            : Field(row,name);
+    }
+
     private HashSet<object> Catalogue(string role)
     {
         if (!data.Roles.TryGetValue(role, out var axis)) throw Fail($"Missing role '{role}'.");
@@ -77,13 +100,7 @@ internal sealed partial class QueryBinder
             var keys = Catalogue(role);
             selections.Add(role, supplied.Where(k => keys.Contains(AnalysisData.Cell(k).Literal!)).ToArray());
         }
-        foreach (var (role, axis) in data.Roles)
-        {
-            Catalogue(role);
-            foreach (var table in data.Relations.Values)
-                if (RoleColumn(table.Name, role, axis, root) is { } key && table.Columns.Contains(key))
-                    ValidatePath(table.Name, role, key);
-        }
+        foreach (var role in data.Roles.Keys) Catalogue(role);
     }
 
     private void ValidatePath(string table, string role, string column)

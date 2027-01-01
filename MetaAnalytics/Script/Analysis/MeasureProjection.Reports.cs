@@ -465,13 +465,9 @@ internal static partial class MeasureProjection
             HashSet<string> labels = new(StringComparer.OrdinalIgnoreCase) { input.Name };
             foreach (var field in fields.Arguments)
             {
-                var name = field.Value switch
-                {
-                    Property { Subject: Symbol owner } member when owner.Name == variable.Name => member.Name,
-                    // Legacy detail records used bare names for the row's bound properties and roles.
-                    Symbol s when s.Name != variable.Name => s.Name,
-                    _ => throw new InvalidOperationException($"Expected a field of '{variable.Name}' in detail.")
-                };
+                if (field.Value is not Property { Subject: Symbol owner } member || owner.Name != variable.Name)
+                    throw new InvalidOperationException($"Expected a field of '{variable.Name}' in detail.");
+                var name = member.Name;
                 var label = field.Name ?? name;
                 if (!labels.Add(label))
                     throw new InvalidOperationException("Expected distinct named detail fields.");

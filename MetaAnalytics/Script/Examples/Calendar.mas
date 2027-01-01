@@ -1,20 +1,22 @@
-module Retail
+model Retail
 
--- Month and Quarter are ordered keys across years, e.g. 202502 and 20251.
-domain Dates(key Day: Date, Month: Int32, Quarter: Int32)
-role day: Dates
-calendar fiscal on day (Quarter, Month, Day)
+stored {
+    -- Month and Quarter are ordered keys across years, e.g. 202502 and 20251.
+    domain Dates(key Day: Date, Month: Int32, Quarter: Int32)
+    role day: Dates
+    calendar fiscal on day (Quarter, Month, Day)
 
-source lines(sold: Dates, amount: Decimal?)
-    by day = sold
+    source lines(sold: Dates, amount: Decimal?)
+        by day = sold
 
-sales = sum(known(lines.amount))
+    sales = sum(known(lines.amount))
 
--- Anchor all four readings at the last visible day.
-mtd = sales[toDate(fiscal.Month)]
-qtd = sales[toDate(fiscal.Quarter)]
-rolling = sales[trailing(fiscal.Day, 7)]
-previous = sales[period(fiscal.Month, -1)]
+    -- Anchor all four readings at the last visible day.
+    mtd = sales[toDate(fiscal.Month)]
+    qtd = sales[toDate(fiscal.Quarter)]
+    rolling = sales[trailing(fiscal.Day, 7)]
+    previous = sales[period(fiscal.Month, -1)]
 
--- On a full month row this is the change from the preceding month.
-change = sales - previous
+    -- On a full month row this is the change from the preceding month.
+    change = sales - previous
+}

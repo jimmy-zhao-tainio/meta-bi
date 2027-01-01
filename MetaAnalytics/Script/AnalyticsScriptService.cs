@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using MetaAnalytics.Script.Analysis;
 
 namespace MetaAnalytics.Script;
@@ -15,39 +14,55 @@ public sealed class AnalyticsScriptService
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        if (Regex.IsMatch(code, @"\A(?:\s|--[^\r\n]*)*model\s"))
+        Import(model, PlanParser.ParseDocument(code));
+    }
+
+    // Bind two independently authored files atomically, before publishing any rows.
+    public void ImportApplication(MetaAnalyticsModel model, string storedCode, string reportCode)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentException.ThrowIfNullOrWhiteSpace(storedCode);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reportCode);
+        var data = PlanParser.ParseDocument(storedCode);
+        var report = PlanParser.ParseDocument(reportCode);
+        if (data.Stored == null || data.HasBody || report.Stored != null || report.Tables != null)
+            throw new InvalidOperationException("Expected stored declarations in the first file and report declarations in the second.");
+        if (data.Body.Name != report.Body.Name)
+            throw new InvalidOperationException($"Model '{report.Body.Name}' does not match '{data.Body.Name}'.");
+        Import(model, report with { Stored = data.Stored });
+    }
+
+    private static void Import(MetaAnalyticsModel model, PlanParser.Document document)
+    {
+        var analysis = document.Body;
+        if (document.Tables is { } tables)
         {
-            var (tables, body) = PlanParser.ParseModel(code);
-            new ScriptModelBuilder(model, tables).ApplyTables(body);
+            new ScriptModelBuilder(model, tables).ApplyTables(analysis);
             return;
         }
-        // A module may supply the model and an analysis in one file. Preserve
-        // the original module grammar, including a measure called "analysis".
-        var header = Regex.Match(code, @"(?m)^[ \t]*analysis[ \t]+(?:[\p{L}_][\p{L}\p{Nd}_]*|`(?:[^`\r\n]|``)+`)[ \t]*(?:--[^\r\n]*)?\r?$");
-        if (!header.Success)
+        if (document.Stored is not { } definition)
         {
-            if (model.InputTableList.Count > 0)
-                throw new InvalidOperationException("A module cannot amend a table model.");
-            var module = new ScriptParser(code).Parse();
+            AnalysisBinder.Attach(model, analysis);
+            return;
+        }
+        var builder = new ScriptModelBuilder(model, definition);
+        if (model.InputTableList.Count > 0)
+            throw new InvalidOperationException("Stored declarations cannot amend a table model.");
+        if (definition.Definitions.Count == 0 && definition.Populations.Count == 0 && definition.Orders.Count == 0 &&
+            !(document.HasBody && definition.Sources.Count > 0))
+            throw definition.Name.Error("Expected at least one measure definition.");
+        if (!document.HasBody)
+        {
             var existing = model.AnalysisProgramList.Count == 0 ? null : AnalysisReader.Read(model);
-            new ScriptModelBuilder(model, module).Apply(existing == null ? null :
+            builder.Apply(existing == null ? null :
                 () => AnalysisBinder.Attach(model, existing, replace: true));
             return;
         }
-        var analysis = PlanParser.Parse(code[header.Index..]);
-        var prefix = code[..header.Index];
-        if (prefix.ReplaceLineEndings("\n").Split('\n').All(s =>
-                string.IsNullOrWhiteSpace(s) || s.TrimStart().StartsWith("--", StringComparison.Ordinal)))
-            AnalysisBinder.Attach(model, analysis);
-        else
-        {
-            if (model.AnalysisProgramList.Count != 0)
-                throw new InvalidOperationException("Amend the existing module and analysis separately.");
-            var domains = analysis.Declarations.Where(d => d.Kind == Kind.Role && analysis.Choices.Any(c => c.Role == d.Name))
-                .Select(d => ((Symbol)d.Body).Name).ToHashSet(StringComparer.Ordinal);
-            new ScriptModelBuilder(model, new ScriptParser(prefix).Parse(suppliesAnalysis: true))
-                .Apply(() => AnalysisBinder.Attach(model, analysis), domains);
-        }
+        if (model.AnalysisProgramList.Count != 0)
+            throw new InvalidOperationException("Amend the existing model and analysis separately.");
+        var domains = analysis.Declarations.Where(d => d.Kind == Kind.Role && analysis.Choices.Any(c => c.Role == d.Name))
+            .Select(d => ((Symbol)d.Body).Name).ToHashSet(StringComparer.Ordinal);
+        builder.Apply(() => AnalysisBinder.Attach(model, analysis), domains);
     }
 
     public string ExportCode(MetaAnalyticsModel model)
@@ -59,9 +74,9 @@ public sealed class AnalyticsScriptService
             RoleApplications.Read(model);
             return new ScriptEmitter(model).Emit();
         }
-        var plan = PlanWriter.Write(AnalysisReader.Read(model));
-        if (model.TableList.Count == 0 && model.MeasureList.Count == 0) return plan;
-        return new ScriptEmitter(model).Emit() + Environment.NewLine + plan;
+        var plan = AnalysisReader.Read(model);
+        if (model.TableList.Count == 0 && model.MeasureList.Count == 0) return PlanWriter.Write(plan);
+        return new ScriptEmitter(model).Emit() + Environment.NewLine + PlanWriter.Body(plan);
     }
 
     public void ExportFile(MetaAnalyticsModel model, string path)

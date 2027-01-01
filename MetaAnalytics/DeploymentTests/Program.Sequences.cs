@@ -12,10 +12,12 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Visits");
         await Prepare("Visits", """
-            module Visits
-            domain StopDetail(key StopKey: Int32, arrival: Int32, station: Text, FeedPosition: Int32)
-            role stopRow: StopDetail
-            source Stops(key id: StopDetail) by stopRow = id
+            model Visits
+            stored {
+                domain StopDetail(key StopKey: Int32, arrival: Int32, station: Text, FeedPosition: Int32)
+                role stopRow: StopDetail
+                source Stops(key id: StopDetail) by stopRow = id
+            }
             """, new ReportBindings([new("arrival","stops","arrival"), new("station","stops","station")], [])
             {
                 Facts = [new("stops","Stops")],
@@ -26,11 +28,13 @@ internal static partial class Program
 
         root = Path.Combine(parent, "Observations");
         await Prepare("Observations", """
-            module Observations
-            domain SampleDetail(key SampleKey: Int32, approved: Boolean, taken: Date, reported: Date,
-                temperature: Int32, pressure: Int32, FeedPosition: Int32)
-            role sampleRow: SampleDetail
-            source Samples(key id: SampleDetail) by sampleRow = id
+            model Observations
+            stored {
+                domain SampleDetail(key SampleKey: Int32, approved: Boolean, taken: Date, reported: Date,
+                    temperature: Int32, pressure: Int32, FeedPosition: Int32)
+                role sampleRow: SampleDetail
+                source Samples(key id: SampleDetail) by sampleRow = id
+            }
             """, new ReportBindings([], [])
             {
                 Facts = [new("samples","Samples")],

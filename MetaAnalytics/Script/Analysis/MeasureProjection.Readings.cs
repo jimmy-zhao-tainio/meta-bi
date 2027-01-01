@@ -29,17 +29,12 @@ internal static partial class MeasureProjection
             if (bound != null) table = new Symbol(bound.Table);
             else if (declarations.ContainsKey(table.Name)) return null;
 
-            // Match the module shorthand only before the workspace has a schema.
-            // Unknown fields on an existing source must never create new inputs.
-            if (model.TableList.Count != 0)
-            {
-                if (!facts.TryGetValue(table.Name, out var fact)) return null;
-                var field = model.AttributeList.SingleOrDefault(a => a.Table == fact && a.Name == column.Name);
-                if (field != null && op != "distinct" && frame.Present.Contains(field)) known = true;
-                if (field == null || !ScriptModelBuilder.SupportsAggregate(op, field) ||
-                    (!known && string.Equals(field.IsNullable, "true", StringComparison.OrdinalIgnoreCase)))
-                    return null;
-            }
+            if (!facts.TryGetValue(table.Name, out var fact)) return null;
+            var field = model.AttributeList.SingleOrDefault(a => a.Table == fact && a.Name == column.Name);
+            if (field != null && op != "distinct" && frame.Present.Contains(field)) known = true;
+            if (field == null || !ScriptModelBuilder.SupportsAggregate(op, field) ||
+                (!known && string.Equals(field.IsNullable, "true", StringComparison.OrdinalIgnoreCase)))
+                return null;
             return new Scalar(new Aggregate(Name(op), Name(table.Name), Name(column.Name), known), table.Name);
         }
 

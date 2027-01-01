@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace MetaAnalytics.Script;
 
-// Prove the range from the modeled result, independent of which module supplied
+// Prove the range from the modeled result, independent of which model supplied
 // each operand. During import the new definitions have not been published yet.
 internal sealed class OccurrenceCounts
 {

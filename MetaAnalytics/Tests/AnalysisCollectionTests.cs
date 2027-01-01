@@ -8,19 +8,19 @@ public sealed class AnalysisCollectionTests
     private static MeasureReport Project(string script, string definitions = "", string sources = "")
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        new AnalyticsScriptService().ImportCode(model, $"""
-            module Checks
-            domain Station(key Code: Int32, height: Int32)
-            role station: Station
-            source Log(key id: Int32, origin: Station, quantity: Int64) by station = origin
-            {sources}
-            amount = sum(Log.quantity)
-            {definitions}
-
-            analysis Checks
+        new AnalyticsScriptService().ImportCode(model, $$"""
+            model Checks
+            stored {
+                domain Station(key Code: Int32, height: Int32)
+                role station: Station
+                source Log(key id: Int32, origin: Station, quantity: Int64) by station = origin
+                {{sources}}
+                amount = sum(Log.quantity)
+                {{definitions}}
+            }
             role point: Station
             input amount: Number
-            {script}
+            {{script}}
             """);
         var source = new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
         return Assert.Single(AnalysisConversion.Project(source, new ReportBindings([], [])).Reports);

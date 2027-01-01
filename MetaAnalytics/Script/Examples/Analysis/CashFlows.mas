@@ -1,4 +1,4 @@
-analysis CashFlows
+model CashFlows
 
 input contract: Payments
 

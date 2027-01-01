@@ -7,37 +7,42 @@ The [SQL fixture](ApplicationData.cs) assigns airport keys 1 to A and 2 to B.
 | 1 | A | B | 10 |
 | 2 | B | A | 10 |
 
-All four applications use the same [Travel model and analysis](Travel.mas).
+All four applications use the same [Travel model](Travel.mas).
 Tabular requires distinct names for the column and the measure on Flight.
 
 ```mas
-module Travel
-domain Airport(key AirportID: Int32)
-source Flight(key id: Int32, Origin: Int32, Destination: Int32, PassengerCount: Int64)
-passengers = sum(Flight.PassengerCount)
+model Travel
 
-analysis Travel
+stored {
+    domain Airport(key AirportID: Int32)
+    source Flight(key id: Int32, Origin: Int32, Destination: Int32, PassengerCount: Int64)
+    passengers = sum(Flight.PassengerCount)
+}
+
 role airport: Airport
 input passengers: Number
 show passengers by airport
+
+apply airport unresolved
 ```
 
-The [test](Program.Applications.cs) appends one line specifying how airport
-affects the reading. To distinguish the two routes, change the passenger
-count on flight 1 to 13.
+The last line leaves the choice of airport open. The [test](Program.Applications.cs)
+imports that model afresh for each reading and either resolves the choice
+or leaves it open. To distinguish the two routes, change the passenger count
+on flight 1 to 13.
 
-| Appended line | Initially (A, B) | After refresh (A, B) |
+| Final line | Initially (A, B) | After refresh (A, B) |
 |---|---:|---:|
 | `apply airport via Flight.Origin` | 10, 10 | 13, 10 |
 | `apply airport via Flight.Destination` | 10, 10 | 10, 13 |
 | `apply airport independent` | 20, 20 | 23, 23 |
 | `apply airport unresolved` | Projection must fail | No deployment |
 
-With no `apply` clauses the analysis remains reusable with caller-supplied
-bindings. Once an application is supplied, every role needs a disposition.
+In this model, `Airport` has no stored relationship to `Flight`.
+The `apply` clause records how the report will use it.
 `independent` lets the report vary the airport without restricting flights.
 `unresolved` records a decision that remains open. Importing
-`analysis Travel` followed by `apply airport via Flight.Origin` resolves that
+`model Travel` followed by `apply airport via Flight.Origin` resolves that
 decision in the saved workspace. A caller cannot override a resolved role.
 
 The Multidimensional engine requires a dimension for each measure group.

@@ -1,4 +1,4 @@
-analysis Defending
+model Defending
 
 role rider: Rider
 role season: Season

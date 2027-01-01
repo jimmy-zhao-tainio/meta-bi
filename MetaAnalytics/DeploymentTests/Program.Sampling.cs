@@ -64,15 +64,17 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Sampling");
         await Prepare("Sampling", """
-            module Sampling
-            domain Customer(key CustomerKey: Int32, grp: Int32, feed: Int32)
-            domain Region(key RegionKey: Int32)
-            domain Visitor(key VisitorKey: Int32)
-            role customer: Customer
-            role region: Region
-            role visitor: Visitor
-            source Enrolment(key id: Customer, region: Region) by customer = id, region = region
-            source Visits(key id: Int32, visitor: Visitor) by visitor = visitor
+            model Sampling
+            stored {
+                domain Customer(key CustomerKey: Int32, grp: Int32, feed: Int32)
+                domain Region(key RegionKey: Int32)
+                domain Visitor(key VisitorKey: Int32)
+                role customer: Customer
+                role region: Region
+                role visitor: Visitor
+                source Enrolment(key id: Customer, region: Region) by customer = id, region = region
+                source Visits(key id: Int32, visitor: Visitor) by visitor = visitor
+            }
             """, new ReportBindings([], [])
             {
                 SampleFrames = [new("customer", "region", "grp", [251,251])],

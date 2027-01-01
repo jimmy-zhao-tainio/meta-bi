@@ -10,7 +10,7 @@ public sealed class HierarchyQueryTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(model, """
-            analysis Trial
+            model Trial
             role employee: Employee
             organisation = hierarchy employee under employee.manager
             managerId = one(ancestors(employee, 1))

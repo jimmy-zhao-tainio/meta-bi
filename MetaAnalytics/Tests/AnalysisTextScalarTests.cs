@@ -8,16 +8,16 @@ public sealed class AnalysisTextScalarTests
     private static MemberExpression Project(string expression)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        new AnalyticsScriptService().ImportCode(model, $"""
-            module Identifiers
-            domain Specimen(key id: Int32, printed: Text, point: Int32)
+        new AnalyticsScriptService().ImportCode(model, $$"""
+            model Identifiers
+            stored {
+                domain Specimen(key id: Int32, printed: Text, point: Int32)
+                role entry: Specimen
+                source Entries(key id: Int32, item: Specimen) by entry = item
+                samples = count(Entries.id)
+            }
             role entry: Specimen
-            source Entries(key id: Int32, item: Specimen) by entry = item
-            samples = count(Entries.id)
-
-            analysis Identifiers
-            role entry: Specimen
-            show {expression} by entry
+            show {{expression}} by entry
             """);
         var source = new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
         var report = Assert.Single(AnalysisConversion.Project(source, new ReportBindings([], [])).Reports);

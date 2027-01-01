@@ -43,6 +43,7 @@ internal static partial class Program
         yield return ("Leaders", () => Report(new D()
             .Table("people", "id name team age", [1,"Ada","Blue",24], [2,"Bo","Red",31], [3,"Cy","Blue",29])
             .Role("rider","people").Property("name","rider").Property("team","rider").Property("age","rider")
+            .Link("scores","rider","rider")
             .Table("scores","id rider points",[1,1,7],[2,1,5],[3,2,11],[4,3,12]).Sum("points","scores"),
             [1,"Ada","Blue",24, 3,"Cy","Blue",29]));
 
@@ -51,6 +52,7 @@ internal static partial class Program
             .Table("people","id", [1],[2]).Role("rider","people")
             .Table("years","id", [2024],[2025]).Role("season","years").Independent("contest","years")
             .Table("scores","id rider season points",[1,1,2024,10],[2,2,2024,4],[3,1,2025,3],[4,2,2025,8])
+            .Link("scores","rider","rider").Link("scores","season","season")
             .Sum("points","scores"), [2024,2024,10, 2024,2025,3, 2025,2024,4, 2025,2025,8]));
 
         // 3. Two roles can share one domain. A foreign trip is missing, never a domestic zero.
@@ -58,6 +60,7 @@ internal static partial class Program
             .Table("ports","code country",["A","SE"],["B","SE"],["C","NO"])
             .Role("origin","ports").Role("destination","ports")
             .Table("trips","id origin destination passengers",[1,"A","B",31],[2,"A","C",8],[3,"B","A",17])
+            .Link("trips","origin","origin").Link("trips","destination","destination")
             .Sum("passengers","trips"),
             ["A","A",null,"A","B",31,"A","C",null,"B","A",17,"B","B",null,"B","C",null,
              "C","A",null,"C","B",null,"C","C",null]));
@@ -71,6 +74,7 @@ internal static partial class Program
             Report(Orders().Sum("revenue","order"), ["NO",60,null,"SE",40,100]);
             // Routing order through billing must not reroute the unrelated adjustment.
             Report(Orders().Table("extras","id country billingAddress deliveryAddress amount",[1,"NO","SE","SE",7],[2,"SE","NO","NO",2])
+                .Link("extras","country","country")
                 .Sum("baseSales","order","revenue").Sum("adjustment","extras","amount")
                 .Formula("revenue","baseSales + adjustment"),["NO",67,null,"SE",42,102]);
         });
@@ -85,6 +89,7 @@ internal static partial class Program
         // 6. The cell, the selected two shops, and the complete market have different scopes.
         yield return ("Shares", () => Check(new D()
             .Table("shops","id",[1],[2],[3]).Role("shop","shops").At("shop",1).Selected("shop",1,2)
+            .Link("sales","shop","shop")
             .Table("sales","id shop revenue",[1,1,20],[2,2,30],[3,3,50]).Sum("revenue","sales"),
             ["local","market","world","marketShare","globalShare"],20,50,100,.4,.2));
 
@@ -92,6 +97,8 @@ internal static partial class Program
         yield return ("Unserved", () => Check(new D()
             .Table("airports","id",["A"],["B"],["C"]).Role("origin","airports").Role("destination","airports")
             .Table("flights","id origin destination",[1,"A","B"],[2,"A","B"],[3,"B","C"],[4,"C","A"])
+            .Link("flights","origin","origin").Link("flights","destination","destination")
+            .Link("requests","origin","origin").Link("requests","destination","destination")
             .Table("requests","id origin destination demand",[1,"A","B",100],[2,"A","C",5],[3,"B","A",7],
                 [4,"C","B",11],[5,"A","A",40]).Sum("demand","requests"),
             ["count(possible)","count(served)","count(unserved)","potential"],6,3,3,23));
@@ -106,6 +113,7 @@ internal static partial class Program
             .Table("orders","id",[1],[2],[3]).Role("order","orders")
             .Table("people","id",[1],[2]).Role("customer","people")
             .Table("dates","id",[1]).Role("day","dates")
+            .Link("sales","order","order").Link("sales","customer","customer").Link("sales","day","day")
             .Table("sales","id order customer day quantity price",
                 [1,1,1,1,2,5],[2,1,1,1,1,20],[3,2,1,1,1,40],[4,3,2,1,5,10]),
             ["revenue","perOrder","perCustomer","perDay"],120,40,60,120));
@@ -117,8 +125,10 @@ internal static partial class Program
             .Table("products","id",[1],[2]).Role("product","products")
             .Table("days","id",[1],[2],[3]).Role("day","days")
             .Table("inventory","id warehouse product day quantity",[1,1,1,1,45],[2,2,1,2,4],[3,1,1,2,8],[4,1,2,2,3])
+            .Link("inventory","warehouse","warehouse").Link("inventory","product","product").Link("inventory","day","day")
             .Table("shops","id",[1],[2],[3]).Role("shop","shops").Selected("shop",1,2)
             .Table("sales","id shop profit revenue",[1,1,2,10],[2,2,36,90],[3,3,50,50])
+            .Link("sales","shop","shop")
             .Sum("profit","sales").Sum("revenue","sales").Formula("margin","profit / revenue"),
             ["stock","overall","typical"],15,.38,.30));
         yield return Organisation();
@@ -138,6 +148,7 @@ internal static partial class Program
             .Table("fieldData","id bib",[1,12],[2,10],[3,21],[4,5],[5,11]).Role("rider","fieldData")
             .At("rider",3).Property("bib","rider")
             .Table("results","id rider race time",[1,1,1,12],[2,2,1,12],[3,3,1,15],[4,4,1,10],[5,5,1,17],[6,1,2,8])
+            .Link("results","rider","rider").Link("results","race","race")
             .Sum("time","results"),
             ["position(field)","count(podium)","3 in podium","ahead","gap","localPace","field[2].bib","field[3].bib",
                 "place(field)","time[at(field,1)]","time[at(field,99)]"],
@@ -159,6 +170,7 @@ internal static partial class Program
         {
             var data = new D()
             .Table("shops","id",[1],[2],[3],[4],[5],[6]).Role("shop","shops")
+            .Link("lines","shop","shop")
             .Table("lines","id shop quantity amount cost",[1,1,1,20,2],[2,2,2,20,4],
                 [3,3,3,20,6],[4,4,4,20,8],[5,5,5,20,10],[6,6,6,20,10]).Sum("cost","lines");
             Report(data, [1,1,20,18,.9, 2,2,20,16,.8, 3,3,20,14,.7, 4,4,20,12,.6, 5,5,20,10,.5]);
@@ -175,6 +187,7 @@ internal static partial class Program
         static D Comparisons() => new D()
             .Table("years","id",[2024],[2025]).Role("year","years")
             .Table("sales","id year revenue profit",[1,2024,100,20],[2,2025,150,45])
+            .Link("sales","year","year")
             .Sum("revenue","sales").Sum("profit","sales");
         yield return ("Comparison", () =>
         {
@@ -184,6 +197,7 @@ internal static partial class Program
             D Sparse() => new D()
                 .Table("years","id",[2019],[2025],[2020]).Role("year","years")
                 .Table("sales","id year revenue profit",[1,2019,90,4],[2,2020,80,10],[3,2025,60,15])
+                .Link("sales","year","year")
                 .Sum("revenue","sales").Sum("profit","sales");
             Report(Sparse().Selected("year",2025), [2025,60,80,-20,-.25,15,10,5,.5]);
             Check(Sparse().At("year",2025).Selected("year",2025),
@@ -202,6 +216,7 @@ internal static partial class Program
             var data = new D().Table("years","id",[1],[2]).Role("year","years").At("year",2)
                 .Table("markets","id",["A"],["B"]).Role("market","markets")
                 .Table("products","id",[1],[2],[3],[4],[5],[6]).Role("product","products")
+                .Link("sales","year","year").Link("sales","market","market").Link("sales","product","product")
                 .Table("sales","id year market product revenue",sales).Sum("revenue","sales");
             Check(data, ["trend"],-1d/32);
             Check(data.Selected("market","A"), ["trend"],-1d/16);
@@ -218,6 +233,8 @@ internal static partial class Program
                 .Table("sales","id region shop year quarter revenue profit",
                     [1,"N","A",2025,1,20,4],[2,"N","B",2025,1,50,5],[3,"N","X",2025,1,10,-1],
                     [4,"S","A",2025,1,20,8],[5,"N","A",2019,1,150,100])
+                .Link("sales","region","region").Link("sales","shop","shop")
+                .Link("sales","year","year").Link("sales","quarter","quarter")
                 .Sum("revenue","sales").Sum("profit","sales").Formula("margin","profit / revenue");
             Report(data, ["N","B",2025,1,50,5,.1, "N","A",2025,1,20,4,.2, "N",null,2025,1,80,8,.1,
                 "S","A",2025,1,20,8,.4, "S",null,2025,1,20,8,.4, null,null,2025,1,100,16,.16]);
@@ -231,11 +248,12 @@ internal static partial class Program
         // measures are used, including the one expressed in units.
         yield return ("Catalogue", () =>
         {
-            var data = new D().Table("measures","id name definition unit",
+            var data = new D().Table("catalogue","id name definition unit",
                 [1,"Sales","sum(lines.amount)","EUR"],[2,"Units","sum(lines.qty)","ea"],
                 [3,"Unit value","Sales / Units","EUR"],[4,"Old price","min(lines.price)","EUR"])
                 .Table("reports","id",[10]).Table("links","id consumer dependency",[1,10,3],[2,3,1],[3,3,2])
-                .Dependencies("links","measures","name").Role("measure","measures").Constant("currency","EUR");
+                .Role("measure","catalogue").Formula("measures","selected measure")
+                .Dependencies("links",nodeRole: "measure",label: "name").Constant("currency","EUR");
             Report(data, [1,"Sales","sum(lines.amount)","EUR",null, 3,"Unit value","Sales / Units","EUR","Sales, Units",
                 4,"Old price","min(lines.price)","EUR",null]);
             Report(data, [4,"Old price"],1);
@@ -248,6 +266,7 @@ internal static partial class Program
             .Constant("approved","v1").Constant("latest","v2")
             .Table("actuals","id amount",[1,102],[2,48]).Sum("Finance.revenue","actuals","amount")
             .Table("plan","id version amount",[1,"v1",120],[2,"v2",135],[3,"draft",999])
+            .Link("plan","version","version")
             .Sum("Planning.revenue","plan","amount").Formula("revenue","Finance.revenue").Constant("exchangeRate",1.25),
             ["actual","budget","forecast","variance","revision","adjusted"],150,120,135,30,15,187.5));
 
@@ -257,6 +276,7 @@ internal static partial class Program
         {
             var data = new D().Table("regions","id",["N"],["S"]).Role("region","regions")
                 .Table("shops","id",["A"]).Role("shop","shops")
+                .Link("lines","region","region").Link("lines","shop","shop")
                 .Table("lines","id invoice customer product quantity price amount region shop",
                     [1,70,"Al","X",2,4,8,"N","A"],[2,70,"Al","Y",3,6,18,"N","A"],[3,71,"Bo","X",9,4,36,"S","A"]);
             Report(data, ["N","A",26,"S","A",36]);
@@ -272,6 +292,7 @@ internal static partial class Program
             var data = new D().Table("years","id",[2025]).Role("year","years")
                 .Table("regions","id",["E"],["W"]).Role("region","regions")
                 .Table("budget","id year region price volume",[1,2025,"E",20,10],[2,2025,"W",10,50])
+                .Link("budget","year","year").Link("budget","region","region")
                 .Sum("price","budget").Sum("volume","budget").Formula("profit","(price - 5) * volume");
             Report(data,[2025,"E",150,179.2,29.2, 2025,"W",250,308,58]);
             data.At("year",2025).At("region","E");

@@ -1,39 +1,37 @@
-analysis Festival
+model Festival
 
--- Screening
--- id  MovieID  Movie                     NightID  Night    Tickets  Capacity
---  1        1  The Last Train to Kiruna        1  Monday        80       100
---  2        2  A Wedding in June               1  Monday         4        20
---  3        1  The Last Train to Kiruna        2  Tuesday       18        20
---  4        2  A Wedding in June               2  Tuesday       30       100
---
--- The model defines the two inputs below.
--- sold = sum(Screening.Tickets)
--- seats = sum(Screening.Capacity)
+table Movie(key MovieID: Int32, Title: String)
+table Night(key NightID: Int32, Name: String)
 
-input sold: Number
-input seats: Number
-role night: Night
-role movie: Movie
+table Screening(
+    key id: Int32,
+    MovieID: Movie,
+    NightID: Night,
+    Tickets: Int64,
+    Capacity: Int64
+)
 
-show sold by night
+sold = sum(Screening.Tickets)
+seats = sum(Screening.Capacity)
+
+show sold by Screening.NightID
 
 vacant = seats - sold
-show seats, sold, vacant by night
+show seats, sold, vacant by Screening.NightID
 
 fill = sold / seats
-show fill by movie across night total
+show fill by Screening.MovieID across Screening.NightID total
 
-typical = mean(fill by selected movie)
-show fill, typical by night
+typical = mean(fill by selected Screening.MovieID)
+show fill, typical by Screening.NightID
 
-earlier = fill[night: previous(night)]
+earlier = fill[Screening.NightID: previous(Screening.NightID)]
 gain = fill - earlier
-show fill, earlier, gain by night, movie
+show fill, earlier, gain by Screening.NightID, Screening.MovieID
 
-oldSeats = seats[night: previous(night)]
+oldSeats = seats[Screening.NightID: previous(Screening.NightID)]
 estimate = fill * oldSeats
-show oldSeats, fill, estimate by night, movie
+show oldSeats, fill, estimate by Screening.NightID, Screening.MovieID
 
-sameRooms = sum(estimate by selected movie)
-show sold, sameRooms by night
+sameRooms = sum(estimate by selected Screening.MovieID)
+show sold, sameRooms by Screening.NightID

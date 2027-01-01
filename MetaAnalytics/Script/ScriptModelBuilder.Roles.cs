@@ -17,7 +17,7 @@ internal sealed partial class ScriptModelBuilder
     {
         var dimensionKinds = model.DimensionTableList.Select(d => d.TableKind).ToHashSet();
         TableKind? kind = null;
-        foreach (var domain in module.Domains)
+        foreach (var domain in schema.Domains)
         {
             var name = domain.Name;
             if (domains.ContainsKey(name.Text) || model.TableList.Any(t => t.AnalyticsModel == owner && t.Name == name.Text))
@@ -46,7 +46,7 @@ internal sealed partial class ScriptModelBuilder
             }
         }
 
-        foreach (var role in module.Roles)
+        foreach (var role in schema.Roles)
         {
             var name = role.Domain.Text;
             if (!domains.TryGetValue(name, out var table))
@@ -68,7 +68,7 @@ internal sealed partial class ScriptModelBuilder
     }
 
     private Table DomainFor(Token role) => roles.GetValueOrDefault(role.Text)
-        ?? throw role.Error($"Unknown role '{role.Text}'. Declare 'role {role.Text}: Domain' in this module.");
+        ?? throw role.Error($"Unknown role '{role.Text}'. Declare 'role {role.Text}: Domain' in this schema.");
 
     private void BindSource(Source source, Table table)
     {
@@ -170,7 +170,7 @@ internal sealed partial class ScriptModelBuilder
         List<SqlServerApplication.Route>? partitions, Dictionary<string,string> catalogues)
     {
         var owner = target.AnalysisProgramList.Single().AnalyticsModel;
-        var builder = new ScriptModelBuilder(target, new Module(new Token(owner.Name, 1, 1))) { owner = owner };
+        var builder = new ScriptModelBuilder(target, new ModelDefinition(new Token(owner.Name, 1, 1))) { owner = owner };
         if (partitions == null && target.AnalysisUnknownIntegerKeyList.Count + target.AnalysisUnknownTextKeyList.Count > 0)
             throw new InvalidOperationException("Use ProjectSqlServer to supply normalized unknown-member keys at refresh.");
         SeparateCoordinates(target, plan, catalogues);

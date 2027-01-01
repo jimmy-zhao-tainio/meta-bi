@@ -9,15 +9,17 @@ public sealed class ScriptPeerTests
     private readonly AnalyticsScriptService script = new();
 
     private const string Peers = """
-        module Peers
-        domain Shop(key code: Int64, name: Text)
-        role shop: Shop
-        source lines(key id: Int64, code: Shop, amount: Decimal?)
-            by shop = code
-        sales = sum(known(lines.amount))
-        score by shop = if count(lines) = 0 then 0 else sales
-        market = mean(known(score by shop))[shop: selected]
-        standing = place(score, shop, selected(shop))
+        model Peers
+        stored {
+            domain Shop(key code: Int64, name: Text)
+            role shop: Shop
+            source lines(key id: Int64, code: Shop, amount: Decimal?)
+                by shop = code
+            sales = sum(known(lines.amount))
+            score by shop = if count(lines) = 0 then 0 else sales
+            market = mean(known(score by shop))[shop: selected]
+            standing = place(score, shop, selected(shop))
+        }
         """;
 
     [Fact]
@@ -25,17 +27,21 @@ public sealed class ScriptPeerTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(model, """
-            module Retail
-            domain Shop(key id: Int64)
-            role shop: Shop
-            source Orders(id: Shop, buyer: Int64) by shop = id
-            customers = count(distinct(Orders.buyer))
+            model Retail
+            stored {
+                domain Shop(key id: Int64)
+                role shop: Shop
+                source Orders(id: Shop, buyer: Int64) by shop = id
+                customers = count(distinct(Orders.buyer))
+            }
             """);
         const string amendment = """
-            module Retail
-            role outlet: Shop
-            reach by outlet = customers
-            total = sum(known(reach by outlet))[outlet: selected]
+            model Retail
+            stored {
+                role outlet: Shop
+                reach by outlet = customers
+                total = sum(known(reach by outlet))[outlet: selected]
+            }
             """;
 
         var zero = Assert.Single(model.MeasureConstantList);
@@ -115,7 +121,7 @@ public sealed class ScriptPeerTests
     [Theory]
     [InlineData("shop")]
     [InlineData("selected")]
-    [InlineData("\"retail shop\"")]
+    [InlineData("`retail shop`")]
     public void SelectedFamily_UsesTheSameScoreAndPopulationAsTheExpandedForms(string role)
     {
         var source = Peers[..Peers.IndexOf("market =", StringComparison.Ordinal)].Replace("shop", role);
@@ -124,13 +130,13 @@ public sealed class ScriptPeerTests
             total = sum(known(score by {role}))[{role}: selected]
             market = mean(known(score by {role}))[{role}: selected]
             standing = place(score, {role}, selected({role}))
-            """);
+            """ + "\n}");
         var compact = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(compact, source + $"""
             total = sum(known(score by selected {role}))
             market = mean(known(score by selected {role}))
             standing = place(score by selected {role})
-            """);
+            """ + "\n}");
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(State(expanded), State(compact)));
         var canonical = script.ExportCode(expanded);
         Assert.Equal(canonical, script.ExportCode(compact));
@@ -143,13 +149,15 @@ public sealed class ScriptPeerTests
     public void LaterRoleAlias_UsesTheSameRelationshipAndScore()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, Peers[..Peers.IndexOf("market =", StringComparison.Ordinal)]);
+        script.ImportCode(model, Peers[..Peers.IndexOf("market =", StringComparison.Ordinal)] + "}");
         var original = Assert.Single(model.KeyedMeasureList);
         script.ImportCode(model, """
-            module Peers
-            role outlet: Shop
-            market = mean(known(score by outlet))[outlet: selected]
-            standing = place(score, outlet, selected(outlet))
+            model Peers
+            stored {
+                role outlet: Shop
+                market = mean(known(score by outlet))[outlet: selected]
+                standing = place(score, outlet, selected(outlet))
+            }
             """);
         Assert.Same(original, Assert.Single(model.KeyedMeasureAverageList).KeyedMeasure);
         Assert.Same(original, Assert.Single(model.KeyedMeasureRankList).KeyedMeasure);
@@ -161,9 +169,11 @@ public sealed class ScriptPeerTests
         var error = Assert.Throws<InvalidOperationException>(() => script.ExportCode(model));
         Assert.Contains("score", error.Message);
         Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, """
-            module Peers
-            role outlet: Shop
-            other = place(score, outlet, selected(outlet))
+            model Peers
+            stored {
+                role outlet: Shop
+                other = place(score, outlet, selected(outlet))
+            }
             """));
         Assert.DoesNotContain(model.MeasureList, m => m.Name == "other");
     }
@@ -226,11 +236,13 @@ public sealed class ScriptPeerTests
         var sales = Assert.Single(model.MeasureList, m => m.Name == "Sales Amount");
         var product = Assert.Single(model.RelationshipList, r => r.FromTable == sales.Table && r.ToTable.Name == "Product");
         script.ImportCode(model, """
-            module "Commerce Analytics"
-            role product: Product
-            standing = place(score, product, selected(product))
-            market = mean(known(score by product))[product: selected]
-            score by product = if count(Sales) = 0 then 0 else "Sales Amount"
+            model `Commerce Analytics`
+            stored {
+                role product: Product
+                standing = place(score, product, selected(product))
+                market = mean(known(score by product))[product: selected]
+                score by product = if count(Sales) = 0 then 0 else `Sales Amount`
+            }
             """);
 
         var score = Assert.Single(model.KeyedMeasureList);
@@ -261,14 +273,16 @@ public sealed class ScriptPeerTests
     {
         var model = TestModels.LoadSampleCommerce();
         var original = State(model);
-        var ex = Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, $"""
-            module "Commerce Analytics"
-            role product: Product
-            role customer: Customer
-            score by product = if count(Sales) = 0 then 0 else "Sales Amount"
-            {invalid}
+        var ex = Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, $$"""
+            model `Commerce Analytics`
+            stored {
+                role product: Product
+                role customer: Customer
+                score by product = if count(Sales) = 0 then 0 else `Sales Amount`
+                {{invalid}}
+            }
             """));
-        Assert.Contains("line 5, column", ex.Message);
+        Assert.Contains("line 6, column", ex.Message);
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(original, State(model)));
     }
 

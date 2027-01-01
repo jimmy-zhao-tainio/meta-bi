@@ -1,4 +1,4 @@
-analysis Regional
+model Regional
 
 input revenue: Number
 input profit: Number

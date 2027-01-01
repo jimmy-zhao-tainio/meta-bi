@@ -1,4 +1,4 @@
-analysis Unserved
+model Unserved
 
 role origin: Airport
 role destination: Airport

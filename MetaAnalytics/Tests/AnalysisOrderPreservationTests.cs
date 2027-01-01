@@ -10,7 +10,7 @@ public sealed class AnalysisOrderPreservationTests
     {
         var m = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(m, """
-            analysis Compare
+            model Compare
             role day: Day
             input units: Number
             days = selected day
@@ -21,6 +21,7 @@ public sealed class AnalysisOrderPreservationTests
             """);
         var data = new AnalysisData().Table("sales", "id day amount", [11,1,2], [12,2,7], [13,3,4])
             .Sum("units","sales","amount").Role("day","dates").At("day",3)
+            .Link("sales","day","day")
             .Table("dates","id",[1],[2],[3]);
         return AnalysisQuery.Select(m, data, expression);
     }

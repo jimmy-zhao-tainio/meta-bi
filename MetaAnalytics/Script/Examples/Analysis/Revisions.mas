@@ -1,4 +1,4 @@
-analysis Revisions
+model Revisions
 
 input Finance: Model
 input Planning: Model

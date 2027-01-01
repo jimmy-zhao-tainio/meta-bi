@@ -5,10 +5,8 @@ namespace MetaAnalytics.Script.Analysis.Query;
 /// <summary>Explicit finite inputs to a query. The first field of each table identifies an occurrence.</summary>
 public sealed class AnalysisData
 {
-    internal sealed record Relation(string Name, string[] Columns, object?[][] Rows);
-    // A legacy host role can supply a default key. Applied roles have no
-    // default, even when they have several explicit routes.
-    internal sealed record Axis(string Table, string? Key, bool Independent = false);
+    internal sealed record Relation(string Name, string[] Columns, object?[][] Rows, string? Domain = null);
+    internal sealed record Axis(string Table, bool Independent = false);
     internal readonly Dictionary<string, Relation> Relations = new();
     internal readonly Dictionary<string, Axis> Roles = new();
     internal readonly Dictionary<string, (string Table, string Column)> Sums = new();
@@ -20,7 +18,7 @@ public sealed class AnalysisData
     internal readonly Dictionary<(string Table, string Role), string> Paths = new();
     internal readonly Dictionary<(string Table, string Role, string Column), object> UnknownMembers = new();
     internal readonly Dictionary<string, string> Calendars = new();
-    internal (string Edges,string Nodes,string Label)? Graph { get; private set; }
+    internal (string Edges,string NodeRole,string Label)? Graph { get; private set; }
 
     public AnalysisData() { }
 
@@ -42,10 +40,10 @@ public sealed class AnalysisData
         Graph = source.Graph;
     }
 
-    /// <summary>Edges contain consumer and dependency keys in the same catalogue.</summary>
-    public AnalysisData Dependencies(string edges,string nodes,string label)
+    /// <summary>The node role supplies member identity. Edges connect consumer and dependency keys.</summary>
+    public AnalysisData Dependencies(string edges,string nodeRole,string label)
     {
-        Graph = (edges,nodes,label);
+        Graph = (edges,nodeRole,label);
         return this;
     }
 
@@ -60,20 +58,30 @@ public sealed class AnalysisData
         return this;
     }
 
-    /// <summary>Use the supplied column (by default the role name) in other tables. Link sets a table-specific route.</summary>
-    public AnalysisData Role(string name, string table, string? foreignKey = null)
+    /// <summary>Supply a set of member keys without choosing the coordinate that consumes it.</summary>
+    public AnalysisData Members(string name, string domain, params object[] keys)
     {
-        Roles.Add(name, new(table, foreignKey ?? name));
+        ArgumentException.ThrowIfNullOrWhiteSpace(domain);
+        Table(name, "key", keys.Select(key => new object?[] { key }).ToArray());
+        Relations[name] = Relations[name] with { Domain = domain };
+        return this;
+    }
+
+    /// <summary>Bind the role's catalogue. Use Link for each source route or via for a single reading.</summary>
+    public AnalysisData Role(string name, string table)
+    {
+        Roles.Add(name, new(table));
         return this;
     }
 
     /// <summary>Vary a coordinate over a catalogue without filtering observations.</summary>
     public AnalysisData Independent(string name, string table)
     {
-        Roles.Add(name, new(table, null, Independent: true));
+        Roles.Add(name, new(table, Independent: true));
         return this;
     }
 
+    /// <summary>Associate the source column with the key of the role's catalogue.</summary>
     public AnalysisData Link(string table, string role, string column)
     {
         Paths.Add((table, role), column);

@@ -62,7 +62,7 @@ internal static partial class MeasureProjection
             }
             if (call is { Operation: "measures", Arguments.Count: 0 })
             {
-                // Inspect the input module, before any analysis helpers are published.
+                // Inspect the input model, before any analysis helpers are published.
                 var measures = model.MeasureList.Where(m => m.IsHidden != "true" && facts.ContainsKey(m.Table.Name))
                     .OrderBy(m => m.Name, StringComparer.Ordinal)
                     .Select(m => new Fields(new()

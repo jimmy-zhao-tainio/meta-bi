@@ -10,14 +10,16 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Catalogue");
         await Prepare("Catalogue", """
-            module Catalogue
-            domain Measure(key MeasureKey: Int32, title: Text, formula: Text, unit: Text, feed: Int32)
-            domain Consumer(key ConsumerKey: Int32, isReport: Boolean)
-            role measure: Measure
-            role caller: Consumer
-            source Links(key id: Int32, consumer: Consumer, dependency: Measure)
-                by caller = consumer, measure = dependency
-            linkCount = count(Links.id)
+            model Catalogue
+            stored {
+                domain Measure(key MeasureKey: Int32, title: Text, formula: Text, unit: Text, feed: Int32)
+                domain Consumer(key ConsumerKey: Int32, isReport: Boolean)
+                role measure: Measure
+                role caller: Consumer
+                source Links(key id: Int32, consumer: Consumer, dependency: Measure)
+                    by caller = consumer, measure = dependency
+                linkCount = count(Links.id)
+            }
             """, new ReportBindings([new("unit","measures","unit"), new("name","measures","title"),
                 new("definition","measures","formula")], [])
             {

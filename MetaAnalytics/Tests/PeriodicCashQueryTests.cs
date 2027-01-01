@@ -7,7 +7,7 @@ namespace MetaAnalytics.Tests;
 public sealed class PeriodicCashQueryTests
 {
     private const string Analysis = """
-        analysis Trial
+        model Trial
         input payments: Payments
         flows = (p.day, p.amount) for p in payments
         yearly = presentValue(flows, rate: 6%, basis: actual/365)
@@ -16,10 +16,12 @@ public sealed class PeriodicCashQueryTests
         yield = one(roots)
         """;
 
-    private static MetaAnalyticsModel Model(string? module = null)
+    private static MetaAnalyticsModel Model(string? declarations = null)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        new AnalyticsScriptService().ImportCode(model, module + "\n" + Analysis);
+        var scripts = new AnalyticsScriptService();
+        if (declarations == null) scripts.ImportCode(model, Analysis);
+        else scripts.ImportApplication(model, declarations, Analysis);
         return model;
     }
 
@@ -79,11 +81,13 @@ public sealed class PeriodicCashQueryTests
     public void BothPeriodicReadingsRequireADeclaredOrderAndNeitherReadsDatesFromTheServer()
     {
         var model = Model("""
-            module Trial
-            domain Payment(key id: Int32, day: Date, amount: Double)
-            role entry: Payment
-            source Posting(key keyId: Int32, payment: Payment) by entry = payment
-            postings = count(Posting.keyId)
+            model Trial
+            stored {
+                domain Payment(key id: Int32, day: Date, amount: Double)
+                role entry: Payment
+                source Posting(key keyId: Int32, payment: Payment) by entry = payment
+                postings = count(Posting.keyId)
+            }
             """);
         var source = new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
         var binding = new ReportBindings([], [])

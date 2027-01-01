@@ -8,16 +8,16 @@ public sealed class NumberProjectionTests
     private static MemberExpression Project(string definitions)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        new AnalyticsScriptService().ImportCode(model, $"""
-            module Trial
-            domain Reading(key ReadingKey: Int32, flags: Int32, day: Date)
+        new AnalyticsScriptService().ImportCode(model, $$"""
+            model Trial
+            stored {
+                domain Reading(key ReadingKey: Int32, flags: Int32, day: Date)
+                role sensor: Reading
+                source LogEntry(key id: Int32, reading: Reading) by sensor = reading
+                entries = count(LogEntry.id)
+            }
             role sensor: Reading
-            source LogEntry(key id: Int32, reading: Reading) by sensor = reading
-            entries = count(LogEntry.id)
-
-            analysis Trial
-            role sensor: Reading
-            {definitions}
+            {{definitions}}
             show result by sensor
             """);
         var source = new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());

@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 $folder = Get-Item -LiteralPath $Path
 if (!$folder.PSIsContainer) { throw "Expected a prepared analysis directory." }
 $source = @(Get-ChildItem -LiteralPath $folder.FullName -File -Filter '*.mas' |
-    Where-Object { $_.BaseName -notin 'Bindings','Reports','RoundTrip' })
+    Where-Object { $_.BaseName -notin 'Bindings','RoundTrip' })
 if ($source.Count -ne 1) { throw "Choose one analysis directory containing its .mas file and both target queries." }
 function Read-ByText([string]$name) {
     $text = [IO.File]::ReadAllText((Join-Path $folder.FullName $name))
@@ -23,8 +23,8 @@ if (!$Example) { $Example = $source[0].BaseName }
 $title = ConvertTo-ByHtml $Example
 $intro = if ($Question) { "<p>$(ConvertTo-ByHtml $Question)</p>" }
 $navigation = if ($LinkIndex) { "<nav><a href='index.html'>All analyses</a></nav>" }
-$reports = if (Test-Path -LiteralPath (Join-Path $folder.FullName 'Reports.mas')) {
-    "<h3>Additional definitions and reports</h3><pre>$(Read-ByText 'Reports.mas')</pre>"
+$reports = if (Test-Path -LiteralPath (Join-Path $folder.FullName 'Reports.mas.inc')) {
+    "<h3>Additional definitions and reports</h3><pre>$(Read-ByText 'Reports.mas.inc')</pre>"
 }
 $files = @(Get-ChildItem -LiteralPath $folder.FullName -File -Filter '*.dax' | Sort-Object Name)
 if ('Measures' -notin $files.BaseName -or 'request' -notin $files.BaseName) {

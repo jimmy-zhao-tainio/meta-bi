@@ -1,4 +1,4 @@
-analysis Race
+model Race
 
 role rider: Rider
 input time: Number

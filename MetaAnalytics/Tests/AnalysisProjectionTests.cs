@@ -7,29 +7,30 @@ namespace MetaAnalytics.Tests;
 public sealed class AnalysisProjectionTests
 {
     private const string Model = """
-        module Trial
-        domain Dates(key Day: Date, Month: Int32, Year: Int32)
-        role day: Dates
-        calendar fiscal on day (Year, Month, Day)
-        domain Regions(key RegionKey: Int64, position: Int64)
-        role region: Regions
-        domain Batches(key BatchKey: Int32)
-        role batch: Batches
-        source lines(key id: Int64, Day: Dates, RegionKey: Regions, BatchKey: Batches, amount: Decimal, cost: Decimal)
-            by day = Day, region = RegionKey, batch = BatchKey
-        revenue = sum(lines.amount)
-        expense = sum(lines.cost)
-        profit = revenue - expense
-        visits = count(lines.id)
-        population eligible by region = visits
+        model Trial
+        stored {
+            domain Dates(key Day: Date, Month: Int32, Year: Int32)
+            role day: Dates
+            calendar fiscal on day (Year, Month, Day)
+            domain Regions(key RegionKey: Int64, position: Int64)
+            role region: Regions
+            domain Batches(key BatchKey: Int32)
+            role batch: Batches
+            source lines(key id: Int64, Day: Dates, RegionKey: Regions, BatchKey: Batches, amount: Decimal, cost: Decimal)
+                by day = Day, region = RegionKey, batch = BatchKey
+            revenue = sum(lines.amount)
+            expense = sum(lines.cost)
+            profit = revenue - expense
+            visits = count(lines.id)
+            population eligible by region = visits
+        }
         """;
 
     private static InMemoryWorkspace Source(string analysis)
     {
         var script = new AnalyticsScriptService();
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, Model);
-        script.ImportCode(model, analysis);
+        script.ImportApplication(model, Model, analysis);
         return new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
     }
 
@@ -46,7 +47,7 @@ public sealed class AnalysisProjectionTests
     public void MemberContextRequiresTheCalendarAndMembershipOfTheRightRole()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role dateOfBirth: Dates
             role area: Regions
             input allowed: Areas
@@ -74,7 +75,7 @@ public sealed class AnalysisProjectionTests
     public void ScenarioSwapsInputsSimultaneouslyAndPreservesOriginalMeasureReferences()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             input revenue: Number
             input expense: Number
             input profit: Number
@@ -110,7 +111,7 @@ public sealed class AnalysisProjectionTests
     public void ScenarioCannotAssignADimensionRoleAsAMeasure()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             scenario alternative { area = 1 }
             show revenue[alternative] by area
@@ -122,7 +123,7 @@ public sealed class AnalysisProjectionTests
     public void FittedReadingsCanAlsoBeRequestedInScript()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role region: Regions
             points = (revenue, expense) by region
             fit = regress expense on revenue in points
@@ -142,7 +143,7 @@ public sealed class AnalysisProjectionTests
     public void RegressionUsesObservationLabelsAndKeepsThePredictionCoordinate()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role region: Regions
             input revenue: Number
             input expense: Number
@@ -170,7 +171,7 @@ public sealed class AnalysisProjectionTests
     public void AmbiguousOrAbsentRegressionColumnsAreRejected(string tuple)
     {
         var source = Source($"""
-            analysis Trial
+            model Trial
             role region: Regions
             points = ({tuple}) by region
             fit = regress expense on revenue in points
@@ -183,7 +184,7 @@ public sealed class AnalysisProjectionTests
     public void IntervalRetainsSampleAndAuthoredConfidenceLevel()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role region: Regions
             population = expense by region
             bounds = confidence(mean(population), 90%)
@@ -201,7 +202,7 @@ public sealed class AnalysisProjectionTests
     public void SelectionDistributesThroughArithmeticButAveragesKeepTheWholeExpression()
     {
         var m = Project("""
-            analysis Trial
+            model Trial
             role area: Regions
             rate = profit / revenue
             weighted = rate[area: selected]
@@ -224,7 +225,7 @@ public sealed class AnalysisProjectionTests
     public void ReportsReuseExistingMeasuresAndKeepTheirOwnOrderedRecordFields()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             input revenue: Number
             role run: Batches
             pair(measure m) = {
@@ -258,7 +259,7 @@ public sealed class AnalysisProjectionTests
     public void AReportCanRequestAnInputWithoutInventingAnotherMeasure()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             input revenue: Number
             role area: Regions
             show revenue by area
@@ -275,7 +276,7 @@ public sealed class AnalysisProjectionTests
     [InlineData("show revenue by area, run keep revenue > 0")]
     public void KeepIsBoundAsADetailPredicateOnTheDisplayedMeasure(string request)
     {
-        var source = Source($"analysis Trial\nrole area: Regions\nrole run: Batches\n{request}");
+        var source = Source($"model Trial\nrole area: Regions\nrole run: Batches\n{request}");
         var report = Assert.Single(AnalysisConversion.Project(source).Reports);
         var measure = Assert.IsType<MeasureColumn>(Assert.Single(report.Columns));
         Assert.Equal(new MemberFunction(ScalarFunction.Greater,
@@ -288,7 +289,7 @@ public sealed class AnalysisProjectionTests
     public void KeepAcceptsAnExplicitAbsenceTestAndRejectsAnAmount()
     {
         MeasureReport Read(string term) => Assert.Single(AnalysisConversion.Project(
-            Source($"analysis Trial\nrole area: Regions\nshow revenue by area keep {term}")).Reports);
+            Source($"model Trial\nrole area: Regions\nshow revenue by area keep {term}")).Reports);
         var report = Read("missing revenue");
         var measure = Assert.IsType<MeasureColumn>(Assert.Single(report.Columns));
         Assert.Equal(new MemberFunction(ScalarFunction.Missing,
@@ -300,7 +301,7 @@ public sealed class AnalysisProjectionTests
     public void ASubtotalDropsOnlyTheInnerAxesAndOrderingNeedsAnExplicitTieBreaker()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             role run: Batches
             show revenue by run, area
@@ -325,7 +326,7 @@ public sealed class AnalysisProjectionTests
     public void KeepAcceptsAPublishedComparisonAndAReusableTest()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             above(measure x, measure y) = x > y
             profitable = revenue > expense
@@ -344,7 +345,7 @@ public sealed class AnalysisProjectionTests
     [Fact]
     public void KeepBindsBothMeasuresEvenWhenTheSecondIsHidden()
     {
-        var source = Source("analysis Trial\nrole area: Regions\nrole run: Batches\nshow revenue by area keep revenue > expense");
+        var source = Source("model Trial\nrole area: Regions\nrole run: Batches\nshow revenue by area keep revenue > expense");
         var projection = AnalysisConversion.Project(source);
         var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
         var report = Assert.Single(projection.Reports);
@@ -361,14 +362,14 @@ public sealed class AnalysisProjectionTests
     [InlineData("show revenue by area, area")]
     public void AReportCannotLoseAnUnsupportedClause(string request)
     {
-        var source = Source($"analysis Trial\nrole area: Regions\nrole run: Batches\n{request}");
+        var source = Source($"model Trial\nrole area: Regions\nrole run: Batches\n{request}");
         Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(source));
     }
 
     [Fact]
     public void NestedRolesKeepBothKeysOnTheRowAxis()
     {
-        var source = Source("analysis Trial\nrole area: Regions\nrole run: Batches\nshow revenue by area, run");
+        var source = Source("model Trial\nrole area: Regions\nrole run: Batches\nshow revenue by area, run");
         var projection = AnalysisConversion.Project(source);
         var report = Assert.Single(projection.Reports);
         Assert.Null(report.Across);
@@ -385,7 +386,7 @@ public sealed class AnalysisProjectionTests
     public void StandaloneDefinitionsSurviveBothRelatedAndUnrelatedReports(string report)
     {
         const string analysis = """
-            analysis Trial
+            model Trial
             input revenue: Number
             role region: Regions
             role batch: Batches
@@ -401,12 +402,12 @@ public sealed class AnalysisProjectionTests
     public void AddingAReportPreservesPublishedConcentrationMeasures()
     {
         var examples = Path.Combine(AppContext.BaseDirectory, "Examples");
-        var source = File.ReadAllText(Path.Combine(examples, "ConcentrationBindings.mas")) + "\n" +
-            File.ReadAllText(Path.Combine(examples, "Analysis", "Concentration.mas"));
+        var stored = File.ReadAllText(Path.Combine(examples, "ConcentrationBindings.mas"));
+        var source = File.ReadAllText(Path.Combine(examples, "Analysis", "Concentration.mas"));
         InMemoryWorkspace Import(string text)
         {
             var model = MetaAnalyticsModel.CreateEmpty();
-            new AnalyticsScriptService().ImportCode(model, text);
+            new AnalyticsScriptService().ImportApplication(model, stored, text);
             return new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
         }
         var original = AnalysisConversion.ForConversion(Import(source));
@@ -424,7 +425,7 @@ public sealed class AnalysisProjectionTests
     public void TheSameScoreCanBeDisplayedAndUsedInAllThreeRankConsumers(string direction, string formula)
     {
         var source = Source($$"""
-            analysis Trial
+            model Trial
             role area: Regions
             role run: Batches
             score = {{formula}}
@@ -443,7 +444,7 @@ public sealed class AnalysisProjectionTests
     public void RebindingAPublishedPredecessorKeepsTheSelectionOutsideTheShift()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             role run: Batches
             best = top 1 area by revenue with ties
@@ -467,7 +468,7 @@ public sealed class AnalysisProjectionTests
     public void MemberChoicesComposeWithIterationAndNavigationInBothOrders()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             role run: Batches
             best = top 1 area by revenue with ties
@@ -493,7 +494,7 @@ public sealed class AnalysisProjectionTests
     public void ReplacingTheAnchorWithASetCannotDefineAPredecessor()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role run: Batches
             prior = revenue[run: previous(run)]
             invalid = prior[run: all]
@@ -507,7 +508,7 @@ public sealed class AnalysisProjectionTests
     public void ComposedRoleSetsRemainAvailableForRowsCoordinatesAndIteration()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             leaders = top 2 area by profit with ties
             laggards = bottom 2 area by profit with ties
@@ -531,7 +532,7 @@ public sealed class AnalysisProjectionTests
     public void SetOperationsRequireTheSameRoleEvenWhenTheKeysMatch(string operation)
     {
         var source = Source($$"""
-            analysis Trial
+            model Trial
             role origin: Regions
             role destination: Regions
             start = top 2 origin by revenue with ties
@@ -546,7 +547,7 @@ public sealed class AnalysisProjectionTests
     public void ChoosingAMemberCanBeRepeatedThroughAFunction()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             role run: Batches
             pick(set members, measure m) = m[area: members]
@@ -564,7 +565,7 @@ public sealed class AnalysisProjectionTests
     public void ADeliberatelyIndependentCoordinateDoesNotFilterAScopedReading()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             role reference: Batches
             overall = revenue[area: all]
@@ -581,7 +582,7 @@ public sealed class AnalysisProjectionTests
     [Fact]
     public void APlainReadingUsesItsOriginalMeasureAlongAnExplicitlyIndependentAxis()
     {
-        var source = Source("analysis Trial\nrole area: Regions\nrole run: Batches\nshow revenue by area across run");
+        var source = Source("model Trial\nrole area: Regions\nrole run: Batches\nshow revenue by area across run");
         var projection = AnalysisConversion.Project(source);
         var report = Assert.Single(projection.Reports);
         var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
@@ -602,7 +603,7 @@ public sealed class AnalysisProjectionTests
     public void CaptureAndReadingRetainIndependentCoordinatesAndDifferentMeasures(string clause)
     {
         var source = Source($"""
-            analysis Trial
+            model Trial
             role area: Regions
             role run: Batches
             role reference: Batches
@@ -643,7 +644,7 @@ public sealed class AnalysisProjectionTests
     public void PropertiesBelongToTheirRankedMembers()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             role run: Batches
             input code: Number
@@ -664,7 +665,7 @@ public sealed class AnalysisProjectionTests
     public void ReevaluateTheArgumentAtThePreviousPeriodBeforeSubtracting()
     {
         var model = Project("""
-            analysis Trial
+            model Trial
             change(measure x) = x - x[period(fiscal.Month, -1)]
             rateMovement = change(profit / revenue)
             movementsRatio = change(profit) / change(revenue)
@@ -700,7 +701,7 @@ public sealed class AnalysisProjectionTests
     public void NameARecordAndReadItsFieldsAcrossNestedCallsWithoutCapturingCallerNames()
     {
         var model = Project("""
-            analysis Trial
+            model Trial
             scale(measure x) = x / revenue
             profile(measure revenue) = { share: scale(revenue), expense: revenue, gap: expense - visits }
             details = profile(profit)
@@ -721,7 +722,7 @@ public sealed class AnalysisProjectionTests
     public void SeparateAnAdmittedTotalFromARepeatedSumAndReadAnotherMeasureOnTheSameOrder()
     {
         var model = Project("""
-            analysis Trial
+            model Trial
             costs = sum(lines.cost)
             ratio = costs / revenue
             total = ratio[selected(eligible)]
@@ -764,7 +765,7 @@ public sealed class AnalysisProjectionTests
     public void RepeatedRecordFieldProjectsASinglePriorPeriodMeasure()
     {
         var model = Project("""
-            analysis Trial
+            model Trial
             comparison(measure x, window baseline) = {
                 previous: x[baseline]
                 change: x - previous
@@ -784,7 +785,7 @@ public sealed class AnalysisProjectionTests
     public void ReuseAWindowAsAnArgumentWithoutCapturingTheCallersCalendarName()
     {
         var model = Project("""
-            analysis Trial
+            model Trial
             previous = period(fiscal.Month, -1)
             compare(measure fiscal, window baseline) = { now: fiscal, prior: fiscal[baseline] }
             report = compare(baseline: previous, fiscal: profit)
@@ -804,7 +805,7 @@ public sealed class AnalysisProjectionTests
     public void RankOnOneCalculationAndReadAnotherThroughTheDeclaredRoles()
     {
         var model = Project("""
-            analysis Trial
+            model Trial
             input revenue: Number
             input expense: Number
             role area: Regions
@@ -854,7 +855,7 @@ public sealed class AnalysisProjectionTests
     public void DoNotSubstituteTheRoleOrTiePolicyOfARankedReduction(string ranking, string subject)
     {
         var source = Source($"""
-            analysis Trial
+            model Trial
             role origin: Regions
             role destination: Batches
             chosen = {ranking}
@@ -867,7 +868,7 @@ public sealed class AnalysisProjectionTests
     public void TwoRolesMustNotSilentlyShareOneDimensionCoordinate()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role origin: Regions
             role destination: Regions
             first = sum(revenue by selected origin)
@@ -880,7 +881,7 @@ public sealed class AnalysisProjectionTests
     public void ALocalOperandCannotBeDiscardedAsASelectionMarker()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             expand(measure selected) = revenue[area: selected]
             result = expand(expense)
@@ -892,7 +893,7 @@ public sealed class AnalysisProjectionTests
     public void SampleAllocatesTheRemainderInFirstAppearanceOrderWithoutKnowingMemberKeys()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role date: Dates
             role groupKey: Batches
             draw = sample 5 date stratified by groupKey without replacement seed 19
@@ -921,7 +922,7 @@ public sealed class AnalysisProjectionTests
     public void RejectARoleReboundToAnotherValidDimensionInTheSavedModel()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role area: Regions
             combined = expense[area: selected]
             """);
@@ -940,7 +941,7 @@ public sealed class AnalysisProjectionTests
     public void DoNotInferAnIntegerPredecessorFromADateHierarchy()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role reading: Dates
             prior = revenue[reading: previous(reading)]
             """);
@@ -952,7 +953,7 @@ public sealed class AnalysisProjectionTests
     public void AnUnboundContextCannotBecomeAnInventedCalendarWindow()
     {
         var source = Source("""
-            analysis Trial
+            model Trial
             role year: Period
             next = profit[year: previous(year)]
             """);

@@ -15,26 +15,26 @@ public sealed class AnalysisPairSetTests
     private static InMemoryWorkspace Network(string analysis)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        new AnalyticsScriptService().ImportCode(model, $"""
-            module Network
-            domain Port(key id: Int32)
-            domain Arrival(key id: Int32)
-            role departure: Port
-            role arrival: Arrival
-            source Trips(key id: Int32, a: Port, b: Arrival) by departure = a, arrival = b
-            source Bookings(key id: Int32, a: Port, b: Arrival, amount: Int64) by departure = a, arrival = b
-            revenue = sum(Bookings.amount)
-            bookingsCount = count(Bookings.id)
-            unitPrice = revenue / bookingsCount
-
-            analysis Network
+        new AnalyticsScriptService().ImportCode(model, $$"""
+            model Network
+            stored {
+                domain Port(key id: Int32)
+                domain Arrival(key id: Int32)
+                role departure: Port
+                role arrival: Arrival
+                source Trips(key id: Int32, a: Port, b: Arrival) by departure = a, arrival = b
+                source Bookings(key id: Int32, a: Port, b: Arrival, amount: Int64) by departure = a, arrival = b
+                revenue = sum(Bookings.amount)
+                bookingsCount = count(Bookings.id)
+                unitPrice = revenue / bookingsCount
+            }
             role origin: Port
             role destination: Port
             input journeys: Trips
             input orders: Bookings
             input revenue: Number
             served = distinct (origin, destination) in journeys
-            {analysis}
+            {{analysis}}
             """);
         return new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
     }

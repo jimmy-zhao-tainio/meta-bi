@@ -1,17 +1,17 @@
 using System.Globalization;
-using System.Text;
+using MetaAnalytics.Script.Analysis;
 using Meta.Operations.Domain;
 
 namespace MetaAnalytics.Script;
 
 // These are transient source locations and syntax. Only the analytical objects are persisted.
-internal readonly record struct Token(string Text, int Line, int Column, bool Quoted = false)
+internal readonly record struct Token(string Text, int Line, int Column, bool Quoted = false, bool Literal = false)
 {
     internal InvalidOperationException Error(string message) =>
         new($"Script line {Line}, column {Column}: {message}");
 }
 
-internal sealed record Module(Token Name)
+internal sealed record ModelDefinition(Token Name)
 {
     internal List<Source> Domains { get; } = [];
     internal List<Role> Roles { get; } = [];
@@ -58,71 +58,40 @@ internal sealed class ScriptParser
     private bool Is(string text) => !Current.Quoted && Current.Text == text;
     private bool IsCall(string text) => Is(text) && tokens[index + 1] is { Quoted: false, Text: "(" };
 
-    internal ScriptParser(string code)
+    // Retain line boundaries outside parentheses for the stored expression grammar.
+    // The entire file has already been tokenized, including comments and escapes.
+    internal ScriptParser(IReadOnlyList<PlanParser.Lexeme> source, ref int position)
     {
-        int line = 1, start = 0, depth = 0;
-        for (int i = 0; i < code.Length;)
+        int depth = 0;
+        while (position < source.Count - 1)
         {
-            int begin = i;
-            char c = code[i++];
-            var at = new Token(c.ToString(), line, begin - start + 1);
-            if (c is '\r' or '\n')
-            {
-                if (c == '\r' && i < code.Length && code[i] == '\n') i++;
-                if (depth == 0) tokens.Add(at with { Text = "\n" });
-                line++;
-                start = i;
-                continue;
-            }
-
-            if (char.IsWhiteSpace(c)) continue;
-            if (c == '-' && i < code.Length && code[i] == '-')
-            {
-                while (i < code.Length && code[i] is not ('\r' or '\n')) i++;
-                continue;
-            }
-
-            if (c == '"')
-            {
-                var value = new StringBuilder();
-                while (true)
-                {
-                    if (i == code.Length || code[i] is '\r' or '\n')
-                        throw at.Error("Unterminated quoted name.");
-                    if (code[i++] != '"') value.Append(code[i - 1]);
-                    else if (i < code.Length && code[i] == '"') value.Append(code[i++]);
-                    else break;
-                }
-                tokens.Add(at with { Text = value.ToString(), Quoted = true });
-                continue;
-            }
-
-            if (char.IsLetterOrDigit(c) || c == '_')
-                while (i < code.Length && (char.IsLetterOrDigit(code[i]) || code[i] == '_')) i++;
-            if (c is '<' or '>' or '!' && i < code.Length && code[i] == '=') i++;
-            if (c == '(' && ++depth > Expression.MaxDepth) throw at.Error("Parentheses nested too deeply.");
-            if (c == ')') depth--;
-            tokens.Add(at with { Text = code[begin..i] });
+            var word = source[position];
+            if (word.Syntax == "}") break;
+            if (depth == 0 && word.Line > source[position - 1].Line)
+                tokens.Add(new Token("\n", word.Line, word.Column));
+            if (word.Syntax == "(" && ++depth > Expression.MaxDepth) throw word.Error("Parentheses nested too deeply.");
+            if (word.Syntax == ")") depth--;
+            tokens.Add(new Token(word.Value, word.Line, word.Column,
+                word.Kind is PlanParser.Class.QuotedName or PlanParser.Class.Text, word.Kind == PlanParser.Class.Text));
+            position++;
         }
-        tokens.Add(new Token("", line, code.Length - start + 1));
+        tokens.Add(new Token("", source[position].Line, source[position].Column));
     }
 
-    internal Module Parse(bool suppliesAnalysis = false)
+    internal void Parse(ModelDefinition schema)
     {
         Newlines();
-        Expect("module");
-        var module = new Module(Name());
-        EndLine();
+        if (Is("")) throw Current.Error("Expected a stored declaration.");
         while (!Is(""))
         {
             if (Take("role"))
             {
                 var name = Name();
                 Expect(":");
-                module.Roles.Add(new Role(name, Name()));
+                schema.Roles.Add(new Role(name, Name()));
             }
-            else if (Take("domain")) module.Domains.Add(ReadSource(domain: true));
-            else if (Take("source")) module.Sources.Add(ReadSource(domain: false));
+            else if (Take("domain")) schema.Domains.Add(ReadSource(domain: true));
+            else if (Take("source")) schema.Sources.Add(ReadSource(domain: false));
             else if (Is("population") && tokens[index + 1] is not { Quoted: false, Text: "=" or "by" or "on" })
             {
                 index++;
@@ -132,7 +101,7 @@ internal sealed class ScriptParser
                 do { Newlines(); roles.Add(Name()); } while (Take(","));
                 Expect("=");
                 Newlines();
-                module.Populations.Add(new PopulationDeclaration(name, roles, Name()));
+                schema.Populations.Add(new PopulationDeclaration(name, roles, Name()));
             }
             else if (Is("order") && tokens[index + 1] is not { Quoted: false, Text: "=" or "by" or "on" })
             {
@@ -146,7 +115,7 @@ internal sealed class ScriptParser
                 var score = Name();
                 var descending = Take("desc");
                 if (!descending) Take("asc");
-                module.Orders.Add(new OrderDeclaration(name, population, score, selected, descending));
+                schema.Orders.Add(new OrderDeclaration(name, population, score, selected, descending));
             }
             else if (Is("calendar") && tokens[index + 1] is not { Quoted: false, Text: "=" or "by" or "on" })
             {
@@ -161,7 +130,7 @@ internal sealed class ScriptParser
                     calendar.Levels.Add((level, Take("=") ? Name() : level));
                 } while (Take(","));
                 Expect(")");
-                module.Calendars.Add(calendar);
+                schema.Calendars.Add(calendar);
             }
             else
             {
@@ -171,14 +140,10 @@ internal sealed class ScriptParser
                 Token? role = Take("by") ? Name() : null;
                 Expect("=");
                 Newlines();
-                module.Definitions.Add(new Definition(name, table, role, hidden, ReadExpression()));
+                schema.Definitions.Add(new Definition(name, table, role, hidden, ReadExpression()));
             }
             EndLine();
         }
-        if (module.Definitions.Count == 0 && module.Populations.Count == 0 && module.Orders.Count == 0 &&
-            !(suppliesAnalysis && module.Sources.Count > 0))
-            throw module.Name.Error("Expected at least one measure definition.");
-        return module;
     }
 
     private Source ReadSource(bool domain)
@@ -278,8 +243,9 @@ internal sealed class ScriptParser
         }
         if (name.Text == "measure")
         {
-            if (!Current.Quoted) throw Current.Error("Expected a quoted measure identity.");
-            var id = Name();
+            if (!Current.Literal) throw Current.Error("Expected a quoted measure identity.");
+            var id = tokens[index++];
+            if (!MetaIdentity.TryValidate(id.Text, out var error)) throw id.Error(error);
             Expect(")");
             return new Reference(id, ById: true);
         }
@@ -433,7 +399,7 @@ internal sealed class ScriptParser
     private Token Name()
     {
         var t = Current;
-        if (!t.Quoted && (t.Text.Length == 0 || !(char.IsLetter(t.Text[0]) || t.Text[0] == '_')))
+        if (t.Literal || !t.Quoted && (t.Text.Length == 0 || !(char.IsLetter(t.Text[0]) || t.Text[0] == '_')))
             throw t.Error("Expected a name.");
         if (!MetaIdentity.TryValidate(t.Text, out var error)) throw t.Error(error);
         index++;

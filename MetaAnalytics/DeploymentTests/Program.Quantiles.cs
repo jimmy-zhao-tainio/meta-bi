@@ -10,11 +10,13 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Quantiles");
         await Prepare("Quantiles", """
-            module Quantiles
-            domain Variate(key DrawKey: Int32, u: Double, centre: Double, spread: Double)
-            role draw: Variate
-            source Ledger(key id: Int32, item: Variate) by draw = item
-            draws = count(Ledger.id)
+            model Quantiles
+            stored {
+                domain Variate(key DrawKey: Int32, u: Double, centre: Double, spread: Double)
+                role draw: Variate
+                source Ledger(key id: Int32, item: Variate) by draw = item
+                draws = count(Ledger.id)
+            }
             """, new ReportBindings([], []));
         root = parent;
     }

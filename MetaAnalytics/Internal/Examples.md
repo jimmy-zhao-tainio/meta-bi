@@ -8,35 +8,58 @@ value to a function.
 
 [Share of sales](#share-of-the-audience) · [Other movies](#everyone-else) · [Rankings](#two-ways-to-pick-a-winner) · [Measure parameters](#a-reusable-comparison) · [Value parameters](#keep-a-number-while-visiting-other-movies)
 
+All five examples use the same [festival data](README.md#the-data).
+
+**Movie**
+
+| MovieID | Title |
+|---:|---|
+| 1 | The Last Train to Kiruna |
+| 2 | A Wedding in June |
+
+**Night**
+
+| NightID | Name |
+|---:|---|
+| 1 | Monday |
+| 2 | Tuesday |
+
 **Screening**
 
-| id | MovieID | Movie | NightID | Night | Tickets | Capacity |
-|---:|---:|---|---:|---|---:|---:|
-| 1 | 1 | The Last Train to Kiruna | 1 | Monday | 80 | 100 |
-| 2 | 2 | A Wedding in June | 1 | Monday | 4 | 20 |
-| 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
-| 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
+| id | MovieID | NightID | Tickets | Capacity |
+|---:|---:|---:|---:|---:|
+| 1 | 1 | 1 | 80 | 100 |
+| 2 | 2 | 1 | 4 | 20 |
+| 3 | 1 | 2 | 18 | 20 |
+| 4 | 2 | 2 | 30 | 100 |
 
-The [Festival model](README.md#the-model) connects `night` to `NightID`
-and `movie` to `MovieID`. It defines
-`sold = sum(Screening.Tickets)` and `seats = sum(Screening.Capacity)`.
-
-Start with the block below. Append any one example or all five, once
-each. [Programme.mas](Lessons/Programme.mas) contains the finished analysis.
+Start a new file with the block below. Append any one example or all
+five, once each. [Programme.mas](Lessons/Programme.mas) contains the
+complete script.
 
 ```mas
-analysis Festival
+model Festival
 
-input sold: Number
-input seats: Number
-role movie: Movie
-role night: Night
+table Movie(key MovieID: Int32, Title: String)
+table Night(key NightID: Int32, Name: String)
 
+table Screening(
+    key id: Int32,
+    MovieID: Movie,
+    NightID: Night,
+    Tickets: Int64,
+    Capacity: Int64
+)
+
+sold = sum(Screening.Tickets)
+seats = sum(Screening.Capacity)
 fill = sold / seats
 ```
 
-The tables show both nights, with names in place of keys. A dash means
-the calculation has no value.
+`Screening.NightID` and `Screening.MovieID` identify the night and
+movie for each screening. The measure `fill` gives the occupancy of
+any group of screenings. The results below show names in place of
+keys and a dash when a calculation has no value.
 
 ## Share of the audience
 
@@ -47,9 +70,9 @@ the current movie with the movies selected for the report. Leave the
 night unchanged.
 
 ```mas
-house = sold[movie: selected]
+house = sold[Screening.MovieID: selected]
 share = sold / house
-show sold, house, share by night, movie
+show sold, house, share by Screening.NightID, Screening.MovieID
 ```
 
 | Night | Movie | sold | house | share |
@@ -66,12 +89,13 @@ movie. Group by movie alone so that each row includes both nights.
 <details>
 <summary>What if the application selects just movie 2?</summary>
 
-Keep `house` and `share`. Try this report in a separate copy.
+In a copy of the script, keep `house` and `share` and replace the
+first `show` line with this block.
 
 ```mas
-festivalSales = sold[movie: all]
+festivalSales = sold[Screening.MovieID: all]
 festivalShare = sold / festivalSales
-show sold, house, share, festivalSales, festivalShare by movie
+show sold, house, share, festivalSales, festivalShare by Screening.MovieID
 ```
 
 This time each movie covers **both nights**. The application running
@@ -84,7 +108,7 @@ June* under two requests.
 | 2 only | 34 | 34 | 100% | 132 | 25.8% |
 
 The same 34 tickets account for all sales in the second selection.
-`[movie: all]` still includes every movie available to the query.
+`[Screening.MovieID: all]` still includes every movie available to the query.
 The [Shares case](Verification/README.md#reading-a-calculation) shows
 how a caller supplies a selection.
 
@@ -94,13 +118,13 @@ how a caller supplies a selection.
 
 **How many tickets went to the other selected movies that night?**
 
-`current(movie)` returns the set of movies in the current cell.
+`current(Screening.MovieID)` returns the set of movies in the current cell.
 `except` removes that set from the report selection.
 
 ```mas
-others = (selected movie) except current(movie)
-elsewhere = sold[movie: others]
-show sold, elsewhere by night, movie
+others = (selected Screening.MovieID) except current(Screening.MovieID)
+elsewhere = sold[Screening.MovieID: others]
+show sold, elsewhere by Screening.NightID, Screening.MovieID
 ```
 
 | Night | Movie | sold | elsewhere |
@@ -112,7 +136,7 @@ show sold, elsewhere by night, movie
 
 With two movies, the numbers appear to swap places. With ten movies
 selected, `others` on a single movie row would contain the remaining
-nine. `sold[movie: others]` evaluates one total for the whole set.
+nine. `sold[Screening.MovieID: others]` evaluates one total for the whole set.
 
 ## Two ways to pick a winner
 
@@ -122,9 +146,9 @@ nine. `sold[movie: others]` evaluates one total for the whole set.
 that score. The result is a set of movies, so you can use it in brackets.
 
 ```mas
-popular = top 1 movie by sold with ties
-busiest = top 1 movie by fill with ties
-show sold[movie: popular], sold[movie: busiest] by night
+popular = top 1 Screening.MovieID by sold with ties
+busiest = top 1 Screening.MovieID by fill with ties
+show sold[Screening.MovieID: popular], sold[Screening.MovieID: busiest] by Screening.NightID
 ```
 
 | Night | Tickets for the sales leader | Tickets for the occupancy leader |
@@ -134,7 +158,7 @@ show sold[movie: popular], sold[movie: busiest] by night
 
 On Tuesday, *The Last Train to Kiruna* leads on occupancy. The report
 shows 18 because `fill` chooses the movie and `sold` supplies the value.
-To display the winning rate instead, use `fill[movie: busiest]`.
+To display the winning rate instead, use `fill[Screening.MovieID: busiest]`.
 
 ## A reusable comparison
 
@@ -145,8 +169,8 @@ Declaring `x` as a `measure` lets the function evaluate the argument
 twice, once on the current night and once on the previous night.
 
 ```mas
-change(measure x) = x - x[night: previous(night)]
-show change(sold), change(seats) by night, movie
+change(measure x) = x - x[Screening.NightID: previous(Screening.NightID)]
+show change(sold), change(seats) by Screening.NightID, Screening.MovieID
 ```
 
 | Night | Movie | change(sold) | change(seats) |
@@ -162,9 +186,10 @@ division will the brackets move?
 <details>
 <summary>Expand the call</summary>
 
-`change(fill)` means `fill - fill[night: previous(night)]`. The previous
-rate uses both the previous sales and the previous capacity. Both movies
-gained ten percentage points on Tuesday.
+`change(fill)` means
+`fill - fill[Screening.NightID: previous(Screening.NightID)]`.
+The previous rate uses both the previous sales and the previous capacity.
+Both movies gained ten percentage points on Tuesday.
 
 </details>
 
@@ -177,8 +202,8 @@ threshold while `where` tests each selected movie. `count` returns the
 number that pass.
 
 ```mas
-above(value threshold) = count(selected movie where fill > threshold)
-show fill, above(fill) by night, movie
+above(value threshold) = count(selected Screening.MovieID where fill > threshold)
+show fill, above(fill) by Screening.NightID, Screening.MovieID
 ```
 
 | Night | Movie | fill | above(fill) |

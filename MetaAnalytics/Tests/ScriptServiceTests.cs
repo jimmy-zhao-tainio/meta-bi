@@ -12,18 +12,20 @@ public sealed class ScriptServiceTests
     public void TypedSourcesAndCalculatedOperands_RoundTripTheEntireAuthoredGraph()
     {
         const string input = """"
-            module "Öresund"
-            source sales(
-                key id: Int64, "unit ""price""": Decimal?, units: Int32)
-            source budget(target: Decimal)
+            model `Öresund`
+            stored {
+                source sales(
+                    key id: Int64, `unit "price"`: Decimal?, units: Int32)
+                source budget(target: Decimal)
 
-            -- Forward references and a hidden expression inside a conditional.
-            attainment on sales = if target > 0 then (revenue - cost * units) / target else missing
-            units = sum(sales.units)
-            target = sum(budget.target)
-            revenue = sum(known(sales."unit ""price"""))
-            hidden cost on sales = -2
-            "missing" on sales = if target != cost then target else cost
+                -- Forward references and a hidden expression inside a conditional.
+                attainment on sales = if target > 0 then (revenue - cost * units) / target else missing
+                units = sum(sales.units)
+                target = sum(budget.target)
+                revenue = sum(known(sales.`unit "price"`))
+                hidden cost on sales = -2
+                `missing` on sales = if target != cost then target else cost
+            }
             """";
         var first = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(first, input);
@@ -64,12 +66,14 @@ public sealed class ScriptServiceTests
     public void Export_PreservesTheOperandTree(string formula)
     {
         var first = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(first, $"""
-            module Formulas
-            source facts(x: Int64, y: Int64)
-            a = sum(facts.x)
-            b = sum(facts.y)
-            result = {formula}
+        script.ImportCode(first, $$"""
+            model Formulas
+            stored {
+                source facts(x: Int64, y: Int64)
+                a = sum(facts.x)
+                b = sum(facts.y)
+                result = {{formula}}
+            }
             """);
         var text = script.ExportCode(first);
         Assert.Contains($"result = {formula}", text);
@@ -81,22 +85,24 @@ public sealed class ScriptServiceTests
 
     [Theory]
     [InlineData("other", "")]
-    [InlineData("facts", "again = base * \"answer (1)\"")]
+    [InlineData("facts", "again = base * `answer (1)`")]
     public void Export_LeavesSharedOrDifferentlyHomedOperandsExplicit(string home, string use)
     {
         var first = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(first, $"""
-            module Independent
-            source facts(x: Int64)
-            source other(y: Int64)
-            base = sum(facts.x)
-            hidden "answer (1)" on {home} = 1
-            answer on facts = base + "answer (1)"
-            {use}
+        script.ImportCode(first, $$"""
+            model Independent
+            stored {
+                source facts(x: Int64)
+                source other(y: Int64)
+                base = sum(facts.x)
+                hidden `answer (1)` on {{home}} = 1
+                answer on facts = base + `answer (1)`
+                {{use}}
+            }
             """);
         var text = script.ExportCode(first);
-        Assert.Contains($"hidden \"answer (1)\" on {home} = 1", text);
-        Assert.Contains("answer on facts = base + \"answer (1)\"", text);
+        Assert.Contains($"hidden `answer (1)` on {home} = 1", text);
+        Assert.Contains("answer on facts = base + `answer (1)`", text);
         var second = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(second, text);
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(State(first), State(second)));
@@ -107,9 +113,12 @@ public sealed class ScriptServiceTests
     {
         var first = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(first, """
-            module Retail
-            hidden adjusted = sum(lines.amount) - 1
-            result = adjusted * 2
+            model Retail
+            stored {
+                source lines(amount: Decimal)
+                hidden adjusted = sum(lines.amount) - 1
+                result = adjusted * 2
+            }
             """);
         var text = script.ExportCode(first);
         Assert.Contains("hidden adjusted = sum(lines.amount) - 1", text);
@@ -125,13 +134,15 @@ public sealed class ScriptServiceTests
         var model = TestModels.LoadSampleCommerce();
         var original = State(model);
         script.ImportCode(model, """
-            module "Commerce Analytics"
-            "Unit price" = measure("measure:sales-amount") / Quantity
+            model `Commerce Analytics`
+            stored {
+                `Unit price` = measure("measure:sales-amount") / Quantity
+            }
             """);
         var ratio = Assert.Single(model.RatioMeasureList);
         Assert.Same(model.MeasureList.Single(m => m.Id == "measure:sales-amount"), ratio.NumeratorMeasure);
         Assert.Same(model.MeasureList.Single(m => m.Id == "measure:quantity"), ratio.DenominatorMeasure);
-        Assert.Contains("\"Unit price\" = \"Sales Amount\" / Quantity", script.ExportCode(model));
+        Assert.Contains("`Unit price` = `Sales Amount` / Quantity", script.ExportCode(model));
         model.RatioMeasureList.Remove(ratio);
         model.MeasureList.Remove(ratio.Measure);
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(original, State(model)));
@@ -143,7 +154,7 @@ public sealed class ScriptServiceTests
     [InlineData("bad on Product = 1", "fact")]
     [InlineData("bad on Sales = 2147483648", "32-bit")]
     [InlineData("bad on Sales = -2147483649", "32-bit")]
-    [InlineData("bad = Quantity + \"pending (1)\"", "Unknown measure")]
+    [InlineData("bad = Quantity + `pending (1)`", "Unknown measure")]
     [InlineData("bad = sum(Other.amount)", "Unknown source")]
     [InlineData("bad = if Quantity then Quantity else missing", "comparison")]
     public void InvalidAmendment_IsLocatedAndDoesNotMutateTheInput(string line, string diagnostic)
@@ -151,8 +162,8 @@ public sealed class ScriptServiceTests
         var model = TestModels.LoadSampleCommerce();
         var before = State(model);
         var ex = Assert.Throws<InvalidOperationException>(() => script.ImportCode(model,
-            $"module \"Commerce Analytics\"\npending = Quantity + sum(Sales.Quantity)\n{line}"));
-        Assert.Contains("line 3, column", ex.Message);
+            $"model `Commerce Analytics`\nstored {{\npending = Quantity + sum(Sales.Quantity)\n{line}\n}}"));
+        Assert.Contains("line 4, column", ex.Message);
         Assert.Contains(diagnostic, ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(before, State(model)));
     }
@@ -162,10 +173,12 @@ public sealed class ScriptServiceTests
     {
         var first = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(first, """
-            module Sales
-            source lines(key id: Int64, customer: Int64)
-            tickets = count(lines.id)
-            buyers = count(distinct(lines.customer))
+            model Sales
+            stored {
+                source lines(key id: Int64, customer: Int64)
+                tickets = count(lines.id)
+                buyers = count(distinct(lines.customer))
+            }
             """);
         Assert.Equal(2, first.MeasureArithmeticList.Count);
         foreach (var a in first.MeasureArithmeticList)
@@ -192,7 +205,7 @@ public sealed class ScriptServiceTests
     public void Export_RejectsChangesThatWouldRebindAnAggregate()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, "module Sales\ns = sum(facts.value)");
+        script.ImportCode(model, "model Sales\nstored {\nsource facts(value: Decimal)\ns = sum(facts.value)\n}");
         var m = Assert.Single(model.MeasureList);
         m.SourceAttribute!.SourceName = "physical_amount";
         Assert.Contains("physical_amount", Assert.Throws<InvalidOperationException>(() => script.ExportCode(model)).Message);
@@ -228,7 +241,7 @@ public sealed class ScriptServiceTests
     public void CountKnownKeepsItsNullableSourceAndZeroOnEmpty()
     {
         var first = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(first, "module Events\nsource readings(v: Int64?)\nn = count(known(readings.v))");
+        script.ImportCode(first, "model Events\nstored {\nsource readings(v: Int64?)\nn = count(known(readings.v))\n}");
         var count = Assert.Single(first.MeasureArithmeticList);
         Assert.Equal("v", count.LeftMeasure.SourceAttribute!.Name);
         Assert.Equal("true", count.LeftMeasure.SourceAttribute.IsNullable);
@@ -240,18 +253,18 @@ public sealed class ScriptServiceTests
         script.ImportCode(second, code);
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(State(first), State(second)));
         Assert.Throws<InvalidOperationException>(() => script.ImportCode(MetaAnalyticsModel.CreateEmpty(),
-            "module Events\nsource readings(v: Int64?)\nn = count(readings.v)"));
+            "model Events\nstored {\nsource readings(v: Int64?)\nn = count(readings.v)\n}"));
     }
 
     [Fact]
     public void MissingValues_RequireAnExplicitChoiceAndSurviveExport()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        const string schema = "module Sales\nsource facts(value: Decimal?)\n";
-        var error = Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, schema + "s = sum(facts.value)"));
+        const string schema = "model Sales\nstored {\nsource facts(value: Decimal?)\n";
+        var error = Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, schema + "s = sum(facts.value)\n}"));
         Assert.Contains("known", error.Message);
         Assert.Empty(model.AnalyticsModelList);
-        script.ImportCode(model, schema + "s = sum(known(facts.value))\na = s + s");
+        script.ImportCode(model, schema + "s = sum(known(facts.value))\na = s + s\n}");
         Assert.Contains("sum(known(facts.value))", script.ExportCode(model));
         var policy = Assert.Single(model.PropagateMissingOperandsList);
         model.PropagateMissingOperandsList.Clear();

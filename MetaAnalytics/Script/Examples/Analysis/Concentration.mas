@@ -1,4 +1,4 @@
-analysis Concentration
+model Concentration
 
 input revenue: Number
 role product: Product

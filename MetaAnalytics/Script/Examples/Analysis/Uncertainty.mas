@@ -1,4 +1,4 @@
-analysis Uncertainty
+model Uncertainty
 
 input deliveryTime: Number
 role shipment: Shipment

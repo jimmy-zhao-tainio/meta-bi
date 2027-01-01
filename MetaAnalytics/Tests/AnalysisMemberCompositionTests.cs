@@ -11,12 +11,13 @@ public sealed class AnalysisMemberCompositionTests
         var script = new AnalyticsScriptService();
         var model = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(model, """
-            module Trial
-            domain Day(key DayID: Int32)
-            role reading: Day
-            source Observation(key id: Int32, posted: Day, amount: Int64) by reading = posted
-            units = sum(Observation.amount)
-            analysis Trial
+            model Trial
+            stored {
+                domain Day(key DayID: Int32)
+                role reading: Day
+                source Observation(key id: Int32, posted: Day, amount: Int64) by reading = posted
+                units = sum(Observation.amount)
+            }
             role day: Day
             input units: Number
 

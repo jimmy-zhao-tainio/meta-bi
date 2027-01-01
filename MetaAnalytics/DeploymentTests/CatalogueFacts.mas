@@ -1,4 +1,4 @@
-analysis CatalogueFacts
+model CatalogueFacts
 
 role asset: CatalogueAsset
 role grantee: CatalogueRole

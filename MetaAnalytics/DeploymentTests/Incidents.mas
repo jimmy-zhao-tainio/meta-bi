@@ -1,4 +1,4 @@
-analysis Incidents
+model Incidents
 
 role account: Buyer
 input orders: Orders

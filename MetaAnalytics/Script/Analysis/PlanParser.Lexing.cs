@@ -4,14 +4,14 @@ namespace MetaAnalytics.Script.Analysis;
 
 internal sealed partial class PlanParser
 {
-    private enum Class { Name, QuotedName, Text, Numeric, Operator, End }
+    internal enum Class { Name, QuotedName, Text, Numeric, Operator, End }
 
-    private readonly record struct Lexeme(Class Kind, string Value, int Line, int Column)
+    internal readonly record struct Lexeme(Class Kind, string Value, int Line, int Column)
     {
         internal bool IsName => Kind is Class.Name or Class.QuotedName;
         internal string? Syntax => Kind is Class.Name or Class.Operator ? Value : null;
         internal InvalidOperationException Error(string message) =>
-            new($"Analysis line {Line}, column {Column}: {message}");
+            new($"Script line {Line}, column {Column}: {message}");
     }
 
     private static List<Lexeme> Scan(string source)

@@ -6,54 +6,81 @@ For each night, compare **overall occupancy** with the **mean occupancy
 of the two movies**. You can use the same measure for both. The
 difference is where you put `by`.
 
+**Movie**
+
+| MovieID | Title |
+|---:|---|
+| 1 | The Last Train to Kiruna |
+| 2 | A Wedding in June |
+
+**Night**
+
+| NightID | Name |
+|---:|---|
+| 1 | Monday |
+| 2 | Tuesday |
+
 **Screening**
 
-| id | MovieID | Movie | NightID | Night | Tickets | Capacity |
-|---:|---:|---|---:|---|---:|---:|
-| 1 | 1 | The Last Train to Kiruna | 1 | Monday | 80 | 100 |
-| 2 | 2 | A Wedding in June | 1 | Monday | 4 | 20 |
-| 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
-| 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
+| id | MovieID | NightID | Tickets | Capacity |
+|---:|---:|---:|---:|---:|
+| 1 | 1 | 1 | 80 | 100 |
+| 2 | 2 | 1 | 4 | 20 |
+| 3 | 1 | 2 | 18 | 20 |
+| 4 | 2 | 2 | 30 | 100 |
 
-The [Festival model](README.md#the-model) connects `night` to `NightID`
-and `movie` to `MovieID`. It defines
-`sold = sum(Screening.Tickets)` and `seats = sum(Screening.Capacity)`.
+Continue in `Tickets.mas` from [lesson 1](Tutorial.md). We'll use
+`sold` for the number of tickets sold and `seats` for the available capacity.
 
 <details>
-<summary>Starting a new analysis on this page?</summary>
+<summary>Starting here? Copy the model from lesson 1.</summary>
 
-Use these declarations with the [model definition](README.md#the-model).
-If you followed lesson 1, you already have them.
+Save this as `Tickets.mas`.
 
 ```mas
-analysis Festival
+model Festival
 
-input sold: Number
-input seats: Number
-role night: Night
-role movie: Movie
+table Movie(key MovieID: Int32, Title: String)
+table Night(key NightID: Int32, Name: String)
+
+table Screening(
+    key id: Int32,
+    MovieID: Movie,
+    NightID: Night,
+    Tickets: Int64,
+    Capacity: Int64
+)
+
+sold = sum(Screening.Tickets)
+seats = sum(Screening.Capacity)
+
+show sold by Screening.NightID
+
+vacant = seats - sold
+show seats, sold, vacant by Screening.NightID
 ```
 
 </details>
 
 ## Put nights in columns
 
-Append these lines to the [lesson 1 analysis](Tutorial.md#choose-the-inputs).
+Append these lines to `Tickets.mas`.
 
 ```mas
 fill = sold / seats
-show fill by movie across night total
+show fill by Screening.MovieID across Screening.NightID total
 ```
 
-`by movie` identifies the rows of a matrix. `across night` identifies
-the columns. `total` asks for a fresh evaluation of `fill` over both
-movies for **each night**.
+`by Screening.MovieID` gives the matrix one row per movie.
+`across Screening.NightID` gives it one column per night.
+`total` asks for a fresh evaluation of `fill` over both movies
+for **each night**.
 
 The DAX and MDX queries return a row for each cell in this example.
 Here are the expected values. A dash marks an absent movie key. That
 row gives the total for the night.
 
-| movie | night | fill |
+| Screening.MovieID | Screening.NightID | fill |
 |---:|---:|---:|
 | 1 | 1 | 0.80 |
 | 1 | 2 | 0.90 |
@@ -82,17 +109,17 @@ Try this variation in a separate copy. Which value will you see in the
 total for Tuesday, 30% or 40%?
 
 ```mas
-show sold, fill by movie across night
-    where night in 2..2
+show sold, fill by Screening.MovieID across Screening.NightID
+    where Screening.NightID in 2..2
     keep sold > 20
     total
 ```
 
-`where night in 2..2` retains only Tuesday. The two ends of the key
-range are inclusive. `keep` tests each movie on that night. Only
+`where Screening.NightID in 2..2` retains only Tuesday. The two ends
+of the key range are inclusive. `keep` tests each movie on that night. Only
 *A Wedding in June* passes.
 
-| movie | night | sold | fill |
+| Screening.MovieID | Screening.NightID | sold | fill |
 |---:|---:|---:|---:|
 | 2 | 2 | 30 | 0.30 |
 | — | 2 | 48 | 0.40 |
@@ -106,11 +133,11 @@ the whole night, even when only one detail cell remains.
 ## Give each movie equal weight
 
 To average the two occupancy rates, tell By to evaluate `fill` once per
-movie **before** it takes the mean.
+movie **before** it takes the mean. Append these lines to `Tickets.mas`.
 
 ```mas
-typical = mean(fill by selected movie)
-show fill, typical by night
+typical = mean(fill by selected Screening.MovieID)
+show fill, typical by Screening.NightID
 ```
 
 | Night | fill | typical |
@@ -120,23 +147,24 @@ show fill, typical by night
 
 Read the two occurrences of `by` from the report inward.
 
-1. `show … by night` fixes the night for the entire row.
-2. `selected movie` supplies the movies selected for the report. Here both are selected.
-3. `fill by selected movie` produces a **series**, one occupancy rate per selected movie on that night.
+1. `show … by Screening.NightID` fixes the night for the entire row.
+2. `selected Screening.MovieID` supplies the movies selected for the report. Here both are selected.
+3. `fill by selected Screening.MovieID` produces a **series**, one occupancy rate per selected movie on that night.
 4. `mean` averages the known rates. Each movie with a rate contributes once.
 
 ## Write the reverse comparison
 
-The cinema now wants one row per **movie**. Show its occupancy across
-the festival beside its average nightly occupancy. Which role belongs
-inside `mean`? Which identifies the rows of the report?
+In a separate copy, give the cinema one row per **movie**. Show its
+occupancy across the festival beside its average nightly occupancy.
+Which reference belongs inside `mean`? Which identifies the rows of
+the report?
 
 <details>
 <summary>Compare the expressions and the results</summary>
 
 ```mas
-nightly = mean(fill by selected night)
-show fill, nightly by movie
+nightly = mean(fill by selected Screening.NightID)
+show fill, nightly by Screening.MovieID
 ```
 
 | Movie | fill | nightly |
@@ -144,9 +172,9 @@ show fill, nightly by movie
 | The Last Train to Kiruna | 81.7% | 85% |
 | A Wedding in June | 28.3% | 25% |
 
-The outer `by movie` holds the movie fixed. The inner `by selected night`
-varies the night. If both clauses named `movie`, the calculation would
-no longer ask for one rate per night.
+The outer `by Screening.MovieID` holds the movie fixed. The inner
+`by selected Screening.NightID` varies the night. Each night
+contributes one occupancy rate to the mean.
 
 </details>
 

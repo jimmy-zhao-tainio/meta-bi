@@ -18,20 +18,23 @@ public sealed class ScriptPopulationTests
         hits = count(facts.id)
 
         """;
-    private const string Inputs = "module P\n" + Sources;
+    private const string Inputs = "model P\nstored {\n" + Sources;
 
     [Fact]
     public void JointSelectionAndRepeatedVisitsShareOneDeclarationAcrossAuthors()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(model, """
-            module P
-            once = value[eligible]
-            population eligible by s, r = hits
-            """ + "\n" + Sources);
+            model P
+            stored {
+                once = value[eligible]
+                population eligible by s, r = hits
+            """ + "\n" + Sources + "}");
         script.ImportCode(model, """
-            module P
-            repeated = sum(known(value by eligible))
+            model P
+            stored {
+                repeated = sum(known(value by eligible))
+            }
             """);
 
         var eligible = Assert.Single(model.PopulationList);
@@ -66,11 +69,13 @@ public sealed class ScriptPopulationTests
             outerOnce = value[selected(selected)]
             localOnce = value[selected]
             population selected by r, s = hits
-            """);
+            """ + "\n}");
         script.ImportCode(model, """
-            module P
-            localSum = sum(known(value by selected))
-            outerSum = sum(known(value by selected(selected)))
+            model P
+            stored {
+                localSum = sum(known(value by selected))
+                outerSum = sum(known(value by selected(selected)))
+            }
             """);
 
         var population = Assert.Single(model.PopulationList);
@@ -95,12 +100,12 @@ public sealed class ScriptPopulationTests
     public void SelectionSyntaxDistinguishesAQuotedRoleFromThePopulationCall()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, Inputs.Replace("role r:", "role \"(\":").Replace("by r =", "by \"(\" =") + """
-            score by "(" = if count(facts) = 0 then 0 else value
-            peers = sum(known(score by selected "("))
-            population ")" by "(" = hits
-            visits = sum(known(value by selected(")")))
-            """);
+        script.ImportCode(model, Inputs.Replace("role r:", "role `(`:").Replace("by r =", "by `(` =") + """
+            score by `(` = if count(facts) = 0 then 0 else value
+            peers = sum(known(score by selected `(`))
+            population `)` by `(` = hits
+            visits = sum(known(value by selected(`)`)))
+            """ + "\n}");
         Assert.Single(model.KeyedMeasureSumList);
         Assert.Same(Assert.Single(model.PopulationSumList).Measure, Assert.Single(model.SelectedPopulationReadingList).Measure);
         var rebuilt = MetaAnalyticsModel.CreateEmpty();
@@ -114,7 +119,7 @@ public sealed class ScriptPopulationTests
     public void ExportRejectsDuplicateOrUnattachedSelection(bool duplicate)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, Inputs + (duplicate ? "population p by r = hits\nanswer = value[selected(p)]" : ""));
+        script.ImportCode(model, Inputs + (duplicate ? "population p by r = hits\nanswer = value[selected(p)]" : "") + "\n}");
         model.SelectedPopulationReadingList.Add(new()
         {
             Id = "extra", Measure = duplicate ? Assert.Single(model.PopulationTotalList).Measure :
@@ -129,7 +134,7 @@ public sealed class ScriptPopulationTests
     public void CountPoliciesCanChooseByAnUnrestrictedComparison(string policy)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, Inputs + $"population p by r = allow\nallow = {policy}\nanswer = value[p]");
+        script.ImportCode(model, Inputs + $"population p by r = allow\nallow = {policy}\nanswer = value[p]\n}}");
         var rebuilt = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(rebuilt, script.ExportCode(model));
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(State(model), State(rebuilt)));
@@ -150,7 +155,7 @@ public sealed class ScriptPopulationTests
     public void InvalidBindingsLeaveNoPartialDefinitions(string declarations, string diagnostic)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        var ex = Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, Inputs + declarations));
+        var ex = Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, Inputs + declarations + "\n}"));
         Assert.Contains(diagnostic, ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(model.MeasureList);
         Assert.Empty(model.PopulationList);
@@ -160,9 +165,9 @@ public sealed class ScriptPopulationTests
     public void ReusingASavedDefinitionStillRequiresAnOccurrenceCount()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, Inputs + "ratio = value / hits");
+        script.ImportCode(model, Inputs + "ratio = value / hits\n}");
         var error = Assert.Throws<InvalidOperationException>(() =>
-            script.ImportCode(model, "module P\nrole q: R\npopulation bad by q = ratio"));
+            script.ImportCode(model, "model P\nstored {\nrole q: R\npopulation bad by q = ratio\n}"));
         Assert.Contains("integer", error.Message);
         Assert.Empty(model.PopulationList);
         Assert.Empty(model.PopulationRoleList);
@@ -172,15 +177,15 @@ public sealed class ScriptPopulationTests
     public void AnIndependentDeclarationCanBePublishedBeforeItsFirstConsumer()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, Inputs);
-        script.ImportCode(model, "module P\nrole q: R\npopulation selected by q = hits");
+        script.ImportCode(model, Inputs + "}");
+        script.ImportCode(model, "model P\nstored {\nrole q: R\npopulation selected by q = hits\n}");
         Assert.Contains("population selected by r = hits", script.ExportCode(model));
-        script.ImportCode(model, "module P\nweighted = sum(known(value by selected))");
+        script.ImportCode(model, "model P\nstored {\nweighted = sum(known(value by selected))\n}");
         Assert.Same(Assert.Single(model.PopulationList), Assert.Single(model.PopulationSumList).Population);
 
         model.PopulationRoleList.Clear();
         Assert.Throws<InvalidOperationException>(() => script.ExportCode(model));
-        Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, "module P\nreused = value[selected]"));
+        Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, "model P\nstored {\nreused = value[selected]\n}"));
     }
 
     private static InMemoryWorkspace State(MetaAnalyticsModel model) =>

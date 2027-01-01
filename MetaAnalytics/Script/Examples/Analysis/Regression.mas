@@ -1,4 +1,4 @@
-analysis Regression
+model Regression
 
 input temperature: Number
 input consumption: Number

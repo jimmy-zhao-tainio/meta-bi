@@ -31,10 +31,10 @@ internal sealed partial class QueryBinder
         string? column = null, stratumRole = null;
         if (options.TryGetValue("stratifiedBy", out var level))
         {
-            if (level is not Symbol strata || !data.Roles.TryGetValue(strata.Name, out var binding))
+            if (level is not Symbol strata || !data.Roles.ContainsKey(strata.Name))
                 throw Fail("Specify a grouping role for stratified sampling.");
-            column = RoleColumn(role.Table, strata.Name, binding, f)
-                ?? throw Fail($"Independent role '{strata.Name}' cannot supply strata.");
+            column = RoleColumn(role.Table, strata.Name, f)
+                ?? throw Fail($"Stratified sampling needs a route from '{role.Table}' to role '{strata.Name}'.");
             ValidatePath(role.Table, strata.Name, column);
             stratumRole = strata.Name;
         }

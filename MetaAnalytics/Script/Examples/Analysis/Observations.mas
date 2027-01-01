@@ -1,4 +1,4 @@
-analysis Observations
+model Observations
 
 input samples: Samples
 input asOf: Date

@@ -9,12 +9,12 @@ namespace MetaAnalytics.Tests;
 public sealed class AnalysisApplicationTests
 {
     private const string Flights = """
-        module Travel
-        domain Airport(key AirportID: Int32)
-        source Flight(key id: Int32, Origin: Int32, Destination: Int32, Passengers: Int64)
-        passengers = sum(Flight.Passengers)
-
-        analysis Travel
+        model Travel
+        stored {
+            domain Airport(key AirportID: Int32)
+            source Flight(key id: Int32, Origin: Int32, Destination: Int32, Passengers: Int64)
+            passengers = sum(Flight.Passengers)
+        }
         role airport: Airport
         input passengers: Number
         show passengers by airport
@@ -96,12 +96,12 @@ public sealed class AnalysisApplicationTests
     public void ResolutionIsExplicitAndSurvivesFurtherDeclarations()
     {
         var saved = Reload(Flights + "\napply airport unresolved");
-        script.ImportCode(saved, "analysis Travel\napply airport via Flight.Destination");
-        script.ImportCode(saved, "analysis Travel\nshow passengers by airport");
+        script.ImportCode(saved, "model Travel\napply airport via Flight.Destination");
+        script.ImportCode(saved, "model Travel\nshow passengers by airport");
         var before = script.ExportCode(saved);
         Assert.Contains("apply airport via Flight.Destination", before);
         Assert.DoesNotContain("unresolved", before);
-        Assert.Throws<InvalidOperationException>(() => script.ImportCode(saved, "analysis Travel\napply airport independent"));
+        Assert.Throws<InvalidOperationException>(() => script.ImportCode(saved, "model Travel\napply airport independent"));
         Assert.Equal(before, script.ExportCode(saved));
         var projection = AnalysisConversion.Project(binding.Write(Reload(before), AnalyticsModels.LoadContract()));
         Assert.Equal(2, projection.Reports.Count);
@@ -139,7 +139,7 @@ public sealed class AnalysisApplicationTests
     [Fact]
     public void EachSourceHasItsOwnPolicyAndOnlyOneRoutePerRole()
     {
-        var source = Flights.Replace("passengers =", "source Transfer(key id: Int32, Hub: Int32)\npassengers =");
+        var source = Flights.Replace("passengers =", "source Transfer(key id: Int32, Hub: Int32)\n    passengers =");
         var text = source + "\napply airport via Transfer.Hub unknown 0, Flight.Destination";
         var model = Reload(text);
         Assert.Equal("Hub", model.AnalysisUnknownIntegerKeyList.Single().AnalysisRoleRoute.Attribute.Name);
@@ -169,13 +169,14 @@ public sealed class AnalysisApplicationTests
     public void AnIndependentDomainRetainsItsCalendar()
     {
         var m = Reload("""
-            module Diary
-            domain Dates(key Day: Date, Month: Int32, Year: Int32)
-            role d: Dates
-            calendar fiscal on d (Year, Month, Day)
-            source Sales(key id: Int32, amount: Decimal)
-            value = sum(Sales.amount)
-            analysis Diary
+            model Diary
+            stored {
+                domain Dates(key Day: Date, Month: Int32, Year: Int32)
+                role d: Dates
+                calendar fiscal on d (Year, Month, Day)
+                source Sales(key id: Int32, amount: Decimal)
+                value = sum(Sales.amount)
+            }
             role day: Dates
             show value by day
             apply day independent
@@ -191,10 +192,12 @@ public sealed class AnalysisApplicationTests
         var model = Parse(Flights + "\napply airport " + choice);
         var before = script.ExportCode(model);
         Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, """
-            module Travel
-            role a: Airport
-            source Extra(key id: Int32, Hub: Airport, n: Int64) by a = Hub
-            more = sum(Extra.n)
+            model Travel
+            stored {
+                role a: Airport
+                source Extra(key id: Int32, Hub: Airport, n: Int64) by a = Hub
+                more = sum(Extra.n)
+            }
             """));
         Assert.Equal(before, script.ExportCode(model));
         Assert.Single(AnalysisConversion.Project(binding.Write(model, AnalyticsModels.LoadContract())).Reports);
@@ -208,7 +211,7 @@ public sealed class AnalysisApplicationTests
     [InlineData("apply airport via Flight.Origin unknown \"0\"")]
     [InlineData("apply airport via Flight.Origin unknown 2147483648")]
     [InlineData("apply other via Flight.Origin")]
-    public void InvalidApplicationLeavesNoPartialModule(string clause)
+    public void InvalidApplicationLeavesNoPartialModel(string clause)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, Flights + "\n" + clause));

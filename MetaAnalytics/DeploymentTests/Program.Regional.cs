@@ -10,20 +10,22 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Regional");
         await Prepare("Regional", """
-            module Regional
-            domain Region(key RegionKey: Int32)
-            domain Shop(key ShopKey: Int32, feed: Int32)
-            domain Year(key YearKey: Int32)
-            domain Quarter(key QuarterKey: Int32)
-            role region: Region
-            role shop: Shop
-            role year: Year
-            role quarter: Quarter
-            source Sales(key id: Int32, region: Region, shop: Shop, yr: Year, qtr: Quarter, turnover: Int64, earnings: Int64)
-                by region = region, shop = shop, year = yr, quarter = qtr
-            revenue = sum(Sales.turnover)
-            profit = sum(Sales.earnings)
-            margin = profit / revenue
+            model Regional
+            stored {
+                domain Region(key RegionKey: Int32)
+                domain Shop(key ShopKey: Int32, feed: Int32)
+                domain Year(key YearKey: Int32)
+                domain Quarter(key QuarterKey: Int32)
+                role region: Region
+                role shop: Shop
+                role year: Year
+                role quarter: Quarter
+                source Sales(key id: Int32, region: Region, shop: Shop, yr: Year, qtr: Quarter, turnover: Int64, earnings: Int64)
+                    by region = region, shop = shop, year = yr, quarter = qtr
+                revenue = sum(Sales.turnover)
+                profit = sum(Sales.earnings)
+                margin = profit / revenue
+            }
             """, new ReportBindings([], []) { InputOrders = [new("shop", "feed")], Facts = [new("salesRows","Sales")] },
             additionalReports: """
             regionTotal = revenue[shop: all]
@@ -47,7 +49,7 @@ internal static partial class Program
             bestMargin = inBest(margin)
             show revenue, regionTotal, shopTotal, pair, flipped, shopFirst, regionFirst, fromOne, fromTwo, peakFirst, peakFlipped, rounded, amountAtBest, bestMargin by region across shop
             show revenue, regionTotal, shopTotal, pair, flipped, shopFirst, regionFirst, fromOne, fromTwo, peakFirst, peakFlipped, rounded, amountAtBest, bestMargin by shop across region
-            """ + "\n" + File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "RegionalRankings.mas")));
+            """ + "\n" + File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "RegionalRankings.mas.inc")));
         root = parent;
     }
 }

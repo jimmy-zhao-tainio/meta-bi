@@ -1,0 +1,18 @@
+model Festival
+
+table Movie(key MovieID: Int32, Title: String)
+table Night(key NightID: Int32, Name: String)
+
+table Screening(
+    key id: Int32,
+    MovieID: Movie,
+    NightID: Night,
+    Tickets: Int64,
+    Capacity: Int64
+)
+
+sold = sum(Screening.Tickets)
+
+show sold by Screening.NightID
+
+show sold by Screening.MovieID

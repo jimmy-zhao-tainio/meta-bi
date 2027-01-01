@@ -33,7 +33,8 @@ the bottom two by market share.
 
 [Shares.mas](../../Script/Examples/Analysis/Shares.mas) declares the `shop`
 role and the `revenue` input. The [fixture](../../DeploymentTests/Program.Portfolio.cs)
-adds [MarketRankings.mas](../../DeploymentTests/MarketRankings.mas).
+supplies `revenue` as a stored measure and appends the calculations from
+[MarketRankings.mas.inc](../../DeploymentTests/MarketRankings.mas.inc) to the report.
 These excerpts isolate the expressions used in the check.
 
 ```mas
@@ -76,7 +77,9 @@ The commands create fresh output paths.
 ### Round-trip an analysis
 
 Import [Comparison.mas](../../Script/Examples/Analysis/Comparison.mas)
-into a workspace, then export its definitions.
+into a workspace, then export its definitions. This file begins with
+`model Comparison` and declares two numeric inputs and a year role.
+The next step supplies the stored measures.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -94,13 +97,17 @@ Get-Content "$work.mas"
 ```
 
 Look for the `comparison` function and `show sales, earnings by year`.
-The exported file contains the analysis. It has no sales data.
+The exported file contains the report definitions. It has no sales data.
 
 ### Generate both translations
 
-The annual fixture supplies the same [model definition](../../DeploymentTests/Annual.mas)
-to **Comparison** and **Change**. This prepares both translations without
-creating a database.
+The [annual fixture](../../DeploymentTests/Program.Reports.cs) prefixes the
+`stored` block in [Annual.mas.inc](../../DeploymentTests/Annual.mas.inc) with
+`model Comparison` or `model Change` to produce each `Bindings.mas`.
+The [deployment code](../../DeploymentTests/Program.cs) imports that file
+and the matching report file together with `ImportApplication`. It exports
+the reloaded model as a single `RoundTrip.mas`. These commands generate
+both translations without creating a database.
 
 ```powershell
 $project = "MetaAnalytics/DeploymentTests"

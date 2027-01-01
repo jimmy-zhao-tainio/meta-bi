@@ -1,4 +1,4 @@
-analysis Invoice
+model Invoice
 
 input lines: Lines
 input invoice: Invoice

@@ -51,11 +51,13 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
     {
         var source = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(source, """
-            module Ledger
-            domain Region(key code: Int32)
-            source Entry(key serial: Int64, value: Int32)
-            amount = sum(Entry.value)
-            analysis Ledger
+            model Ledger
+            stored {
+                domain Region(key code: Int32)
+                source Entry(key serial: Int64, value: Int32)
+                amount = sum(Entry.value)
+            }
+
             role place: Region
             input amount: Number
             show amount by place
@@ -78,13 +80,15 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
     {
         var source = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(source, """
-            module Stock
-            domain Places(key PlaceKey: Int32)
-            role place: Places
-            source balances(key id: Int32, location: Places, quantity: Int64?) by place = location
-            published = sum(known(balances.quantity))
-            operand = sum(known(balances.quantity))
-            doubled = operand + operand
+            model Stock
+            stored {
+                domain Places(key PlaceKey: Int32)
+                role place: Places
+                source balances(key id: Int32, location: Places, quantity: Int64?) by place = location
+                published = sum(known(balances.quantity))
+                operand = sum(known(balances.quantity))
+                doubled = operand + operand
+            }
             """);
         var cube = AnalyticsToMultiDimensionalConverter.Convert(source);
         Assert.Equal("Preserve", cube.MeasureList.Single(m => m.Name == "published").NullProcessing);
@@ -96,16 +100,17 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         var script = new AnalyticsScriptService();
-        script.ImportCode(model, """
-            module Work
-            domain Zones(key Code: Int32)
-            role zone: Zones
-            source jobs(key id: Int64, zoneId: Zones, units: Int64, cost: Int64) by zone = zoneId
-            volume = sum(jobs.units)
-            expense = sum(jobs.cost)
-            """);
-        script.ImportCode(model, """
-            analysis Work
+        script.ImportApplication(model, """
+            model Work
+            stored {
+                domain Zones(key Code: Int32)
+                role zone: Zones
+                source jobs(key id: Int64, zoneId: Zones, units: Int64, cost: Int64) by zone = zoneId
+                volume = sum(jobs.units)
+                expense = sum(jobs.cost)
+            }
+            """, """
+            model Work
             input volume: Number
             role area: Zones
             admitted = top 2 area by volume with ties
@@ -125,16 +130,17 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         var script = new AnalyticsScriptService();
-        script.ImportCode(model, """
-            module Work
-            domain Zones(key Code: Int32)
-            role zone: Zones
-            source jobs(key id: Int64, zoneId: Zones, units: Int64, cost: Int64) by zone = zoneId
-            volume = sum(jobs.units)
-            expense = sum(jobs.cost)
-            """);
-        script.ImportCode(model, """
-            analysis Work
+        script.ImportApplication(model, """
+            model Work
+            stored {
+                domain Zones(key Code: Int32)
+                role zone: Zones
+                source jobs(key id: Int64, zoneId: Zones, units: Int64, cost: Int64) by zone = zoneId
+                volume = sum(jobs.units)
+                expense = sum(jobs.cost)
+            }
+            """, """
+            model Work
             role area: Zones
             ratio = expense / volume
             combined = ratio[area: selected]
@@ -188,15 +194,15 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
     }
 
     [Fact]
-    public void KeyedSum_PreviousContractConvertsWithoutChangingTheWorkspace()
+    public void KeyedSum_PreviousContractIsRejectedWithoutChangingTheWorkspace()
     {
         var source = new MetaAnalyticsWorkspaceBinding().Write(CreateConvertibleAnalyticsModel(),
             MetaAnalytics.Core.AnalyticsModels.LoadContract());
-        var expected = AnalyticsToMultiDimensionalConverter.Convert(source);
+        AnalyticsToMultiDimensionalConverter.Convert(source);
         Assert.Equal(1, source.Model.Entities.RemoveAll(e => e.Name == nameof(KeyedMeasureSum)));
         var before = source.Clone();
-        var actual = AnalyticsToMultiDimensionalConverter.Convert(source);
-        Assert.Null(InMemoryWorkspaceComparer.FindDifference(expected, actual));
+        var error = Assert.Throws<InvalidOperationException>(() => AnalyticsToMultiDimensionalConverter.Convert(source));
+        Assert.Contains("current MetaAnalytics model contract", error.Message);
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(before, source));
     }
 

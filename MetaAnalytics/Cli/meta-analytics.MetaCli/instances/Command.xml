@@ -137,12 +137,12 @@
       <Token>from</Token>
     </Command>
     <Command Id="cmd-from-script-code" ApplicationId="app-meta-analytics" ParentCommandId="cmd-from">
-      <Description>Read an analytics script from text. Start with module and the model name, then write one definition per line.</Description>
+      <Description>Read By text. Start with model and the model name, then write one declaration per line.</Description>
       <Name>from script-code</Name>
       <Token>script-code</Token>
     </Command>
     <Command Id="cmd-from-script-file" ApplicationId="app-meta-analytics" ParentCommandId="cmd-from">
-      <Description>Read an analytics script from a .mas file. On a new model, omitting source declarations introduces non-nullable Decimal inputs.</Description>
+      <Description>Read a By model from a .mas file. Declare the tables or inputs the report needs.</Description>
       <Name>from script-file</Name>
       <Token>script-file</Token>
     </Command>

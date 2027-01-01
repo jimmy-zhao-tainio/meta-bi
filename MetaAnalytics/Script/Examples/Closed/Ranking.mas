@@ -1,14 +1,14 @@
-module Ranking
+model Ranking
 
-domain Regions(key RegionKey: Int64)
-role region: Regions
-source lines(key id: Int64, RegionKey: Regions, amount: Decimal, cost: Decimal)
-    by region = RegionKey
+stored {
+    domain Regions(key RegionKey: Int64)
+    role region: Regions
+    source lines(key id: Int64, RegionKey: Regions, amount: Decimal, cost: Decimal)
+        by region = RegionKey
 
-visits = count(lines.id)
-population eligible by region = visits
-
-analysis Ranking
+    visits = count(lines.id)
+    population eligible by region = visits
+}
 
 performance = {
     revenue: sum(lines.amount)

@@ -1,4 +1,4 @@
-analysis Totals
+model Totals
 
 input inventory: Inventory
 role warehouse: Warehouse

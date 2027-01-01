@@ -1,15 +1,15 @@
-module Trial
+model Trial
 
-domain Dates(key Day: Date, Month: Int32, Year: Int32)
-role day: Dates
-calendar fiscal on day (Year, Month, Day)
-source lines(key id: Int64, Day: Dates, amount: Decimal, cost: Decimal)
-    by day = Day
-revenue = sum(lines.amount)
-cost = sum(lines.cost)
-profit = revenue - cost
-
-analysis Trial
+stored {
+    domain Dates(key Day: Date, Month: Int32, Year: Int32)
+    role day: Dates
+    calendar fiscal on day (Year, Month, Day)
+    source lines(key id: Int64, Day: Dates, amount: Decimal, cost: Decimal)
+        by day = Day
+    revenue = sum(lines.amount)
+    cost = sum(lines.cost)
+    profit = revenue - cost
+}
 
 change(measure x) = x - x[period(fiscal.Month, -1)]
 

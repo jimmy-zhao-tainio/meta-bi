@@ -27,7 +27,7 @@ public sealed class AnalysisWriterBoundaryTests
     public void QuotedReferencesCannotConsumeTheFollowingDeclaration(string name)
     {
         var model = RoundTrip($"""
-            analysis Trial
+            model Trial
             input {name}: Number
             x = `{name}`
             y = 1
@@ -46,7 +46,7 @@ public sealed class AnalysisWriterBoundaryTests
     {
         const string shift = "elapsed shifted -1 fiscal.Year matching week, weekday";
         var model = RoundTrip($"""
-            analysis Trial
+            model Trial
             input elapsed: Periods
             input fiscal: Calendar
             input week: Week

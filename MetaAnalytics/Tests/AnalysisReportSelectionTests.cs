@@ -9,12 +9,13 @@ public sealed class AnalysisReportSelectionTests
     {
         var m = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(m, $$"""
-            module Compare
-            domain Day(key DayID: Int32)
-            role reading: Day
-            source Observation(key id: Int32, taken: Day, amount: Int64) by reading = taken
-            units = sum(Observation.amount)
-            analysis Compare
+            model Compare
+            stored {
+                domain Day(key DayID: Int32)
+                role reading: Day
+                source Observation(key id: Int32, taken: Day, amount: Int64) by reading = taken
+                units = sum(Observation.amount)
+            }
             role day: Day
             role baseline: Day
             input units: Number

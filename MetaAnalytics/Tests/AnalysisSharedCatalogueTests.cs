@@ -7,12 +7,12 @@ namespace MetaAnalytics.Tests;
 public sealed class AnalysisSharedCatalogueTests
 {
     private const string Festival = """
-        module Festival
-        domain Movie(key MovieID: Int32, Title: String)
-        source Screening(key ScreeningID: Int32, Feature: Int32, Trailer: Int32, Tickets: Int64)
-        sold = sum(Screening.Tickets)
-
-        analysis Festival
+        model Festival
+        stored {
+            domain Movie(key MovieID: Int32, Title: String)
+            source Screening(key ScreeningID: Int32, Feature: Int32, Trailer: Int32, Tickets: Int64)
+            sold = sum(Screening.Tickets)
+        }
         role screened: Movie
         role advertised: Movie
         show sold by screened across advertised

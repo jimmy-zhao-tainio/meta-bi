@@ -4,22 +4,25 @@
 
 [Names and literals](#names-and-literals) · [Model declarations](#model-declarations) · [Analysis declarations](#declarations) · [Expressions](#expressions) · [Precedence](#precedence)
 
-A UTF-8 `.mas` file can describe its tables and reports together, starting
-with `model`. Alternatively, you can separate the data definitions
-(`module`) from the questions you want to ask (`analysis`). Each header
-occupies a line of its own.
+Every By file starts with `model` and a name on a line of their own.
+Save the file as UTF-8 with the extension `.mas`. The name identifies
+the model that the declarations belong to.
 
-| Section | Header in the cinema example | What you declare here |
-|---|---|---|
-| [Tables and reports](Tables.md) | `model Festival` | Tables, references, calculations and reports in one section |
-| [Model definition](README.md#the-model) | `module Festival` | Sources, domains, relationships and measures |
-| Analysis | `analysis Festival` | Inputs, roles, calculations and reports |
+In [Tickets.mas](Lessons/Tickets.mas), `model Festival` introduces the
+tables, a calculation and two reports. A report that should work with
+several datasets can instead say what it needs from each one.
 
-Use `model` on its own. You can write `module` and `analysis` in separate
-files or together. In a combined file put `module` first and use **the
-same name** in both headers. The header also determines how to read
-quotation marks. `"Ticket price"` names an object in a `module` and
-denotes text in an `analysis` or `model`.
+```mas
+model Festival
+input sold: Number
+role movie: Movie
+show sold by movie
+```
+
+Here the author needs a number called `sold` and a way to group it
+by movie. The application supplies the calculation, the movies and
+their connection to the sales data. The [flight example](../DeploymentTests/Applications.md)
+shows how to save that connection in the file.
 
 ## Names and literals
 
@@ -27,20 +30,20 @@ Names are case-sensitive. An unquoted name starts with a letter or
 underscore and continues with letters, digits or underscores. Keep a quoted
 name or text value on one line. Double its delimiter to include it.
 
-| Form | In `module` | In `analysis` or `model` |
-|---|---|---|
-| `ticket_price` | Name | Name |
-| `"Ticket price"` | Quoted name | Text |
-| `` `Ticket price` `` | — | Quoted name |
-| `"Room ""B"""` | Name containing quotes | Text containing quotes |
-| `12`, `-7` | Signed 32-bit integer constants | Number with optional unary sign |
-| `0.75`, `75%` | — | Decimal fraction, percentage |
-| `-- note` | Comment to end of line | Comment to end of line |
+| Form | Meaning |
+|---|---|
+| `ticket_price` | Name |
+| `` `Ticket price` `` | Name containing a space |
+| `"Ticket price"` | Text |
+| `"Room ""B"""` | Text containing quotes |
+| `12`, `-7` | Integers |
+| `0.75`, `75%` | Decimal fraction and percentage |
+| `-- note` | Comment to end of line |
 
 Use a space between adjacent minus signs in a subtraction such as
-`3 - -2`. In `analysis` and `model`, write digits on both sides of a decimal point.
-The suffix `%` divides by 100. The built-in names `true`, `false` and
-`missing` denote the two logical values and an absent value.
+`3 - -2`. Write digits on both sides of a decimal point. The suffix `%`
+divides by 100. The built-in names `true`, `false` and `missing` denote
+the two logical values and an absent value.
 
 Some words have special meaning only in certain positions. For instance,
 `input order: Number` names an input, while `order` at the start of an
@@ -58,17 +61,21 @@ if the report never used the measure.
 In the forms below, quoted tokens are literal. A suffix `?` makes the
 preceding part optional, `*` allows zero or more repetitions and `|`
 separates alternatives. A `name` can be quoted. These rules describe
-declarations. The [cinema model](Lessons/Cinema.mas) shows how they fit
+declarations. The [cinema model](Lessons/Tickets.mas) shows how they fit
 together in a file.
 
 ### Tables and reports
 
-Start a `model` with one or more table declarations. Write all tables
-before the first calculation or report. The optional `declaration` lines
-use the [analysis grammar](#declarations) directly, without a second header.
+When a file defines its own tables, declare them before the first
+calculation or report. A reusable report can start directly with its
+[declarations](#declarations). To supply stored measures, use a
+[stored block](#stored-definitions).
 
 ```text
-modelFile   = "model" name newline tableDecl (newline tableDecl)* (newline declaration)*
+modelFile   = "model" name newline (tables | storedBlock | reports)
+tables      = tableDecl (newline tableDecl)* (newline reports)?
+storedBlock = "stored" "{" modelItem (newline modelItem)* "}" (newline reports)?
+reports     = declaration (newline declaration)*
 tableDecl   = "table" name "(" tableColumn ("," tableColumn)* ")"
 tableColumn = "key" name ":" scalar | name ":" scalar nullable? | name ":" tableName
 scalar      = "Int32" | "Int64" | "Decimal" | "Double" | "Date" | "Boolean" | "String"
@@ -86,10 +93,16 @@ nullable    = "?"
   Use the full name, such as `Screening.Feature`, to group or filter
   by that reference. Quote each part separately if needed.
 
-### Modules
+### Stored definitions
+
+Use `stored { … }` when defining measures for a workspace that already
+distinguishes sources and their related domains. The block holds the
+source definitions, relationships, calendars and measures. Close the
+block before writing report declarations. In a new workspace, declare
+each source and column explicitly. In an existing one, previously
+saved objects are available by name.
 
 ```text
-model       = "module" name newline modelItem (newline modelItem)*
 modelItem   = "domain" name "(" columns ")"
             | "role" name ":" name
             | "source" name "(" columns ")" ("by" links)?
@@ -107,21 +120,23 @@ names       = name ("," name)*
 population  = name | "selected" "(" name ")"
 ```
 
-- A domain has one non-null key. To connect it to a source in a `module`,
+- A domain has one non-null key. To connect it to a source inside `stored`,
   declare a role for the domain and write `by roleName = columnName` on
-  the source. The column holds a non-null domain key. A `module` supports
-  one role per domain. An `analysis` can assign roles separately with
+  the source. The column holds a non-null domain key. Inside the block,
+  each domain supports one role. Outside it, assign roles separately with
   [`apply`](#applying-a-role).
 - Scalar column types are `Int32`, `Int64`, `Decimal`, `Double`, `String`,
   `Date` and `Boolean`. `Int` means `Int64` and `Text` means `String`.
   A source column can also use its domain name as its type. A trailing
   question mark allows nulls, as in `Decimal?`.
-- A standalone model needs a measure, population or order. A model
-  followed by an analysis can instead supply just the source definitions.
+- When imported alone, a stored block needs a measure, population or
+  order. When combined with report declarations, it can supply just
+  the source definitions.
 
 ### Model expressions
 
-For `modelExpr`, use measures, integer constants, aggregates, arithmetic,
+In a stored block, `modelExpr` accepts measures, signed 32-bit integer
+constants, aggregates, arithmetic,
 numeric conditions or one of the specialised forms below. Parentheses
 group expressions. Multiplication and division precede addition and
 subtraction. Operators at the same level group from the left.
@@ -149,13 +164,12 @@ The links below lead to complete model definitions.
 
 ## Declarations
 
-An analysis requires at least one declaration. Start each on a new line.
+Write one declaration per line after the model name, tables or stored block.
 Expressions and reports can continue on later lines. Keep prefix words
 such as `selected` on the same line as the start of their operand.
 Indentation has no effect on grouping.
 
 ```text
-analysis     = "analysis" name newline declaration (newline declaration)*
 declaration  = "input" name ":" name
              | "role" name ":" name
              | "apply" name choice
@@ -184,13 +198,11 @@ clause       = "by" expressions | "across" expressions
              | "subtotal" expressions | "total" | "drill" "through" name
 ```
 
-- The analysis can refer directly to a measure of the same model.
-  `input sold: Number` makes that dependency explicit and reuses the
-  measure's name. A separate analysis needs a declaration for `sold`
-  if no model supplies it.
-- In a separate `analysis`, declare each role it uses. In `role movie: Movie`, the
-  analysis looks up the domain `Movie`. The name `movie` belongs to
-  the analysis.
+- Use a stored measure by name. When the application supplies it,
+  declare what the report expects, for example `input sold: Number`.
+- A table reference such as `Screening.MovieID` already gives the
+  report a way to group rows. For a reusable report, `role movie: Movie`
+  names the grouping `movie` and identifies `Movie` as the set of members.
 - `measure x` and `x: measure` declare the same parameter. Top-level
   definitions can refer to later definitions. Cycles are invalid.
 - Use each report clause at most once. The DAX and MDX report writers
@@ -206,7 +218,7 @@ clause       = "by" expressions | "across" expressions
 An analysis can ask for results by airport while leaving its caller to
 choose whether to count departures or arrivals. To save that choice with
 the analysis, use `apply`. The [flight example](../DeploymentTests/Applications.md)
-defines `airport` and the columns used below. Choose one line.
+defines `airport` and the columns used below. Choose one line to finish the model.
 
 | Declaration | What happens when the report selects airport A |
 |---|---|
@@ -224,7 +236,7 @@ the original key identifies it again.
 
 ## Expressions
 
-These forms apply inside `analysis`. The [function index](Operations.md)
+Use these forms in calculations and reports outside a stored block. The [function index](Operations.md)
 lists arguments and results. The [precedence table](#precedence)
 shows how operators group when parentheses are omitted.
 

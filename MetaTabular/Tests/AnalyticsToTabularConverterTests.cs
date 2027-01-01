@@ -43,16 +43,17 @@ public sealed class AnalyticsToTabularConverterTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         var script = new AnalyticsScriptService();
-        script.ImportCode(model, """
-            module Work
-            domain Zones(key Code: Int32)
-            role zone: Zones
-            source jobs(key id: Int64, zoneId: Zones, units: Int64, cost: Int64) by zone = zoneId
-            volume = sum(jobs.units)
-            expense = sum(jobs.cost)
-            """);
-        script.ImportCode(model, """
-            analysis Work
+        script.ImportApplication(model, """
+            model Work
+            stored {
+                domain Zones(key Code: Int32)
+                role zone: Zones
+                source jobs(key id: Int64, zoneId: Zones, units: Int64, cost: Int64) by zone = zoneId
+                volume = sum(jobs.units)
+                expense = sum(jobs.cost)
+            }
+            """, """
+            model Work
             input volume: Number
             role area: Zones
             admitted = top 2 area by volume with ties
@@ -92,14 +93,14 @@ public sealed class AnalyticsToTabularConverterTests
     }
 
     [Fact]
-    public void KeyedSum_PreviousContractConvertsWithoutChangingTheWorkspace()
+    public void KeyedSum_PreviousContractIsRejectedWithoutChangingTheWorkspace()
     {
         var source = ToState(CloneSample());
-        var expected = AnalyticsToTabularConverter.Convert(source);
+        AnalyticsToTabularConverter.Convert(source);
         Assert.Equal(1, source.Model.Entities.RemoveAll(e => e.Name == nameof(KeyedMeasureSum)));
         var before = source.Clone();
-        var actual = AnalyticsToTabularConverter.Convert(source);
-        Assert.Null(InMemoryWorkspaceComparer.FindDifference(expected, actual));
+        var error = Assert.Throws<InvalidOperationException>(() => AnalyticsToTabularConverter.Convert(source));
+        Assert.Contains("current MetaAnalytics model contract", error.Message);
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(before, source));
     }
 

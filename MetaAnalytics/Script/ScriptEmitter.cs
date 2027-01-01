@@ -30,7 +30,6 @@ internal sealed partial class ScriptEmitter(MetaAnalyticsModel model)
         if (model.AnalyticsModelList.Count != 1 || model.MeasureList.Count == 0 && model.AnalysisProgramList.Count == 0)
             throw new InvalidOperationException("Script export requires one analytics model with measures.");
         var owner = model.AnalyticsModelList[0];
-        text.Append("module ").AppendLine(Name(owner.Name)).AppendLine();
         var facts = model.FactTableList.Select(f => f.TableKind).ToHashSet();
         var tables = model.TableList.Where(t => facts.Contains(t.TableKind)).ToHashSet();
         var attributes = model.AttributeList.ToLookup(a => a.Table);
@@ -122,8 +121,15 @@ internal sealed partial class ScriptEmitter(MetaAnalyticsModel model)
         foreach (var m in model.MeasureList.Except(countOperands).OrderBy(m => m.Name, StringComparer.Ordinal))
             Write(m, tables.Count > 1);
 
-        var code = text.ToString();
-        return inline.Count == 0 || RebuildsExactly(code) ? code : new ScriptEmitter(model).Emit(compact: false);
+        var code = new StringBuilder().Append("model ").AppendLine(Name(owner.Name)).AppendLine()
+            .AppendLine("stored {");
+        foreach (var line in text.ToString().TrimEnd('\r', '\n').Replace("\r\n", "\n").Split('\n'))
+        {
+            if (line.Length > 0) code.Append("    ").Append(line);
+            code.AppendLine();
+        }
+        var result = code.AppendLine("}").ToString();
+        return inline.Count == 0 || RebuildsExactly(result) ? result : new ScriptEmitter(model).Emit(compact: false);
     }
 
     private void FindInlineOperands()
@@ -157,7 +163,7 @@ internal sealed partial class ScriptEmitter(MetaAnalyticsModel model)
     {
         var rebuilt = MetaAnalyticsModel.CreateEmpty();
         if (model.AnalysisProgramList.Count != 0)
-            code += Environment.NewLine + Analysis.PlanWriter.Write(Analysis.AnalysisReader.Read(model));
+            code += Environment.NewLine + Analysis.PlanWriter.Body(Analysis.AnalysisReader.Read(model));
         try { new AnalyticsScriptService().ImportCode(rebuilt, code); }
         catch (InvalidOperationException) { return false; }
         var binding = new MetaAnalyticsWorkspaceBinding();
@@ -252,7 +258,7 @@ internal sealed partial class ScriptEmitter(MetaAnalyticsModel model)
         if (!MetaIdentity.TryValidate(name, out var error)) throw new InvalidOperationException(error);
         return (char.IsLetter(name[0]) || name[0] == '_') && name.All(c => char.IsLetterOrDigit(c) || c == '_') &&
             name is not ("source" or "domain" or "role" or "by" or "on" or "key" or "if" or "missing" or "hidden")
-            ? name : "\"" + name.Replace("\"", "\"\"") + "\"";
+            ? name : "`" + name.Replace("`", "``") + "`";
     }
 
     private static InvalidOperationException Unsupported(Measure m, string message) =>

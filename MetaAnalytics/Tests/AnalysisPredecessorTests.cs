@@ -10,7 +10,7 @@ public sealed class AnalysisPredecessorTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(model, """
-            analysis Trial
+            model Trial
             role year: Period
             input revenue: Number
             prior = revenue[year: previous(year)]
@@ -25,6 +25,7 @@ public sealed class AnalysisPredecessorTests
     private static AnalysisData Data(params object[] keys) => new AnalysisData()
         .Table("years", "id", keys.Select(key => new object?[] { key }).ToArray()).Role("year", "years")
         .Table("sales", "id year revenue", [1, 2019, 15], [2, 2020, 88], [3, 2025, 42])
+        .Link("sales", "year", "year")
         .Sum("revenue", "sales");
 
     private static void SameCells(AnalysisQuery expected, AnalysisQuery actual)
@@ -49,7 +50,8 @@ public sealed class AnalysisPredecessorTests
     {
         var model = Model();
         var data = Data(2024, 2020, 2025, 2019).At("year", 2025)
-            .Table("emptySales", "id year revenue").Sum("noSales", "emptySales", "revenue");
+            .Table("emptySales", "id year revenue").Link("emptySales", "year", "year")
+            .Sum("noSales", "emptySales", "revenue");
         SameCells(AnalysisQuery.Select(model, data, "2024", "noSales"),
             AnalysisQuery.Select(model, data, "previous(year)", "prior"));
     }
@@ -59,7 +61,7 @@ public sealed class AnalysisPredecessorTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(model, """
-            analysis Trial
+            model Trial
             role year: Period
             prior = previous(year).caption
             show prior by year order year by year desc
@@ -102,6 +104,7 @@ public sealed class AnalysisPredecessorTests
         var first = new DateOnly(2024, 1, 1);
         var data = new AnalysisData().Table("years", "id", [first], [first.AddDays(1)])
             .Role("year", "years").At("year", first.AddDays(1))
+            .Link("sales", "year", "year")
             .Table("sales", "id year revenue", [1, first, 15]).Sum("revenue", "sales");
         var error = Assert.Throws<InvalidOperationException>(() => AnalysisQuery.Select(Model(), data, "prior"));
         Assert.Contains("ordered integer key", error.Message);

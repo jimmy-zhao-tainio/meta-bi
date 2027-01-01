@@ -1,12 +1,14 @@
-module Market
+model Market
 
-source sales(key id: Int64, customer: Int64, amount: Decimal?)
-source budget(target: Decimal)
+stored {
+    source sales(key id: Int64, customer: Int64, amount: Decimal?)
+    source budget(target: Decimal)
 
-tickets = count(sales.id)
-buyers = count(distinct(sales.customer))
-revenue = sum(known(sales.amount))
-target = sum(budget.target)
+    tickets = count(sales.id)
+    buyers = count(distinct(sales.customer))
+    revenue = sum(known(sales.amount))
+    target = sum(budget.target)
 
-variance = revenue - target
-varianceRate on sales = if target > 0 then variance / target else missing
+    variance = revenue - target
+    varianceRate on sales = if target > 0 then variance / target else missing
+}

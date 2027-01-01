@@ -1,4 +1,4 @@
-analysis Grain
+model Grain
 
 input sales: Lines
 input order: Order

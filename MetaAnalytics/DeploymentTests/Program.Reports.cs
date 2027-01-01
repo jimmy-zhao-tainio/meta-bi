@@ -17,11 +17,11 @@ internal static partial class Program
     {
         if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
         var parent = root;
-        var body = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Annual.mas"));
+        var body = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Annual.mas.inc"));
         foreach (var name in AnnualExamples)
         {
             root = Path.Combine(parent, name);
-            await Prepare(name, $"module {name}\n\n{body}");
+            await Prepare(name, $"model {name}\n\n{body}");
         }
         root = parent;
     }
@@ -34,22 +34,26 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Leaders");
         await Prepare("Leaders", """
-            module Leaders
-            domain Rider(key RiderId: Int32, DisplayName: Text, team: Text, age: Int32)
-            role rider: Rider
-            source Standings(key id: Int32, RiderId: Rider, Score: Int64) by rider = RiderId
-            points = sum(Standings.Score)
+            model Leaders
+            stored {
+                domain Rider(key RiderId: Int32, DisplayName: Text, team: Text, age: Int32)
+                role rider: Rider
+                source Standings(key id: Int32, RiderId: Rider, Score: Int64) by rider = RiderId
+                points = sum(Standings.Score)
+            }
             """, new ReportBindings([new("name","rider","DisplayName"), new("team","rider","team"), new("age","rider","age")], []));
         root = Path.Combine(parent, "Defending");
         await Prepare("Defending", """
-            module Defending
-            domain Rider(key RiderId: Int32)
-            domain Season(key SeasonId: Int32)
-            role rider: Rider
-            role season: Season
-            source Results(key id: Int32, RiderId: Rider, SeasonId: Season, Score: Int64)
-                by rider = RiderId, season = SeasonId
-            points = sum(Results.Score)
+            model Defending
+            stored {
+                domain Rider(key RiderId: Int32)
+                domain Season(key SeasonId: Int32)
+                role rider: Rider
+                role season: Season
+                source Results(key id: Int32, RiderId: Rider, SeasonId: Season, Score: Int64)
+                    by rider = RiderId, season = SeasonId
+                points = sum(Results.Score)
+            }
             """, new ReportBindings([], [new("contest","CalendarCopy")]));
         root = parent;
     }

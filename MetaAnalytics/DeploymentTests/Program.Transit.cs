@@ -20,15 +20,17 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Transit");
         await Prepare("Transit", """
-            module Transit
-            domain Journey(key JourneyKey: Int32)
-            role journey: Journey
-            source Leg(key id: Int32, trip: Journey, km: Int64, minutes: Int64) by journey = trip
-            source Estimates(key trip: Journey, forecast: Int64) by journey = trip
-            distance = sum(Leg.km)
-            calls = count(Leg.id)
-            elapsed = sum(Leg.minutes)
-            minutesEstimate = sum(Estimates.forecast)
+            model Transit
+            stored {
+                domain Journey(key JourneyKey: Int32)
+                role journey: Journey
+                source Leg(key id: Int32, trip: Journey, km: Int64, minutes: Int64) by journey = trip
+                source Estimates(key trip: Journey, forecast: Int64) by journey = trip
+                distance = sum(Leg.km)
+                calls = count(Leg.id)
+                elapsed = sum(Leg.minutes)
+                minutesEstimate = sum(Estimates.forecast)
+            }
             """, TransitBindings());
         root = parent;
     }

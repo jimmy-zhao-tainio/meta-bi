@@ -14,6 +14,7 @@ internal static partial class Program
         var model = Binding.Read(Binding.Write(source, Contract.Value));
         static AnalysisData Days() => new AnalysisData().Table("days","id",[1],[2])
             .Role("day","days").Independent("baseline","days")
+            .Link("observations","day","day")
             .Table("observations","id day amount",[11,1,2],[12,2,7]).Sum("units","observations","amount");
         var all = Days();
         var restricted = Days().Selected("day",2).Selected("baseline",1);

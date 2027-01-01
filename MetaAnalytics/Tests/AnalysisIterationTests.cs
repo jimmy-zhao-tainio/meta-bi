@@ -8,16 +8,17 @@ public sealed class AnalysisIterationTests
     private static MeasureReport Project(string body, ReportBindings? bindings = null)
     {
         var m = MetaAnalyticsModel.CreateEmpty();
-        new AnalyticsScriptService().ImportCode(m, $"""
-            module Compare
-            domain Day(key DayID: Int32)
-            role reading: Day
-            source Observation(key id: Int32, posted: Day, amount: Int64) by reading = posted
-            units = sum(Observation.amount)
-            analysis Compare
+        new AnalyticsScriptService().ImportCode(m, $$"""
+            model Compare
+            stored {
+                domain Day(key DayID: Int32)
+                role reading: Day
+                source Observation(key id: Int32, posted: Day, amount: Int64) by reading = posted
+                units = sum(Observation.amount)
+            }
             role day: Day
             input units: Number
-            {body}
+            {{body}}
             """);
         var workspace = new MetaAnalyticsWorkspaceBinding().Write(m, AnalyticsModels.LoadContract());
         return Assert.Single(AnalysisConversion.Project(workspace, bindings ?? new([], [])).Reports);
@@ -109,19 +110,20 @@ public sealed class AnalysisIterationTests
     public void ASourceWithoutAPathDoesNotImplicitlyBecomeIndependent(string reading)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        new AnalyticsScriptService().ImportCode(model, $"""
-            module Compare
-            domain Day(key DayID: Int32)
-            domain Region(key RegionID: Int32)
-            role reading: Day
-            role salesRegion: Region
-            source Observation(key id: Int32, posted: Day, amount: Int64) by reading = posted
-            source Forecast(key id: Int32, place: Region) by salesRegion = place
-            units = sum(Observation.amount)
-            analysis Compare
+        new AnalyticsScriptService().ImportCode(model, $$"""
+            model Compare
+            stored {
+                domain Day(key DayID: Int32)
+                domain Region(key RegionID: Int32)
+                role reading: Day
+                role salesRegion: Region
+                source Observation(key id: Int32, posted: Day, amount: Int64) by reading = posted
+                source Forecast(key id: Int32, place: Region) by salesRegion = place
+                units = sum(Observation.amount)
+            }
             role day: Day
             role region: Region
-            show {reading} by day across region
+            show {{reading}} by day across region
             """);
         var workspace = new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
         var error = Assert.Throws<InvalidOperationException>(() => AnalysisConversion.Project(workspace));

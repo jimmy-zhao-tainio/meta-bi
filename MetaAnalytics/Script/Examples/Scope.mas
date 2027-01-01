@@ -1,22 +1,24 @@
-module Scope
+model Scope
 
-domain Dates(key Day: Date, Month: Int32)
-role day: Dates
-calendar period on day (Month, Day)
-source facts(d: Dates, a: Decimal, b: Decimal, k: Int64) by day = d
+stored {
+    domain Dates(key Day: Date, Month: Int32)
+    role day: Dates
+    calendar period on day (Month, Day)
+    source facts(d: Dates, a: Decimal, b: Decimal, k: Int64) by day = d
 
-x = sum(facts.a)
-y = sum(facts.b)
-ratio = x / y
-identities = count(distinct(facts.k))
+    x = sum(facts.a)
+    y = sum(facts.b)
+    ratio = x / y
+    identities = count(distinct(facts.k))
 
--- Rebuild the ratio explicitly for comparison.
-periodX = x[toDate(period.Month)]
-periodY = y[toDate(period.Month)]
-rebuilt = periodX / periodY
+    -- Rebuild the ratio explicitly for comparison.
+    periodX = x[toDate(period.Month)]
+    periodY = y[toDate(period.Month)]
+    rebuilt = periodX / periodY
 
-overPeriod = ratio[toDate(period.Month)]
-uniqueOverPeriod = identities[toDate(period.Month)]
-score = if identities > 0 then ratio else missing
-overScore = score[toDate(period.Month)]
-lastScore = last(known(score[toDate(period.Month)]))
+    overPeriod = ratio[toDate(period.Month)]
+    uniqueOverPeriod = identities[toDate(period.Month)]
+    score = if identities > 0 then ratio else missing
+    overScore = score[toDate(period.Month)]
+    lastScore = last(known(score[toDate(period.Month)]))
+}

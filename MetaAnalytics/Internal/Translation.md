@@ -9,30 +9,49 @@ model to run.
 
 [Report rows](#one-row-per-night) · [Division](#a-fraction-at-any-level) · [Averages](#an-average-over-movies) · [Previous night](#one-night-earlier)
 
+**Movie**
+
+| MovieID | Title |
+|---:|---|
+| 1 | The Last Train to Kiruna |
+| 2 | A Wedding in June |
+
+**Night**
+
+| NightID | Name |
+|---:|---|
+| 1 | Monday |
+| 2 | Tuesday |
+
 **Screening**
 
-| id | MovieID | Movie | NightID | Night | Tickets | Capacity |
-|---:|---:|---|---:|---|---:|---:|
-| 1 | 1 | The Last Train to Kiruna | 1 | Monday | 80 | 100 |
-| 2 | 2 | A Wedding in June | 1 | Monday | 4 | 20 |
-| 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
-| 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
+| id | MovieID | NightID | Tickets | Capacity |
+|---:|---:|---:|---:|---:|
+| 1 | 1 | 1 | 80 | 100 |
+| 2 | 2 | 1 | 4 | 20 |
+| 3 | 1 | 2 | 18 | 20 |
+| 4 | 2 | 2 | 30 | 100 |
 
-The [Festival model](README.md#the-model) connects `night` to `NightID`
-and `movie` to `MovieID`. It defines
-`sold = sum(Screening.Tickets)` and `seats = sum(Screening.Capacity)`.
-
-Use these declarations for all four By excerpts. The corresponding
-DAX and MDX assume the Festival model, including its dimensions and
-measures, already exists on the target.
+Start with these definitions from [Festival.mas](Lessons/Festival.mas).
+The By excerpts below use the same tables and measures. The DAX and MDX
+queries assume this model is already available on the target.
 
 ```mas
-analysis Festival
+model Festival
 
-input sold: Number
-input seats: Number
-role night: Night
-role movie: Movie
+table Movie(key MovieID: Int32, Title: String)
+table Night(key NightID: Int32, Name: String)
+
+table Screening(
+    key id: Int32,
+    MovieID: Movie,
+    NightID: Night,
+    Tickets: Int64,
+    Capacity: Int64
+)
+
+sold = sum(Screening.Tickets)
+seats = sum(Screening.Capacity)
 ```
 
 ## One row per night
@@ -43,16 +62,16 @@ labels in the later lessons are added for display.
 **By**
 
 ```mas
-show sold by night
+show sold by Screening.NightID
 ```
 
 **DAX**
 
 ```dax
 EVALUATE SELECTCOLUMNS(VALUES('Night'[NightID]),
-  "night", 'Night'[NightID],
+  "Screening.NightID", 'Night'[NightID],
   "sold", [sold])
-ORDER BY [night] ASC
+ORDER BY [Screening.NightID] ASC
 ```
 
 `VALUES` supplies the night keys. `SELECTCOLUMNS` evaluates `[sold]`
@@ -63,9 +82,9 @@ on that night.
 
 ```mdx
 WITH
-MEMBER [Measures].[night] AS
+MEMBER [Measures].[Screening.NightID] AS
   [Night].[NightID].CurrentMember.Properties("KEY0", TYPED)
-SELECT {[Measures].[night], [Measures].[sold]} ON 0,
+SELECT {[Measures].[Screening.NightID], [Measures].[sold]} ON 0,
 Order(
   [Night].[NightID].[NightID].Members,
   [Night].[NightID].CurrentMember.Properties("KEY0", TYPED), BASC
@@ -77,7 +96,7 @@ Axis 1 orders the nights by key. Axis 0 requests the key of the
 current member and the sales measure. Both queries describe the same
 two columns.
 
-| night | sold |
+| Screening.NightID | sold |
 |---:|---:|
 | 1 | 84 |
 | 2 | 48 |
@@ -117,7 +136,7 @@ Keep the definition of `fill`. Here the unit of iteration is one movie.
 **By**
 
 ```mas
-typical = mean(fill by selected movie)
+typical = mean(fill by selected Screening.MovieID)
 ```
 
 **DAX**
@@ -158,7 +177,7 @@ On the Tuesday row, we want to see Monday's rate alongside Tuesday's.
 **By**
 
 ```mas
-earlier = fill[night: previous(night)]
+earlier = fill[Screening.NightID: previous(Screening.NightID)]
 ```
 
 **DAX**

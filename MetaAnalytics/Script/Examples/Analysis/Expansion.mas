@@ -1,4 +1,4 @@
-analysis Expansion
+model Expansion
 
 input price: Number
 input volume: Number

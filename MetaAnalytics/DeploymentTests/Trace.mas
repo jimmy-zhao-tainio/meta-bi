@@ -1,4 +1,4 @@
-analysis Trace
+model Trace
 
 role point: Station
 input magnitude: Number

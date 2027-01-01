@@ -48,22 +48,23 @@ public sealed class AnalysisRoundTripTests
         var model = MetaAnalyticsModel.CreateEmpty();
         script.ImportFile(model, Path.Combine(Examples, "Change.mas"));
         var old = model.AnalysisReferenceList.Select(r => (r.Id, r.AnalysisSymbol.Id, r.AnalysisExpression.Id)).ToArray();
-        script.ImportCode(model, "analysis Change\ndelta = marginChange - incrementalMargin");
+        script.ImportCode(model, "model Change\ndelta = marginChange - incrementalMargin");
         Assert.Equal(old, model.AnalysisReferenceList.Take(old.Length)
             .Select(r => (r.Id, r.AnalysisSymbol.Id, r.AnalysisExpression.Id)));
         var before = script.ExportCode(model);
-        Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, "analysis Change\nx = missingName"));
+        Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, "model Change\nx = missingName"));
         Assert.Equal(before, script.ExportCode(model));
     }
 
     [Fact]
-    public void SourceOnlyModuleCanSupplyACompleteAnalysis()
+    public void StoredSourcesCanSupplyACompleteReport()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(model, """
-            module Trial
-            source data(key k: Int64, v: Decimal)
-            analysis Trial
+            model Trial
+            stored {
+                source data(key k: Int64, v: Decimal)
+            }
             sales = sum(data.v)
             """);
         var next = MetaAnalyticsModel.CreateEmpty();
@@ -80,7 +81,7 @@ public sealed class AnalysisRoundTripTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(model, """
-            analysis Trial
+            model Trial
             diff(measure x, measure y) = x - y
             result = diff(10, 4)
             """);
@@ -108,7 +109,7 @@ public sealed class AnalysisRoundTripTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(model, """
-            analysis Rates
+            model Rates
             input rate: Number
             positive = one(roots where rate > 0)
             roots = solve rate where rate * rate = 4
@@ -152,12 +153,19 @@ public sealed class AnalysisRoundTripTests
     [InlineData("a = { b: 1, b: 2 }")]
     [InlineData("a = { b: 1 }\nc = a.d")]
     [InlineData("publish sales as sales")]
-    public void FailureLeavesNoPartialModule(string body)
+    public void FailureLeavesNoPartialModel(string body)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         var before = binding.Write(model, AnalyticsModels.LoadContract());
         Assert.Throws<InvalidOperationException>(() => script.ImportCode(model,
-            "module Trial\nsource data(key k: Int64, v: Decimal)\nsales = sum(data.v)\nanalysis Trial\n" + body));
+            $$"""
+            model Trial
+            stored {
+                source data(key k: Int64, v: Decimal)
+                sales = sum(data.v)
+            }
+            {{body}}
+            """));
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(before, binding.Write(model, before.Model)));
     }
 }

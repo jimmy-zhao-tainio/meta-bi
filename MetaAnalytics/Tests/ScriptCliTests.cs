@@ -7,11 +7,14 @@ namespace MetaAnalytics.Tests;
 public sealed class ScriptCliTests : IDisposable
 {
     private const string Sales = """
-        module Sales
-        revenue = sum(sales.amount)
-        cost = sum(sales.cost)
-        profit = revenue - cost
-        margin = profit / revenue
+        model Sales
+        stored {
+            source sales(amount: Decimal, cost: Decimal)
+            revenue = sum(sales.amount)
+            cost = sum(sales.cost)
+            profit = revenue - cost
+            margin = profit / revenue
+        }
         """;
 
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("meta-analytics-script-");
@@ -45,10 +48,12 @@ public sealed class ScriptCliTests : IDisposable
 
         var text = Run($"to script-code --workspace \"{workspace}\"");
         var lines = text.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal("module Sales", lines[0]);
-        Assert.Equal("source sales(amount: Decimal, cost: Decimal)", lines[1]);
-        var declarations = Sales.ReplaceLineEndings("\n").Split('\n').Skip(1);
-        Assert.Equal(declarations.Order(StringComparer.Ordinal), lines.Skip(2).Order(StringComparer.Ordinal));
+        Assert.Equal("model Sales", lines[0]);
+        Assert.Equal("stored {", lines[1]);
+        Assert.Equal("    source sales(amount: Decimal, cost: Decimal)", lines[2]);
+        Assert.Equal("}", lines[^1]);
+        var declarations = Sales.ReplaceLineEndings("\n").Split('\n')[3..^1];
+        Assert.Equal(declarations.Order(StringComparer.Ordinal), lines[3..^1].Order(StringComparer.Ordinal));
         Run($"to script-path --out \"{output}\" --workspace \"{workspace}\"");
         Assert.Equal(text, File.ReadAllText(output));
     }
@@ -97,9 +102,11 @@ public sealed class ScriptCliTests : IDisposable
         var output = Path.Combine(root.FullName, "calendar.mas");
         Run($"from script-file --path \"{path}\" --output-xml \"{xml}\"");
         const string amendment = """
-            module Retail
-            closing = last(sales[toDate(fiscal.Month)])
-            lastSale = last(known(sales[toDate(fiscal.Month)]))
+            model Retail
+            stored {
+                closing = last(sales[toDate(fiscal.Month)])
+                lastSale = last(known(sales[toDate(fiscal.Month)]))
+            }
             """;
         Run($"from script-code --code \"{amendment}\" --workspace \"{xml}\"");
         Run($"to script-path --out \"{output}\" --workspace \"{xml}\"");
@@ -174,9 +181,11 @@ public sealed class ScriptCliTests : IDisposable
         var output = Path.Combine(root.FullName, "peers.mas");
         Run($"from script-file --path \"{path}\" --output-xml \"{xml}\"");
         const string amendment = """
-            module Peers
-            gap = score - market
-            relative = score / market
+            model Peers
+            stored {
+                gap = score - market
+                relative = score / market
+            }
             """;
         Run($"from script-code --code \"{amendment}\" --workspace \"{xml}\"");
         Run($"to script-path --out \"{output}\" --workspace \"{xml}\"");
@@ -212,7 +221,7 @@ public sealed class ScriptCliTests : IDisposable
     {
         var workspace = Path.Combine(root.FullName, "xml");
         Run($"from script-code --code \"{Sales}\" --output-xml \"{workspace}\"");
-        Run($"from script-code --code \"module Sales\namountPlus = profit + cost\" --workspace \"{workspace}\"");
+        Run($"from script-code --code \"model Sales\nstored {{\namountPlus = profit + cost\n}}\" --workspace \"{workspace}\"");
 
         var model = Load(workspace);
         var added = Assert.Single(model.MeasureList, row => row.Name == "amountPlus");
@@ -233,7 +242,7 @@ public sealed class ScriptCliTests : IDisposable
         var workspace = Path.Combine(root.FullName, "xml");
         Run($"from script-code --code \"{Sales}\" --output-xml \"{workspace}\"");
         var original = await TypedWorkspaceModelMapper.LoadStateAsync(workspace);
-        var code = $"module Sales\npending = sum(sales.amount)\n{invalid}";
+        var code = $"model Sales\nstored {{\npending = sum(sales.amount)\n{invalid}\n}}";
 
         var result = CliTestRunner.RunStandardCli("meta-analytics",
             $"from script-code --code \"{code}\" --workspace \"{workspace}\"");
@@ -244,8 +253,9 @@ public sealed class ScriptCliTests : IDisposable
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(original, reloaded));
 
         var fresh = Path.Combine(root.FullName, "fresh");
+        var initial = $"model Sales\nstored {{\nsource sales(amount: Decimal)\npending = sum(sales.amount)\n{invalid}\n}}";
         var create = CliTestRunner.RunStandardCli("meta-analytics",
-            $"from script-code --code \"{code}\" --output-xml \"{fresh}\"");
+            $"from script-code --code \"{initial}\" --output-xml \"{fresh}\"");
         Assert.Equal(4, create.ExitCode);
         Assert.Contains(diagnostic, create.Output, StringComparison.OrdinalIgnoreCase);
         if (Directory.Exists(fresh))
@@ -254,10 +264,10 @@ public sealed class ScriptCliTests : IDisposable
 
     private static void AssertSales(MetaAnalyticsModel model)
     {
-        var module = Assert.Single(model.AnalyticsModelList);
-        Assert.Equal("Sales", module.Name);
+        var owner = Assert.Single(model.AnalyticsModelList);
+        Assert.Equal("Sales", owner.Name);
         var table = Assert.Single(model.TableList);
-        Assert.Same(module, table.AnalyticsModel);
+        Assert.Same(owner, table.AnalyticsModel);
         Assert.Equal("sales", table.Name);
         Assert.All(model.MeasureList, row => Assert.Same(table, row.Table));
         Assert.Equal(4, model.MeasureList.Count);

@@ -116,7 +116,7 @@ distinction visible even when only the winning shop appears. Hiding the
 runner-up leaves its revenue in the selected denominator.
 
 The [deployed case](README.md#reading-a-calculation) uses different data.
-[MarketRankings](../../DeploymentTests/MarketRankings.mas) excludes the
+[MarketRankings](../../DeploymentTests/MarketRankings.mas.inc) excludes the
 middle shop from three selected shops to form the set `outside`. The two remaining shops have
 cost rates of 40/80 and 50/200. Their mean is 37.5%. Their pooled rate is
 90/280, about 32.14%. The entire selection costs 186/400, or 46.5%.
@@ -210,14 +210,14 @@ lastForPrior = inWinner[year: previous(year)]
 
 The two regions tied in 2025 sold **110** in 2020. The region that
 led in 2020 sold **60** that year.
-Open [the complete calculations](../../DeploymentTests/RegionalRankings.mas)
+Open [the complete calculations](../../DeploymentTests/RegionalRankings.mas.inc)
 and compare the `stages`, `ahead` and `predecessor` reports.
 
 ### Does a choice survive another ranking?
 
 Remove the year restriction. Across all years, the winning regions at
 shops 1, 2 and 3 have keys 1, 1 and 2. To see *which* region a calculation
-reads, use its key as a tracer in [Regional](../../DeploymentTests/RegionalRankings.mas).
+reads, use its key as a tracer in [Regional](../../DeploymentTests/RegionalRankings.mas.inc).
 
 ```text
 regionKey = one(current(region))
@@ -270,7 +270,7 @@ Following it gives **90**. Choosing afresh gives **485**. Start from
 region 2 and the first answer changes to **470**, while the second stays
 at **485**.
 
-In the [Regional reports](../../DeploymentTests/RegionalRankings.mas),
+In the [Regional reports](../../DeploymentTests/RegionalRankings.mas.inc),
 `capture` shows all three shops. `restricted` starts with shops 2 and 3
 across both regions, so its overall winner is shop 3.
 
@@ -312,10 +312,12 @@ salaries. Employee 20 now reports to 90, whose branch is closed.
 In the full tree, 20 still has one child and three descendants.
 
 In **Unserved**, one route carries two requests. The [fixture](../../DeploymentTests/Program.Routes.cs)
-adds the request data and the following definitions to the original analysis.
-The set `served` contains distinct origin and destination pairs in the flights.
+defines the `Requests` source inside `stored` and appends `Reports.mas.inc`
+to the report file. The excerpt below uses `served`, the distinct origin
+and destination pairs in the flights.
 
-```text
+```mas
+input requests: Requests
 requested = distinct (origin, destination) in requests
 crossBorder = requested where origin.country != destination.country
 either = served union crossBorder
@@ -414,7 +416,7 @@ no rider. Looking up the place distinguishes the two.
 
 ### Which cells need attention?
 
-In the [regional matrix reports](../../DeploymentTests/RegionalRankings.mas)
+In the [regional matrix reports](../../DeploymentTests/RegionalRankings.mas.inc)
 a missing value has two jobs. The author leaves profit off the shop
 rows so it appears only on subtotals and totals. A second report finds
 quarters for which nobody reported profit.
@@ -715,11 +717,11 @@ contain three examples. The second run changes only the middle example.
 | 10 | 3 | 24 | 30 |
 | 20 | 2 | 32 | 32 |
 
-The analysis uses the observed journey times to calculate signed errors.
-The predictor has no access to those times.
+The [report](../../DeploymentTests/Transit.mas) uses the observed journey
+times to calculate signed errors. The predictor has no access to those times.
 
-```text
-analysis Transit
+```mas
+model Transit
 
 role journey: Journey
 input distance: Number

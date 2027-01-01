@@ -1,4 +1,4 @@
-analysis Iteration
+model Iteration
 
 role day: Day
 role baseline: Day

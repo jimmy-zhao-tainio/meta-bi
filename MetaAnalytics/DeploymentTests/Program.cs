@@ -31,7 +31,7 @@ internal static partial class Program
         return persisted;
     }
 
-    private static async Task Prepare(string analysis = "Concentration", string? bindingModule = null, ReportBindings? bindings = null,
+    private static async Task Prepare(string analysis = "Concentration", string? storedCode = null, ReportBindings? bindings = null,
         IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, ReportBindings? alternate = null,
         IReadOnlyList<string>? publicationAxes = null, string? additionalReports = null)
     {
@@ -41,26 +41,24 @@ internal static partial class Program
         var script = new AnalyticsScriptService();
         foreach (var file in new[]{"Bindings.mas",analysis + ".mas"})
         {
-            if (file == "Bindings.mas" && bindingModule != null)
-                File.WriteAllText(FileAt(file), bindingModule);
+            if (file == "Bindings.mas" && storedCode != null)
+                File.WriteAllText(FileAt(file), storedCode);
             else
                 File.Copy(Path.Combine(AppContext.BaseDirectory,file),FileAt(file));
         }
-        // A relational binding can supply only keys and attributes. The
-        // analysis supplies the calculations, so import them as one module.
-        var text = File.ReadAllText(FileAt("Bindings.mas")) + "\n" + File.ReadAllText(FileAt(analysis + ".mas"));
+        var reportCode = File.ReadAllText(FileAt(analysis + ".mas"));
         if (additionalReports != null)
         {
-            File.WriteAllText(FileAt("Reports.mas"), additionalReports);
-            text += "\n" + additionalReports;
+            File.WriteAllText(FileAt("Reports.mas.inc"), additionalReports);
+            reportCode += "\n" + additionalReports;
         }
-        script.ImportCode(source, text);
+        script.ImportApplication(source, File.ReadAllText(FileAt("Bindings.mas")), reportCode);
         var persisted = await PersistAnalysis(source, "Analytics");
         var roundTrip = new MetaAnalyticsWorkspaceBinding().Read(persisted);
         File.WriteAllText(FileAt("RoundTrip.mas"),script.ExportCode(roundTrip));
         Log("Reloaded analysis and model bindings.");
         var projection = AnalysisConversion.Project(persisted, bindings, summary, members, publicationAxes);
-        var (t, m) = await PrepareTargets(analysis, projection, bindingModule != null || additionalReports != null);
+        var (t, m) = await PrepareTargets(analysis, projection, storedCode != null || additionalReports != null);
         if (alternate != null)
         {
             var other = AnalysisConversion.Project(persisted, alternate, summary, members);

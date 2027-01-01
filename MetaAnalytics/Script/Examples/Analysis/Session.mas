@@ -1,4 +1,4 @@
-analysis Session
+model Session
 
 input session: Session
 input revenue: Number

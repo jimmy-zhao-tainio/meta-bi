@@ -1,4 +1,4 @@
-analysis Sampling
+model Sampling
 
 role customer: Customer
 role region: Region

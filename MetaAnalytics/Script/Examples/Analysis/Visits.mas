@@ -1,4 +1,4 @@
-analysis Visits
+model Visits
 
 input stops: Stops
 input arrival: Time

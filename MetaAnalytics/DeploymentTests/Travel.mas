@@ -1,11 +1,13 @@
-module Travel
+model Travel
 
-domain Airport(key AirportID: Int32)
-source Flight(key id: Int32, Origin: Int32, Destination: Int32, PassengerCount: Int64)
-passengers = sum(Flight.PassengerCount)
-
-analysis Travel
+stored {
+    domain Airport(key AirportID: Int32)
+    source Flight(key id: Int32, Origin: Int32, Destination: Int32, PassengerCount: Int64)
+    passengers = sum(Flight.PassengerCount)
+}
 
 role airport: Airport
 input passengers: Number
 show passengers by airport
+
+apply airport unresolved

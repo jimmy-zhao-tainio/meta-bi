@@ -1,4 +1,4 @@
-analysis Airports
+model Airports
 
 input passengers: Number
 

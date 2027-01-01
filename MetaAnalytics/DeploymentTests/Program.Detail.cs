@@ -10,19 +10,21 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Invoice");
         await Prepare("Invoice", """
-            module Invoice
-            domain Customer(key CustomerKey: Int32)
-            domain Product(key ProductKey: Int32)
-            domain Region(key RegionKey: Int32)
-            domain Shop(key ShopKey: Int32)
-            domain LineDetail(key LineKey: Int32, invoice: Int32, quantity: Int32, price: Int32, amount: Int64)
-            role customer: Customer
-            role product: Product
-            role region: Region
-            role shop: Shop
-            role row: LineDetail
-            source Lines(key id: LineDetail, customer: Customer, product: Product, region: Region, shop: Shop, amount: Int64)
-                by row = id, customer = customer, product = product, region = region, shop = shop
+            model Invoice
+            stored {
+                domain Customer(key CustomerKey: Int32)
+                domain Product(key ProductKey: Int32)
+                domain Region(key RegionKey: Int32)
+                domain Shop(key ShopKey: Int32)
+                domain LineDetail(key LineKey: Int32, invoice: Int32, quantity: Int32, price: Int32, amount: Int64)
+                role customer: Customer
+                role product: Product
+                role region: Region
+                role shop: Shop
+                role row: LineDetail
+                source Lines(key id: LineDetail, customer: Customer, product: Product, region: Region, shop: Shop, amount: Int64)
+                    by row = id, customer = customer, product = product, region = region, shop = shop
+            }
             """, new ReportBindings([new("invoice","lines","invoice"), new("quantity","lines","quantity"),
                 new("price","lines","price"), new("amount","lines","amount")], [])
             {

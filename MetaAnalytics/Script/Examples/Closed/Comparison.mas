@@ -1,12 +1,12 @@
-module Comparison
+model Comparison
 
-domain Dates(key Day: Date, Month: Int32, Year: Int32)
-role day: Dates
-calendar fiscal on day (Year, Month, Day)
-source lines(key id: Int64, Day: Dates, amount: Decimal, cost: Decimal)
-    by day = Day
-
-analysis Comparison
+stored {
+    domain Dates(key Day: Date, Month: Int32, Year: Int32)
+    role day: Dates
+    calendar fiscal on day (Year, Month, Day)
+    source lines(key id: Int64, Day: Dates, amount: Decimal, cost: Decimal)
+        by day = Day
+}
 
 revenue = sum(lines.amount)
 profit = revenue - sum(lines.cost)

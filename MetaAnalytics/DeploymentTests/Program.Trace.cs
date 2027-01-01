@@ -10,11 +10,13 @@ internal static partial class Program
         var parent = root;
         root = Path.Combine(parent, "Trace");
         await Prepare("Trace", """
-            module Trace
-            domain Station(key StationKey: Int32, height: Int32)
-            role point: Station
-            source Observations(key id: Int32, origin: Station, quantity: Int64) by point = origin
-            magnitude = sum(Observations.quantity)
+            model Trace
+            stored {
+                domain Station(key StationKey: Int32, height: Int32)
+                role point: Station
+                source Observations(key id: Int32, origin: Station, quantity: Int64) by point = origin
+                magnitude = sum(Observations.quantity)
+            }
             """, new ReportBindings([], []));
         root = parent;
     }

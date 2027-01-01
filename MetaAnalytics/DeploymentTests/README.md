@@ -43,8 +43,10 @@ dotnet run --no-build --project $project -- run $run
 if ($LASTEXITCODE) { throw "Deployment test failed" }
 ```
 
-`prepare` imports the model definition and the analysis,
-saves and reloads the MetaAnalytics workspace and checks it against the input
+`prepare` reads two files headed `model Concentration`. [Bindings.mas](Bindings.mas)
+supplies the `stored` block and [Concentration.mas](../Script/Examples/Analysis/Concentration.mas)
+supplies the report. `ImportApplication` combines them in one model.
+The client saves and reloads the MetaAnalytics workspace and checks it against the input
 graph. Each production converter runs its Weave's `bind` direction, builds
 the corresponding DAX or MDX syntax trees and renders them into the deployment
 model. The intermediate measure graph is saved for inspection.
@@ -325,7 +327,7 @@ supplies integer keys. The target writers compute the totals and ratios.
 The cube sums additive measures for the explicit selection. The full domain
 is the dimension available to the query under the current permissions.
 
-[MarketRankings](MarketRankings.mas) extends Shares. With shops 1 and 2
+[MarketRankings](MarketRankings.mas.inc) extends Shares. With shops 1 and 2
 selected, both score 9,600 on revenue times remaining market revenue.
 Using the whole market breaks the tie. Both a simple sum and a sum of
 rounded values must use the selected market. The empty selection has no rows.
@@ -353,8 +355,9 @@ Shops 2 and 5 tie at 20% for fifth place. Shop 5 precedes shop 2 in
 moves it ahead of shop 5 after refresh. A second refresh admits shop 7
 and drops shop 1. The report displays the chosen members in key order.
 
-Importing the model definition and analysis together lets the Buyers
-model supply only relationships and attributes.
+The Buyers `stored` block supplies keys, relationships and attributes.
+The report defines the calculations. The client appends any additional
+reports to the report text before calling `ImportApplication`.
 The analysis, bindings, generated queries and answers remain separate files.
 
 ## Grain, missing values and totals
@@ -522,13 +525,13 @@ a zero margin for the quarter and an empty margin for a period with no
 sales. Each expected row specifies all four coordinates in order.
 
 The `choices` and `transposed` queries distinguish changing two coordinates
-together from changing them in succession. [RegionalRankings](RegionalRankings.mas)
+together from changing them in succession. [RegionalRankings](RegionalRankings.mas.inc)
 compares shops by the fraction of each shop's revenue earned in the current
 region. In region 1 in 2020, 80/100 beats 90/130. Rounding those scores to
 whole numbers creates a tie. Retaining both yields 170, while the declared
 feed order picks 80 for an exact cutoff.
 
-The remaining [regional reports](RegionalRankings.mas) move the same choice
+The remaining [regional reports](RegionalRankings.mas.inc) move the same choice
 across a mean, an order and a previous-year calculation. `subset` limits the
 shops to 2 and 3. `stages` and `predecessor` distinguish choosing a region
 before changing year from choosing it afterwards. `ahead` checks the value

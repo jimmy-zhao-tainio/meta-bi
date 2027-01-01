@@ -1,4 +1,4 @@
-analysis Shares
+model Shares
 
 role shop: Shop
 input revenue: Number

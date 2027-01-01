@@ -1,4 +1,4 @@
-analysis Outlook
+model Outlook
 
 role shop: Shop
 input revenue: Number

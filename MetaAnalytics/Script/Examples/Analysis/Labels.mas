@@ -1,4 +1,4 @@
-analysis Labels
+model Labels
 
 role customer: Customer
 input quantity: Number

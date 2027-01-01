@@ -9,8 +9,8 @@ internal sealed partial class ScriptModelBuilder
     {
         foreach (var p in model.PopulationList.Where(p => p.Occurrences.Table.AnalyticsModel == owner))
             if (!populations.TryAdd(p.Name, p))
-                throw module.Name.Error($"Ambiguous population '{p.Name}'.");
-        foreach (var d in module.Populations)
+                throw schema.Name.Error($"Ambiguous population '{p.Name}'.");
+        foreach (var d in schema.Populations)
             if (populations.ContainsKey(d.Name.Text) || !populationDeclarations.TryAdd(d.Name.Text, d))
                 throw d.Name.Error($"Population '{d.Name.Text}' is already defined.");
     }

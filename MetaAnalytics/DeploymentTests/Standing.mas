@@ -1,4 +1,4 @@
-analysis Standing
+model Standing
 
 role rider: Rider
 role race: Race

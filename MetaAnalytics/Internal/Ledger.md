@@ -77,10 +77,10 @@ semantic equivalence with either target language.
    Check both `qualifies` and `seated` against the expected cells.
 
 Some report definitions extend the source analysis. See
-[Shares](../DeploymentTests/MarketRankings.mas),
+[Shares](../DeploymentTests/MarketRankings.mas.inc),
 [Organisation](../DeploymentTests/Program.Organisation.cs),
 [Regional choices](../DeploymentTests/Program.Regional.cs),
-[Regional rankings and totals](../DeploymentTests/RegionalRankings.mas)
+[Regional rankings and totals](../DeploymentTests/RegionalRankings.mas.inc)
 and [Observations](../DeploymentTests/Program.Sequences.cs).
 
 The refreshed runs in this audit covered **45 cases**, **96 query pairs**,
@@ -101,10 +101,10 @@ integer and a numeric value.
 | Q036, Q037, Q043, Q046, Q109 | [Routing](../DeploymentTests/Routing.mas) uses one matching rule for an assignment and a list of every match. |
 | Q042, Q067 | [Scorecard](../DeploymentTests/Scorecard.mas) reads the old and new values of each assignment. A total that names the assigned measures changes. An equal total computed from raw facts stays put. |
 | Q087, Q089, Q113 | [Trace](../DeploymentTests/Trace.mas) follows the viewer’s order through two arrangements and a change of membership. |
-| Q038, Q063 | [Regional](../DeploymentTests/RegionalRankings.mas) follows restrictions from roles to facts and carries two enclosing shop readings into one comparison. |
-| Q041 | [Shares](../DeploymentTests/MarketRankings.mas) reads the same set at a row, a pair, the selection and the full domain. [Regional](../DeploymentTests/RegionalRankings.mas) reads it again at subtotals. |
+| Q038, Q063 | [Regional](../DeploymentTests/RegionalRankings.mas.inc) follows restrictions from roles to facts and carries two enclosing shop readings into one comparison. |
+| Q041 | [Shares](../DeploymentTests/MarketRankings.mas.inc) reads the same set at a row, a pair, the selection and the full domain. [Regional](../DeploymentTests/RegionalRankings.mas.inc) reads it again at subtotals. |
 | Q058, Q059, Q061, Q062 | [Organisation](../DeploymentTests/Program.Organisation.cs) follows individual generations, orders two trees and opens selected branches before and after a move. |
-| Q040, Q051 | [Regional](../DeploymentTests/RegionalRankings.mas) distinguishes grouping from selection and missing observations from reported zero. |
+| Q040, Q051 | [Regional](../DeploymentTests/RegionalRankings.mas.inc) distinguishes grouping from selection and missing observations from reported zero. |
 | Q064, Q104, Q105 | [Standing](../DeploymentTests/Standing.mas) reads a position, applies a cutoff, and distinguishes peers from consecutive slots. |
 | Q094 | [Observations](../DeploymentTests/Program.Sequences.cs) returns the selected sample’s key with the readings. |
 | Q008, Q012, Q013, Q074, Q098, Q116, Q117 | [Balances](../DeploymentTests/Balances.mas) separates calendar days, selected dates and dates with a reading. |
@@ -201,10 +201,10 @@ defined in By.
 
 | ID | Question | Origin | Evidence | Example and scope |
 |---|---|---|---|---|
-| Q038 | Observe direct or propagated filters | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Regional-filters follows direct role restrictions into a fact input. Regional-absent retains them with no facts. Regional-explicit and Regional-implicit distinguish an explicit selection of every shop from no selection. Covers directly bound relationships. |
-| Q039 | Enumerate visible values or demand one | DAX | Live | [Shares](../DeploymentTests/MarketRankings.mas), [Regional](../DeploymentTests/RegionalRankings.mas). Shares-outside returns one middle shop and counts three covered shops. Regional-rankings leaves the identity empty on a three-way tie. |
-| Q040 | Observe grouping level | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Regional-levels distinguishes detail, subtotal and total even with one visible child. The year and quarter remain grouped without facts. |
-| Q041 | Restrict members to an existing context | MDX | Live | [Shares](../DeploymentTests/MarketRankings.mas), [Regional](../DeploymentTests/RegionalRankings.mas). Shares-current intersects the middle set with the active role. Regional-levels counts three shops at a subtotal with one visible child. This covers role identities, leaving arbitrary tuple sets open. |
+| Q038 | Observe direct or propagated filters | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas.inc). Regional-filters follows direct role restrictions into a fact input. Regional-absent retains them with no facts. Regional-explicit and Regional-implicit distinguish an explicit selection of every shop from no selection. Covers directly bound relationships. |
+| Q039 | Enumerate visible values or demand one | DAX | Live | [Shares](../DeploymentTests/MarketRankings.mas.inc), [Regional](../DeploymentTests/RegionalRankings.mas.inc). Shares-outside returns one middle shop and counts three covered shops. Regional-rankings leaves the identity empty on a three-way tie. |
+| Q040 | Observe grouping level | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas.inc). Regional-levels distinguishes detail, subtotal and total even with one visible child. The year and quarter remain grouped without facts. |
+| Q041 | Restrict members to an existing context | MDX | Live | [Shares](../DeploymentTests/MarketRankings.mas.inc), [Regional](../DeploymentTests/RegionalRankings.mas.inc). Shares-current intersects the middle set with the active role. Regional-levels counts three shops at a subtotal with one visible child. This covers role identities, leaving arbitrary tuple sets open. |
 
 ## Resolving a coordinate
 
@@ -229,10 +229,10 @@ defined in By.
 
 | ID | Question | Origin | Evidence | Example and scope |
 |---|---|---|---|---|
-| Q051 | Retain empty groups with an explicit visibility policy | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Regional-gaps retains missing profit. After refresh 2020 Q2 has a known zero and stays out. The 2025 Q2 gap closes. |
+| Q051 | Retain empty groups with an explicit visibility policy | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas.inc). Regional-gaps retains missing profit. After refresh 2020 Q2 has a known zero and stays out. The 2025 Q2 gap closes. |
 | Q052 | Form groups and evaluate expressions at their grain | DAX | Live | [Grain](../Script/Examples/Analysis/Grain.mas), [Regional](../Script/Examples/Analysis/Regional.mas). Recalculate a named expression by grain and report grouped values. |
-| Q053 | Generate or identify subtotal rows | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Generate subtotal and total rows. Regional-levels can branch on the retained axes. |
-| Q054 | Separate which groups appear from how values are evaluated | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Filtering columns, hiding detail and computing subtotal amounts are independent. Regional-hurdle compares two calculations. |
+| Q053 | Generate or identify subtotal rows | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas.inc). Generate subtotal and total rows. Regional-levels can branch on the retained axes. |
+| Q054 | Separate which groups appear from how values are evaluated | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas.inc). Filtering columns, hiding detail and computing subtotal amounts are independent. Regional-hurdle compares two calculations. |
 
 ## Navigating a hierarchy
 
@@ -251,7 +251,7 @@ defined in By.
 
 | ID | Question | Origin | Evidence | Example and scope |
 |---|---|---|---|---|
-| Q063 | Resolve a current group or enclosing row | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas). Regional-capture compares the current shop with two enclosing readings of the same role. Regional-restricted carries the caller's member set through an iterator and its amount into a ranking. The caller supplies the relevant values explicitly. |
+| Q063 | Resolve a current group or enclosing row | DAX | Live | [Regional](../DeploymentTests/RegionalRankings.mas.inc). Regional-capture compares the current shop with two enclosing readings of the same role. Regional-restricted carries the caller's member set through an iterator and its amount into a ranking. The caller supplies the relevant values explicitly. |
 | Q064 | Resolve the active tuple, member or position | MDX | Live | [Standing](../DeploymentTests/Standing.mas). Standing-competition returns the active rider’s position within a race. A reusable arbitrary tuple remains open. |
 
 ## Metadata and session inputs
@@ -298,7 +298,7 @@ defined in By.
 | Q087 | Navigate or reduce a visual axis | DAX | Live | [Trace](../DeploymentTests/Trace.mas). Read the previous value and mean over neighbours in two caller-supplied displays. |
 | Q088 | Serialize an answer for a consumer | DAX | Live | [Trace](../DeploymentTests/Trace.mas). Produce a delimited sequence of numeric key and height pairs in display order. |
 | Q089 | Inspect displayed axis positions | MDX | Live | [Trace](../DeploymentTests/Trace.mas). Read each position in a single client axis, including renumbering when a requested member is absent. |
-| Q090 | Recalculate totals over a displayed population | MDX | Live | [Shares](../DeploymentTests/MarketRankings.mas). Shares-outside uses the same named set for visible rows and the total. Its refreshed rate is 0.19375. An arbitrary client axis or an implicit total over kept rows remains open. |
+| Q090 | Recalculate totals over a displayed population | MDX | Live | [Shares](../DeploymentTests/MarketRankings.mas.inc). Shares-outside uses the same named set for visible rows and the total. Its refreshed rate is 0.19375. An arbitrary client axis or an implicit total over kept rows remains open. |
 
 ## Paired observations
 

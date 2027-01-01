@@ -9,14 +9,14 @@ internal sealed partial class ScriptModelBuilder
     internal void ApplyTables(Plan body)
     {
         if (model.AnalyticsModelList.Count != 0 || model.TableList.Count != 0)
-            throw module.Name.Error("Import a complete model into an empty workspace.");
+            throw schema.Name.Error("Import a complete model into an empty workspace.");
 
         owner = Add(model.AnalyticsModelList, new AnalyticsModel
-            { Id = "model:" + Escape(module.Name.Text), Name = module.Name.Text }, x => x.Id);
+            { Id = "model:" + Escape(schema.Name.Text), Name = schema.Name.Text }, x => x.Id);
         var kind = Add(model.TableKindList, new TableKind { Id = owner.Id + ":input" }, x => x.Id);
         Add(model.InputTableList, new InputTable { Id = kind.Id + ":type", TableKind = kind }, x => x.Id);
         var sources = new Dictionary<string, Source>(StringComparer.Ordinal);
-        foreach (var source in module.Sources.OrderBy(s => s.Name.Text, StringComparer.Ordinal))
+        foreach (var source in schema.Sources.OrderBy(s => s.Name.Text, StringComparer.Ordinal))
         {
             var name = source.Name;
             if (IsScalar(name.Text) || !sources.TryAdd(name.Text, source))
@@ -33,7 +33,7 @@ internal sealed partial class ScriptModelBuilder
         // Resolve against all declarations, including forward references.
         // Each reference is its own coordinate with a strict saved route.
         var roles = new List<Declaration>();
-        foreach (var source in module.Sources.OrderBy(s => s.Name.Text, StringComparer.Ordinal))
+        foreach (var source in schema.Sources.OrderBy(s => s.Name.Text, StringComparer.Ordinal))
         {
             var name = source.Name.Text;
             foreach (var field in source.Fields)

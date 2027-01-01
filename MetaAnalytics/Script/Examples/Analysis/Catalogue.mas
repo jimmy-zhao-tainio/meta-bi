@@ -1,4 +1,4 @@
-analysis Catalogue
+model Catalogue
 
 input measures: Measures
 input unit: Unit

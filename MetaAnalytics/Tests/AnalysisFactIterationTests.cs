@@ -1,25 +1,26 @@
 using MetaAnalytics.Core;
 using MetaAnalytics.Script;
+using MetaAnalytics.Script.Analysis.Query;
 
 namespace MetaAnalytics.Tests;
 
 public sealed class AnalysisFactIterationTests
 {
-    private static AnalysisProjection Project(string body)
+    private static MetaAnalyticsModel Parse(string body)
     {
         var service = new AnalyticsScriptService();
         var model = MetaAnalyticsModel.CreateEmpty();
         service.ImportCode(model, $$"""
-            module Totals
-            domain Line(key id: Int32, ref: Int32)
-            domain Site(key id: Int32)
-            role detailRow: Line
-            role branch: Site
-            source Sales(key id: Line, store: Site, amount: Int64, cost: Int64)
-                by detailRow = id, branch = store
-            total = sum(Sales.amount)
-
-            analysis Totals
+            model Totals
+            stored {
+                domain Line(key id: Int32, ref: Int32)
+                domain Site(key id: Int32)
+                role detailRow: Line
+                role branch: Site
+                source Sales(key id: Line, store: Site, amount: Int64, cost: Int64)
+                    by detailRow = id, branch = store
+                total = sum(Sales.amount)
+            }
             role site: Site
             input sales: Sales
             input reference: Number
@@ -28,7 +29,12 @@ public sealed class AnalysisFactIterationTests
             """);
         var reloaded = MetaAnalyticsModel.CreateEmpty();
         service.ImportCode(reloaded, service.ExportCode(model));
-        var source = new MetaAnalyticsWorkspaceBinding().Write(reloaded, AnalyticsModels.LoadContract());
+        return reloaded;
+    }
+
+    private static AnalysisProjection Project(string body)
+    {
+        var source = new MetaAnalyticsWorkspaceBinding().Write(Parse(body), AnalyticsModels.LoadContract());
         var bindings = new ReportBindings([new("reference", "sales", "ref")], [])
         {
             Facts = [new("sales", "Sales")], Members = [new("sales", "Line")]
@@ -37,7 +43,7 @@ public sealed class AnalysisFactIterationTests
     }
 
     [Theory]
-    [InlineData("{ reference, site }", "reference", "site")]
+    [InlineData("{ entry.reference, entry.site }", "reference", "site")]
     [InlineData("{ number: entry.reference, outlet: entry.site }", "number", "outlet")]
     public void DetailCanNameTheOccurrenceAndItsRelatedMembers(string record, string number, string outlet)
     {
@@ -54,13 +60,44 @@ public sealed class AnalysisFactIterationTests
         Assert.Equal(new RelatedKeyColumn(outlet, report.KeyAttributeId, report.Details.Single().CountId), columns[1]);
     }
 
-    [Fact]
-    public void AQualifiedDetailMustReferToTheDeclaredOccurrence()
+    [Theory]
+    [InlineData("reference")]
+    [InlineData("site")]
+    [InlineData("sales.reference")]
+    public void DetailMustReferToTheDeclaredOccurrence(string field)
     {
-        Assert.Throws<InvalidOperationException>(() => Project("""
-            detail total = { number: sales.reference } for entry in sales
+        var error = Assert.Throws<InvalidOperationException>(() => Project($$"""
+            detail total = { number: {{field}} } for entry in sales
             show total by site drill through detail
             """));
+        Assert.Contains("field of 'entry'", error.Message);
+    }
+
+    [Fact]
+    public void FiniteDetailDoesNotSupplyAnImplicitRowBinding()
+    {
+        var model = Parse("""
+            detail total = { reference, site } for entry in sales
+            show total by site drill through detail
+            """);
+        var data = new AnalysisData().Table("sales", "id reference site", [1, 23, 3]);
+        var error = Assert.Throws<InvalidOperationException>(() => AnalysisQuery.Drill(model, data, "total"));
+        Assert.Contains("binding for 'reference'", error.Message);
+    }
+
+    [Fact]
+    public void FiniteDetailDistinguishesTheRowFromAnOuterValueWithTheSameName()
+    {
+        var model = Parse("""
+            detail total = { number: entry.reference, expected: reference } for entry in sales
+            show total by site drill through detail
+            """);
+        var data = new AnalysisData().Table("sales", "id reference site", [1, 23, 3]).Constant("reference", 77);
+        var drill = AnalysisQuery.Drill(model, data, "total");
+        Assert.Equal(["included", "number", "expected"], drill.Columns);
+        var expected = AnalysisQuery.Select(model, data, "true", "23", "77");
+        Assert.Equal(expected.Dax(), drill.Dax());
+        Assert.Equal(expected.Mdx("Totals"), drill.Mdx("Totals"));
     }
 
     [Fact]

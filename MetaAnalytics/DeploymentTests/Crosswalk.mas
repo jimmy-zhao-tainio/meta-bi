@@ -1,4 +1,4 @@
-analysis Crosswalk
+model Crosswalk
 
 role former: Legacy
 role currentUnit: Proposed

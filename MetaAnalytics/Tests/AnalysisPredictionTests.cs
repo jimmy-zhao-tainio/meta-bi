@@ -10,17 +10,17 @@ public sealed class AnalysisPredictionTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(model, $$"""
-            module Service
-            domain Device(key Code: Int32, capacity: Int32)
-            role device: Device
-            source Operations(key id: Int32, item: Device, units: Int64) by device = item
-            source Results({{source}}, value: Int64) by device = owner
-            work = sum(Operations.units)
-            events = count(Operations.id)
-            prediction = sum(Results.value)
-            echoed = prediction + prediction
-
-            analysis Service
+            model Service
+            stored {
+                domain Device(key Code: Int32, capacity: Int32)
+                role device: Device
+                source Operations(key id: Int32, item: Device, units: Int64) by device = item
+                source Results({{source}}, value: Int64) by device = owner
+                work = sum(Operations.units)
+                events = count(Operations.id)
+                prediction = sum(Results.value)
+                echoed = prediction + prediction
+            }
             role device: Device
             input work: Number
             input events: Number

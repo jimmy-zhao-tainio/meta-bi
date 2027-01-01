@@ -8,16 +8,16 @@ public sealed class AnalysisDateScalarTests
     private static MeasureReport Project(string expression)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        new AnalyticsScriptService().ImportCode(model, $"""
-            module Clock
-            domain Dates(key Stamp: Date, Distance: Int32)
-            role recorded: Dates
-            source Events(key id: Int32, stamp: Dates, amount: Int64) by recorded = stamp
-            volume = sum(Events.amount)
-
-            analysis Clock
+        new AnalyticsScriptService().ImportCode(model, $$"""
+            model Clock
+            stored {
+                domain Dates(key Stamp: Date, Distance: Int32)
+                role recorded: Dates
+                source Events(key id: Int32, stamp: Dates, amount: Int64) by recorded = stamp
+                volume = sum(Events.amount)
+            }
             role day: Dates
-            show {expression} by day
+            show {{expression}} by day
             """);
         var source = new MetaAnalyticsWorkspaceBinding().Write(model, AnalyticsModels.LoadContract());
         return Assert.Single(AnalysisConversion.Project(source, new ReportBindings([], [])).Reports);

@@ -18,17 +18,17 @@ to compare the complete files. Excerpts below use line breaks for readability.
 
 ## 1. Bind a measure
 
-[Change](../../Script/Examples/Analysis/Change.mas) asks for `revenue` and
-`profit`. The [annual fixture](../../DeploymentTests/Program.Reports.cs) adds
-`module Change` before the shared [model definition](../../DeploymentTests/Annual.mas).
-That definition maps source columns to the two measures.
+[Change.mas](../../Script/Examples/Analysis/Change.mas) declares numeric inputs
+`revenue` and `profit`. The [annual fixture](../../DeploymentTests/Program.Reports.cs)
+prefixes [Annual.mas.inc](../../DeploymentTests/Annual.mas.inc) with `model Change`,
+the same header as the report file. Its `stored` block supplies both measures.
 
 ```mas
 revenue = sum(Sales.RevenueAmount)
 profit = sum(Sales.ProfitAmount)
 ```
 
-The analysis defines `margin = profit / revenue`. Compare the generated
+The report defines `margin = profit / revenue`. Compare the generated
 model expressions for each target.
 
 **Tabular**
@@ -55,7 +55,7 @@ percentages would answer a different question.
 ## 2. Carry a calculation to another year
 
 [Comparison](../../Script/Examples/Analysis/Comparison.mas) uses the same
-[annual data](Language.md#reading-a-definition) under `module Comparison`.
+[annual data](Language.md#reading-a-definition) under `model Comparison`.
 Its function returns four fields each for revenue and profit.
 
 ```mas
@@ -134,7 +134,7 @@ meaning. The Shares example tests additive revenue. For other aggregation
 rules, see [Balances](#a-selection-retains-the-measures-aggregation).
 
 The request supplies the three keys. By determines which shops qualify.
-The [ranking definitions](../../DeploymentTests/MarketRankings.mas) keep
+The [ranking definitions](../../DeploymentTests/MarketRankings.mas.inc) keep
 the highest two and lowest two, then intersect them. With a tie this
 intersection can contain several shops. `one(middle)` returns a key only
 when exactly one qualifies. `count(high union low)` counts each shop once.
@@ -214,7 +214,7 @@ keeps the previous member operation available to both query writers.
 
 ## Which members are current?
 
-Open `current.dax` and `current.mdx` in the [Shares case](../../DeploymentTests/MarketRankings.mas).
+Open `current.dax` and `current.mdx` in the [Shares case](../../DeploymentTests/MarketRankings.mas.inc).
 Find the column called `peers`. Both queries start with three selected
 shops and remove the shop of the current row. The DAX query reads the
 key using `CALCULATETABLE(VALUES(…))` while the row is still available.
@@ -227,7 +227,7 @@ The answer grows from six shops to seven without a change of selection.
 
 ## What survives a function call?
 
-In the [Regional reports](../../DeploymentTests/RegionalRankings.mas), open
+In the [Regional reports](../../DeploymentTests/RegionalRankings.mas.inc), open
 `capture` and compare `better` with `again`. Both calls supply revenue
 twice. The first compares each candidate with the caller. The second
 compares each candidate with itself.
@@ -389,9 +389,12 @@ with missing values still has cells.
 
 ### What runs where
 
-[The importer](../../Script/AnalyticsScriptService.cs)
-binds names and writes the analytical graph. [Projection](../../Script/AnalysisConversion.cs)
-derives model measures and requests from the reloaded graph. Both model
+The [deployment test](../../DeploymentTests/Program.cs) calls
+[`ImportApplication`](../../Script/AnalyticsScriptService.cs) with a workspace,
+the stored declarations file and the report file. The importer checks that
+the headers name the same model, binds names and writes the analytical graph.
+[Projection](../../Script/AnalysisConversion.cs) derives model measures and
+requests from the reloaded graph. Both model
 converters use MetaWeave. The [DAX](../../../MetaConvert/AnalyticsToTabular/TabularReport.cs)
 and [MDX](../../../MetaConvert/AnalyticsToMultiDimensional/CubeReport.cs) writers
 render the requests against those models. The fixture supplies data, deployment

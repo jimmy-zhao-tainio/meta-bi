@@ -8,13 +8,14 @@ public sealed class ScriptOrderTests
 {
     private readonly AnalyticsScriptService script = new();
     private const string Inputs = """
-        module P
-        domain R(key x: Int64)
-        role r: R
-        source facts(x: R, key id: Int64, amount: Decimal) by r = x
-        population selected by r = hits
-        hits = count(facts.id)
-        value = sum(facts.amount)
+        model P
+        stored {
+            domain R(key x: Int64)
+            role r: R
+            source facts(x: R, key id: Int64, amount: Decimal) by r = x
+            population selected by r = hits
+            hits = count(facts.id)
+            value = sum(facts.amount)
 
         """;
 
@@ -26,17 +27,19 @@ public sealed class ScriptOrderTests
             pos = position(route)
             order route = selected(selected) by score desc
             score = value / hits
-            """);
-        script.ImportCode(source, "module P\norder \"local route\" = selected by value");
+            """ + "\n}");
+        script.ImportCode(source, "model P\nstored {\norder `local route` = selected by value\n}");
         script.ImportCode(source, """
-            module P
-            rank = place(route)
-            prior = value[route - 1]
-            next = value[route + 2]
-            current = value[route + 0]
-            first = value[at(route, 1)]
-            local = value[at("local route", 2)]
-            repeated = sum(known(value by selected))
+            model P
+            stored {
+                rank = place(route)
+                prior = value[route - 1]
+                next = value[route + 2]
+                current = value[route + 0]
+                first = value[at(route, 1)]
+                local = value[at(`local route`, 2)]
+                repeated = sum(known(value by selected))
+            }
             """);
         var route = Assert.Single(source.PopulationOrderList, o => o.Name == "route");
         Assert.Same(Assert.Single(source.PopulationList), route.Population);
@@ -52,7 +55,7 @@ public sealed class ScriptOrderTests
         Assert.Equal("1", Assert.Single(source.PopulationItemList, i => i.PopulationOrder == route).Position);
         var code = script.ExportCode(source);
         Assert.Contains("order route = selected(selected) by score desc", code);
-        Assert.Contains("order \"local route\" = selected by value asc", code);
+        Assert.Contains("order `local route` = selected by value asc", code);
         var restored = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(restored, code);
         Assert.Null(InMemoryWorkspaceComparer.FindDifference(State(source), State(restored)));
@@ -70,7 +73,7 @@ public sealed class ScriptOrderTests
     public void InvalidOrdersAndReadingsAreAtomic(string declarations)
     {
         var model = MetaAnalyticsModel.CreateEmpty();
-        Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, Inputs + declarations));
+        Assert.Throws<InvalidOperationException>(() => script.ImportCode(model, Inputs + declarations + "\n}"));
         Assert.Empty(model.PopulationOrderList);
         Assert.Empty(model.MeasureList);
     }
@@ -83,7 +86,7 @@ public sealed class ScriptOrderTests
             order q = selected by value desc
             boundary = value[q - 2147483648]
             last = value[at(q, 2147483647)]
-            """);
+            """ + "\n}");
         var code = script.ExportCode(source);
         Assert.Contains("boundary = value[q - 2147483648]", code);
         Assert.Contains("last = value[at(q, 2147483647)]", code);

@@ -3,7 +3,7 @@ namespace MetaAnalytics.Script.Analysis;
 // The domain says which members are comparable. An axis is a shorthand for
 // the consumer only if all contributors supply the same coordinate.
 internal sealed record ItemShape(string? Axis = null, string? Domain = null,
-    IReadOnlyDictionary<string,ItemShape?>? Fields = null)
+    IReadOnlyDictionary<string,ItemShape?>? Fields = null, string? SourceTable = null)
 {
     internal static Dictionary<string,T> BindArguments<T>(Declaration fn, List<Argument> args,
         Func<Formal,Term,T> bind)

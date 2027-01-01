@@ -1,4 +1,4 @@
-analysis Organisation
+model Organisation
 
 role employee: Employee
 input salary: Number

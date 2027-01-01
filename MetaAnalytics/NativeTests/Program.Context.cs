@@ -19,6 +19,7 @@ internal static partial class Program
             throw new InvalidOperationException($"Expected '{error}' before execution.");
         }
         Check(Staff(null)
+            .Link("pay","employee","employee")
             .Table("pay","id employee salary", [1,20,90], [2,50,45], [3,60,30], [4,30,80]).Sum("salary","pay"),
             ["count(team)","30 in peers","20 in peers","10 in management","payroll"], 2,1,0,1,75);
     });
@@ -32,6 +33,7 @@ internal static partial class Program
         .Role("day","dates").Calendar("fiscal","day").At("day",8)
         .Property("week","day").Property("weekday","day")
         .Table("sales","id day revenue", [1,1,8], [2,2,100], [3,3,12], [4,7,10], [5,8,15], [6,9,90])
+        .Link("sales","day","day")
         .Sum("revenue","sales"), ["current","prior","growth"], 25,20,0.25));
 
     private static (string, Action) Labels() => ("Labels", () =>
@@ -51,10 +53,11 @@ internal static partial class Program
         // The observed instant crosses midnight at the supplied offset in minutes.
         var data = new D().Constant("session.now","2026-12-30T23:15:00Z").Constant("session.timezone",60)
             .Constant("session.culture","sv-SE").Constant("session.user.currency","SEK")
-            .Table("session.user.regions","code", ["W"], ["E"])
+            .Members("session.user.regions","Region","W","E")
             .Table("dates","id", [11], [12]).Role("day","dates").At("day",12)
             .Table("regions","code", ["E"], ["N"], ["W"]).Role("region","regions")
             .Table("sales","id day region revenue", [1,12,"E",7], [2,12,"N",80], [3,12,"W",4], [4,11,"E",20])
+            .Link("sales","day","day").Link("sales","region","region").Link("rates","day","day")
             .Sum("revenue","sales")
             .Table("rates","id day currency rate", [1,11,"SEK",10], [2,12,"EUR",1], [3,12,"SEK",11]);
         Check(data, ["today","currency","language"], new DateOnly(2026,12,31).DayNumber,"SEK","sv-SE");

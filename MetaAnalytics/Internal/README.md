@@ -144,37 +144,24 @@ of `sold`.
 ## Continue
 
 What happens when a screening refers to two movies, one as the feature
-and one as the trailer? [Two uses of the same table](Tables.md) builds
-on the `model` and `table` declarations you've just learned.
+and one as the trailer? [Two uses of the same table](Tables.md) follows
+those two references through a report.
 
 ### The model
 
-In `Tickets.mas` you wrote the tables, the calculation and both reports
-together under `model Festival`. Now suppose the cinema and the
-distributor want to write their own reports while sharing a single
-definition of ticket sales.
-
-The numbered lessons split the work between two sections. Each has
-its own opening line.
-
-| Start a section with | What belongs there |
-|---|---|
-| `module Festival` | The data definitions and measures everyone shares. |
-| `analysis Festival` | The calculations and reports a particular reader needs. |
-
-For [lesson 1](Tutorial.md), leave `Tickets.mas` as it is. Start
-`First.mas` with the [shared definitions in Cinema.mas](Lessons/Cinema.mas).
-They describe the same four screenings in a single table and name the
-two ways to group them, `night` and `movie`. Lesson 1 shows how to
-use those names in your first `analysis`.
+[The complete script](Lessons/Tickets.mas) contains both reports from
+this page. The next three lessons build on that same model and the
+same four screenings. Keep your copy of `Tickets.mas` for the first
+lesson. You can compare your work with [the finished script](Lessons/Festival.mas)
+at any point.
 
 | Lesson | What you will write |
 |---|---|
 | [1. Add a calculation](Tutorial.md) | A report with capacity, ticket sales and empty seats on each row. |
 | [2. Choose what to average](Totals.md) | Two ways to calculate occupancy when the rooms differ in size. |
 | [3. Compare two nights](Comparison.md) | A calculation that changes the night for just one part of an expression. |
-| [Five worked examples](Examples.md) | Shares, sets, rankings and functions in a single analysis. |
-| [Practice on a bicycle log](Practice.md) | A new model and an analysis of readings taken at irregular intervals. |
+| [Five worked examples](Examples.md) | Shares, sets, rankings and functions in one model. |
+| [Practice on a bicycle log](Practice.md) | A model that compares readings taken at irregular intervals. |
 
 MetaAnalytics translates these reports into DAX for tabular models
 and MDX for cubes. [Working with the files](Local.md) explains how

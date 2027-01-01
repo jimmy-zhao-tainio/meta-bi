@@ -10,7 +10,7 @@ public sealed class GroupedQueryTests
     {
         var model = MetaAnalyticsModel.CreateEmpty();
         new AnalyticsScriptService().ImportCode(model, $"""
-            analysis Trial
+            model Trial
             role region: Region
             role shop: Shop
             role year: Year

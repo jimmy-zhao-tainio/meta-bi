@@ -107,7 +107,7 @@ internal sealed partial class QueryBinder
 
     private Term Parse(string text)
     {
-        var p = PlanParser.Parse("analysis Query\nresult = " + text);
+        var p = PlanParser.ParseDocument("model Query\nresult = " + text).Body;
         if (p.Declarations.Count != 1) throw Fail("Expected a single expression.");
         var term = p.Declarations.Single().Body;
         return references.Count == 0 ? term : Resolve(term, []);
@@ -216,9 +216,8 @@ internal sealed partial class QueryBinder
         return If(number.Gt(0), op == "mean" ? sum / number : sum, Null);
     }
 
-    private string? RoleColumn(string table, string role, AnalysisData.Axis binding, Frame f) =>
-        f.Paths.GetValueOrDefault((table,role)) ?? data.Paths.GetValueOrDefault((table,role)) ??
-        (table == binding.Table ? null : binding.Key);
+    private string? RoleColumn(string table, string role, Frame f) =>
+        f.Paths.GetValueOrDefault((table,role)) ?? data.Paths.GetValueOrDefault((table,role));
 
     private bool Filtered(string name, Frame f)
     {
@@ -231,28 +230,31 @@ internal sealed partial class QueryBinder
             return Restricted(name);
         }
         if (!plan.Declarations.Any(d => d.Kind == Kind.Input && d.Name == name && d.Body is not Symbol("Number")) ||
-            !data.Relations.TryGetValue(name, out var table))
+            !data.Relations.ContainsKey(name))
             throw Fail($"Expected a bound role or fact table input for '{name}'.");
 
         // Use the same routes as Table, even for an empty fact table.
-        return data.Roles.Any(p => Restricted(p.Key) &&
-            RoleColumn(name,p.Key,p.Value,f) is { } path && table.Columns.Contains(path));
+        return data.Roles.Keys.Any(axis => Restricted(axis) && RoleColumn(name,axis,f) != null);
     }
 
-    private Bag Table(string name, Frame f, string? axis = null)
+    private Bag Table(string name, Frame f, string? axis = null, bool unfiltered = false)
     {
-        var domain = axis == null ? null : MemberDomain(axis);
         if (!data.Relations.TryGetValue(name, out var table)) throw Fail($"Missing table '{name}'.");
+        var domain = axis == null ? table.Domain : MemberDomain(axis);
+        Compatible(domain, table.Domain);
+        bool applyFilters = axis == null && !unfiltered && table.Domain == null;
         // Index constant joins introduced by enumerating the domain. Keep
         // caller parameters as native predicates, even for a detail request
         // where checking the coordinate is the entire operation.
+        var restrictions = applyFilters
+            ? f.Tuples.Select(t => (t.Rows, Read: TupleReader(name,t.Element,f))).ToArray() : [];
         var records = table.Rows.AsEnumerable();
-        if (axis == null)
+        if (applyFilters)
             foreach (var (role,member) in f.Members)
             {
-                if (!data.Roles.TryGetValue(role,out var binding) || f.Filters.ContainsKey(role) ||
+                if (!data.Roles.ContainsKey(role) || f.Filters.ContainsKey(role) ||
                     member is not Fields {Parameter: false, Key: {Op:Op.Literal,Literal: { } key}}) continue;
-                var path = RoleColumn(name,role,binding,f);
+                var path = RoleColumn(name,role,f);
                 if (path == null) continue;
                 int slot = Array.IndexOf(table.Columns,path);
                 if (slot >= 0) records = records.Where(r =>
@@ -262,15 +264,16 @@ internal sealed partial class QueryBinder
         {
             var fields = table.Columns.Zip(row).ToDictionary(p => p.First, p => S(AnalysisData.Cell(p.Second)));
             var id = Cell(fields[table.Columns[0]]);
+            var observation = new Fields(fields, id, Domain: domain);
             var keep = True;
-            if (axis == null)
+            if (applyFilters)
             {
-                foreach (var tuples in f.Tuples)
-                    keep = keep.And(Any(tuples.Rows.Select(tuple => ((Fields)tuple.Value).Members.Aggregate(
-                        tuple.Keep, (answer,p) => answer.And(Matches(p.Value,fields[p.Key]))))));
-                foreach (var (role, binding) in data.Roles)
+                foreach (var (tuples,read) in restrictions)
+                    keep = keep.And(Any(tuples.Select(tuple => ((Fields)tuple.Value).Members.Aggregate(
+                        tuple.Keep, (answer,p) => answer.And(Matches(p.Value,read(p.Key,observation)))))));
+                foreach (var role in data.Roles.Keys)
                 {
-                    var path = RoleColumn(name,role,binding,f);
+                    var path = RoleColumn(name,role,f);
                     if (path == null || !fields.TryGetValue(path, out var raw)) continue;
                     var foreign = S(ReferenceKey(name, role, path, Cell(raw)));
                     if (f.Filters.TryGetValue(role, out var filter)) keep = keep.And(Contains(filter.Population,foreign));
@@ -283,8 +286,8 @@ internal sealed partial class QueryBinder
                         keep = keep.And(Any(selected.Select(k => Cell(foreign).Eq(AnalysisData.Cell(k)))));
                 }
             }
-            return new Item(new Fields(fields, id, Domain: domain),keep);
-        }).ToArray(), axis == null ? null : new ItemShape(axis, domain));
+            return new Item(observation,keep);
+        }).ToArray(), domain == null ? new ItemShape(SourceTable: name) : new ItemShape(axis,domain));
     }
 
     private string? MemberDomain(string role) =>
@@ -334,8 +337,8 @@ internal sealed partial class QueryBinder
             return AggregateColumn(sum.Table,sum.Column,f);
         if (data.Properties.TryGetValue(name, out var property))
             return Field(Name(property.Role,f),property.Column);
-        // Bare fields in predicates and detail records are a fallback for
-        // unbound inputs. A same-named attribute cannot replace a measure.
+        // A candidate's fields are available in predicates after declared
+        // bindings. A same-named attribute cannot replace a measure.
         if (f.Row != null && f.Row.Members.TryGetValue(name, out var field)) return field;
         if (data.Roles.ContainsKey(name)) return Domain(name,f);
         if (data.Relations.ContainsKey(name)) return Table(name,f);

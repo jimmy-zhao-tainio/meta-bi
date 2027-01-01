@@ -23,12 +23,12 @@ contain one row per year.
 | 1 | 2024 | 100 | 20 |
 | 2 | 2025 | 150 | 45 |
 
-The [model](#model-bindings) defines `revenue` and `profit` as sums of
-`RevenueAmount` and `ProfitAmount`. This is the complete
-[Comparison analysis](../../Script/Examples/Analysis/Comparison.mas).
+The [stored measures](#model-bindings) `revenue` and `profit` sum
+`RevenueAmount` and `ProfitAmount`. The [report file](../../Script/Examples/Analysis/Comparison.mas)
+declares the two inputs it needs and describes how to compare years.
 
 ```mas
-analysis Comparison
+model Comparison
 
 input revenue: Number
 input profit: Number
@@ -205,7 +205,7 @@ member or occurrence. The choice of unit determines what counts once.
 | Form | Meaning |
 | --- | --- |
 | `x by shop` | A series of readings, one per shop in the population |
-| `x by shop in leaders` | A series restricted to the qualifying shops |
+| `x by shop in leaders` | One reading for each selected shop that also belongs to `leaders` |
 | `line.quantity * line.price for line in sales` | One result per occurrence in the source |
 | `orders where damage > 0` | Orders satisfying a condition |
 | `buyers of late` | Buyers reached through the relationship from late orders |
@@ -235,6 +235,13 @@ one reusable definition.
 divided by revenue, that means dividing the group's profit by its revenue.
 `mean(margin by shop in leaders)` gives each known shop margin the same weight.
 Changing `mean` to `sum` still computes each margin separately.
+
+The [Iteration case](../../DeploymentTests/Iteration.mas) deliberately
+combines two selections from the same domain. In `c = a union b`, a day
+can belong to `c` even if it lies outside the reporting selection.
+`sum(units by day in c)` stays within that selection.
+`sum(units[day: d] for d in c)` reads every day in the union. The
+`for` binds `d` and the brackets change the reporting day.
 
 For pairs, both operands of `union`, `intersect` and `except` must carry the
 same roles in the same order. `origin cross destination` and
@@ -345,7 +352,7 @@ compare both time and bib. See [who came third](Examples.md#who-came-third).
 
 ### Ordering by a calculation
 
-In [Regional](../../DeploymentTests/RegionalRankings.mas), `strongest`
+In [Regional](../../DeploymentTests/RegionalRankings.mas.inc), `strongest`
 contains all regions tied for highest revenue in the current context.
 Changing when the ranking runs can change the order itself.
 
@@ -507,22 +514,26 @@ the region has no sales, it still restricts the sales input. To inspect
 the request itself, write `filtered(shop)[shop: selected]`. Explicitly
 selecting all shops counts as a selection. Omitting the selection leaves
 the request unfiltered. Compare those two requests with a single
-`by shop` axis. The report writers reject explicit `SelectedKeys` on
-the regional matrix and on other reports with multiple axes.
+`by shop` axis. The report writers reject a single list of `SelectedKeys`
+on multiple axes. A member report with a row role and an `across` role
+can take a separate list for each through `RoleSelections`. The
+[shared catalogue tests](../../Tests/AnalysisSharedCatalogueTests.cs)
+select different movies for the feature and trailer.
 
 `keep` takes a Boolean expression evaluated on detail cells. Use
 `keep missing profit` to find gaps or `keep profit > hurdle` to compare
 two measures. Only a true result admits a cell. Totals retain their
-own evaluation context. The [regional reports](../../DeploymentTests/RegionalRankings.mas)
+own evaluation context. The [regional reports](../../DeploymentTests/RegionalRankings.mas.inc)
 show these choices with the same four axes.
 
-For a simple member list write `show name, team by rider in leaders`. The
-report projection accepts a set on a single row role. Rankings, the
-selected population and their intersections, unions and differences must
-refer to the same role. The row restriction leaves the selection intact.
-See [outside shops](README.md#reading-a-calculation). Use
-unrestricted axes for a two-role comparison such as
-`show performance by contest across season`. The Regional matrix uses named readings, integer
+For a simple member list write `show name, team by rider in leaders`.
+The row restriction leaves the selection intact. See
+[outside shops](README.md#reading-a-calculation). For a set combining
+members from different roles of the same domain, name the role to
+restrict, as in `show units by day in c`.
+
+The report `show performance by contest across season` compares two
+roles of the same domain. The Regional matrix uses named readings, integer
 axis keys, an inclusive column range and a Boolean expression for `keep`.
 Its last row role is ordered by a displayed measure within its parent.
 
@@ -593,10 +604,22 @@ root marker and maximum chain length.
 a reading. The report offers drill-through. The caller chooses a coordinate.
 Two lines with identical displayed values retain their separate identities.
 
-```text
-detail revenue = { invoice, customer, product, quantity, price, amount } for line in lines
+```mas
+revenue = sum(lines.amount)
+detail revenue = {
+    invoice: line.invoice
+    customer: line.customer
+    product: line.product
+    quantity: line.quantity
+    price: line.price
+    amount: line.amount
+} for line in lines
 show revenue by region, shop drill through detail
 ```
+
+Each field names its output column on the left and reads the current
+line on the right. For example, `amount: line.amount` reads the amount
+on that invoice line even when another input is named `amount`.
 
 [Expansion](../../Script/Examples/Analysis/Expansion.mas) changes two inputs
 together and asks how their dependent measure responds. Each assignment
@@ -616,14 +639,17 @@ a planning system is a separate operation.
 
 ## Grammar
 
-The [syntax reference](../Grammar.md) describes the two sections of a
-`.mas` file. The following cases exercise boundaries between the parser,
-the model and the generated report.
+The [syntax reference](../Grammar.md) describes two ways to supply a
+dataset under `model`. [Tickets.mas](../Lessons/Tickets.mas) defines
+tables and writes reports directly against their references. The
+[annual case](#model-bindings) puts domains, roles, sources and measures
+inside `stored { ... }`. The report declarations follow the block.
 
 ### Names and literals
 
-A quoted identifier in a model definition uses double quotes. In an analysis,
-a quoted identifier uses backticks and double quotes enclose text.
+Use backticks for quoted identifiers throughout a script. In an expression
+that accepts text, `"Ticket price"` is a string and `` `Ticket price` ``
+refers to a name.
 The [lexical rules](../Grammar.md#names-and-literals) also cover comments
 and escaping. [Codes](../../DeploymentTests/Codes.mas) tests literal
 patterns and text conversion.
@@ -716,41 +742,53 @@ below link operations to the cases that exercise them.
 
 ## Model bindings
 
-The model defines the data sources, domains, relationships and measures.
-The keyword `module` starts that definition. When the [annual fixture](../../DeploymentTests/Program.Reports.cs)
-imports the model and analysis together, it prefixes
-[Annual.mas](../../DeploymentTests/Annual.mas) with the matching header.
-The following block goes before [the Comparison analysis](#reading-a-definition).
+The [annual fixture](../../DeploymentTests/Program.Reports.cs) shares the
+same stored declarations between **Comparison** and **Change**.
+[Annual.mas.inc](../../DeploymentTests/Annual.mas.inc) contains just the `stored`
+block. The fixture prefixes it with the relevant model header. For
+**Comparison** the fixture writes the following `Bindings.mas` file.
 
-```text
-module Comparison
+```mas
+model Comparison
 
-domain Year(key YearKey: Int32)
-role year: Year
-source Sales(key id: Int64, YearKey: Year, RevenueAmount: Int64, ProfitAmount: Int64)
-    by year = YearKey
+stored {
+    domain Year(key YearKey: Int32)
+    role year: Year
+    source Sales(key id: Int64, YearKey: Year, RevenueAmount: Int64, ProfitAmount: Int64)
+        by year = YearKey
 
-revenue = sum(Sales.RevenueAmount)
-profit = sum(Sales.ProfitAmount)
+    revenue = sum(Sales.RevenueAmount)
+    profit = sum(Sales.ProfitAmount)
+}
 ```
 
-The [binder](../../Script/Analysis/AnalysisBinder.cs) checks that the
-model and analysis names match. For the other annual case, the
-headers are `module Change` and `analysis Change`. Both use the same
-source and measure definitions.
+To write one file, insert the `stored` block immediately after the
+`model Comparison` line in [the report file](#reading-a-definition).
+Keep a single header.
 
-A numeric input can bind to a model measure of the same name. A role
-can bind to a dimension by **domain** name. In the
-[portfolio model](../../DeploymentTests/Program.Portfolio.cs) the
-declaration is `role store: Shop`. In [Shares](../../Script/Examples/Analysis/Shares.mas)
-it is `role shop: Shop`. Both refer to `Shop`. Independent copies of
-one domain, additional routes and explicit input orders require further
-[bindings](../../Script/AnalysisConversion.cs).
+The [deployment test](../../DeploymentTests/Program.cs) keeps the two
+files separate. It calls [`ImportApplication(model, storedCode, reportCode)`](../../Script/AnalyticsScriptService.cs)
+with `Bindings.mas` and `Comparison.mas`. Each file has its own
+`model Comparison` header. The importer requires an exact name match.
+After reloading the workspace, the test exports both parts under one
+header in `RoundTrip.mas`.
 
-The [model parser](../../Script/ScriptParser.cs) handles the model
-definition. When the [importer](../../Script/AnalyticsScriptService.cs)
-adds to an existing analysis, earlier references must keep their meaning.
-Canonical export may change formatting and parameter spelling.
+The [binder](../../Script/Analysis/AnalysisBinder.cs) resolves
+`input revenue: Number` to the stored measure `revenue`. Roles have a
+different rule. The [portfolio model](../../DeploymentTests/Program.Portfolio.cs)
+declares `role store: Shop` inside `stored` and connects it to the
+`shop` column of `Lines`. The [Shares report](../../Script/Examples/Analysis/Shares.mas)
+declares `role shop: Shop`. The two roles share a domain, `Shop`.
+The report can save a choice of relationship with [`apply`](../../DeploymentTests/Applications.md)
+or leave it to the application. The application can also supply
+[input orders](../../Script/AnalysisConversion.cs) to distinguish tied members.
+
+The [stored measure parser](../../Script/ScriptParser.cs) reads these
+source declarations. The [report parser](../../Script/Analysis/PlanParser.cs)
+also reads models written with `table`. When the
+[importer](../../Script/AnalyticsScriptService.cs) adds to an existing
+analysis, earlier references must keep their meaning. Export may change
+formatting and parameter spelling.
 
 ### External predictions
 

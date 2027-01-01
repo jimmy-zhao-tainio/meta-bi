@@ -183,7 +183,12 @@ internal sealed partial class QueryBinder
         if (lhs is Call {Operation:"distinct",Arguments:[{Value:Call {Operation:"tuple"} tuple}]})
         {
             var fields = tuple.Arguments.Select(x => ((Symbol)x.Value).Name).ToArray();
-            return Distinct(source.Project(r => new Fields(fields.ToDictionary(n=>n,n=>Field(r.Value,n)))));
+            var roles = fields.Where(n => !f.Locals.ContainsKey(n) &&
+                    (data.Roles.ContainsKey(n) || plan.Declarations.Any(d => d.Kind == Kind.Role && d.Name == n)))
+                .ToDictionary(n => n, n => (ItemShape?)new ItemShape(n, MemberDomain(n)));
+            var shape = new ItemShape(Fields: roles);
+            var read = TupleReader(source.Element?.SourceTable, shape, f);
+            return Distinct(source.Project(r => new Fields(fields.ToDictionary(n=>n,n=>read(n,r.Value))),shape));
         }
         var candidate = Eval(lhs,f);
         if (candidate is Fields member) Compatible(source.Domain,member.Domain);

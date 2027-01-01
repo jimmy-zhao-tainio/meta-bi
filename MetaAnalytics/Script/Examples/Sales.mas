@@ -1,6 +1,10 @@
-module Sales
+model Sales
 
-revenue = sum(sales.amount)
-cost = sum(sales.cost)
-profit = revenue - cost
-margin = profit / revenue
+stored {
+    source sales(amount: Decimal, cost: Decimal)
+
+    revenue = sum(sales.amount)
+    cost = sum(sales.cost)
+    profit = revenue - cost
+    margin = profit / revenue
+}

@@ -1,4 +1,4 @@
-analysis Routing
+model Routing
 
 role ticket: Ticket
 role desk: Desk

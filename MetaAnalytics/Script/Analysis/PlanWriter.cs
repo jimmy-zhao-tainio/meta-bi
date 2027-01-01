@@ -7,7 +7,9 @@ internal sealed class PlanWriter
 {
     private readonly HashSet<object> qualified = new(ReferenceEqualityComparer.Instance);
 
-    internal static string Write(Plan plan) => new PlanWriter().WriteBody(plan, null);
+    internal static string Write(Plan plan) => "model " + Name(plan.Name) + Environment.NewLine + Body(plan);
+
+    internal static string Body(Plan plan) => new PlanWriter().WriteBody(plan, null);
 
     internal static string TableBody(Plan plan, IReadOnlySet<AnalysisSymbol> references)
     {
@@ -21,7 +23,6 @@ internal sealed class PlanWriter
     {
         if (plan.Declarations.Count == 0) throw Invalid("empty analysis");
         var result = new StringBuilder();
-        if (implicitRoles == null) result.Append("analysis ").Append(Name(plan.Name)).Append('\n');
         Kind? prior = null;
         int reports = 0;
         foreach (var declaration in plan.Declarations)

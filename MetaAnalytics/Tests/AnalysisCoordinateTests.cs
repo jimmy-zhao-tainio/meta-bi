@@ -310,18 +310,19 @@ public sealed class AnalysisCoordinateTests
     {
         var script = new AnalyticsScriptService();
         var model = MetaAnalyticsModel.CreateEmpty();
-        script.ImportCode(model, """
-            module Trial
-            domain Point(key id: Int32, zone: Int32, feed: Int32)
-            domain Ending(key id: Int32, zone: Int32)
-            role startAt: Point
-            role endAt: Ending
-            source Events(key eventId: Int32, a: Point, b: Ending, amount: Int64, fee: Int64?, tax: Int64?)
-                by startAt = a, endAt = b
-            volume = sum(Events.amount)
-            """);
-        script.ImportCode(model, $"""
-            analysis Trial
+        script.ImportApplication(model, """
+            model Trial
+            stored {
+                domain Point(key id: Int32, zone: Int32, feed: Int32)
+                domain Ending(key id: Int32, zone: Int32)
+                role startAt: Point
+                role endAt: Ending
+                source Events(key eventId: Int32, a: Point, b: Ending, amount: Int64, fee: Int64?, tax: Int64?)
+                    by startAt = a, endAt = b
+                volume = sum(Events.amount)
+            }
+            """, $"""
+            model Trial
             role start: Point
             role finish: Point
             input entries: Events
@@ -337,22 +338,23 @@ public sealed class AnalysisCoordinateTests
         var script = new AnalyticsScriptService();
         var model = MetaAnalyticsModel.CreateEmpty();
         script.ImportCode(model, """
-            module Work
-            domain Event(key id: Int32, ref: Int32)
-            domain Day(key id: Int32)
-            domain Site(key id: Int32)
-            role row: Event
-            role day: Day
-            role site: Site
-            source Hours(key eventId: Event, whenId: Day, whereId: Site, effort: Int64)
-                by row = eventId, day = whenId, site = whereId
-            analysis Work
+            model Work
+            stored {
+                domain Event(key id: Int32, ref: Int32)
+                domain Day(key id: Int32)
+                domain Site(key id: Int32)
+                role row: Event
+                role day: Day
+                role site: Site
+                source Hours(key eventId: Event, whenId: Day, whereId: Site, effort: Int64)
+                    by row = eventId, day = whenId, site = whereId
+            }
             role day: Day
             role site: Site
             input events: Hours
             input reference: Number
             duration = sum(events.effort)
-            detail duration = { reference, site } for entry in events
+            detail duration = { reference: entry.reference, site: entry.site } for entry in events
             show duration by site, day drill through detail
             show duration by day across site
             """);

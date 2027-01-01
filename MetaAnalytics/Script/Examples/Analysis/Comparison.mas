@@ -1,4 +1,4 @@
-analysis Comparison
+model Comparison
 
 input revenue: Number
 input profit: Number

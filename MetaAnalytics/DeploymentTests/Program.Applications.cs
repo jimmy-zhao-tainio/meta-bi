@@ -57,7 +57,7 @@ internal static partial class Program
     {
         if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
         var parent = root;
-        var common = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Travel.mas")).TrimEnd();
+        var scripts = new AnalyticsScriptService();
         foreach (var name in policies ? PolicyExamples : ApplicationExamples.Append("Unresolved"))
         {
             root = Path.Combine(parent, name);
@@ -71,7 +71,10 @@ internal static partial class Program
                 "Unresolved" => "apply airport unresolved",
                 _ => throw new ArgumentOutOfRangeException(nameof(name))
             };
-            File.WriteAllText(FileAt("Travel.mas"), common + "\n\n" + application + "\n");
+            var model = MetaAnalyticsModel.CreateEmpty();
+            scripts.ImportFile(model, Path.Combine(AppContext.BaseDirectory, "Travel.mas"));
+            if (name != "Unresolved") scripts.ImportCode(model, "model Travel\n" + application);
+            scripts.ExportFile(model, FileAt("Travel.mas"));
             var reopened = await ReimportApplication("Travel.mas");
             if (File.ReadLines(FileAt("RoundTrip.mas")).Last(line => !string.IsNullOrWhiteSpace(line)) != application)
                 throw new InvalidDataException($"The exported script lost '{application}'.");

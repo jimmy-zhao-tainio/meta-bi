@@ -11,8 +11,8 @@ internal sealed partial class ScriptModelBuilder
     {
         foreach (var o in model.PopulationOrderList.Where(o => o.Population.Occurrences.Table.AnalyticsModel == owner))
             if (!orders.TryAdd(o.Name, o))
-                throw module.Name.Error($"Ambiguous order '{o.Name}'.");
-        foreach (var d in module.Orders)
+                throw schema.Name.Error($"Ambiguous order '{o.Name}'.");
+        foreach (var d in schema.Orders)
             if (orders.ContainsKey(d.Name.Text) || !orderDeclarations.TryAdd(d.Name.Text, d))
                 throw d.Name.Error($"Order '{d.Name.Text}' is already defined.");
     }

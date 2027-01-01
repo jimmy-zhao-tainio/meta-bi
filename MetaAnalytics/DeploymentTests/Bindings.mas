@@ -1,14 +1,16 @@
-module Concentration
+model Concentration
 
-domain Product(key ProductKey: Int32)
-domain Market(key MarketKey: Int32)
-domain Year(key YearKey: Int32)
+stored {
+    domain Product(key ProductKey: Int32)
+    domain Market(key MarketKey: Int32)
+    domain Year(key YearKey: Int32)
 
-role product: Product
-role market: Market
-role year: Year
+    role product: Product
+    role market: Market
+    role year: Year
 
-source Sales(key SalesKey: Int32, ProductKey: Product, MarketKey: Market, YearKey: Year, RevenueAmount: Int64)
-    by product = ProductKey, market = MarketKey, year = YearKey
+    source Sales(key SalesKey: Int32, ProductKey: Product, MarketKey: Market, YearKey: Year, RevenueAmount: Int64)
+        by product = ProductKey, market = MarketKey, year = YearKey
 
-revenue = sum(Sales.RevenueAmount)
+    revenue = sum(Sales.RevenueAmount)
+}
