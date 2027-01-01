@@ -11,10 +11,10 @@ namespace MetaConvert.AnalyticsToTabular;
 
 public static class AnalyticsToTabularConverter
 {
-    private static readonly Lazy<MetaWeaveScriptDirection> ForwardDirection = new(
+    private static readonly Lazy<MetaWeaveScriptDirection> BindingDirection = new(
         static () => new MetaWeaveScriptDirectionLoader().Load(
             ResolveWeaveWorkspacePath(),
-            "forward"));
+            "bind"));
 
     public static MetaTabularModel Convert(MetaAnalyticsModel source)
         => Convert(source, progress: null);
@@ -29,13 +29,7 @@ public static class AnalyticsToTabularConverter
         InMemoryWorkspace source,
         Action<MetaWeaveScriptExecutionProgress>? progress = null)
     {
-        ArgumentNullException.ThrowIfNull(source);
-
-        var result = new MetaWeaveScriptExecutionService().ExecuteDirection(
-            ForwardDirection.Value,
-            MetaAnalytics.Script.AnalysisConversion.ForConversion(source),
-            new InMemoryWorkspace(TabularModels.LoadContract(), new GenericInstance { ModelName = "MetaTabular" }),
-            progress);
+        var result = ConvertWithDiagnostics(source, progress);
 
         if (!result.IsSuccess)
         {
@@ -49,6 +43,35 @@ public static class AnalyticsToTabularConverter
         }
 
         return result.OutputWorkspace!;
+    }
+
+    public static MetaWeaveScriptApplicationResult ConvertWithDiagnostics(
+        InMemoryWorkspace source,
+        Action<MetaWeaveScriptExecutionProgress>? progress = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var measures = MetaAnalytics.Script.AnalysisConversion.ForConversion(source);
+        var result = new MetaWeaveScriptExecutionService().ExecuteDirection(
+            BindingDirection.Value,
+            measures,
+            new InMemoryWorkspace(TabularModels.LoadContract(), new GenericInstance { ModelName = "MetaTabular" }),
+            progress);
+        if (!result.IsSuccess) return result;
+
+        var input = new MetaAnalyticsWorkspaceBinding().Read(measures);
+        var definitions = input.MeasureList.ToDictionary(m => m.Id, StringComparer.Ordinal);
+        var dax = new MeasureDax(input);
+        var binding = new MetaTabularWorkspaceBinding();
+        var target = binding.Read(result.OutputWorkspace!);
+        foreach (var measure in target.TabularMeasureList)
+        {
+            if (!definitions.Remove(measure.Id, out var definition))
+                throw new InvalidOperationException($"Unexpected Tabular measure binding '{measure.Id}'.");
+            measure.Expression = dax.Write(definition);
+        }
+        if (definitions.Count != 0)
+            throw new InvalidOperationException($"Missing Tabular measure binding '{definitions.Keys.First()}'.");
+        return result with { OutputWorkspace = binding.Write(target, result.OutputWorkspace!.Model) };
     }
 
     private static string ResolveWeaveWorkspacePath()

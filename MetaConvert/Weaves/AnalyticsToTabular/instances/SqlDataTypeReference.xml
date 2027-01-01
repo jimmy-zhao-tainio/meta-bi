@@ -49,11 +49,5 @@
     <SqlDataTypeReference Id="SqlDataTypeReference:38" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:38">
       <SqlDataTypeOption>Int</SqlDataTypeOption>
     </SqlDataTypeReference>
-    <SqlDataTypeReference Id="SqlDataTypeReference:40" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:40">
-      <SqlDataTypeOption>Int</SqlDataTypeOption>
-    </SqlDataTypeReference>
-    <SqlDataTypeReference Id="SqlDataTypeReference:41" ParameterizedDataTypeReferenceId="ParameterizedDataTypeReference:41">
-      <SqlDataTypeOption>Int</SqlDataTypeOption>
-    </SqlDataTypeReference>
   </SqlDataTypeReferenceList>
 </MetaWeave>

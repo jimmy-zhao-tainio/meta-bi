@@ -1,28 +1,36 @@
 # Analytics to Tabular Weave
 
-This is the sanctioned forward `MetaWeave` correspondence from
-`MetaAnalytics` to `MetaTabular`. Its requirements define the admitted
-source domain, and its 24 transformations carry that domain into the
-corresponding tabular populations. The modeled queries in this workspace are
-the authored conversion truth; emitted SQL provides their editable inspection
-surface.
+Use `meta-convert` to produce the complete Tabular model. From the repository
+root, choose a new output directory and run the Commerce example.
 
-The source and target contracts are:
+```powershell
+meta-convert analytics-to-tabular --workspace Demos/MetaAnalyticsCliIntegration/Commerce --output-xml CommerceTabular
+```
 
-- [`MetaAnalytics`](../../../MetaAnalytics/Workspaces/MetaAnalytics)
-- [`MetaTabular`](../../../MetaTabular/Workspaces/MetaTabular)
+For C# or SQL workspace output, use `--output-csharp` or `--output-sql`
+in place of `--output-xml`.
 
-A source-backed base measure relates to an `AggregateFunction` with one
-concrete function entity: `SumAggregateFunction`,
+The [converter](../../AnalyticsToTabular/AnalyticsToTabularConverter.cs)
+runs the `bind` direction of this Weave. It checks the
+[`MetaAnalytics`](../../../MetaAnalytics/Workspaces/MetaAnalytics) definitions
+and binds tables, columns, relationships, measures and other metadata in
+[`MetaTabular`](../../../MetaTabular/Workspaces/MetaTabular). Direct
+`meta-weave execute --direction bind` yields only this intermediate result.
+The converter matches each bound measure to its definition by ID.
+[`MeasureDax`](../../AnalyticsToTabular/Measures/MeasureDax.cs) builds a
+[DAX syntax model](../../../MetaAnalytics/Workspaces/MetaAnalyticsDax)
+and `DaxSyntax.Write` supplies the measure's `Expression`.
+
+## Measure behavior
+
+A source-backed measure uses one concrete `AggregateFunction` variant.
+Choose `SumAggregateFunction`,
 `AverageAggregateFunction`, `CountAggregateFunction`,
 `DistinctCountAggregateFunction`, `MinimumAggregateFunction`, or
-`MaximumAggregateFunction`. These are the aggregate forms projected by the
-sanctioned weave through
-[`AnalyticsToTabularConverter`](../../AnalyticsToTabular/AnalyticsToTabularConverter.cs).
+`MaximumAggregateFunction`.
 
-The `TabularMeasure` transformation projects source-backed measures,
-ratios and keyed calculations into DAX. A `RatioMeasure` relates a measure
-to a numerator and denominator in the same analytics model. The operands
+A `RatioMeasure` relates a measure to a numerator and denominator in
+the same analytics model. The operands
 can be source-backed or calculated. The ratio returns missing when an
 operand is missing or the denominator is zero. A `MeasureArithmetic` uses
 two named measures and explicitly propagates missing values or substitutes
@@ -36,11 +44,12 @@ return blank. `MeasureConstant` supplies signed integer thresholds and
 results. [Conditional measure evidence](../../../MetaAnalytics/MeasureSupport/README.md#conditional-measures)
 
 A `MeasureCondition` combines comparison and presence clauses with
-`AllClauses` or `AnyClause`. The Weave tests for a decisive known result before
+`AllClauses` or `AnyClause`. The generated DAX tests for a decisive known result before
 selecting the missing branch.
 [Compound condition evidence](../../../MetaAnalytics/MeasureSupport/README.md#compound-conditions)
 
-`PopulationDaxBinding` builds the product of the role keys in the current
+The [population expression](../../AnalyticsToTabular/Measures/MeasureDax.Populations.cs)
+builds the product of the role keys in the current
 context. A single role needs only `VALUES`. `PopulationTotal` passes the
 filtered tuples together to `CALCULATE` with `KEEPFILTERS`. Splitting the
 filter by role would admit combinations the author excluded.
@@ -53,7 +62,7 @@ rule must both see that context. Restoring the keys after filtering
 would lose peers excluded by the current row. Other columns retain
 their filters. [Population contract](../../../MetaAnalytics/MeasureSupport/README.md#reusable-populations)
 
-`PopulationOrderDaxExpression` captures the current tuple before restoring
+For ordered populations, the expression captures the current tuple before restoring
 the selected role keys in `CALCULATETABLE`. A subject needs every role
 key in scope and a single tuple in the scored population. The `IN`
 comparison uses all keys together. Rank counts strictly better scores
@@ -72,14 +81,15 @@ permission behavior from those variants. External provider and category
 names are projected as declared.
 [Modeled types](../../../MetaAnalytics/MeasureSupport/README.md#modeled-types-and-policies)
 
-For example, an analytics workspace with the Commerce sample's measures can
-add a unit-price measure using the normal Meta CLI:
+To add a unit-price measure, set `$analytics` to the path of a working
+copy of the Commerce workspace. Convert the updated copy into a new workspace.
 
 ```powershell
 "Id`tName`tTableId`nmeasure:unit-price`tUnit Price`ttable:sales" |
-    meta bulk-insert Measure --from tsv --stdin --workspace <analytics-workspace>
+    meta bulk-insert Measure --from tsv --stdin --workspace $analytics
 "Id`tMeasureId`tNumeratorMeasureId`tDenominatorMeasureId`nratio:unit-price`tmeasure:unit-price`tmeasure:sales-amount`tmeasure:quantity" |
-    meta bulk-insert RatioMeasure --from tsv --stdin --workspace <analytics-workspace>
+    meta bulk-insert RatioMeasure --from tsv --stdin --workspace $analytics
+meta-convert analytics-to-tabular --workspace $analytics --output-xml CommerceWithPrice
 ```
 
 The conversion produces `DIVIDE([Sales Amount], [Quantity])`.
@@ -114,43 +124,19 @@ Target-specific calculated columns, row filters, KPIs, calculation groups and it
 partitions, their perspective memberships, and KPI translations are authored
 in the resulting `MetaTabular` workspace.
 
-Execute the weave into a new target workspace:
+## Inspect the binding
 
-```text
-meta-weave show
-meta-weave execute \
-  --workspace . \
-  --source-workspace ../../../Demos/MetaAnalyticsCliIntegration/Commerce \
-  --target-workspace ../../../MetaTabular/Workspaces/MetaTabular \
-  --xml <new-target-workspace>
+From this directory, inspect the aggregate requirement and the measure
+binding as WeaveScript.
+
+```powershell
+meta-weave show --workspace .
+meta-weave emit-requirement --workspace . --direction bind --name MeasureAggregateFunction
+meta-weave emit-transformation --workspace . --direction bind --name TabularMeasure
 ```
 
-`forward` is the default direction. Use `--direction <name>` for another
-direction. `--target-workspace` supplies the target model contract; its
-instances are not copied. The required `--xml <path>`, `--csharp <path>`, or
-`--sql <path>` option selects where the new result is created. A rejected
-source creates no output workspace.
-
-Inspect a requirement and its violation query as readable WeaveScript:
-
-```text
-meta-weave emit-requirement \
-  --workspace . \
-  --direction forward \
-  --name MeasureAggregateFunction
-```
-
-Inspect any transformation as readable WeaveScript:
-
-```text
-meta-weave emit-transformation \
-  --workspace . \
-  --direction forward \
-  --name TabularMeasure
-```
-
-Replace a transformation by sending its complete script through standard
-input. For example, in PowerShell:
+To replace a transformation in a working copy, send its complete query
+through standard input.
 
 ```powershell
 @'
@@ -163,14 +149,9 @@ SELECT
 FROM AnalyticsModel AS m;
 '@ | meta-weave update-transformation `
   --workspace . `
-  --direction forward `
+  --direction bind `
   --name TabularModel
 ```
 
-Both inspection and replacement require an explicit direction. The emitted
-text is an editable projection of the semantic model; the workspace stores
-the replacement query graph, not a `.sql` file.
-
-The product converter executes this packaged weave. Its sample and complete
-population witnesses remain structurally identical to the frozen C# reference
-converter retained by the test suite.
+The workspace stores the replacement query as a graph. Rebuild
+`meta-convert` to pick up changes to the packaged Weave.

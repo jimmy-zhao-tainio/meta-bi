@@ -43,7 +43,9 @@ vacant = seats - sold
 show vacant by movie
 ```
 
-A By analysis begins with `analysis` and a name. Start each declaration on a
+A [self-contained model](Tables.md) begins with `model` and a name, followed
+by its tables and analytical declarations. A separate analysis begins with
+`analysis` and a name. Start each declaration on a
 new line. A declaration can continue onto further lines. Indentation helps
 readers see the parts of a calculation.
 
@@ -67,6 +69,20 @@ the `analysis` portion of a file.
 Read the forms below as a guide to assembling expressions. Quoted tokens
 appear literally in the script. `?` means optional, `*` means zero or more
 and `|` separates alternatives. A `name` can be a quoted identifier.
+
+The table form uses the same names and expressions throughout the file.
+
+```text
+modelFile  = "model" name (newline tableDecl)+ (newline declaration)*
+tableDecl  = "table" name "(" column ("," column)* ")"
+column     = "key" name ":" scalar | name ":" scalar "?"? | name ":" tableName
+scalar     = "Int32" | "Int64" | "Decimal" | "Double" | "Date" | "Boolean" | "String"
+reference  = tableName "." columnName
+```
+
+`+` means one or more. A key cannot be nullable. `Int` and `Text` are
+accepted as aliases for `Int64` and `String`. A column typed with a table
+name supplies a reference that can be used as an axis or inside brackets.
 
 ```text
 analysis     = "analysis" name newline declaration (newline declaration)*

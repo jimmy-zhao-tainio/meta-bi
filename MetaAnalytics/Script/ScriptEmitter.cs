@@ -229,7 +229,7 @@ internal sealed partial class ScriptEmitter(MetaAnalyticsModel model)
         return found.Length == 1 ? found[0] : throw Unsupported(m, "expected exactly one operation variant");
     }
 
-    private static string FormatField(Attribute field, string? domain = null)
+    internal static string FormatField(Attribute field, string? domain = null, bool tableSyntax = false)
     {
         if (field.SourceName != null && field.SourceName != field.Name)
             throw new InvalidOperationException($"The script cannot express the source binding '{field.SourceName}' on '{field.Name}'.");
@@ -241,7 +241,8 @@ internal sealed partial class ScriptEmitter(MetaAnalyticsModel model)
                 or "meta:type:Double" or "meta:type:Date" or "meta:type:Boolean" => field.DataTypeId["meta:type:".Length..],
             _ => throw new InvalidOperationException($"Unsupported script source type '{field.DataTypeId}' on '{field.Name}'.")
         };
-        return (Flag(field.IsKey) ? "key " : "") + Name(field.Name) + ": " + type + (Flag(field.IsNullable) ? "?" : "");
+        var name = tableSyntax ? Analysis.PlanWriter.Name(field.Name) : Name(field.Name);
+        return (Flag(field.IsKey) ? "key " : "") + name + ": " + type + (Flag(field.IsNullable) ? "?" : "");
     }
 
     private static bool Flag(string? value) => value == null ? false : bool.Parse(value);

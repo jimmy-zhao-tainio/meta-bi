@@ -12,13 +12,52 @@ internal static partial class Program
     private const string TabReference = "META_ANALYTICS_SQL_APPLICATION";
     private const string CubeReference = "META_ANALYTICS_MULTI_APPLICATION";
 
+    private static async Task<InMemoryWorkspace> ReimportApplication(string file)
+    {
+        var script = new AnalyticsScriptService();
+        var source = MetaAnalyticsModel.CreateEmpty();
+        script.ImportFile(source, FileAt(file));
+        var persisted = await PersistAnalysis(source, "Analytics");
+        script.ExportFile(new MetaAnalyticsWorkspaceBinding().Read(persisted), FileAt("RoundTrip.mas"));
+        var copy = MetaAnalyticsModel.CreateEmpty();
+        script.ImportFile(copy, FileAt("RoundTrip.mas"));
+        var reopened = await PersistAnalysis(copy, "Reimported");
+        if (InMemoryWorkspaceComparer.FindDifference(persisted, reopened) is { } difference)
+            throw new InvalidOperationException($"{file} changed on reimport. {difference}");
+        return reopened;
+    }
+
+    private static async Task PrepareApplicationTargets(string name, InMemoryWorkspace source)
+    {
+        var original = source.Clone();
+        var sql = AnalysisConversion.ProjectSqlServer(source);
+        var (table, _) = await PrepareTargets(name, sql.Projection, withReports: true);
+        Tabular.Prepare(table, FileAt("Tabular-deployment"), TabReference, sql);
+        await Multi.PrepareAsync(FileAt("Multi"), FileAt("Multi-deployment"), CubeReference, sql);
+        if (InMemoryWorkspaceComparer.FindDifference(original, source) is { } difference)
+            throw new InvalidOperationException($"Projection changed the source model. {difference}");
+    }
+
+    private static async Task PrepareFestival()
+    {
+        if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
+        var parent = root;
+        root = Path.Combine(parent, "Festival");
+        Directory.CreateDirectory(root);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Festival.mas"), FileAt("Festival.mas"));
+        var source = await ReimportApplication("Festival.mas");
+        var tables = new MetaAnalyticsWorkspaceBinding().Read(source).TableList.Select(t => t.Name);
+        if (!tables.Order(StringComparer.Ordinal).SequenceEqual(["Movie", "Screening"]))
+            throw new InvalidDataException("Expected one movie catalogue and one screening source.");
+        await PrepareApplicationTargets("Festival", source);
+        root = parent;
+    }
+
     private static async Task PrepareApplications(bool policies = false)
     {
         if (Directory.Exists(root)) throw new IOException("Choose a fresh output directory.");
         var parent = root;
         var common = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Travel.mas")).TrimEnd();
-        var script = new AnalyticsScriptService();
-        var binding = new MetaAnalyticsWorkspaceBinding();
         foreach (var name in policies ? PolicyExamples : ApplicationExamples.Append("Unresolved"))
         {
             root = Path.Combine(parent, name);
@@ -33,18 +72,9 @@ internal static partial class Program
                 _ => throw new ArgumentOutOfRangeException(nameof(name))
             };
             File.WriteAllText(FileAt("Travel.mas"), common + "\n\n" + application + "\n");
-            var source = MetaAnalyticsModel.CreateEmpty();
-            script.ImportFile(source, FileAt("Travel.mas"));
-            var persisted = await PersistAnalysis(source, "Analytics");
-            script.ExportFile(binding.Read(persisted), FileAt("RoundTrip.mas"));
+            var reopened = await ReimportApplication("Travel.mas");
             if (File.ReadLines(FileAt("RoundTrip.mas")).Last(line => !string.IsNullOrWhiteSpace(line)) != application)
                 throw new InvalidDataException($"The exported script lost '{application}'.");
-
-            var copy = MetaAnalyticsModel.CreateEmpty();
-            script.ImportFile(copy, FileAt("RoundTrip.mas"));
-            var reopened = await PersistAnalysis(copy, "Reimported");
-            if (InMemoryWorkspaceComparer.FindDifference(persisted, reopened) is { } difference)
-                throw new InvalidOperationException($"{name} changed on reimport. {difference}");
             Log($"Reloaded {application} through two workspaces and a script.");
 
             // Only the reimported graph supplies the application to projection.
@@ -58,10 +88,7 @@ internal static partial class Program
                 }
                 throw new InvalidOperationException("Projection accepted an unresolved airport.");
             }
-            var sql = AnalysisConversion.ProjectSqlServer(reopened);
-            var (table, _) = await PrepareTargets(name, sql.Projection, withReports: true);
-            Tabular.Prepare(table, FileAt("Tabular-deployment"), TabReference, sql);
-            await Multi.PrepareAsync(FileAt("Multi"), FileAt("Multi-deployment"), CubeReference, sql);
+            await PrepareApplicationTargets(name, reopened);
         }
         root = parent;
     }

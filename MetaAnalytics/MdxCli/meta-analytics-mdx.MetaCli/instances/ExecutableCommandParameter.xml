@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ExecutableCommandParameterList>
+    <ExecutableCommandParameter Id="from-expression-path" ExecutableCommandId="exec-from-expression" ParameterId="param-path" />
+    <ExecutableCommandParameter Id="from-expression-xml" ExecutableCommandId="exec-from-expression" ParameterId="param-xml" />
+    <ExecutableCommandParameter Id="from-expression-csharp" ExecutableCommandId="exec-from-expression" ParameterId="param-csharp" />
+    <ExecutableCommandParameter Id="from-expression-sql" ExecutableCommandId="exec-from-expression" ParameterId="param-sql" />
+    <ExecutableCommandParameter Id="from-expression-connection-env" ExecutableCommandId="exec-from-expression" ParameterId="param-connection-env" />
+    <ExecutableCommandParameter Id="from-query-path" ExecutableCommandId="exec-from-query" ParameterId="param-path" />
+    <ExecutableCommandParameter Id="from-query-xml" ExecutableCommandId="exec-from-query" ParameterId="param-xml" />
+    <ExecutableCommandParameter Id="from-query-csharp" ExecutableCommandId="exec-from-query" ParameterId="param-csharp" />
+    <ExecutableCommandParameter Id="from-query-sql" ExecutableCommandId="exec-from-query" ParameterId="param-sql" />
+    <ExecutableCommandParameter Id="from-query-connection-env" ExecutableCommandId="exec-from-query" ParameterId="param-connection-env" />
+    <ExecutableCommandParameter Id="from-script-path" ExecutableCommandId="exec-from-script" ParameterId="param-path" />
+    <ExecutableCommandParameter Id="from-script-xml" ExecutableCommandId="exec-from-script" ParameterId="param-xml" />
+    <ExecutableCommandParameter Id="from-script-csharp" ExecutableCommandId="exec-from-script" ParameterId="param-csharp" />
+    <ExecutableCommandParameter Id="from-script-sql" ExecutableCommandId="exec-from-script" ParameterId="param-sql" />
+    <ExecutableCommandParameter Id="from-script-connection-env" ExecutableCommandId="exec-from-script" ParameterId="param-connection-env" />
+    <ExecutableCommandParameter Id="to-code-workspace" ExecutableCommandId="exec-to-code" ParameterId="param-workspace" />
+    <ExecutableCommandParameter Id="to-file-workspace" ExecutableCommandId="exec-to-file" ParameterId="param-workspace" />
+    <ExecutableCommandParameter Id="to-file-out" ExecutableCommandId="exec-to-file" ParameterId="param-out" />
+  </ExecutableCommandParameterList>
+</MetaCli>

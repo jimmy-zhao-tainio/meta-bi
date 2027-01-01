@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <IntegerLiteralList>
-    <IntegerLiteral Id="IntegerLiteral:10" LiteralId="Literal:445" />
     <IntegerLiteral Id="IntegerLiteral:11" LiteralId="Literal:1024" />
     <IntegerLiteral Id="IntegerLiteral:12" LiteralId="Literal:1025" />
     <IntegerLiteral Id="IntegerLiteral:14" LiteralId="Literal:1393" />
@@ -9,7 +8,6 @@
     <IntegerLiteral Id="IntegerLiteral:17" LiteralId="Literal:1588" />
     <IntegerLiteral Id="IntegerLiteral:19" LiteralId="Literal:1707" />
     <IntegerLiteral Id="IntegerLiteral:20" LiteralId="Literal:1711" />
-    <IntegerLiteral Id="IntegerLiteral:21" LiteralId="Literal:1718" />
     <IntegerLiteral Id="IntegerLiteral:22" LiteralId="Literal:1908" />
     <IntegerLiteral Id="IntegerLiteral:23" LiteralId="Literal:1909" />
     <IntegerLiteral Id="IntegerLiteral:24" LiteralId="Literal:1910" />
@@ -22,7 +20,5 @@
     <IntegerLiteral Id="IntegerLiteral:4" LiteralId="Literal:138" />
     <IntegerLiteral Id="IntegerLiteral:5" LiteralId="Literal:363" />
     <IntegerLiteral Id="IntegerLiteral:6" LiteralId="Literal:364" />
-    <IntegerLiteral Id="IntegerLiteral:8" LiteralId="Literal:437" />
-    <IntegerLiteral Id="IntegerLiteral:9" LiteralId="Literal:441" />
   </IntegerLiteralList>
 </MetaWeave>

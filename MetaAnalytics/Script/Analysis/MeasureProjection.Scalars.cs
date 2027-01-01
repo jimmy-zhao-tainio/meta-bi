@@ -29,6 +29,16 @@ internal static partial class MeasureProjection
             };
         }
 
+        private TypedReading? TypedOperand(Value? value) => value switch
+        {
+            TypedReading typed => typed,
+            Scalar { IsPredicate: true } flag => new(CellKind.Boolean, CurrentReading(flag).Resolve),
+            DateLiteral date => new(CellKind.Date, _ => new MemberDate(date.Value)),
+            Scalar { Body: Integer } => new(CellKind.Integer, AsReading(value).Resolve),
+            Scalar or AxisCalculation => new(CellKind.Number, AsReading(value).Resolve),
+            _ => null
+        };
+
         private TypedReading? ScalarOperation(Call call, Frame frame, int depth)
         {
             if (call.Arguments.Any(a => a.Name != null)) return null;
@@ -54,15 +64,6 @@ internal static partial class MeasureProjection
                 var key = Key(model, DomainTable(model, role.Name));
                 return new(CellKind.Boolean, _ => new GroupedRole(key.Id));
             }
-            if (call is { Operation: "if", Arguments: [var test, var yes, var no] } &&
-                Bind(test.Value, frame, depth + 1) is TypedReading { Kind: CellKind.Boolean } condition)
-            {
-                AxisCalculation Branch(Term term) => term is Symbol("missing")
-                    ? new(_ => new MemberEmpty()) : AsReading(Bind(term, frame, depth + 1));
-                var a = Branch(yes.Value);
-                var b = Branch(no.Value);
-                return new(CellKind.Number, m => new MemberChoice(condition.Resolve(m), a.Resolve(m), b.Resolve(m)));
-            }
             if (call is { Operation: "today", Arguments.Count: 0 })
             {
                 var day = bindings?.Today ?? throw new InvalidOperationException("Bind today's date for this request.");
@@ -84,24 +85,18 @@ internal static partial class MeasureProjection
             if (!frame.Predicate && members == null && first is Scalar && second is Scalar &&
                 call.Operation is "=" or "!=" or ">" or ">=" or "<" or "<=") return null;
 
-            TypedReading? Read(Value? value)
-            {
-                return value switch
-                {
-                    TypedReading typed => typed,
-                    Scalar { IsPredicate: true } flag => new(CellKind.Boolean, CurrentReading(flag).Resolve),
-                    DateLiteral date => new(CellKind.Date, _ => new MemberDate(date.Value)),
-                    Scalar { Body: Integer } => new(CellKind.Integer, AsReading(value).Resolve),
-                    Scalar or AxisCalculation => new(CellKind.Number, AsReading(value).Resolve),
-                    _ => null
-                };
-            }
-
-            if (Read(first) is not { } left) return null;
-            var right = Read(second);
+            if (TypedOperand(first) is not { } left) return null;
+            var right = TypedOperand(second);
             if (call.Arguments.Count == 2 && right == null) return null;
             TypedReading Apply(ScalarFunction op, CellKind kind = CellKind.Boolean) =>
                 new(kind, m => new MemberFunction(op, left.Resolve(m), right?.Resolve(m)));
+            TypedReading Compare(ScalarFunction op)
+            {
+                var reading = Apply(op);
+                if (frame.Predicate || members != null ||
+                    DefinitionOf(first) is not { } x || DefinitionOf(second) is not { } y) return reading;
+                return reading with { Definition = Comparison(call.Operation, x, y) };
+            }
 
             return (call.Operation, left.Kind, right?.Kind) switch
             {
@@ -121,9 +116,9 @@ internal static partial class MeasureProjection
                 ("missing", _, null) => Apply(ScalarFunction.Missing),
                 (var op, CellKind.Integer or CellKind.Number, CellKind.Integer or CellKind.Number) => op switch
                 {
-                    "=" => Apply(ScalarFunction.Equal), "!=" => Apply(ScalarFunction.NotEqual),
-                    ">" => Apply(ScalarFunction.Greater), ">=" => Apply(ScalarFunction.GreaterOrEqual),
-                    "<" => Apply(ScalarFunction.Less), "<=" => Apply(ScalarFunction.LessOrEqual),
+                    "=" => Compare(ScalarFunction.Equal), "!=" => Compare(ScalarFunction.NotEqual),
+                    ">" => Compare(ScalarFunction.Greater), ">=" => Compare(ScalarFunction.GreaterOrEqual),
+                    "<" => Compare(ScalarFunction.Less), "<=" => Compare(ScalarFunction.LessOrEqual),
                     _ => null
                 },
                 _ => null

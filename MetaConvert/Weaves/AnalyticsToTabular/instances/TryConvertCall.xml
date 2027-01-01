@@ -17,7 +17,5 @@
     <TryConvertCall Id="TryConvertCall:35" PrimaryExpressionId="PrimaryExpression:6187" />
     <TryConvertCall Id="TryConvertCall:37" PrimaryExpressionId="PrimaryExpression:7011" />
     <TryConvertCall Id="TryConvertCall:38" PrimaryExpressionId="PrimaryExpression:7013" />
-    <TryConvertCall Id="TryConvertCall:40" PrimaryExpressionId="PrimaryExpression:7413" />
-    <TryConvertCall Id="TryConvertCall:41" PrimaryExpressionId="PrimaryExpression:7498" />
   </TryConvertCallList>
 </MetaWeave>

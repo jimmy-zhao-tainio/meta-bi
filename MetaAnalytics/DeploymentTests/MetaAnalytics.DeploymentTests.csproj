@@ -45,5 +45,6 @@
     <None Update="Routing.mas" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Iteration.mas" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Travel.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Festival.mas" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,18 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <GroupByClauseGroupingSpecificationsItemList>
-    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:10" GroupByClauseId="GroupByClause:8" GroupingSpecificationId="GroupingSpecification:10">
-      <Ordinal>0</Ordinal>
-    </GroupByClauseGroupingSpecificationsItem>
-    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:11" GroupByClauseId="GroupByClause:8" GroupingSpecificationId="GroupingSpecification:11">
-      <Ordinal>1</Ordinal>
-    </GroupByClauseGroupingSpecificationsItem>
-    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:12" GroupByClauseId="GroupByClause:8" GroupingSpecificationId="GroupingSpecification:12">
-      <Ordinal>2</Ordinal>
-    </GroupByClauseGroupingSpecificationsItem>
-    <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:15" GroupByClauseId="GroupByClause:11" GroupingSpecificationId="GroupingSpecification:15">
-      <Ordinal>0</Ordinal>
-    </GroupByClauseGroupingSpecificationsItem>
     <GroupByClauseGroupingSpecificationsItem Id="GroupByClauseGroupingSpecificationsItem:16" GroupByClauseId="GroupByClause:12" GroupingSpecificationId="GroupingSpecification:16">
       <Ordinal>0</Ordinal>
     </GroupByClauseGroupingSpecificationsItem>

@@ -11,6 +11,7 @@
     <PackageReference Include="Meta.Operations" Version="$(MetaFoundationPackageVersion)" />
     <PackageReference Include="MetaWeave.Core" Version="$(MetaFoundationPackageVersion)" />
     <ProjectReference Include="..\..\MetaAnalytics\Core\MetaAnalytics.Core.csproj" />
+    <ProjectReference Include="..\..\MetaAnalytics\Mdx\MetaAnalytics.Mdx.csproj" />
     <ProjectReference Include="..\..\MetaAnalytics\Script\MetaAnalytics.Script.csproj" />
     <ProjectReference Include="..\..\MetaMultiDimensional\Core\MetaMultiDimensional.Core.csproj" />
   </ItemGroup>

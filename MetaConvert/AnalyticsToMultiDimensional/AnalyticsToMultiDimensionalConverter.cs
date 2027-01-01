@@ -11,10 +11,10 @@ namespace MetaConvert.AnalyticsToMultiDimensional;
 
 public static class AnalyticsToMultiDimensionalConverter
 {
-    private static readonly Lazy<MetaWeaveScriptDirection> ForwardDirection = new(
+    private static readonly Lazy<MetaWeaveScriptDirection> BindingDirection = new(
         static () => new MetaWeaveScriptDirectionLoader().Load(
             ResolveWeaveWorkspacePath(),
-            "forward"));
+            "bind"));
 
     public static MetaMultiDimensionalModel Convert(MetaAnalyticsModel source)
         => Convert(source, progress: null);
@@ -29,14 +29,7 @@ public static class AnalyticsToMultiDimensionalConverter
         InMemoryWorkspace source,
         Action<MetaWeaveScriptExecutionProgress>? progress = null)
     {
-        ArgumentNullException.ThrowIfNull(source);
-
-        var measures = MetaAnalytics.Script.AnalysisConversion.ForConversion(source);
-        var result = new MetaWeaveScriptExecutionService().ExecuteDirection(
-            ForwardDirection.Value,
-            measures,
-            new InMemoryWorkspace(MultiDimensionalModels.LoadContract(), new GenericInstance { ModelName = "MetaMultiDimensional" }),
-            progress);
+        var result = ConvertWithDiagnostics(source, progress);
 
         if (!result.IsSuccess)
         {
@@ -49,21 +42,39 @@ public static class AnalyticsToMultiDimensionalConverter
                         $"{issue.Code}: {issue.Message}")));
         }
 
-        return BindFactGrain(measures, result.OutputWorkspace!);
+        return result.OutputWorkspace!;
+    }
+
+    public static MetaWeaveScriptApplicationResult ConvertWithDiagnostics(
+        InMemoryWorkspace source,
+        Action<MetaWeaveScriptExecutionProgress>? progress = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var measures = MetaAnalytics.Script.AnalysisConversion.ForConversion(source);
+        var result = new MetaWeaveScriptExecutionService().ExecuteDirection(
+            BindingDirection.Value,
+            measures,
+            new InMemoryWorkspace(MultiDimensionalModels.LoadContract(), new GenericInstance { ModelName = "MetaMultiDimensional" }),
+            progress, includeRelationOutputs: true);
+        if (!result.IsSuccess) return result;
+
+        var input = new MetaAnalyticsWorkspaceBinding().Read(measures);
+        var binding = new MetaMultiDimensionalWorkspaceBinding();
+        var cube = binding.Read(result.OutputWorkspace!);
+        var mdx = new MeasureMdx(input);
+        mdx.Bind(cube, result.RelationOutputs["CalculatedMember"], result.RelationOutputs["DynamicSet"]);
+        BindFactGrain(input, cube);
+        return new MetaWeaveScriptApplicationResult(binding.Write(cube, result.OutputWorkspace!.Model), result.Issues);
     }
 
     // SSAS requires a granularity relationship even when no dimension filters
     // a measure group. Only the fact's declared key establishes its row grain.
     // The Weave carries the source measure identities through unchanged.
-    private static InMemoryWorkspace BindFactGrain(InMemoryWorkspace measures, InMemoryWorkspace result)
+    private static void BindFactGrain(MetaAnalyticsModel model, MetaMultiDimensionalModel cube)
     {
-        var binding = new MetaMultiDimensionalWorkspaceBinding();
-        var cube = binding.Read(result);
         var disconnected = cube.MeasureGroupList.Where(g => !cube.DimensionUsageList.Any(u => u.MeasureGroup == g)).ToArray();
-        if (disconnected.Length == 0) return result;
-        var model = new MetaAnalyticsWorkspaceBinding().Read(measures);
+        if (disconnected.Length == 0) return;
         var tables = model.MeasureList.ToDictionary(m => m.Id, m => m.Table, StringComparer.Ordinal);
-        bool changed = false;
         foreach (var group in disconnected)
         {
             var table = cube.MeasureList.Where(m => m.MeasureGroup == group)
@@ -98,9 +109,7 @@ public static class AnalyticsToMultiDimensionalConverter
                 Id = dimension.Id + ":grain", UsageKind = "Fact", CubeDimension = axis, MeasureGroup = group,
                 FactKeySourceName = attribute.SourceName, GranularityAttribute = attribute, IsRequired = "true"
             });
-            changed = true;
         }
-        return changed ? binding.Write(cube, result.Model) : result;
     }
 
     private static string ResolveWeaveWorkspacePath()

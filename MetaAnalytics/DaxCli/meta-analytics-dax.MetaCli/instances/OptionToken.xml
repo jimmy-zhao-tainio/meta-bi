@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <OptionTokenList>
+    <OptionToken Id="token-path" OptionId="option-path">
+      <Token>--path</Token>
+    </OptionToken>
+    <OptionToken Id="token-xml" OptionId="option-xml">
+      <Token>--xml</Token>
+    </OptionToken>
+    <OptionToken Id="token-csharp" OptionId="option-csharp">
+      <Token>--csharp</Token>
+    </OptionToken>
+    <OptionToken Id="token-sql" OptionId="option-sql">
+      <Token>--sql</Token>
+    </OptionToken>
+    <OptionToken Id="token-connection-env" OptionId="option-connection-env">
+      <Token>--connection-env</Token>
+    </OptionToken>
+    <OptionToken Id="token-workspace" OptionId="option-workspace">
+      <Token>--workspace</Token>
+    </OptionToken>
+    <OptionToken Id="token-out" OptionId="option-out">
+      <Token>--out</Token>
+    </OptionToken>
+  </OptionTokenList>
+</MetaCli>

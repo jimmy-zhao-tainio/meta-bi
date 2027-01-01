@@ -107,15 +107,73 @@ internal sealed partial class ScriptModelBuilder
             throw unknown.Field.Error($"Unknown field '{table.Name}.{unknown.Field.Text}' in role binding.");
     }
 
+    // Both targets identify a filter by its projected dimension key. Keep
+    // the first use of a catalogue in place, then give each subsequent role
+    // its own key. An observation table must keep its fact identity even
+    // when it is also the catalogue for a reference (including a self-link).
+    private static void SeparateCoordinates(MetaAnalyticsModel target, Analysis.Plan plan,
+        Dictionary<string,string> catalogues)
+    {
+        var roles = target.AnalysisRoleDomainList.ToDictionary(r => r.AnalysisRole.AnalysisSymbol.Name);
+        var names = target.TableList.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var attributes = target.AttributeList.ToLookup(a => a.Table);
+        var assigned = new HashSet<Table>();
+        var kinds = target.DimensionTableList.Select(d => d.TableKind).ToHashSet();
+        TableKind? extra = kinds.Count == 1 ? kinds.Single() : null;
+        // Use the authored declaration order, independent of workspace row order.
+        foreach (var role in plan.Declarations.Where(d => d.Kind == Analysis.Kind.Role))
+        {
+            var link = roles[role.Name];
+            var source = link.Table;
+            bool catalogue = kinds.Contains(source.TableKind);
+            if (catalogue && assigned.Add(source)) continue;
+            if (target.TablePermissionList.Any(p => p.Table == source) ||
+                target.AttributePermissionList.Any(p => p.Attribute.Table == source))
+                throw new InvalidOperationException($"Cannot create a coordinate over protected catalogue '{source.Name}'.");
+            if (!catalogue && extra == null)
+            {
+                extra = new TableKind { Id = source.AnalyticsModel.Id + ":by:catalogue" };
+                target.TableKindList.Add(extra);
+                target.DimensionTableList.Add(new() { Id = extra.Id + ":type", TableKind = extra });
+            }
+            var name = source.Name + "_" + CoordinateName(role.Name);
+            while (!names.Add(name)) name += "_";
+            var alias = new Table
+            {
+                Id = source.Id + ":coordinate:" + Escape(role.Name), Name = name,
+                AnalyticsModel = source.AnalyticsModel, TableKind = catalogue ? source.TableKind : extra!,
+                DataCategory = source.DataCategory, Description = source.Description,
+                DisplayFolder = source.DisplayFolder, IsHidden = source.IsHidden
+            };
+            target.TableList.Add(alias);
+            foreach (var field in attributes[source])
+                target.AttributeList.Add(new Attribute
+                {
+                    Id = alias.Id + ":attribute:" + Escape(field.Name), Table = alias,
+                    Name = field.Name, SourceName = field.SourceName, Ordinal = field.Ordinal,
+                    DataTypeId = field.DataTypeId, IsNullable = field.IsNullable, IsKey = field.IsKey,
+                    AttributeKind = field.AttributeKind, AttributeSummarization = field.AttributeSummarization,
+                    DataCategory = field.DataCategory, Description = field.Description,
+                    FormatString = field.FormatString, IsHidden = field.IsHidden
+                });
+            catalogues.Add(alias.Name, source.Name);
+            link.Table = alias;
+        }
+    }
+
+    private static string CoordinateName(string role) =>
+        new(role.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+
     // Materialize the selected paths only on the private conversion copy.
     // Source declarations and saved applications must remain independent.
-    internal static void ProjectRoutes(MetaAnalyticsModel target, IReadOnlyList<Analysis.RoleChoice> choices,
-        List<SqlServerApplication.Route>? partitions)
+    internal static void ProjectRoutes(MetaAnalyticsModel target, Analysis.Plan plan,
+        List<SqlServerApplication.Route>? partitions, Dictionary<string,string> catalogues)
     {
         var owner = target.AnalysisProgramList.Single().AnalyticsModel;
         var builder = new ScriptModelBuilder(target, new Module(new Token(owner.Name, 1, 1))) { owner = owner };
         if (partitions == null && target.AnalysisUnknownIntegerKeyList.Count + target.AnalysisUnknownTextKeyList.Count > 0)
             throw new InvalidOperationException("Use ProjectSqlServer to supply normalized unknown-member keys at refresh.");
+        SeparateCoordinates(target, plan, catalogues);
         foreach (var binding in target.AnalysisRoleDomainList)
         {
             var domain = binding.Table;
@@ -124,14 +182,14 @@ internal sealed partial class ScriptModelBuilder
                 .Select(r => r.Attribute).ToHashSet();
             if (partitions != null)
             {
-                var choice = choices.Single(c => c.Role == binding.AnalysisRole.AnalysisSymbol.Name);
+                var choice = plan.Choices.Single(c => c.Role == binding.AnalysisRole.AnalysisSymbol.Name);
                 foreach (var raw in fields.ToArray())
                 {
                     var fallback = choice.Routes.Single(r => r.Table == raw.Table.Name).UnknownMember;
                     var projected = raw;
                     if (fallback != null)
                     {
-                        var name = raw.Name + "_" + choice.Role;
+                        var name = raw.Name + "_" + CoordinateName(choice.Role);
                         var columns = target.AttributeList.Where(a => a.Table == raw.Table).ToArray();
                         while (columns.Any(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ||
                                target.MeasureList.Any(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
@@ -148,7 +206,7 @@ internal sealed partial class ScriptModelBuilder
                         fields.Add(projected);
                     }
                     partitions.Add(new(raw.Table.Name, raw.SourceName ?? raw.Name, projected.SourceName ?? projected.Name,
-                        domain.Name, key.SourceName ?? key.Name, fallback));
+                        choice.Domain, key.SourceName ?? key.Name, fallback));
                 }
             }
             foreach (var existing in target.RelationshipList.Where(r => r.ToTable == domain && r.ExplicitFilterPath == null))

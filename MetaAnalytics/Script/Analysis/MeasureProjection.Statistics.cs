@@ -37,24 +37,21 @@ internal static partial class MeasureProjection
             Statistic, Parameter: Parameter, At: At?.Resolve(m)));
 
     private sealed record NormalSample(AxisCalculation Centre, AxisCalculation Spread) : Value;
+    private sealed record SampleMean(Sample Rows, Func<MetaAnalyticsModel, MemberExpression> Read) : AxisCalculation(Read);
 
     private sealed partial class Projection
     {
         private Value? StatisticalOperation(Call call, Frame frame, int depth)
         {
             Value? Read(Term v) => Bind(v, frame, depth + 1);
-            if (call is { Operation: "by", Arguments: [var value, { Value: Symbol axis }] } &&
-                !frame.ContainsKey(axis.Name) && declarations.GetValueOrDefault(axis.Name)?.Kind == Kind.Role &&
-                model.AnalysisRoleDomainList.Any(r => r.AnalysisRole.AnalysisSymbol.Name == axis.Name))
+            if (call is { Operation: "by", Arguments: [{ Value: Call { Operation: "tuple" } tuple }, { Value: Symbol axis }] } &&
+                !frame.ContainsKey(axis.Name) && IsMemberAxis(axis.Name))
             {
                 var key = Key(model, DomainTable(model, axis.Name));
                 List<(Term, Token)> columns = [];
-                var args = value.Value is Call { Operation: "tuple" } tuple ? tuple.Arguments : [value];
-                foreach (var column in args)
+                foreach (var column in tuple.Arguments)
                 {
                     var item = Read(column.Value);
-                    if (args.Count == 1 && item is AxisCalculation expression)
-                        return DomainSeries(key, expression);
                     if (item is not Scalar { Fact: not null } amount) return null;
                     columns.Add((column.Value, ReadingOperand(amount, key)));
                 }
@@ -73,26 +70,20 @@ internal static partial class MeasureProjection
                 return fit.Read(SampleStatistic.Prediction, AsReading(Read(input.Value)));
             }
 
-            // Leave ordinary role reductions on the existing measure path.
-            if (call is { Operation: "mean" or "median" or "deviation", Arguments: [var observations] }
-                && (call.Operation != "mean" || observations.Value is Symbol) &&
-                Read(observations.Value) is Sample { Columns.Count: 1 } series)
-                return call.Operation switch
-                {
-                    "median" => new SampleValue(series, SampleStatistic.Percentile, .5),
-                    "deviation" => new SampleValue(series, SampleStatistic.Deviation),
-                    _ => new SampleValue(series, SampleStatistic.Mean)
-                };
+            if (call is { Operation: "median" or "deviation", Arguments: [var observations] } &&
+                Read(observations.Value) is MemberSeries { Observations: { } series })
+                return call.Operation == "median" ? new SampleValue(series, SampleStatistic.Percentile, .5)
+                    : new SampleValue(series, SampleStatistic.Deviation);
 
             if (call is { Operation: "percentile" or "confidence", Arguments: [var a, var b] })
             {
                 var literal = b.Value is Call { Operation: "percent", Arguments: [var raw] } ? raw.Value : b.Value;
                 if (literal is not Number n) return null;
                 var fraction = double.Parse(n.Value, CultureInfo.InvariantCulture) / (literal == b.Value ? 1 : 100);
-                if (call.Operation == "percentile" && Read(a.Value) is Sample { Columns.Count: 1 } values)
+                if (call.Operation == "percentile" && Read(a.Value) is MemberSeries { Observations: { } values })
                     return new SampleValue(values, SampleStatistic.Percentile, fraction);
                 if (call.Operation == "confidence" &&
-                    Read(a.Value) is SampleValue { Statistic: SampleStatistic.Mean } centre)
+                    Read(a.Value) is SampleMean centre)
                     return new Fields(new()
                     {
                         ["lower"] = new SampleValue(centre.Rows, SampleStatistic.LowerBound, fraction),

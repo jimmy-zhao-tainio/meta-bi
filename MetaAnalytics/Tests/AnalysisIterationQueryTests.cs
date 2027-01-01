@@ -26,6 +26,10 @@ public sealed class AnalysisIterationQueryTests
         input units: Number
         days = selected day
         copy = d for d in days
+        pass(Day d) = d
+        unpack(record row) = row.item
+        passThrough = unpack({item: pass(d)}) for d in days
+        numbers = d.id for d in days
         none = (selected baseline) where false
         left = days union none
         right = none union days
@@ -69,6 +73,8 @@ public sealed class AnalysisIterationQueryTests
 
     [Theory]
     [InlineData("sum(units by days)", "sum(units by copy)")]
+    [InlineData("sum(units by days)", "sum(units by passThrough)")]
+    [InlineData("sum(units by none)", "sum(units by (pass(d) for d in none))")]
     [InlineData("count(days where units > 5)", "count(copy where units > 5)")]
     [InlineData("sum(units by day in days)", "sum(units by day in copy)")]
     [InlineData("position(ranked)", "position(replica)")]
@@ -87,6 +93,13 @@ public sealed class AnalysisIterationQueryTests
         Read($"sum(units for d in {set})");
         Read($"sum(units by day in {set})");
         Read($"sum(units by baseline in {set})");
+    }
+
+    [Fact]
+    public void MemberCollectionsCannotAcquireRawKeysByUnion()
+    {
+        foreach (var set in new[] { "days union numbers", "numbers union days" })
+            Assert.Contains("member", Assert.Throws<InvalidOperationException>(() => Read($"count({set})")).Message);
     }
 
     [Fact]

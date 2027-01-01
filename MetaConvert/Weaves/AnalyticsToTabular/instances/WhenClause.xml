@@ -1,55 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <WhenClauseList>
-    <WhenClause Id="WhenClause:12" />
-    <WhenClause Id="WhenClause:13" />
-    <WhenClause Id="WhenClause:2" />
-    <WhenClause Id="WhenClause:29" />
-    <WhenClause Id="WhenClause:3" />
-    <WhenClause Id="WhenClause:30" />
-    <WhenClause Id="WhenClause:31" />
-    <WhenClause Id="WhenClause:32" />
-    <WhenClause Id="WhenClause:33" />
-    <WhenClause Id="WhenClause:34" />
-    <WhenClause Id="WhenClause:35" />
-    <WhenClause Id="WhenClause:36" />
-    <WhenClause Id="WhenClause:37" />
-    <WhenClause Id="WhenClause:38" />
-    <WhenClause Id="WhenClause:39" />
-    <WhenClause Id="WhenClause:4" />
-    <WhenClause Id="WhenClause:40" />
     <WhenClause Id="WhenClause:45" />
     <WhenClause Id="WhenClause:46" />
-    <WhenClause Id="WhenClause:5" />
-    <WhenClause Id="WhenClause:52" />
-    <WhenClause Id="WhenClause:53" />
-    <WhenClause Id="WhenClause:54" />
-    <WhenClause Id="WhenClause:55" />
-    <WhenClause Id="WhenClause:6" />
-    <WhenClause Id="WhenClause:64" />
-    <WhenClause Id="WhenClause:65" />
-    <WhenClause Id="WhenClause:66" />
-    <WhenClause Id="WhenClause:67" />
-    <WhenClause Id="WhenClause:68" />
-    <WhenClause Id="WhenClause:69" />
-    <WhenClause Id="WhenClause:7" />
-    <WhenClause Id="WhenClause:70" />
-    <WhenClause Id="WhenClause:71" />
-    <WhenClause Id="WhenClause:72" />
-    <WhenClause Id="WhenClause:73" />
-    <WhenClause Id="WhenClause:74" />
-    <WhenClause Id="WhenClause:75" />
-    <WhenClause Id="WhenClause:76" />
-    <WhenClause Id="WhenClause:77" />
-    <WhenClause Id="WhenClause:78" />
-    <WhenClause Id="WhenClause:79" />
-    <WhenClause Id="WhenClause:88" />
-    <WhenClause Id="WhenClause:89" />
-    <WhenClause Id="WhenClause:90" />
-    <WhenClause Id="WhenClause:91" />
-    <WhenClause Id="WhenClause:92" />
-    <WhenClause Id="WhenClause:93" />
-    <WhenClause Id="WhenClause:94" />
-    <WhenClause Id="WhenClause:95" />
   </WhenClauseList>
 </MetaWeave>

@@ -41,10 +41,13 @@ public static class AnalyticsModels
         var needsAnalysis = source.Model.FindEntity(nameof(AnalysisProgram)) == null;
         var needsRoleReadings = source.Model.FindEntity(nameof(RoleReading)) == null;
         var needsRoleMaps = needsRoleReadings || source.Model.FindEntity(nameof(AnalysisRoleMap)) == null;
-        if (!needsSum && !needsOrder && !needsAnalysis && !needsRoleMaps)
+        var needsInputTables = source.Model.FindEntity(nameof(InputTable)) == null;
+        if (!needsSum && !needsOrder && !needsAnalysis && !needsRoleMaps && !needsInputTables)
             return source;
 
         var added = new HashSet<string>(StringComparer.Ordinal);
+        if (needsInputTables)
+            added.Add(nameof(InputTable));
         if (needsSum)
             added.Add(nameof(KeyedMeasureSum));
         if (needsPopulations)

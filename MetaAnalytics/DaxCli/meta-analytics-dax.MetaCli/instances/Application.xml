@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ApplicationList>
+    <Application Id="app-meta-analytics-dax">
+      <Description>Read and write DAX syntax through a MetaAnalyticsDax workspace.</Description>
+      <ExecutableName>meta-analytics-dax</ExecutableName>
+      <Name>meta-analytics-dax</Name>
+    </Application>
+  </ApplicationList>
+</MetaCli>

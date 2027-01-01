@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <DirectionList>
-    <Direction Id="forward" WeaveId="AnalyticsToMultiDimensional">
+    <Direction Id="bind" WeaveId="AnalyticsToMultiDimensional">
       <TargetModelName>MetaMultiDimensional</TargetModelName>
     </Direction>
   </DirectionList>

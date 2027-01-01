@@ -50,7 +50,8 @@ internal static class RoleApplications
                 {
                     var column = source.AttributeList.SingleOrDefault(a => a.Table.AnalyticsModel == program.AnalyticsModel &&
                         a.Table.Name == route.Table && a.Name == route.Column);
-                    if (column == null || !source.FactTableList.Any(f => f.TableKind == column.Table.TableKind) ||
+                    if (column == null || !(source.FactTableList.Any(f => f.TableKind == column.Table.TableKind)
+                            || source.InputTableList.Any(t => t.TableKind == column.Table.TableKind)) ||
                         column.IsNullable == "true" && route.UnknownMember == null ||
                         !ScriptRelationships.CompatibleKeys(column.DataTypeId, key.DataTypeId))
                         throw new InvalidOperationException($"Expected a non-null source key '{route.Table}.{route.Column}' compatible with '{domain.Name}'.");

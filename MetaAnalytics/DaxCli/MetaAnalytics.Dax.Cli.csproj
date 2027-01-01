@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>meta-analytics-dax</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Meta.Core" Version="$(MetaFoundationPackageVersion)" />
+    <PackageReference Include="MetaCli.Core" Version="$(MetaFoundationPackageVersion)" />
+    <ProjectReference Include="..\Dax\MetaAnalytics.Dax.csproj" />
+    <Compile Include="..\SyntaxCli\SyntaxCommand.cs" Link="SyntaxCommand.cs" />
+    <Content Include="meta-analytics-dax.MetaCli\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

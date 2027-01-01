@@ -1,55 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <WhenClauseList>
-    <WhenClause Id="WhenClause:100" />
-    <WhenClause Id="WhenClause:101" />
-    <WhenClause Id="WhenClause:102" />
-    <WhenClause Id="WhenClause:103" />
-    <WhenClause Id="WhenClause:104" />
-    <WhenClause Id="WhenClause:105" />
     <WhenClause Id="WhenClause:114" />
-    <WhenClause Id="WhenClause:121" />
-    <WhenClause Id="WhenClause:122" />
-    <WhenClause Id="WhenClause:123" />
-    <WhenClause Id="WhenClause:124" />
-    <WhenClause Id="WhenClause:125" />
-    <WhenClause Id="WhenClause:126" />
-    <WhenClause Id="WhenClause:127" />
-    <WhenClause Id="WhenClause:128" />
-    <WhenClause Id="WhenClause:136" />
-    <WhenClause Id="WhenClause:143" />
-    <WhenClause Id="WhenClause:144" />
-    <WhenClause Id="WhenClause:145" />
-    <WhenClause Id="WhenClause:146" />
-    <WhenClause Id="WhenClause:147" />
-    <WhenClause Id="WhenClause:148" />
-    <WhenClause Id="WhenClause:149" />
-    <WhenClause Id="WhenClause:160" />
-    <WhenClause Id="WhenClause:161" />
-    <WhenClause Id="WhenClause:162" />
-    <WhenClause Id="WhenClause:163" />
-    <WhenClause Id="WhenClause:164" />
-    <WhenClause Id="WhenClause:165" />
     <WhenClause Id="WhenClause:166" />
     <WhenClause Id="WhenClause:167" />
     <WhenClause Id="WhenClause:168" />
-    <WhenClause Id="WhenClause:169" />
-    <WhenClause Id="WhenClause:170" />
-    <WhenClause Id="WhenClause:171" />
-    <WhenClause Id="WhenClause:172" />
     <WhenClause Id="WhenClause:173" />
-    <WhenClause Id="WhenClause:19" />
-    <WhenClause Id="WhenClause:20" />
-    <WhenClause Id="WhenClause:21" />
+    <WhenClause Id="WhenClause:174" />
+    <WhenClause Id="WhenClause:175" />
     <WhenClause Id="WhenClause:3" />
     <WhenClause Id="WhenClause:80" />
-    <WhenClause Id="WhenClause:92" />
-    <WhenClause Id="WhenClause:93" />
-    <WhenClause Id="WhenClause:94" />
-    <WhenClause Id="WhenClause:95" />
-    <WhenClause Id="WhenClause:96" />
-    <WhenClause Id="WhenClause:97" />
-    <WhenClause Id="WhenClause:98" />
-    <WhenClause Id="WhenClause:99" />
   </WhenClauseList>
 </MetaWeave>

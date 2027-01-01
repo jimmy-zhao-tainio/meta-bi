@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <DirectionList>
-    <Direction Id="forward" WeaveId="AnalyticsToTabular">
+    <Direction Id="bind" WeaveId="AnalyticsToTabular">
       <TargetModelName>MetaTabular</TargetModelName>
     </Direction>
   </DirectionList>

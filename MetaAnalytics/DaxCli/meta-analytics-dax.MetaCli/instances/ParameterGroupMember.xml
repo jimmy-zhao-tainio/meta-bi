@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ParameterGroupMemberList>
+    <ParameterGroupMember Id="expression-xml" ParameterGroupId="expression-output" ParameterId="param-xml" />
+    <ParameterGroupMember Id="expression-csharp" ParameterGroupId="expression-output" ParameterId="param-csharp" PreviousMemberId="expression-xml" />
+    <ParameterGroupMember Id="expression-sql" ParameterGroupId="expression-output" ParameterId="param-sql" PreviousMemberId="expression-csharp" />
+    <ParameterGroupMember Id="query-xml" ParameterGroupId="query-output" ParameterId="param-xml" />
+    <ParameterGroupMember Id="query-csharp" ParameterGroupId="query-output" ParameterId="param-csharp" PreviousMemberId="query-xml" />
+    <ParameterGroupMember Id="query-sql" ParameterGroupId="query-output" ParameterId="param-sql" PreviousMemberId="query-csharp" />
+  </ParameterGroupMemberList>
+</MetaCli>

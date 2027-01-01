@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <GroupingSpecificationList>
-    <GroupingSpecification Id="GroupingSpecification:10" />
-    <GroupingSpecification Id="GroupingSpecification:11" />
-    <GroupingSpecification Id="GroupingSpecification:12" />
-    <GroupingSpecification Id="GroupingSpecification:15" />
     <GroupingSpecification Id="GroupingSpecification:16" />
     <GroupingSpecification Id="GroupingSpecification:3" />
     <GroupingSpecification Id="GroupingSpecification:4" />

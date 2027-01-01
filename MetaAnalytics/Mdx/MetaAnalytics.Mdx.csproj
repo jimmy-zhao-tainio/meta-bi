@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Meta.TypedModels" Version="$(MetaFoundationPackageVersion)" />
+    <PackageReference Include="Meta.Integration" Version="$(MetaFoundationPackageVersion)" />
+    <Compile Include="..\Syntax\*.cs" Link="Syntax\%(Filename)%(Extension)" />
+    <Compile Include="..\Workspaces\MetaAnalyticsMdx\MetaAnalyticsMdx.meta.cs" Link="MetaAnalyticsMdx.meta.cs" />
+    <Content Include="..\Workspaces\MetaAnalyticsMdx\**\*">
+      <Link>Workspaces\MetaAnalyticsMdx\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Pack>true</Pack>
+      <PackagePath>contentFiles\any\any\Workspaces\MetaAnalyticsMdx\%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
+      <PackageCopyToOutput>true</PackageCopyToOutput>
+    </Content>
+    <None Update="Package\MetaAnalytics.Mdx.targets" Pack="true" PackagePath="buildTransitive\MetaAnalytics.Mdx.targets" />
+  </ItemGroup>
+</Project>

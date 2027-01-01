@@ -51,8 +51,8 @@ internal static class Multi
         }
     }
 
-    // The Weave owns the calculations. Bind only the physical connection
-    // and fact partition in a separate deployment workspace.
+    // The Weave owns the calculations. Bind physical sources and partitions
+    // in a separate deployment workspace.
     internal static async Task PrepareAsync(string workspace, string target, string reference, SqlServerApplication? application = null)
     {
         var binding = new MetaMultiDimensionalWorkspaceBinding();
@@ -71,6 +71,15 @@ internal static class Multi
             model.MultiDimensionalDataSourceList.Add(source);
         }
         source.ConnectionReference = reference;
+        var aliases = new Dictionary<string, (string? Original, string Physical)>();
+        if (application != null)
+            foreach (var dimension in model.DimensionList)
+            {
+                var physical = application.Projection.SourceTable(dimension.Name);
+                if (physical == dimension.Name) continue;
+                aliases.Add(dimension.Id, (dimension.SourceName, physical));
+                dimension.SourceName = physical;
+            }
         if (model.MeasureGroupList.Count == 0 || model.PartitionList.Count != 0)
             throw new InvalidOperationException("Expected unpartitioned measure groups.");
         foreach (var group in model.MeasureGroupList)
@@ -90,6 +99,13 @@ internal static class Multi
         }
         await WorkspaceSurface.CreateAsync(binding.Write(model, converted.Model), target, "xml");
         var saved = TypedWorkspaceModelMapper.Load(target, binding, searchUpward: false);
+        foreach (var (id, names) in aliases)
+        {
+            var dimension = saved.DimensionList.Single(d => d.Id == id);
+            if (dimension.SourceName != names.Physical)
+                throw new InvalidOperationException($"Dimension '{dimension.Name}' lost its physical table.");
+            dimension.SourceName = names.Original;
+        }
         saved.PartitionList.Clear();
         if (added) saved.MultiDimensionalDataSourceList.Clear();
         else saved.MultiDimensionalDataSourceList.Single().ConnectionReference = originalReference;

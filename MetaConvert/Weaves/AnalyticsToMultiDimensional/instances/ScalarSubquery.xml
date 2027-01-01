@@ -32,11 +32,11 @@
     <ScalarSubquery Id="ScalarSubquery:85" PrimaryExpressionId="PrimaryExpression:7552" />
     <ScalarSubquery Id="ScalarSubquery:86" PrimaryExpressionId="PrimaryExpression:7562" />
     <ScalarSubquery Id="ScalarSubquery:87" PrimaryExpressionId="PrimaryExpression:7572" />
-    <ScalarSubquery Id="ScalarSubquery:90" PrimaryExpressionId="PrimaryExpression:8652" />
-    <ScalarSubquery Id="ScalarSubquery:91" PrimaryExpressionId="PrimaryExpression:8658" />
     <ScalarSubquery Id="ScalarSubquery:92" PrimaryExpressionId="PrimaryExpression:8700" />
     <ScalarSubquery Id="ScalarSubquery:93" PrimaryExpressionId="PrimaryExpression:8708" />
     <ScalarSubquery Id="ScalarSubquery:94" PrimaryExpressionId="PrimaryExpression:8715" />
     <ScalarSubquery Id="ScalarSubquery:95" PrimaryExpressionId="PrimaryExpression:8882" />
+    <ScalarSubquery Id="ScalarSubquery:96" PrimaryExpressionId="PrimaryExpression:9088" />
+    <ScalarSubquery Id="ScalarSubquery:97" PrimaryExpressionId="PrimaryExpression:9094" />
   </ScalarSubqueryList>
 </MetaWeave>

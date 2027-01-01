@@ -1,79 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <TransformationList>
-    <Transformation Id="forward/AttributeRelationship" DirectionId="forward" SelectStatementId="SelectStatement:9">
+    <Transformation Id="bind/AttributeRelationship" DirectionId="bind" SelectStatementId="SelectStatement:9">
       <TargetEntityName>AttributeRelationship</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/AttributeTranslation" DirectionId="forward" SelectStatementId="SelectStatement:23">
+    <Transformation Id="bind/AttributeTranslation" DirectionId="bind" SelectStatementId="SelectStatement:23">
       <TargetEntityName>AttributeTranslation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/Cube" DirectionId="forward" SelectStatementId="SelectStatement:4">
+    <Transformation Id="bind/Cube" DirectionId="bind" SelectStatementId="SelectStatement:4">
       <TargetEntityName>Cube</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/CubeDimension" DirectionId="forward" SelectStatementId="SelectStatement:141">
+    <Transformation Id="bind/CubeDimension" DirectionId="bind" SelectStatementId="SelectStatement:141">
       <TargetEntityName>CubeDimension</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/Culture" DirectionId="forward" SelectStatementId="SelectStatement:21">
+    <Transformation Id="bind/Culture" DirectionId="bind" SelectStatementId="SelectStatement:21">
       <TargetEntityName>Culture</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/Dimension" DirectionId="forward" SelectStatementId="SelectStatement:6">
+    <Transformation Id="bind/Dimension" DirectionId="bind" SelectStatementId="SelectStatement:6">
       <TargetEntityName>Dimension</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/DimensionAttribute" DirectionId="forward" SelectStatementId="SelectStatement:209">
+    <Transformation Id="bind/DimensionAttribute" DirectionId="bind" SelectStatementId="SelectStatement:209">
       <TargetEntityName>DimensionAttribute</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/DimensionHierarchy" DirectionId="forward" SelectStatementId="SelectStatement:10">
+    <Transformation Id="bind/DimensionHierarchy" DirectionId="bind" SelectStatementId="SelectStatement:10">
       <TargetEntityName>DimensionHierarchy</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/DimensionHierarchyLevel" DirectionId="forward" SelectStatementId="SelectStatement:11">
+    <Transformation Id="bind/DimensionHierarchyLevel" DirectionId="bind" SelectStatementId="SelectStatement:11">
       <TargetEntityName>DimensionHierarchyLevel</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/DimensionTranslation" DirectionId="forward" SelectStatementId="SelectStatement:22">
+    <Transformation Id="bind/DimensionTranslation" DirectionId="bind" SelectStatementId="SelectStatement:22">
       <TargetEntityName>DimensionTranslation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/DimensionUsage" DirectionId="forward" SelectStatementId="SelectStatement:144">
+    <Transformation Id="bind/DimensionUsage" DirectionId="bind" SelectStatementId="SelectStatement:144">
       <TargetEntityName>DimensionUsage</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/KeyedMeasureCalculation" DirectionId="forward" SelectStatementId="SelectStatement:174">
-      <TargetEntityName>MdxCalculation</TargetEntityName>
-    </Transformation>
-    <Transformation Id="forward/KeyedMeasurePeerSet" DirectionId="forward" SelectStatementId="SelectStatement:208">
-      <TargetEntityName>NamedSet</TargetEntityName>
-    </Transformation>
-    <Transformation Id="forward/Measure" DirectionId="forward" SelectStatementId="SelectStatement:211">
+    <Transformation Id="bind/Measure" DirectionId="bind" SelectStatementId="SelectStatement:211">
       <TargetEntityName>Measure</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/MeasureGroup" DirectionId="forward" SelectStatementId="SelectStatement:12">
+    <Transformation Id="bind/MeasureGroup" DirectionId="bind" SelectStatementId="SelectStatement:12">
       <TargetEntityName>MeasureGroup</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/MeasureTranslation" DirectionId="forward" SelectStatementId="SelectStatement:24">
+    <Transformation Id="bind/MeasureTranslation" DirectionId="bind" SelectStatementId="SelectStatement:24">
       <TargetEntityName>MeasureTranslation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/MultiDimensionalDatabase" DirectionId="forward" SelectStatementId="SelectStatement:3">
+    <Transformation Id="bind/MultiDimensionalDatabase" DirectionId="bind" SelectStatementId="SelectStatement:3">
       <TargetEntityName>MultiDimensionalDatabase</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/MultiDimensionalDataSource" DirectionId="forward" SelectStatementId="SelectStatement:5">
+    <Transformation Id="bind/MultiDimensionalDataSource" DirectionId="bind" SelectStatementId="SelectStatement:5">
       <TargetEntityName>MultiDimensionalDataSource</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/Perspective" DirectionId="forward" SelectStatementId="SelectStatement:15">
+    <Transformation Id="bind/Perspective" DirectionId="bind" SelectStatementId="SelectStatement:15">
       <TargetEntityName>Perspective</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/PerspectiveDimension" DirectionId="forward" SelectStatementId="SelectStatement:16">
+    <Transformation Id="bind/PerspectiveDimension" DirectionId="bind" SelectStatementId="SelectStatement:16">
       <TargetEntityName>PerspectiveDimension</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/PerspectiveMeasure" DirectionId="forward" SelectStatementId="SelectStatement:18">
+    <Transformation Id="bind/PerspectiveMeasure" DirectionId="bind" SelectStatementId="SelectStatement:18">
       <TargetEntityName>PerspectiveMeasure</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/PerspectiveMeasureGroup" DirectionId="forward" SelectStatementId="SelectStatement:17">
+    <Transformation Id="bind/PerspectiveMeasureGroup" DirectionId="bind" SelectStatementId="SelectStatement:17">
       <TargetEntityName>PerspectiveMeasureGroup</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/PerspectiveTranslation" DirectionId="forward" SelectStatementId="SelectStatement:25">
+    <Transformation Id="bind/PerspectiveTranslation" DirectionId="bind" SelectStatementId="SelectStatement:25">
       <TargetEntityName>PerspectiveTranslation</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/RoleMember" DirectionId="forward" SelectStatementId="SelectStatement:20">
+    <Transformation Id="bind/RoleMember" DirectionId="bind" SelectStatementId="SelectStatement:20">
       <TargetEntityName>RoleMember</TargetEntityName>
     </Transformation>
-    <Transformation Id="forward/SecurityRole" DirectionId="forward" SelectStatementId="SelectStatement:26">
+    <Transformation Id="bind/SecurityRole" DirectionId="bind" SelectStatementId="SelectStatement:26">
       <TargetEntityName>SecurityRole</TargetEntityName>
     </Transformation>
   </TransformationList>

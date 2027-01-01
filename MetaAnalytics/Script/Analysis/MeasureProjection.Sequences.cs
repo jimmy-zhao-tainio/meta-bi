@@ -44,7 +44,7 @@ internal static partial class MeasureProjection
                 {
                     var count = Occurrences(source);
                     var original = rows;
-                    rows = original with { Resolve = m => new MemberIntersection(original.Resolve(m),
+                    rows = original with { Selection = m => new MemberIntersection(original.Resolve(m),
                         new ObservedMembers(original.Key.Id, MeasureId(m, count))) };
                 }
                 return new Sequence(rows, keys);
@@ -77,7 +77,7 @@ internal static partial class MeasureProjection
                 Read(journey.Value) is Sequence trips && Read(group.Value) is MemberField by &&
                 by.Attribute.Table == trips.Rows.Key.Table && by.Attribute.IsNullable != "true" &&
                 TryInteger(skip.Value, out int n) && n >= 0)
-                return trips.Rows with { Resolve = m => new LaterOccurrences(trips.Resolve(m), by.Attribute.Id, n) };
+                return trips.Rows with { Selection = m => new LaterOccurrences(trips.Resolve(m), by.Attribute.Id, n) };
             return null;
         }
     }

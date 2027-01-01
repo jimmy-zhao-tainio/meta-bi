@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ParameterGroupList>
+    <ParameterGroup Id="expression-output" ExecutableCommandId="exec-from-expression">
+      <Description>Choose one workspace representation.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>output</Name>
+    </ParameterGroup>
+    <ParameterGroup Id="query-output" ExecutableCommandId="exec-from-query">
+      <Description>Choose one workspace representation.</Description>
+      <IsRequired>true</IsRequired>
+      <Name>output</Name>
+    </ParameterGroup>
+  </ParameterGroupList>
+</MetaCli>

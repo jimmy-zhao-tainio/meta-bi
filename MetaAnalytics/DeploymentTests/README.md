@@ -28,8 +28,9 @@ dotnet run --no-build --project $project -- run $run
 
 `prepare` requires no server. It imports the binding module and analysis,
 saves and reloads the MetaAnalytics workspace and checks it against the input
-graph. Each production converter reads the reloaded graph and runs its
-own forward MetaWeave. The intermediate measure graph is saved for inspection.
+graph. Each production converter runs its Weave's `bind` direction, builds
+the corresponding DAX or MDX syntax trees and renders them into the deployment
+model. The intermediate measure graph is saved for inspection.
 
 `run` loads the saved targets. It creates a fresh SQL database and uses the
 same generated name on both SSAS instances. It deploys and processes each

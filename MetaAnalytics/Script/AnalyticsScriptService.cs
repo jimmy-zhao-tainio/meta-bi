@@ -15,11 +15,19 @@ public sealed class AnalyticsScriptService
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        if (Regex.IsMatch(code, @"\A(?:\s|--[^\r\n]*)*model\s"))
+        {
+            var (tables, body) = PlanParser.ParseModel(code);
+            new ScriptModelBuilder(model, tables).ApplyTables(body);
+            return;
+        }
         // A module may supply the model and an analysis in one file. Preserve
         // the original module grammar, including a measure called "analysis".
         var header = Regex.Match(code, @"(?m)^[ \t]*analysis[ \t]+(?:[\p{L}_][\p{L}\p{Nd}_]*|`(?:[^`\r\n]|``)+`)[ \t]*(?:--[^\r\n]*)?\r?$");
         if (!header.Success)
         {
+            if (model.InputTableList.Count > 0)
+                throw new InvalidOperationException("A module cannot amend a table model.");
             var module = new ScriptParser(code).Parse();
             var existing = model.AnalysisProgramList.Count == 0 ? null : AnalysisReader.Read(model);
             new ScriptModelBuilder(model, module).Apply(existing == null ? null :
@@ -45,6 +53,7 @@ public sealed class AnalyticsScriptService
     public string ExportCode(MetaAnalyticsModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
+        if (model.InputTableList.Count > 0) return TableModel.Export(model);
         if (model.AnalysisProgramList.Count == 0)
         {
             RoleApplications.Read(model);

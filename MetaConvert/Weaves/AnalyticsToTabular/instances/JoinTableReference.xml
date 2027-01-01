@@ -2,21 +2,8 @@
 <MetaWeave>
   <JoinTableReferenceList>
     <JoinTableReference Id="JoinTableReference:154" TableReferenceId="TableReference:421" />
-    <JoinTableReference Id="JoinTableReference:168" TableReferenceId="TableReference:454" />
-    <JoinTableReference Id="JoinTableReference:169" TableReferenceId="TableReference:456" />
-    <JoinTableReference Id="JoinTableReference:170" TableReferenceId="TableReference:458" />
-    <JoinTableReference Id="JoinTableReference:171" TableReferenceId="TableReference:460" />
-    <JoinTableReference Id="JoinTableReference:172" TableReferenceId="TableReference:462" />
-    <JoinTableReference Id="JoinTableReference:173" TableReferenceId="TableReference:464" />
-    <JoinTableReference Id="JoinTableReference:174" TableReferenceId="TableReference:466" />
-    <JoinTableReference Id="JoinTableReference:175" TableReferenceId="TableReference:468" />
-    <JoinTableReference Id="JoinTableReference:176" TableReferenceId="TableReference:470" />
     <JoinTableReference Id="JoinTableReference:203" TableReferenceId="TableReference:559" />
     <JoinTableReference Id="JoinTableReference:204" TableReferenceId="TableReference:561" />
-    <JoinTableReference Id="JoinTableReference:211" TableReferenceId="TableReference:581" />
-    <JoinTableReference Id="JoinTableReference:212" TableReferenceId="TableReference:583" />
-    <JoinTableReference Id="JoinTableReference:213" TableReferenceId="TableReference:585" />
-    <JoinTableReference Id="JoinTableReference:214" TableReferenceId="TableReference:587" />
     <JoinTableReference Id="JoinTableReference:244" TableReferenceId="TableReference:681" />
     <JoinTableReference Id="JoinTableReference:245" TableReferenceId="TableReference:683" />
     <JoinTableReference Id="JoinTableReference:246" TableReferenceId="TableReference:685" />
@@ -30,18 +17,6 @@
     <JoinTableReference Id="JoinTableReference:299" TableReferenceId="TableReference:824" />
     <JoinTableReference Id="JoinTableReference:300" TableReferenceId="TableReference:827" />
     <JoinTableReference Id="JoinTableReference:301" TableReferenceId="TableReference:833" />
-    <JoinTableReference Id="JoinTableReference:302" TableReferenceId="TableReference:843" />
-    <JoinTableReference Id="JoinTableReference:303" TableReferenceId="TableReference:845" />
-    <JoinTableReference Id="JoinTableReference:304" TableReferenceId="TableReference:848" />
-    <JoinTableReference Id="JoinTableReference:305" TableReferenceId="TableReference:850" />
-    <JoinTableReference Id="JoinTableReference:306" TableReferenceId="TableReference:852" />
-    <JoinTableReference Id="JoinTableReference:307" TableReferenceId="TableReference:854" />
-    <JoinTableReference Id="JoinTableReference:308" TableReferenceId="TableReference:856" />
-    <JoinTableReference Id="JoinTableReference:309" TableReferenceId="TableReference:859" />
-    <JoinTableReference Id="JoinTableReference:310" TableReferenceId="TableReference:862" />
-    <JoinTableReference Id="JoinTableReference:311" TableReferenceId="TableReference:865" />
-    <JoinTableReference Id="JoinTableReference:312" TableReferenceId="TableReference:868" />
-    <JoinTableReference Id="JoinTableReference:313" TableReferenceId="TableReference:871" />
     <JoinTableReference Id="JoinTableReference:342" TableReferenceId="TableReference:974" />
     <JoinTableReference Id="JoinTableReference:348" TableReferenceId="TableReference:990" />
     <JoinTableReference Id="JoinTableReference:349" TableReferenceId="TableReference:993" />
@@ -54,7 +29,6 @@
     <JoinTableReference Id="JoinTableReference:367" TableReferenceId="TableReference:1126" />
     <JoinTableReference Id="JoinTableReference:368" TableReferenceId="TableReference:1128" />
     <JoinTableReference Id="JoinTableReference:369" TableReferenceId="TableReference:1131" />
-    <JoinTableReference Id="JoinTableReference:370" TableReferenceId="TableReference:1134" />
     <JoinTableReference Id="JoinTableReference:371" TableReferenceId="TableReference:1137" />
     <JoinTableReference Id="JoinTableReference:372" TableReferenceId="TableReference:1139" />
     <JoinTableReference Id="JoinTableReference:373" TableReferenceId="TableReference:1142" />
@@ -76,9 +50,6 @@
     <JoinTableReference Id="JoinTableReference:453" TableReferenceId="TableReference:1363" />
     <JoinTableReference Id="JoinTableReference:454" TableReferenceId="TableReference:1365" />
     <JoinTableReference Id="JoinTableReference:455" TableReferenceId="TableReference:1367" />
-    <JoinTableReference Id="JoinTableReference:456" TableReferenceId="TableReference:1371" />
-    <JoinTableReference Id="JoinTableReference:457" TableReferenceId="TableReference:1374" />
-    <JoinTableReference Id="JoinTableReference:458" TableReferenceId="TableReference:1377" />
     <JoinTableReference Id="JoinTableReference:459" TableReferenceId="TableReference:1380" />
     <JoinTableReference Id="JoinTableReference:460" TableReferenceId="TableReference:1382" />
     <JoinTableReference Id="JoinTableReference:461" TableReferenceId="TableReference:1384" />
@@ -129,24 +100,8 @@
     <JoinTableReference Id="JoinTableReference:579" TableReferenceId="TableReference:1703" />
     <JoinTableReference Id="JoinTableReference:58" TableReferenceId="TableReference:184" />
     <JoinTableReference Id="JoinTableReference:580" TableReferenceId="TableReference:1705" />
-    <JoinTableReference Id="JoinTableReference:586" TableReferenceId="TableReference:1736" />
-    <JoinTableReference Id="JoinTableReference:587" TableReferenceId="TableReference:1738" />
-    <JoinTableReference Id="JoinTableReference:588" TableReferenceId="TableReference:1740" />
-    <JoinTableReference Id="JoinTableReference:589" TableReferenceId="TableReference:1745" />
     <JoinTableReference Id="JoinTableReference:59" TableReferenceId="TableReference:186" />
-    <JoinTableReference Id="JoinTableReference:590" TableReferenceId="TableReference:1747" />
-    <JoinTableReference Id="JoinTableReference:591" TableReferenceId="TableReference:1749" />
-    <JoinTableReference Id="JoinTableReference:592" TableReferenceId="TableReference:1751" />
-    <JoinTableReference Id="JoinTableReference:593" TableReferenceId="TableReference:1753" />
-    <JoinTableReference Id="JoinTableReference:594" TableReferenceId="TableReference:1756" />
-    <JoinTableReference Id="JoinTableReference:595" TableReferenceId="TableReference:1758" />
-    <JoinTableReference Id="JoinTableReference:596" TableReferenceId="TableReference:1760" />
-    <JoinTableReference Id="JoinTableReference:597" TableReferenceId="TableReference:1762" />
-    <JoinTableReference Id="JoinTableReference:598" TableReferenceId="TableReference:1764" />
-    <JoinTableReference Id="JoinTableReference:599" TableReferenceId="TableReference:1766" />
     <JoinTableReference Id="JoinTableReference:60" TableReferenceId="TableReference:190" />
-    <JoinTableReference Id="JoinTableReference:600" TableReferenceId="TableReference:1768" />
-    <JoinTableReference Id="JoinTableReference:601" TableReferenceId="TableReference:1770" />
     <JoinTableReference Id="JoinTableReference:631" TableReferenceId="TableReference:1861" />
     <JoinTableReference Id="JoinTableReference:632" TableReferenceId="TableReference:1865" />
     <JoinTableReference Id="JoinTableReference:633" TableReferenceId="TableReference:1869" />
@@ -172,51 +127,5 @@
     <JoinTableReference Id="JoinTableReference:653" TableReferenceId="TableReference:1914" />
     <JoinTableReference Id="JoinTableReference:654" TableReferenceId="TableReference:1916" />
     <JoinTableReference Id="JoinTableReference:655" TableReferenceId="TableReference:1918" />
-    <JoinTableReference Id="JoinTableReference:666" TableReferenceId="TableReference:1944" />
-    <JoinTableReference Id="JoinTableReference:667" TableReferenceId="TableReference:1946" />
-    <JoinTableReference Id="JoinTableReference:668" TableReferenceId="TableReference:1948" />
-    <JoinTableReference Id="JoinTableReference:669" TableReferenceId="TableReference:1951" />
-    <JoinTableReference Id="JoinTableReference:670" TableReferenceId="TableReference:1953" />
-    <JoinTableReference Id="JoinTableReference:671" TableReferenceId="TableReference:1955" />
-    <JoinTableReference Id="JoinTableReference:672" TableReferenceId="TableReference:1958" />
-    <JoinTableReference Id="JoinTableReference:673" TableReferenceId="TableReference:1960" />
-    <JoinTableReference Id="JoinTableReference:674" TableReferenceId="TableReference:1962" />
-    <JoinTableReference Id="JoinTableReference:675" TableReferenceId="TableReference:1965" />
-    <JoinTableReference Id="JoinTableReference:676" TableReferenceId="TableReference:1967" />
-    <JoinTableReference Id="JoinTableReference:677" TableReferenceId="TableReference:1969" />
-    <JoinTableReference Id="JoinTableReference:678" TableReferenceId="TableReference:1972" />
-    <JoinTableReference Id="JoinTableReference:679" TableReferenceId="TableReference:1974" />
-    <JoinTableReference Id="JoinTableReference:680" TableReferenceId="TableReference:1976" />
-    <JoinTableReference Id="JoinTableReference:681" TableReferenceId="TableReference:1979" />
-    <JoinTableReference Id="JoinTableReference:682" TableReferenceId="TableReference:1981" />
-    <JoinTableReference Id="JoinTableReference:683" TableReferenceId="TableReference:1983" />
-    <JoinTableReference Id="JoinTableReference:684" TableReferenceId="TableReference:1986" />
-    <JoinTableReference Id="JoinTableReference:685" TableReferenceId="TableReference:1988" />
-    <JoinTableReference Id="JoinTableReference:686" TableReferenceId="TableReference:1990" />
-    <JoinTableReference Id="JoinTableReference:687" TableReferenceId="TableReference:1993" />
-    <JoinTableReference Id="JoinTableReference:688" TableReferenceId="TableReference:1996" />
-    <JoinTableReference Id="JoinTableReference:689" TableReferenceId="TableReference:1999" />
-    <JoinTableReference Id="JoinTableReference:690" TableReferenceId="TableReference:2002" />
-    <JoinTableReference Id="JoinTableReference:691" TableReferenceId="TableReference:2005" />
-    <JoinTableReference Id="JoinTableReference:692" TableReferenceId="TableReference:2008" />
-    <JoinTableReference Id="JoinTableReference:693" TableReferenceId="TableReference:2012" />
-    <JoinTableReference Id="JoinTableReference:694" TableReferenceId="TableReference:2015" />
-    <JoinTableReference Id="JoinTableReference:695" TableReferenceId="TableReference:2018" />
-    <JoinTableReference Id="JoinTableReference:696" TableReferenceId="TableReference:2021" />
-    <JoinTableReference Id="JoinTableReference:697" TableReferenceId="TableReference:2023" />
-    <JoinTableReference Id="JoinTableReference:698" TableReferenceId="TableReference:2025" />
-    <JoinTableReference Id="JoinTableReference:699" TableReferenceId="TableReference:2027" />
-    <JoinTableReference Id="JoinTableReference:700" TableReferenceId="TableReference:2029" />
-    <JoinTableReference Id="JoinTableReference:701" TableReferenceId="TableReference:2031" />
-    <JoinTableReference Id="JoinTableReference:702" TableReferenceId="TableReference:2033" />
-    <JoinTableReference Id="JoinTableReference:703" TableReferenceId="TableReference:2035" />
-    <JoinTableReference Id="JoinTableReference:704" TableReferenceId="TableReference:2037" />
-    <JoinTableReference Id="JoinTableReference:705" TableReferenceId="TableReference:2039" />
-    <JoinTableReference Id="JoinTableReference:74" TableReferenceId="TableReference:222" />
-    <JoinTableReference Id="JoinTableReference:75" TableReferenceId="TableReference:224" />
-    <JoinTableReference Id="JoinTableReference:76" TableReferenceId="TableReference:226" />
-    <JoinTableReference Id="JoinTableReference:77" TableReferenceId="TableReference:228" />
-    <JoinTableReference Id="JoinTableReference:78" TableReferenceId="TableReference:230" />
-    <JoinTableReference Id="JoinTableReference:79" TableReferenceId="TableReference:232" />
   </JoinTableReferenceList>
 </MetaWeave>

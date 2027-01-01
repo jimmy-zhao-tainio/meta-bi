@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <OptionList>
+    <Option Id="option-path" ParameterId="param-path" />
+    <Option Id="option-xml" ParameterId="param-xml" />
+    <Option Id="option-csharp" ParameterId="param-csharp" />
+    <Option Id="option-sql" ParameterId="param-sql" />
+    <Option Id="option-connection-env" ParameterId="param-connection-env" />
+    <Option Id="option-workspace" ParameterId="param-workspace" />
+    <Option Id="option-out" ParameterId="param-out" />
+  </OptionList>
+</MetaCli>

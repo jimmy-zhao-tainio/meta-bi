@@ -103,6 +103,34 @@ ungrouped measure separately on each engine and checks the original SQL
 rows at every step. Strict processing first succeeds when both references
 resolve. Removing 41 leaves that last successful snapshot available.
 
+## Two references to one catalogue
+
+The [cinema dataset](../Internal/Tables.md) supplies a movie catalogue
+and four screenings. [Festival](Festival.mas) uses both references in the
+same report. The movie playing as the feature selects the row and the
+advertised movie selects the column. The share denominator clears only
+the trailer filter.
+
+The [SQL fixture](FestivalData.cs) supplies one physical Movie table. Its
+computed `MovieID_Name` exposes Title under the caption column name used
+by the Multidimensional adapter. All four calculations and groupings come
+from the saved model. Both deployments must read the same physical
+catalogue through independent coordinates.
+
+Change screening 1 to a screening of feature 3 with trailer 1 and zero
+sales. Add a second screening of feature 2 with trailer 3 and five sales.
+
+| Report | Before refresh | After refresh |
+|---|---|---|
+| Feature 1, 2, 3 | 98, 34, empty | 18, 39, 0 |
+| Trailer 1, 2, 3 | 30, 80, 22 | 30, empty, 27 |
+| Feature 2, trailer 3 | 4 | 9 |
+| Share for feature 2, trailer 3 | 4/34 | 9/39 |
+
+Both matrices retain all nine pairs. The check compares all keys, values
+and missing cells before the SQL change, after it and after processing.
+The deployment identities and analytical definitions must stay unchanged.
+
 ## Reproduce
 
 Use the [local test servers](README.md#reproduce) and a fresh run directory.
@@ -125,6 +153,12 @@ dotnet run --no-build --project $project -- run-arrivals $run
 dotnet run --no-build --project $project -- check-arrivals $run
 
 dotnet run --project MetaAnalytics/NativeTests -- --application
+
+$run = "artifacts/festival-review"
+dotnet run --project $project -- prepare-festival $run
+dotnet run --no-build --project $project -- run-festival $run
+dotnet run --no-build --project $project -- check-festival $run
+dotnet run --project MetaAnalytics/NativeTests -- --tables
 ```
 
 `prepare-applications` saves and reloads each workspace, exports

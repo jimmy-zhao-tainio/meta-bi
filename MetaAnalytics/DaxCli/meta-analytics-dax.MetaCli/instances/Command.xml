@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <CommandList>
+    <Command Id="cmd-help" ApplicationId="app-meta-analytics-dax">
+      <Description>Show help.</Description>
+      <Name>help</Name>
+      <Token>help</Token>
+    </Command>
+    <Command Id="cmd-from" ApplicationId="app-meta-analytics-dax">
+      <Description>Read a DAX file into a new workspace.</Description>
+      <Name>from</Name>
+      <Token>from</Token>
+    </Command>
+    <Command Id="cmd-to" ApplicationId="app-meta-analytics-dax">
+      <Description>Write DAX from a workspace.</Description>
+      <Name>to</Name>
+      <Token>to</Token>
+    </Command>
+    <Command Id="cmd-from-expression" ApplicationId="app-meta-analytics-dax" ParentCommandId="cmd-from">
+      <Description>Read a single DAX expression.</Description>
+      <Name>from expression</Name>
+      <Token>expression</Token>
+    </Command>
+    <Command Id="cmd-from-query" ApplicationId="app-meta-analytics-dax" ParentCommandId="cmd-from">
+      <Description>Read a DAX query.</Description>
+      <Name>from query</Name>
+      <Token>query</Token>
+    </Command>
+    <Command Id="cmd-to-code" ApplicationId="app-meta-analytics-dax" ParentCommandId="cmd-to">
+      <Description>Write DAX to standard output.</Description>
+      <Name>to code</Name>
+      <Token>code</Token>
+    </Command>
+    <Command Id="cmd-to-file" ApplicationId="app-meta-analytics-dax" ParentCommandId="cmd-to">
+      <Description>Write DAX to a new file.</Description>
+      <Name>to file</Name>
+      <Token>file</Token>
+    </Command>
+  </CommandList>
+</MetaCli>

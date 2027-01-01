@@ -59,37 +59,7 @@ internal static partial class MeasureProjection
                 });
             }
 
-            if (call is not { Operation: "min" or "max" or "first" or "last", Arguments: [var arg] }) return null;
-            bool known = arg.Value is Call { Operation: "known", Arguments.Count: 1 };
-            var series = known ? ((Call)arg.Value).Arguments[0].Value : arg.Value;
-            if (series is not Call { Operation: "by", Arguments: [var item, var domain] }) return null;
-            var rows = domain.Value switch
-            {
-                Call { Operation: "in", Arguments: [{ Value: Symbol role }, var set] }
-                    when PopulationOf(Read(set.Value)) is { } source && role.Name == source.Role => source,
-                Call { Operation: "selected" } => PopulationOf(Read(domain.Value)),
-                _ => null
-            };
-            if (rows == null) return null;
-            var operand = Read(item.Value);
-            var cell = operand as TypedReading ?? new TypedReading(CellKind.Number,
-                IteratedReading(operand, Key(model, DomainTable(model, rows.Role))).Resolve);
-            if (cell.Kind is CellKind.Text or CellKind.Boolean)
-                throw new InvalidOperationException("Expected numeric or date readings.");
-            var operation = call.Operation switch
-            {
-                "min" => SetOperation.Min,
-                "max" => SetOperation.Max,
-                "first" => known ? SetOperation.FirstKnown : SetOperation.First,
-                _ => known ? SetOperation.LastKnown : SetOperation.Last
-            };
-            return new TypedReading(cell.Kind, m =>
-            {
-                var source = rows.Resolve(m);
-                if (operation is not (SetOperation.Min or SetOperation.Max) && source.Chronology == null)
-                    throw new InvalidOperationException("First and last require an ordered population.");
-                return new SetReading(source, operation, cell.Resolve(m));
-            });
+            return null;
         }
     }
 }

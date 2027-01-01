@@ -222,7 +222,14 @@ internal sealed partial class PlanParser
         do
         {
             string? name = null;
-            if (Current.IsName && Peek().Syntax == ":")
+            if (close == "]" && Current.IsName && Peek().Syntax == "." && Peek(2).IsName && Peek(3).Syntax == ":")
+            {
+                var table = Name();
+                Expect(".");
+                name = TableModel.Qualified(table, Name());
+                Expect(":");
+            }
+            else if (Current.IsName && Peek().Syntax == ":")
             {
                 name = Name();
                 Expect(":");

@@ -7,6 +7,7 @@ internal sealed partial class QueryBinder
 {
     private readonly AnalysisData data;
     private readonly Plan plan;
+    private readonly Dictionary<(string Table, string Column), string> references = [];
     private readonly Dictionary<string, Declaration> defs;
     private readonly Dictionary<string, Term> formulas = new();
     private readonly Frame root = new();
@@ -17,10 +18,16 @@ internal sealed partial class QueryBinder
     private sealed record Scalar(Expr E, Bag? MeanOf = null) : V;
     private sealed record Fields(Dictionary<string,V> Members, Expr? Key = null, Term[]? Labels = null,
         bool Parameter = false, string? Domain = null) : V;
-    // Domain identifies comparable members. Axis is available as a shorthand
-    // only when the population has one unambiguous analytical coordinate.
-    private sealed record Bag(Item[] Rows, string? Axis = null, string? Domain = null) : V
+    private enum SequenceOrder { Supplied, Ranked, Combined }
+    private sealed record Bag(Item[] Rows, ItemShape? Element = null, SequenceOrder Order = SequenceOrder.Supplied) : V
     {
+        internal string? Axis => Element?.Axis;
+        internal string? Domain => Element?.Domain;
+        internal Bag Project(Func<Item,V> read, ItemShape? element = null) => this with
+        {
+            Rows = Rows.Select(r => r with { Value = read(r) }).ToArray(),
+            Element = element
+        };
         internal Bag RequireCoordinate()
         {
             if (Domain != null && Axis == null)
@@ -31,7 +38,10 @@ internal sealed partial class QueryBinder
     // Resetting to all and supplying a set containing every member can admit
     // the same rows. Only the latter is an explicit restriction.
     private readonly record struct Filter(Bag Population, bool Cleared = false);
-    private sealed record Item(V Value, Expr Keep, Expr? Position = null, Expr? Rank = null);
+    private sealed record Item(V Value, Expr Keep, Expr? Address = null, Expr? Rank = null, Ordinal? Slot = null)
+    {
+        internal Expr? Position => Slot?.Value ?? Address;
+    }
     private sealed record Frame
     {
         // A cell retains its report grain through coordinate changes and iteration.
@@ -75,6 +85,16 @@ internal sealed partial class QueryBinder
         ValidateAssociations();
         defs = plan.Declarations.Where(d => d.Kind is Kind.Definition or Kind.Scenario or Kind.Ordering)
             .ToDictionary(d => d.Name);
+        if (model.InputTableList.Count > 0)
+        {
+            references = TableModel.References(plan);
+            var declared = model.TableList.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+            declared.UnionWith(model.AttributeList.Select(a => a.Table.Name + "." + a.Name));
+            declared.UnionWith(references.Values);
+            declared.UnionWith(defs.Keys);
+            foreach (var name in data.Sums.Keys.Concat(data.Expressions.Keys).Concat(data.Constants.Keys).Concat(data.Properties.Keys))
+                if (declared.Contains(name)) throw Fail($"The model already defines '{name}'.");
+        }
         foreach (var (name, value) in data.Expressions) formulas.Add(name, Parse(value));
         foreach (var (axis, key) in data.Coordinates)
         {
@@ -85,11 +105,38 @@ internal sealed partial class QueryBinder
         }
     }
 
-    private static Term Parse(string text)
+    private Term Parse(string text)
     {
         var p = PlanParser.Parse("analysis Query\nresult = " + text);
         if (p.Declarations.Count != 1) throw Fail("Expected a single expression.");
-        return p.Declarations.Single().Body;
+        var term = p.Declarations.Single().Body;
+        return references.Count == 0 ? term : Resolve(term, []);
+
+        // Ad hoc expressions have no persisted symbol links. Resolve references
+        // before any operator (selected, grouped, by, etc.) examines its arguments.
+        Term Resolve(Term node, HashSet<string> outer)
+        {
+            if (node is Property field)
+            {
+                if (field.Subject is Symbol table && !outer.Contains(table.Name) &&
+                    references.TryGetValue((table.Name, field.Name), out var role)) return new Symbol(role);
+                return field with { Subject = Resolve(field.Subject, outer) };
+            }
+            if (node is not Call call) return node;
+            var (op, args) = call;
+            var locals = outer;
+            if (op == "record") locals = new(outer);
+            if ((op is "for" or "solve" || op is "first" or "last" && args.Count == 2) &&
+                args.FirstOrDefault()?.Value is Symbol variable) locals = new(outer) { variable.Name };
+            var bound = new List<Argument>(args.Count);
+            foreach (var arg in args)
+            {
+                var scope = op == "for" && bound.Count == 1 ? outer : locals;
+                bound.Add(arg with { Value = Resolve(arg.Value, scope) });
+                if (op == "record" && arg.Name != null) locals.Add(arg.Name);
+            }
+            return call with { Arguments = bound };
+        }
     }
 
     private static InvalidOperationException Fail(string reason) => new(reason);
@@ -103,7 +150,7 @@ internal sealed partial class QueryBinder
     private static V Field(V value, string name) => value switch
     {
         Fields f when f.Members.TryGetValue(name, out var item) => item,
-        Bag b => new Bag(b.Rows.Select(r => r with { Value = Field(r.Value, name) }).ToArray()),
+        Bag b => b.Project(r => Field(r.Value,name), b.Element?.Fields?.GetValueOrDefault(name)),
         _ => throw Fail($"Unknown field '{name}'.")
     };
 
@@ -139,14 +186,24 @@ internal sealed partial class QueryBinder
             return Any(b.Rows.Where(r => Equals(Cell(r.Value).Literal,id)).Select(r => r.Keep));
         return Any(b.Rows.Select(r => r.Keep.And(Matches(r.Value, value))));
     }
-    private static Bag Where(Bag bag, Func<Item,Expr> test) =>
-        bag with { Rows = bag.Rows.Select(r =>
+    private static Bag Where(Bag bag, Func<Item,Expr> test) => Restrict(bag, (r,_) =>
+    {
+        // Only a known true predicate admits an occurrence. In particular
+        // an absent candidate must not poison the count of other matches.
+        var predicate = test(r);
+        return If(r.Keep, If(predicate.Missing(), False, predicate), False);
+    });
+
+    private static Bag Restrict(Bag bag, Func<Item,int,Expr> keep)
+    {
+        var rows = new Item[bag.Rows.Length];
+        for (int i = 0; i < rows.Length; i++)
         {
-            // Only a known true predicate admits an occurrence. In particular
-            // an absent candidate must not poison the count of other matches.
-            var predicate = test(r);
-            return r with { Keep = If(r.Keep, If(predicate.Missing(), False, predicate), False) };
-        }).ToArray() };
+            var r = bag.Rows[i];
+            rows[i] = r with { Keep = keep(r,i), Slot = r.Slot?.Within(rows) };
+        }
+        return bag with { Rows = rows };
+    }
     private static Expr[] Values(Bag b) => b.Rows.Select(r => If(r.Keep, Cell(r.Value), Null)).ToArray();
     private static Expr Reduce(string op, Bag b)
     {
@@ -227,7 +284,7 @@ internal sealed partial class QueryBinder
                 }
             }
             return new Item(new Fields(fields, id, Domain: domain),keep);
-        }).ToArray(),axis,domain);
+        }).ToArray(), axis == null ? null : new ItemShape(axis, domain));
     }
 
     private string? MemberDomain(string role) =>

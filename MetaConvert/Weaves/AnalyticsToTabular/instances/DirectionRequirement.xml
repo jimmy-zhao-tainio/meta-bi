@@ -1,83 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <DirectionRequirementList>
-    <DirectionRequirement Id="forward/AnalyticsTypeVariant" DirectionId="forward" SelectStatementId="SelectStatement:88">
+    <DirectionRequirement Id="bind/AnalyticsTypeVariant" DirectionId="bind" SelectStatementId="SelectStatement:88">
       <Code>AnalyticsTypeVariantInvalid</Code>
       <Message>Each analytics behavior type must have exactly one concrete variant.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/CalculatedMeasureDefinition" DirectionId="forward" SelectStatementId="SelectStatement:34">
+    <DirectionRequirement Id="bind/CalculatedMeasureDefinition" DirectionId="bind" SelectStatementId="SelectStatement:34">
       <Code>CalculatedMeasureDefinitionInvalid</Code>
       <Message>A calculated measure must have one definition and no physical aggregate definition.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/CalendarMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:132">
+    <DirectionRequirement Id="bind/CalendarMeasureBinding" DirectionId="bind" SelectStatementId="SelectStatement:132">
       <Code>CalendarMeasureBindingInvalid</Code>
       <Message>Calendar measures require a source measure on the same fact table, an active regular relationship to a calendar day key, a valid window, and a declared result.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/CalendarWindowShape" DirectionId="forward" SelectStatementId="SelectStatement:47">
+    <DirectionRequirement Id="bind/CalendarWindowShape" DirectionId="bind" SelectStatementId="SelectStatement:47">
       <Code>CalendarWindowShapeInvalid</Code>
       <Message>Each calendar window must have exactly one date selection.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/ConditionalMeasurePredicate" DirectionId="forward" SelectStatementId="SelectStatement:75">
+    <DirectionRequirement Id="bind/ConditionalMeasurePredicate" DirectionId="bind" SelectStatementId="SelectStatement:75">
       <Code>ConditionalMeasurePredicateInvalid</Code>
       <Message>A conditional measure must select exactly one comparison or compound condition.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/KeyedMeasureBinding" DirectionId="forward" SelectStatementId="SelectStatement:130">
+    <DirectionRequirement Id="bind/KeyedMeasureBinding" DirectionId="bind" SelectStatementId="SelectStatement:130">
       <Code>KeyedMeasureBindingInvalid</Code>
       <Message>Keyed evaluation requires a source-backed measure and an active regular single-direction many-to-one relationship to a dimension key. Its calculated measures belong to the source fact table.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/MeasureAggregateFunction" DirectionId="forward" SelectStatementId="SelectStatement:33">
+    <DirectionRequirement Id="bind/MeasureAggregateFunction" DirectionId="bind" SelectStatementId="SelectStatement:33">
       <Code>MeasureAggregateFunctionInvalid</Code>
       <Message>Measure must reference exactly one concrete aggregate-function entity.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/MeasureArithmetic" DirectionId="forward" SelectStatementId="SelectStatement:59">
+    <DirectionRequirement Id="bind/MeasureArithmetic" DirectionId="bind" SelectStatementId="SelectStatement:59">
       <Code>MeasureArithmeticInvalid</Code>
       <Message>Arithmetic requires Add, Subtract or Multiply and a missing-operand policy of Propagate or TreatAsZero.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/MeasureComparison" DirectionId="forward" SelectStatementId="SelectStatement:68">
+    <DirectionRequirement Id="bind/MeasureComparison" DirectionId="bind" SelectStatementId="SelectStatement:68">
       <Code>MeasureComparisonInvalid</Code>
       <Message>A comparison needs a supported numeric operator and two defined measures in the same analytics model.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/MeasureCompositionBinding" DirectionId="forward" SelectStatementId="SelectStatement:66">
+    <DirectionRequirement Id="bind/MeasureCompositionBinding" DirectionId="bind" SelectStatementId="SelectStatement:66">
       <Code>MeasureCompositionBindingInvalid</Code>
       <Message>Both operands must have a measure definition in the same analytics model as the result.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/MeasureCondition" DirectionId="forward" SelectStatementId="SelectStatement:76">
+    <DirectionRequirement Id="bind/MeasureCondition" DirectionId="bind" SelectStatementId="SelectStatement:76">
       <Code>MeasureConditionInvalid</Code>
       <Message>A compound condition requires All or Any and at least one clause.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/MeasureConditionComparison" DirectionId="forward" SelectStatementId="SelectStatement:77">
+    <DirectionRequirement Id="bind/MeasureConditionComparison" DirectionId="bind" SelectStatementId="SelectStatement:77">
       <Code>MeasureConditionComparisonInvalid</Code>
       <Message>Negated must be true or false.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/MeasureConditionPresence" DirectionId="forward" SelectStatementId="SelectStatement:78">
+    <DirectionRequirement Id="bind/MeasureConditionPresence" DirectionId="bind" SelectStatementId="SelectStatement:78">
       <Code>MeasureConditionPresenceInvalid</Code>
       <Message>Presence requires Present or Missing and a defined measure.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/MeasureConstant" DirectionId="forward" SelectStatementId="SelectStatement:67">
+    <DirectionRequirement Id="bind/MeasureConstant" DirectionId="bind" SelectStatementId="SelectStatement:67">
       <Code>MeasureConstantInvalid</Code>
       <Message>IntegerValue must be a signed 32-bit integer.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/MeasureDependencyCycle" DirectionId="forward" SelectStatementId="SelectStatement:58">
+    <DirectionRequirement Id="bind/MeasureDependencyCycle" DirectionId="bind" SelectStatementId="SelectStatement:58">
       <Code>MeasureDependencyCycle</Code>
       <Message>A measure must not depend on itself directly or through other calculated measures.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/PopulationBinding" DirectionId="forward" SelectStatementId="SelectStatement:136">
+    <DirectionRequirement Id="bind/PopulationBinding" DirectionId="bind" SelectStatementId="SelectStatement:136">
       <Code>PopulationBindingInvalid</Code>
       <Message>A population needs a unique name, distinct active regular roles and measures on one fact table.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/PopulationOccurrences" DirectionId="forward" SelectStatementId="SelectStatement:141">
+    <DirectionRequirement Id="bind/PopulationOccurrences" DirectionId="bind" SelectStatementId="SelectStatement:141">
       <Code>PopulationOccurrencesInvalid</Code>
       <Message>Occurrences must be counts, non-negative integer constants, sums, products or choices among them. Missing means no occurrences.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/PopulationOrderBinding" DirectionId="forward" SelectStatementId="SelectStatement:146">
+    <DirectionRequirement Id="bind/PopulationOrderBinding" DirectionId="bind" SelectStatementId="SelectStatement:146">
       <Code>PopulationOrderBindingInvalid</Code>
       <Message>Orders require a unique name, at most one marker per option, measures on the same fact table, valid integer offsets and positive positions.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/RoleReadingBinding" DirectionId="forward" SelectStatementId="SelectStatement:156">
+    <DirectionRequirement Id="bind/RoleReadingBinding" DirectionId="bind" SelectStatementId="SelectStatement:156">
       <Code>RoleReadingInvalid</Code>
       <Message>Each role reading needs a single supported operation, a regular relationship to its key, and compatible measures and limits.</Message>
     </DirectionRequirement>
-    <DirectionRequirement Id="forward/SelectedPopulationReadingBinding" DirectionId="forward" SelectStatementId="SelectStatement:142">
+    <DirectionRequirement Id="bind/SelectedPopulationReadingBinding" DirectionId="bind" SelectStatementId="SelectStatement:142">
       <Code>SelectedPopulationReadingInvalid</Code>
       <Message>A selected population reading must mark a population total or population sum exactly once.</Message>
     </DirectionRequirement>

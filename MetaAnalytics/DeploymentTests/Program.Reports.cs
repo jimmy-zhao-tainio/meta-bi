@@ -68,6 +68,10 @@ internal static partial class Program
         "Leaders" => ["rider", "name", "team", "age"],
         "Defending" => ["contest", "season", "performance"],
         "Origin" or "Destination" or "Independent" or "Strict" or "Fallback" => ["airport", "passengers"],
+        "Festival" => ["Screening.Feature", "sold"],
+        "Festival-trailer" => ["Screening.Trailer", "sold"],
+        "Festival-matrix" => ["Screening.Feature", "Screening.Trailer", "sold"],
+        "Festival-share" => ["Screening.Feature", "Screening.Trailer", "share"],
         "Iteration" => ["day", "count(c)", "days", "baselines", "transferred", "count(reversed)",
             "otherDays", "otherBaselines", "otherTransferred", "restrictTo(c)", "visitAll(c)"],
         "Iteration-visits" => ["day", "x", "moved", "analytical", "copied", "daysFirst", "emptyFirst"],
@@ -187,6 +191,14 @@ internal static partial class Program
         if (name == "Routing")
         {
             WriteReport("pairs", reports[1]);
+            reports = [reports[0]];
+        }
+        if (name == "Festival")
+        {
+            if (reports.Count != 4) throw new InvalidDataException("Expected both film roles, sales and shares.");
+            WriteReport("trailer", reports[1]);
+            WriteReport("matrix", reports[2]);
+            WriteReport("share", reports[3]);
             reports = [reports[0]];
         }
         if (name == "Iteration")
@@ -340,6 +352,10 @@ internal static partial class Program
         if (name == "Leaders") return changed ? Seasonal.LeadersAfter : Seasonal.LeadersBefore;
         if (name == "Defending") return changed ? Seasonal.DefendingAfter : Seasonal.DefendingBefore;
         if (ApplicationExamples.Contains(name) || PolicyExamples.Contains(name)) return ApplicationData.Expected(name, changed);
+        if (name == "Festival") return FestivalData.Features(changed);
+        if (name == "Festival-trailer") return FestivalData.Trailers(changed);
+        if (name == "Festival-matrix") return FestivalData.Matrix(changed);
+        if (name == "Festival-share") return FestivalData.Shares(changed);
         if (name == "Iteration") return IterationData.Members(changed);
         if (name == "Iteration-alternate") return IterationData.Selected(changed);
         if (name == "Iteration-visits") return IterationData.Visits(changed);
@@ -471,7 +487,7 @@ internal static partial class Program
         {
             root = Path.Combine(parent, name);
             var catalog = db + "_" + name;
-            if (ApplicationExamples.Contains(name)) await DeployApplication(catalog, db);
+            if (ApplicationExamples.Contains(name) || name == "Festival") await DeployApplication(catalog, db);
             else await Deploy(catalog, db);
             originals[name] = Snapshot(catalog, "before");
         }
@@ -515,6 +531,7 @@ internal static partial class Program
             "Scorecard" => new[] { "request", "edits" },
             "Codes" => new[] { "request", "diagnostic" },
             "Routing" => new[] { "request", "pairs" },
+            "Festival" => new[] { "request", "trailer", "matrix", "share" },
             "Iteration" => new[] { "request", "alternate", "visits", "matrix" },
             "Shares" => new[] { "request", "alternate", "eligible", "winner", "balanced", "empty", "outside", "current" },
             "Regional" => new[] { "request", "choices", "transposed", "rankings", "stages", "subset", "ahead", "predecessor", "levels", "gaps", "hurdle",

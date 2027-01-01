@@ -127,15 +127,6 @@
     <InPredicateValuesItem Id="InPredicateValuesItem:74" InPredicateId="InPredicate:25" ScalarExpressionId="ScalarExpression:6519">
       <Ordinal>1</Ordinal>
     </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:75" InPredicateId="InPredicate:26" ScalarExpressionId="ScalarExpression:6688">
-      <Ordinal>0</Ordinal>
-    </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:76" InPredicateId="InPredicate:26" ScalarExpressionId="ScalarExpression:6689">
-      <Ordinal>1</Ordinal>
-    </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:77" InPredicateId="InPredicate:26" ScalarExpressionId="ScalarExpression:6690">
-      <Ordinal>2</Ordinal>
-    </InPredicateValuesItem>
     <InPredicateValuesItem Id="InPredicateValuesItem:78" InPredicateId="InPredicate:27" ScalarExpressionId="ScalarExpression:7123">
       <Ordinal>0</Ordinal>
     </InPredicateValuesItem>
@@ -148,17 +139,14 @@
     <InPredicateValuesItem Id="InPredicateValuesItem:81" InPredicateId="InPredicate:28" ScalarExpressionId="ScalarExpression:7586">
       <Ordinal>1</Ordinal>
     </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:82" InPredicateId="InPredicate:29" ScalarExpressionId="ScalarExpression:7874">
+    <InPredicateValuesItem Id="InPredicateValuesItem:82" InPredicateId="InPredicate:29" ScalarExpressionId="ScalarExpression:9013">
       <Ordinal>0</Ordinal>
     </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:83" InPredicateId="InPredicate:29" ScalarExpressionId="ScalarExpression:7875">
+    <InPredicateValuesItem Id="InPredicateValuesItem:83" InPredicateId="InPredicate:29" ScalarExpressionId="ScalarExpression:9014">
       <Ordinal>1</Ordinal>
     </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:84" InPredicateId="InPredicate:30" ScalarExpressionId="ScalarExpression:7889">
-      <Ordinal>0</Ordinal>
-    </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:85" InPredicateId="InPredicate:30" ScalarExpressionId="ScalarExpression:7890">
-      <Ordinal>1</Ordinal>
+    <InPredicateValuesItem Id="InPredicateValuesItem:84" InPredicateId="InPredicate:29" ScalarExpressionId="ScalarExpression:9015">
+      <Ordinal>2</Ordinal>
     </InPredicateValuesItem>
   </InPredicateValuesItemList>
 </MetaWeave>

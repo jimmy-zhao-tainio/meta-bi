@@ -3,17 +3,31 @@ using static MetaAnalytics.Script.Analysis.PlanParser;
 
 namespace MetaAnalytics.Script.Analysis;
 
-internal static class PlanWriter
+internal sealed class PlanWriter
 {
-    internal static string Write(Plan plan)
+    private readonly HashSet<object> qualified = new(ReferenceEqualityComparer.Instance);
+
+    internal static string Write(Plan plan) => new PlanWriter().WriteBody(plan, null);
+
+    internal static string TableBody(Plan plan, IReadOnlySet<AnalysisSymbol> references)
+    {
+        var writer = new PlanWriter();
+        foreach (var (node, symbol) in plan.Links)
+            if (references.Contains(symbol)) writer.qualified.Add(node);
+        return writer.WriteBody(plan, references.Select(s => s.Name).ToHashSet(StringComparer.Ordinal));
+    }
+
+    private string WriteBody(Plan plan, HashSet<string>? implicitRoles)
     {
         if (plan.Declarations.Count == 0) throw Invalid("empty analysis");
-        var result = new StringBuilder("analysis ").Append(Name(plan.Name)).Append('\n');
+        var result = new StringBuilder();
+        if (implicitRoles == null) result.Append("analysis ").Append(Name(plan.Name)).Append('\n');
         Kind? prior = null;
         int reports = 0;
         foreach (var declaration in plan.Declarations)
         {
             var (kind, name, parameters, body) = declaration;
+            if (kind == Kind.Role && implicitRoles?.Contains(name) == true) continue;
             if (prior is null || prior is Kind.Input or Kind.Role && kind is not (Kind.Input or Kind.Role))
                 result.Append('\n');
             if (kind != Kind.Definition && parameters.Count != 0)
@@ -36,8 +50,9 @@ internal static class PlanWriter
             result.Append(text).Append('\n');
             prior = kind;
         }
-        if (plan.Choices.Count > 0) result.AppendLine();
-        foreach (var choice in plan.Choices.OrderBy(c => c.Role, StringComparer.Ordinal))
+        var choices = plan.Choices.Where(c => implicitRoles?.Contains(c.Role) != true).ToArray();
+        if (choices.Length > 0) result.AppendLine();
+        foreach (var choice in choices.OrderBy(c => c.Role, StringComparer.Ordinal))
         {
             result.Append("apply ").Append(Name(choice.Role)).Append(' ');
             if (choice.Independent) result.Append("independent");
@@ -59,7 +74,7 @@ internal static class PlanWriter
     private static InvalidOperationException Invalid(string name) =>
         new($"Cannot write this form of '{name}' in an analysis.");
 
-    private static string Name(string name)
+    internal static string Name(string name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Contains('\n') || name.Contains('\r')) throw Invalid(name);
         if (!char.IsDigit(name[0]) && name.All(c => char.IsLetterOrDigit(c) || c == '_')) return name;
@@ -72,19 +87,23 @@ internal static class PlanWriter
         return delimiter + value.Replace(delimiter.ToString(), new string(delimiter, 2)) + delimiter;
     }
 
+    internal static string Subject(string name) =>
+        name is "if" or "regress" or "sample" or "approximate" or "top" or "bottom" or "solve" or "hierarchy"
+            ? Quote(name, '\u0060') : Name(name);
+
     private static string Identifier(Term term) =>
         term is Symbol symbol ? Name(symbol.Name) : throw Invalid("identifier");
 
     private static string Parameters(List<Formal> parameters) => parameters.Count == 0 ? "" :
         "(" + string.Join(", ", parameters.Select(p => Name(p.Type) + " " + Name(p.Name))) + ")";
 
-    private static string ArgumentText(Argument part) =>
-        (part.Name == null ? "" : Name(part.Name) + ": ") +
+    private string ArgumentText(Argument part) =>
+        (part.Name == null ? "" : (qualified.Contains(part) ? part.Name : Name(part.Name)) + ": ") +
         Show(part.Value, inList: true);
 
-    private static string Commas(IEnumerable<Argument> parts) => string.Join(", ", parts.Select(ArgumentText));
+    private string Commas(IEnumerable<Argument> parts) => string.Join(", ", parts.Select(ArgumentText));
 
-    private static string Record(List<Argument> fields, bool scenario = false)
+    private string Record(List<Argument> fields, bool scenario = false)
     {
         if (fields.Count == 0) throw Invalid("record");
         if (!scenario && fields.All(field => field.Name == null)) return "{ " + Commas(fields) + " }";
@@ -93,7 +112,7 @@ internal static class PlanWriter
         return "{\n    " + string.Join("\n", lines).Replace("\n", "\n    ") + "\n}";
     }
 
-    private static string Report(List<Argument> parts)
+    private string Report(List<Argument> parts)
     {
         if (parts.Count == 0 || parts[0] is not { Name: null, Value: Call { Operation: "values" } values } ||
             values.Arguments.Count == 0 || values.Arguments.Any(v => v.Name != null)) throw Invalid("show");
@@ -119,7 +138,7 @@ internal static class PlanWriter
         return text.ToString();
     }
 
-    private static string Order(List<Argument> args, bool declaration)
+    private string Order(List<Argument> args, bool declaration)
     {
         if (args.Count < 2 || args[0].Name != null) throw Invalid("order");
         var text = new StringBuilder(Show(args[0].Value, 3)).Append(declaration ? " by " : " ordered by ");
@@ -137,7 +156,7 @@ internal static class PlanWriter
         return text.ToString();
     }
 
-    internal static string Show(Term term, int minimum = 0, bool inList = false)
+    internal string Show(Term term, int minimum = 0, bool inList = false)
     {
         if (term is Number literal)
         {
@@ -147,9 +166,8 @@ internal static class PlanWriter
             return literal.Value;
         }
         if (term is TextValue text) return Quote(text.Value, '"');
-        if (term is Symbol name) return name.Name is "if" or "regress" or "sample" or "approximate" or "top" or "bottom"
-            or "solve" or "hierarchy"
-            ? Quote(name.Name, '\u0060') : Name(name.Name);
+        if (term is Symbol reference && qualified.Contains(term)) return reference.Name;
+        if (term is Symbol name) return Subject(name.Name);
         if (term is Property p) return Show(p.Subject, Postfix) + "." + Name(p.Name);
         if (term is not Call call) throw Invalid("term");
 

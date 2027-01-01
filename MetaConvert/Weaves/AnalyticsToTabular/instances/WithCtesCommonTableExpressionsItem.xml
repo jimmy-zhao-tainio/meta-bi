@@ -16,8 +16,5 @@
     <WithCtesCommonTableExpressionsItem Id="WithCtesCommonTableExpressionsItem:5" CommonTableExpressionId="CommonTableExpression:5" WithCtesId="WithCtes:2">
       <Ordinal>2</Ordinal>
     </WithCtesCommonTableExpressionsItem>
-    <WithCtesCommonTableExpressionsItem Id="WithCtesCommonTableExpressionsItem:7" CommonTableExpressionId="CommonTableExpression:7" WithCtesId="WithCtes:4">
-      <Ordinal>0</Ordinal>
-    </WithCtesCommonTableExpressionsItem>
   </WithCtesCommonTableExpressionsItemList>
 </MetaWeave>

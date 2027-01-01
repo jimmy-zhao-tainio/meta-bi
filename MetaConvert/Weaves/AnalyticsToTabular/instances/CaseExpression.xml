@@ -1,48 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <CaseExpressionList>
-    <CaseExpression Id="CaseExpression:12" PrimaryExpressionId="PrimaryExpression:2169" />
-    <CaseExpression Id="CaseExpression:2" PrimaryExpressionId="PrimaryExpression:1702" />
-    <CaseExpression Id="CaseExpression:20" PrimaryExpressionId="PrimaryExpression:3100" />
-    <CaseExpression Id="CaseExpression:21" PrimaryExpressionId="PrimaryExpression:3127" />
-    <CaseExpression Id="CaseExpression:22" PrimaryExpressionId="PrimaryExpression:3137" />
-    <CaseExpression Id="CaseExpression:23" PrimaryExpressionId="PrimaryExpression:3180" />
-    <CaseExpression Id="CaseExpression:24" PrimaryExpressionId="PrimaryExpression:3192" />
-    <CaseExpression Id="CaseExpression:25" PrimaryExpressionId="PrimaryExpression:3220" />
-    <CaseExpression Id="CaseExpression:26" PrimaryExpressionId="PrimaryExpression:3246" />
-    <CaseExpression Id="CaseExpression:27" PrimaryExpressionId="PrimaryExpression:3256" />
-    <CaseExpression Id="CaseExpression:3" PrimaryExpressionId="PrimaryExpression:1709" />
     <CaseExpression Id="CaseExpression:32" PrimaryExpressionId="PrimaryExpression:4764" />
     <CaseExpression Id="CaseExpression:33" PrimaryExpressionId="PrimaryExpression:4768" />
-    <CaseExpression Id="CaseExpression:39" PrimaryExpressionId="PrimaryExpression:5133" />
-    <CaseExpression Id="CaseExpression:4" PrimaryExpressionId="PrimaryExpression:1715" />
-    <CaseExpression Id="CaseExpression:40" PrimaryExpressionId="PrimaryExpression:5144" />
-    <CaseExpression Id="CaseExpression:41" PrimaryExpressionId="PrimaryExpression:5152" />
-    <CaseExpression Id="CaseExpression:42" PrimaryExpressionId="PrimaryExpression:5154" />
-    <CaseExpression Id="CaseExpression:5" PrimaryExpressionId="PrimaryExpression:1738" />
-    <CaseExpression Id="CaseExpression:51" PrimaryExpressionId="PrimaryExpression:6321" />
-    <CaseExpression Id="CaseExpression:52" PrimaryExpressionId="PrimaryExpression:6393" />
-    <CaseExpression Id="CaseExpression:53" PrimaryExpressionId="PrimaryExpression:6412" />
-    <CaseExpression Id="CaseExpression:54" PrimaryExpressionId="PrimaryExpression:6416" />
-    <CaseExpression Id="CaseExpression:55" PrimaryExpressionId="PrimaryExpression:6420" />
-    <CaseExpression Id="CaseExpression:56" PrimaryExpressionId="PrimaryExpression:6424" />
-    <CaseExpression Id="CaseExpression:57" PrimaryExpressionId="PrimaryExpression:6447" />
-    <CaseExpression Id="CaseExpression:58" PrimaryExpressionId="PrimaryExpression:6474" />
-    <CaseExpression Id="CaseExpression:59" PrimaryExpressionId="PrimaryExpression:6479" />
-    <CaseExpression Id="CaseExpression:6" PrimaryExpressionId="PrimaryExpression:1740" />
-    <CaseExpression Id="CaseExpression:60" PrimaryExpressionId="PrimaryExpression:6491" />
-    <CaseExpression Id="CaseExpression:61" PrimaryExpressionId="PrimaryExpression:6499" />
-    <CaseExpression Id="CaseExpression:62" PrimaryExpressionId="PrimaryExpression:6512" />
-    <CaseExpression Id="CaseExpression:63" PrimaryExpressionId="PrimaryExpression:6517" />
-    <CaseExpression Id="CaseExpression:64" PrimaryExpressionId="PrimaryExpression:6530" />
-    <CaseExpression Id="CaseExpression:65" PrimaryExpressionId="PrimaryExpression:6540" />
-    <CaseExpression Id="CaseExpression:66" PrimaryExpressionId="PrimaryExpression:6545" />
-    <CaseExpression Id="CaseExpression:7" PrimaryExpressionId="PrimaryExpression:1742" />
-    <CaseExpression Id="CaseExpression:73" PrimaryExpressionId="PrimaryExpression:7377" />
-    <CaseExpression Id="CaseExpression:74" PrimaryExpressionId="PrimaryExpression:7443" />
-    <CaseExpression Id="CaseExpression:75" PrimaryExpressionId="PrimaryExpression:7470" />
-    <CaseExpression Id="CaseExpression:76" PrimaryExpressionId="PrimaryExpression:7574" />
-    <CaseExpression Id="CaseExpression:77" PrimaryExpressionId="PrimaryExpression:7591" />
-    <CaseExpression Id="CaseExpression:78" PrimaryExpressionId="PrimaryExpression:7596" />
   </CaseExpressionList>
 </MetaWeave>

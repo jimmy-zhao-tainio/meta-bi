@@ -6,27 +6,19 @@ internal sealed partial class QueryBinder
 {
     private V Invoke(Declaration fn, List<Argument> args, Frame caller)
     {
-        if (args.Count != fn.Parameters.Count)
-            throw Fail($"'{fn.Name}' expects {fn.Parameters.Count} argument(s).");
-        var locals = new Dictionary<string,Func<Frame,V>>();
-        for (int i = 0; i < args.Count; i++)
+        var locals = ItemShape.BindArguments<Func<Frame,V>>(fn, args, (formal, term) =>
         {
-            var arg = args[i];
-            var formal = arg.Name == null ? fn.Parameters[i] : fn.Parameters.Find(p => p.Name == arg.Name);
-            if (formal == null || locals.ContainsKey(formal.Name))
-                throw Fail($"Invalid argument '{arg.Name ?? fn.Parameters[i].Name}' for '{fn.Name}'.");
-
             // Both forms use the caller's lexical names. A value also keeps
             // its caller's coordinates, including each member's admission test.
             if (formal.Type is "value" or "Value")
             {
-                var captured = Eval(arg.Value, caller);
+                var captured = Eval(term, caller);
                 if (captured is not (Scalar { E.MayBeText: false } or Bag { Domain: not null }))
                     throw Fail($"'{formal.Name}' requires a number or a set of role members.");
-                locals.Add(formal.Name, _ => captured);
+                return _ => captured;
             }
-            else locals.Add(formal.Name, at => Eval(arg.Value, at with { Locals = caller.Locals }));
-        }
+            return at => Eval(term, at with { Locals = caller.Locals });
+        });
         return Eval(fn.Body,caller with { Locals = locals });
     }
 
@@ -64,8 +56,7 @@ internal sealed partial class QueryBinder
                     var expression = T(i);
                     var captured = local;
                     var item = Eval(expression, captured);
-                    var name = args[i].Name ?? (op == "record" && expression is Symbol id ? id.Name :
-                        (i+1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    var name = ItemShape.FieldName(op, args[i], i);
                     fields.Add(name,item);
                     // Reuse a computed field at the same coordinate. A scoped
                     // sibling reference must retain its lexical environment,
@@ -80,13 +71,8 @@ internal sealed partial class QueryBinder
             case "for":
                 var variable = ((Symbol)T(0)).Name;
                 var source = Many(A(1));
-                // Identity preserves the complete view, including ties and the
-                // type of an empty population. Other projections produce values.
-                if (T(2) is Symbol iterator && iterator.Name == variable) return source;
-                return new Bag(source.Rows.Select(row => row with
-                {
-                    Value = Eval(T(2), f.VisitItem(source,row,variable))
-                }).ToArray());
+                var element = ItemShape.Project(T(2), variable, source.Element, defs);
+                return source.Project(row => Eval(T(2), f.VisitItem(source,row,variable)), element);
             case "scope": return Scope(call,f);
             case "grouped":
                 if (args is not [{ Name: null, Value: Symbol axis }] || f.Locals.ContainsKey(axis.Name))
@@ -98,7 +84,9 @@ internal sealed partial class QueryBinder
                 return T(0) is Symbol role ? Previous(role.Name,f) : throw Fail("Previous requires a role.");
             case "by":
                 var group = Population(T(1),f);
-                return new Bag(group.Rows.Select(r => new Item(Eval(T(0), f.Enter(group,r)),r.Keep)).ToArray());
+                if (group.Axis == null)
+                    throw Fail("A coordinate requires a collection of members.");
+                return group.Project(r => Eval(T(0), f.Enter(group,r)));
             case "selected": return Domain(((Symbol)T(0)).Name,f);
             case "current" when defs.GetValueOrDefault(op)?.IsCallable != true:
                 if (args is not [{ Name: null, Value: Symbol coordinate }] || f.Locals.ContainsKey(coordinate.Name))
@@ -121,11 +109,10 @@ internal sealed partial class QueryBinder
             case "intersect": case "except": case "union":
                 var left = Many(A(0));
                 var right = Many(A(1));
-                Compatible(left, right);
-                var axisName = left.Axis == right.Axis ? left.Axis : null;
-                var members = op == "union" ? new Bag([..left.Rows,..right.Rows]) :
+                var common = CommonShape(left.Element, right.Element);
+                var members = op == "union" ? Union(left,right) :
                     Where(left,r => op == "except" ? Contains(right,r.Value).Not() : Contains(right,r.Value));
-                return Distinct(members with { Axis = axisName, Domain = left.Domain ?? right.Domain });
+                return Distinct(members with { Element = common });
             case "distinct": return Distinct(Many(A(0)));
             case "in": return In(T(0),T(1),f);
             case "cross":
@@ -134,7 +121,8 @@ internal sealed partial class QueryBinder
                 if (a.Axis == null || b.Axis == null || a.Axis == b.Axis)
                     throw Fail("A cross product requires two distinct roles.");
                 return new Bag((from l in a.Rows from r in b.Rows select new Item(
-                    new Fields(new() { [a.Axis!] = l.Value, [b.Axis!] = r.Value }),l.Keep.And(r.Keep))).ToArray());
+                    new Fields(new() { [a.Axis!] = l.Value, [b.Axis!] = r.Value }),l.Keep.And(r.Keep))).ToArray(),
+                    new ItemShape(Fields: new Dictionary<string,ItemShape?> { [a.Axis] = a.Element, [b.Axis] = b.Element }));
             case "count": return S(Count(Many(A(0))));
             case "mean":
                 var sample = Many(A(0));
@@ -147,7 +135,7 @@ internal sealed partial class QueryBinder
             case "known": return Where(Many(A(0)),r => Cell(r.Value).Missing().Not());
             case "missing":
                 var itemValue = A(0);
-                return itemValue is Bag values ? new Bag(values.Rows.Select(r => r with { Value = S(Cell(r.Value).Missing()) }).ToArray())
+                return itemValue is Bag values ? values.Project(r => S(Cell(r.Value).Missing()))
                     : S(Cell(itemValue).Missing());
             case "top": case "bottom": case "ordered": return Order(call,f);
             case "place": case "position": case "occurrence": case "first": case "last": case "over":
@@ -173,14 +161,16 @@ internal sealed partial class QueryBinder
         {
             var all = Domain(axis.Name,f);
             var allowed = Many(Eval(selected.Value,f));
+            if (allowed.Domain == null)
+                throw Fail($"Expected members of '{axis.Name}' in the restriction.");
             Compatible(all, allowed);
             return Where(all,r => Contains(allowed,r.Value));
         }
         return Many(Eval(term,f)).RequireCoordinate();
     }
 
-    private static Bag Distinct(Bag b) => b with { Rows = b.Rows.Select((r,i) =>
-        r with { Keep = r.Keep.And(Any(b.Rows.Take(i).Select(p => p.Keep.And(Matches(p.Value,r.Value)))).Not()) }).ToArray() };
+    private static Bag Distinct(Bag b) => Restrict(b, (r,i) =>
+        r.Keep.And(Any(b.Rows.Take(i).Select(p => p.Keep.And(Matches(p.Value,r.Value)))).Not()));
 
     private V In(Term lhs, Term rhs, Frame f)
     {
@@ -193,8 +183,7 @@ internal sealed partial class QueryBinder
         if (lhs is Call {Operation:"distinct",Arguments:[{Value:Call {Operation:"tuple"} tuple}]})
         {
             var fields = tuple.Arguments.Select(x => ((Symbol)x.Value).Name).ToArray();
-            return Distinct(new Bag(source.Rows.Select(r => new Item(
-                new Fields(fields.ToDictionary(n=>n,n=>Field(r.Value,n))),r.Keep)).ToArray()));
+            return Distinct(source.Project(r => new Fields(fields.ToDictionary(n=>n,n=>Field(r.Value,n)))));
         }
         var candidate = Eval(lhs,f);
         if (candidate is Fields member) Compatible(source.Domain,member.Domain);

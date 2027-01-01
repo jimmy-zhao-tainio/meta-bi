@@ -118,6 +118,9 @@ internal static partial class Program
                 case "run-iteration": await RunReports(["Iteration"], IterationData.InitialSql, IterationData.ChangeSql); break;
                 case "check-iteration": CheckReports(["Iteration"], "recheck-after", ReadDatabase(), true); break;
                 case "prepare-applications": await PrepareApplications(); break;
+                case "prepare-festival": await PrepareFestival(); break;
+                case "run-festival": await RunReports(["Festival"], FestivalData.InitialSql, FestivalData.ChangeSql); break;
+                case "check-festival": CheckReports(["Festival"], "recheck-after", ReadDatabase(), true); break;
                 case "prepare-policies": await PrepareApplications(policies: true); break;
                 case "run-policies": await RunPolicies(); break;
                 case "check-policies": CheckReports(PolicyExamples, "recheck-after", ReadDatabase(), true); break;

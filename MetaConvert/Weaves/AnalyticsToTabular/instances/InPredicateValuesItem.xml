@@ -91,24 +91,6 @@
     <InPredicateValuesItem Id="InPredicateValuesItem:62" InPredicateId="InPredicate:21" ScalarExpressionId="ScalarExpression:5064">
       <Ordinal>1</Ordinal>
     </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:69" InPredicateId="InPredicate:25" ScalarExpressionId="ScalarExpression:5120">
-      <Ordinal>0</Ordinal>
-    </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:70" InPredicateId="InPredicate:25" ScalarExpressionId="ScalarExpression:5121">
-      <Ordinal>1</Ordinal>
-    </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:71" InPredicateId="InPredicate:26" ScalarExpressionId="ScalarExpression:5140">
-      <Ordinal>0</Ordinal>
-    </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:72" InPredicateId="InPredicate:26" ScalarExpressionId="ScalarExpression:5141">
-      <Ordinal>1</Ordinal>
-    </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:73" InPredicateId="InPredicate:27" ScalarExpressionId="ScalarExpression:5148">
-      <Ordinal>0</Ordinal>
-    </InPredicateValuesItem>
-    <InPredicateValuesItem Id="InPredicateValuesItem:74" InPredicateId="InPredicate:27" ScalarExpressionId="ScalarExpression:5149">
-      <Ordinal>1</Ordinal>
-    </InPredicateValuesItem>
     <InPredicateValuesItem Id="InPredicateValuesItem:75" InPredicateId="InPredicate:28" ScalarExpressionId="ScalarExpression:5248">
       <Ordinal>0</Ordinal>
     </InPredicateValuesItem>

@@ -2,10 +2,13 @@ namespace MetaAnalytics.Script.Analysis;
 
 internal static partial class MeasureProjection
 {
-    private sealed record EntitySet(Attribute Key, Table? Fact, Func<MetaAnalyticsModel, MemberSet> Resolve,
-        string Input) : Value;
+    private sealed record EntitySet(Attribute Key, Table? Fact, Func<MetaAnalyticsModel, MemberSet>? Selection,
+        string Input) : Value
+    {
+        internal MemberSet Resolve(MetaAnalyticsModel m) => Selection?.Invoke(m) ?? new DomainMembers(Key.Id);
+    }
     private sealed record MemberField(Attribute Attribute) : Value;
-    private sealed record MemberSeries(Func<SetOperation, AxisCalculation> Reduce) : Value;
+    private sealed record MemberSeries(Func<SetOperation, AxisCalculation> Reduce, Sample? Observations = null) : Value;
     private record AxisCalculation(Func<MetaAnalyticsModel, MemberExpression> Resolve) : Value
     {
         // A report can retain its expression as well as an equivalent measure.
@@ -41,7 +44,7 @@ internal static partial class MeasureProjection
                         ScriptRelationships.IsDirect(model, r)))
                         throw new InvalidOperationException($"'{b.Input}' needs a dimension keyed by its own row identity.");
                 }
-                if (!globals.TryAdd(b.Input, new EntitySet(key, fact, _ => new DomainMembers(key.Id), b.Input)))
+                if (!globals.TryAdd(b.Input, new EntitySet(key, fact, null, b.Input)))
                     throw new InvalidOperationException($"Ambiguous entity binding '{b.Input}'.");
             }
             foreach (var field in bindings.Properties)
@@ -67,7 +70,7 @@ internal static partial class MeasureProjection
         private Value? MemberOperation(Call call, Frame frame, int depth)
         {
             Value? Read(Term v) => Bind(v, frame, depth + 1);
-            if (query && call is { Operation: "selected", Arguments: [{ Value: Symbol pick }] } &&
+            if (call is { Operation: "selected", Arguments: [{ Value: Symbol pick }] } &&
                 !frame.ContainsKey(pick.Name) && IsMemberAxis(pick.Name))
                 return new SelectedRole(pick.Name);
             if (query && call is { Operation: "current", Arguments: [{ Value: Symbol active }] } &&
@@ -80,6 +83,9 @@ internal static partial class MeasureProjection
                 (query || call.Operation == "count"))
             {
                 var rows = Read(counted.Value);
+                if (call.Operation == "count" && rows is MemberSeries countedSeries)
+                    return countedSeries.Reduce(SetOperation.Count);
+                if (rows is ProjectedItems mapped && call.Operation == "count") rows = mapped.Source;
                 if (query && TraversalPopulation(rows) is { } population)
                 {
                     var key = Key(model, DomainTable(model, population.Role));
@@ -97,40 +103,78 @@ internal static partial class MeasureProjection
                     return ReadSlice(new(sequence, 1, int.MaxValue, false), WindowReduction.Count);
                 if (rows is EntitySet { Fact: null } set) return new MemberCount(set);
             }
-            if (call is { Operation: "by", Arguments: [var amount, { Value: Call { Operation: "in",
-                    Arguments: [{ Value: Symbol role }, var domain] } }] } &&
-                !frame.ContainsKey(role.Name) && Read(domain.Value) is { } rowsToRead)
+            if (call is { Operation: "by", Arguments: [var amount, var populationArg] })
             {
-                if (query && RestrictedPopulation(rowsToRead, role.Name) is { } population)
+                if (populationArg.Value is Call { Operation: "in", Arguments: [{ Value: Symbol role }, var domain] }
+                    && !frame.ContainsKey(role.Name))
                 {
+                    var set = Read(domain.Value);
+                    if (RestrictedPopulation(set, role.Name) is { } restricted)
+                        return RoleSeries(restricted, Read(amount.Value));
+                    if (set is RoleSlice window)
+                    {
+                        if (role.Name != window.Sequence.Axis)
+                            throw new InvalidOperationException($"The window does not supply members of '{role.Name}'.");
+                        return WindowSeries(window, Read(amount.Value));
+                    }
+                    if (set is EntitySet eligible)
+                    {
+                        if (eligible.Key != Key(model, DomainTable(model, role.Name)))
+                            throw new InvalidOperationException($"The set does not supply members of '{role.Name}'.");
+                        var operand = IteratedReading(Read(amount.Value), eligible.Key);
+                        return SetSeries(eligible.Resolve, operand);
+                    }
+                    if (set is MemberSeries or ProjectedItems)
+                        throw new InvalidOperationException($"Expected members of '{role.Name}' in the restriction.");
+                    return null;
+                }
+                // The collection supplies a coordinate only if its members
+                // still share a single reference.
+                var rows = populationArg.Value is Symbol name && !frame.ContainsKey(name.Name) && IsMemberAxis(name.Name)
+                    ? SelectionOf(name.Name) : Read(populationArg.Value);
+                if (rows is MixedPopulation)
+                {
+                    var label = populationArg.Value is Symbol symbol ? symbol.Name : "members";
+                    throw new InvalidOperationException($"Choose a role for '{label}'. Use 'by role in {label}'.");
+                }
+                if (rows is MemberSeries or ProjectedItems)
+                    throw new InvalidOperationException("A coordinate requires a collection of members.");
+                if (PopulationOf(rows) is { } population)
                     return RoleSeries(population, Read(amount.Value));
-                }
-                if (rowsToRead is RoleSlice window)
+                if (rows is EntitySet { Fact: null } entities)
                 {
-                    if (role.Name != window.Sequence.Axis)
-                        throw new InvalidOperationException($"The window does not supply members of '{role.Name}'.");
-                    var operand = IteratedReading(Read(amount.Value), window.Sequence.Key, window.Sequence.Partition);
-                    return new MemberSeries(op => ReadSlice(window,
-                        op == SetOperation.Mean ? WindowReduction.Mean : WindowReduction.Sum, operand));
+                    var item = Read(amount.Value);
+                    if (entities.Selection != null)
+                        return SetSeries(entities.Resolve, IteratedReading(item, entities.Key));
+                    return SelectedSeries(entities.Key, m => new SelectedMembers(entities.Key.Id), item);
                 }
-                if (rowsToRead is EntitySet eligible)
+                if (rows is RoleSlice span) return WindowSeries(span, Read(amount.Value));
+                if (rows is RoleSequence order)
+                    return WindowSeries(new(order, 1, int.MaxValue, false), Read(amount.Value));
+            }
+            if (call is { Operation: "sum" or "mean" or "min" or "max" or "first" or "last", Arguments: [var values] })
+            {
+                bool known = values.Value is Call { Operation: "known", Arguments.Count: 1 };
+                var argument = known ? ((Call)values.Value).Arguments[0].Value : values.Value;
+                if ((argument is Symbol or Property or Call { Operation: "for" or "by" }
+                    || argument is Call f && declarations.ContainsKey(f.Operation)) && Read(argument) is MemberSeries series)
                 {
-                    if (eligible.Key != Key(model, DomainTable(model, role.Name)))
-                        throw new InvalidOperationException($"The set does not supply members of '{role.Name}'.");
-                    var operand = IteratedReading(Read(amount.Value), eligible.Key);
-                    return new MemberSeries(op => new(m => new SetReading(eligible.Resolve(m), op, operand.Resolve(m))));
+                    var op = call.Operation switch
+                    {
+                        "sum" => SetOperation.Sum, "mean" => SetOperation.Mean,
+                        "min" => SetOperation.Min, "max" => SetOperation.Max,
+                        "first" => known ? SetOperation.FirstKnown : SetOperation.First,
+                        _ => known ? SetOperation.LastKnown : SetOperation.Last
+                    };
+                    var reduced = series.Reduce(op);
+                    if (query && op == SetOperation.Mean && series.Observations is { } sample)
+                        return new SampleMean(sample, reduced.Resolve) { Definition = reduced.Definition };
+                    return !query && reduced.Definition is { } definition ? definition : reduced;
                 }
             }
-            // A plain role reduction belongs to RoleOperation. Only bind
-            // expressions that can supply an explicitly restricted series here.
-            if (call is { Operation: "sum" or "mean", Arguments: [var values] } &&
-                (values.Value is Symbol or Property or Call { Operation: "for" } or Call { Operation: "by", Arguments: [_, { Value: Call { Operation: "in" } }] }
-                    || values.Value is Call f && declarations.ContainsKey(f.Operation)) &&
-                Read(values.Value) is MemberSeries series)
-                return series.Reduce(call.Operation == "mean" ? SetOperation.Mean : SetOperation.Sum);
             if (call is { Operation: "dependencies", Arguments: [var sourceSet] } &&
                 Bind(sourceSet.Value, frame, depth + 1) is GraphRoots roots)
-                return roots.Graph.Nodes with { Resolve = _ => new ReachableMembers(roots.Graph.Layout) };
+                return roots.Graph.Nodes with { Selection = _ => new ReachableMembers(roots.Graph.Layout) };
             if (call.Arguments is not [var first, var second]) return null;
 
             if (first.Name != null || second.Name != null) return null;
@@ -139,7 +183,8 @@ internal static partial class MeasureProjection
             var subject = Read(first.Value);
             if (query && call.Operation == "where" && PopulationOf(subject) is { } filtered)
             {
-                if (Read(second.Value) is not TypedReading { Kind: CellKind.Boolean } condition)
+                var test = Bind(second.Value, new Frame(frame) { Predicate = true }, depth + 1);
+                if (TypedOperand(test) is not { Kind: CellKind.Boolean } condition)
                     throw new InvalidOperationException("A member condition must be Boolean.");
                 return new RolePopulation(filtered.Role, m => new MatchingMembers(filtered.Resolve(m), condition.Resolve(m)),
                     ReportOnly: true);
@@ -175,7 +220,7 @@ internal static partial class MeasureProjection
                     return Filter(Filter(set, a.Value), b.Value);
                 if (Read(test) is MemberField { Attribute: { DataTypeId: "meta:type:Boolean" } flag } &&
                     flag.Table == set.Key.Table && flag.IsNullable != "true")
-                    return set with { Resolve = m => new FilteredMembers(set.Resolve(m), flag.Id, "=", new ComparedBoolean(true)) };
+                    return set with { Selection = m => new FilteredMembers(set.Resolve(m), flag.Id, "=", new ComparedBoolean(true)) };
                 if (test is not Call { Operation: "=" or "!=" or ">" or ">=" or "<" or "<=", Arguments: [var x, var y] } predicate ||
                     Read(x.Value) is not MemberField { Attribute: { } column } || column.Table != set.Key.Table ||
                     column.IsNullable == "true")
@@ -191,19 +236,19 @@ internal static partial class MeasureProjection
                     field.DataTypeId == column.DataTypeId && field.IsNullable != "true")
                     operand = new ComparedAttribute(field.Id);
                 else throw new InvalidOperationException("Comparison operands must belong to the same row and have compatible types.");
-                return set with { Resolve = m => new FilteredMembers(set.Resolve(m), column.Id, predicate.Operation, operand) };
+                return set with { Selection = m => new FilteredMembers(set.Resolve(m), column.Id, predicate.Operation, operand) };
             }
             if (call.Operation == "where") return Filter(left, second.Value);
 
             if (Read(second.Value) is not EntitySet right) return null;
             if (call.Operation is "intersect" or "except" or "union" && left.Key == right.Key && left.Fact == right.Fact)
-                return left with { Resolve = m => Combine(left.Resolve(m), right.Resolve(m)) };
+                return left with { Selection = m => Combine(left.Resolve(m), right.Resolve(m)) };
             if (call.Operation == "of" && right.Fact is { } source &&
                 model.RelationshipList.Count(r => r.FromTable == source && r.ToAttribute == left.Key &&
                     ScriptRelationships.IsDirect(model, r)) == 1)
             {
                 var count = Occurrences(source);
-                return left with { Resolve = m => new MemberIntersection(left.Resolve(m),
+                return left with { Selection = m => new MemberIntersection(left.Resolve(m),
                     new RelatedMembers(left.Key.Id, right.Resolve(m), MeasureId(m, count))) };
             }
             return null;
@@ -260,26 +305,65 @@ internal static partial class MeasureProjection
             _ => null
         };
 
-        private MemberSeries RoleSeries(RolePopulation population, Value? item)
+        private MemberSeries WindowSeries(RoleSlice window, Value? item)
         {
-            var target = DomainTable(model, population.Role);
-            var operand = IteratedReading(item, Key(model, target));
-            return new MemberSeries(op => new AxisCalculation(m =>
-                new SetReading(population.Resolve(m), op, operand.Resolve(m)))
+            var operand = IteratedReading(item, window.Sequence.Key, window.Sequence.Partition);
+            return new(op => op switch
             {
-                Definition = !population.ReportOnly && !Independent(target) && DefinitionOf(item) is { Fact: not null } scalar &&
-                    (population.Rank == null || scalar.Fact == population.Rank.ModelScore?.Fact)
-                    ? ReduceAt(scalar, target, op == SetOperation.Mean ? RoleOperationKind.Mean : RoleOperationKind.Sum,
-                        population.Rank)
-                    : null
+                SetOperation.Count => ReadSlice(window, WindowReduction.Count),
+                SetOperation.Mean => ReadSlice(window, WindowReduction.Mean, operand),
+                SetOperation.Sum => ReadSlice(window, WindowReduction.Sum, operand),
+                _ => throw new InvalidOperationException($"'{op}' is not supported on an ordered window.")
             });
         }
 
-        private MemberSeries DomainSeries(Attribute key, AxisCalculation value)
+        private MemberSeries RoleSeries(RolePopulation population, Value? item)
         {
-            var operand = AsReading(value);
-            return new(op => new(m => new SetReading(new SelectedMembers(key.Id), op, operand.Resolve(m))));
+            var key = Key(model, DomainTable(model, population.Role));
+            if (population.ReportOnly)
+                return SetSeries(population.Resolve, item as TypedReading ?? IteratedReading(item, key));
+            return SelectedSeries(key, population.Resolve, item, population.Rank);
         }
+
+        private MemberSeries SelectedSeries(Attribute key, Func<MetaAnalyticsModel, MemberSet> select,
+            Value? item, RankedDomain? rank = null)
+        {
+            if (item is Scalar { Fact: not null, Body: not Integer } amount) item = Named(amount);
+            var operand = item as TypedReading ?? IteratedReading(item, key);
+            var series = SetSeries(select, operand, op =>
+                !Independent(key.Table) && DefinitionOf(item) is { Fact: not null } scalar &&
+                (rank == null || scalar.Fact == rank.ModelScore?.Fact)
+                    ? ReduceAt(scalar, key.Table, op == SetOperation.Mean ? RoleOperationKind.Mean : RoleOperationKind.Sum, rank)
+                    : null);
+            // The statistics writers read a measure over one selected dimension.
+            // Keep that option only if it represents the complete series.
+            if (rank == null &&
+                DefinitionOf(item) is { Body: Reference r, Fact: not null, IsPredicate: false })
+                return series with { Observations = new Sample(key, [(new Symbol(r.Name.Text), r.Name)]) };
+            return series;
+        }
+
+        private static MemberSeries SetSeries(Func<MetaAnalyticsModel, MemberSet> population, AxisCalculation operand,
+            Func<SetOperation, Scalar?>? definition = null) => new(op =>
+        {
+            if (op == SetOperation.Count) return new(m => new SetReading(population(m), op));
+            if (op is SetOperation.Sum or SetOperation.Mean)
+            {
+                if (!IsNumeric(operand)) throw new InvalidOperationException("Expected numeric readings.");
+                return new AxisCalculation(m => new SetReading(population(m), op, operand.Resolve(m)))
+                    { Definition = definition?.Invoke(op) };
+            }
+            var kind = operand is TypedReading typed ? typed.Kind : CellKind.Number;
+            if (kind is CellKind.Text or CellKind.Boolean)
+                throw new InvalidOperationException("Expected numeric or date readings.");
+            return new TypedReading(kind, m =>
+            {
+                var source = population(m);
+                if (op is not (SetOperation.Min or SetOperation.Max) && source.Chronology == null)
+                    throw new InvalidOperationException("First and last require an ordered population.");
+                return new SetReading(source, op, operand.Resolve(m));
+            });
+        });
 
         private AxisCalculation IteratedReading(Value? value, params Attribute?[] keys)
         {

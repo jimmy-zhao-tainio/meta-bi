@@ -14,6 +14,31 @@ namespace MetaTabular.Tests;
 public sealed class AnalyticsToTabularConverterTests
 {
     [Fact]
+    public void TabularBindingAndEditableDaxHaveSeparateResponsibilities()
+    {
+        var source = CloneSample();
+        var ratio = AddRatio(source);
+        ratio.NumeratorMeasure.Name = "Årets ] belopp";
+        var binding = new MetaWeaveScriptExecutionService().ExecuteDirection(
+            LoadSanctionedDirection(), ToState(source), ToState(MetaTabularModel.CreateEmpty()));
+        Assert.True(binding.IsSuccess, FormatIssues(binding));
+        var metadata = new MetaTabularWorkspaceBinding().Read(binding.OutputWorkspace!);
+        Assert.Equal("Unit Price", metadata.TabularMeasures[ratio.Measure.Id].Name);
+        Assert.All(metadata.TabularMeasureList, m => Assert.Null(m.Expression));
+
+        var builder = new MeasureDax(source);
+        var graph = builder.Expression(ratio.Measure);
+        var field = Assert.Single(graph.FieldReferenceList, f => f.Name == "Årets ] belopp");
+        const string expected = "DIVIDE([Årets ]] belopp], [Quantity])";
+        Assert.Equal(expected, MetaAnalyticsDax.DaxSyntax.Write(graph));
+        Assert.Equal(expected, AnalyticsToTabularConverter.Convert(source).TabularMeasures[ratio.Measure.Id].Expression);
+
+        field.Name = "Net";
+        Assert.Equal("DIVIDE([Net], [Quantity])", MetaAnalyticsDax.DaxSyntax.Write(graph));
+        Assert.Equal(expected, MetaAnalyticsDax.DaxSyntax.Write(builder.Expression(ratio.Measure)));
+    }
+
+    [Fact]
     public void SelectedRolesRankAndReadSeparateMeasuresWithMissingScoresLast()
     {
         var model = MetaAnalyticsModel.CreateEmpty();
@@ -719,22 +744,9 @@ public sealed class AnalyticsToTabularConverterTests
         return TypedWorkspaceModelMapper.Load(workspacePath, new MetaAnalyticsWorkspaceBinding());
     }
 
-    private static async Task<MetaWeaveScriptApplicationResult> ExecuteSanctionedWeaveAsync(
+    private static Task<MetaWeaveScriptApplicationResult> ExecuteSanctionedWeaveAsync(
         InMemoryWorkspace source)
-    {
-        var repositoryRoot = CliTestRunner.FindRepositoryRoot();
-        var direction = LoadSanctionedDirection();
-        var targetContract = await TypedWorkspaceModelMapper.LoadStateAsync(
-            Path.Combine(repositoryRoot, "MetaTabular", "Workspaces", "MetaTabular"));
-        var emptyTarget = new InMemoryWorkspace(
-            targetContract.Model.Clone(),
-            new GenericInstance { ModelName = targetContract.Model.Name });
-
-        return new MetaWeaveScriptExecutionService().ExecuteDirection(
-            direction,
-            source,
-            emptyTarget);
-    }
+        => Task.FromResult(AnalyticsToTabularConverter.ConvertWithDiagnostics(source));
 
     private static string FormatIssues(MetaWeaveScriptApplicationResult result) =>
         string.Join(Environment.NewLine, result.Issues.Select(issue => $"{issue.Code}: {issue.Message}"));
@@ -746,5 +758,5 @@ public sealed class AnalyticsToTabularConverterTests
                 "MetaConvert",
                 "Weaves",
                 "AnalyticsToTabular"),
-            "forward");
+            "bind");
 }

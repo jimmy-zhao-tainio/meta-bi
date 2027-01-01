@@ -225,31 +225,43 @@ internal static partial class MeasureProjection
                     case NormalQuantile q: Check(q.Centre); Check(q.Spread); Check(q.Probability); break;
                 }
             }
+            // Report axes bind from left to right. Before a role has a member,
+            // current(role) is its incoming selection. Parent coordinates stay live.
             MemberSet ForRows(MemberSet set) => BoundReadings.BindSet(set,
                 rank => rank with { Score = BoundReadings.Resolve(model, rank.Score) },
-                active => new SelectedMembers(active.KeyId), (expr, _) => BoundReadings.Resolve(model, expr));
+                active => axes.Contains(active.KeyId) ? active : new SelectedMembers(active.KeyId),
+                (expr, _) => BoundReadings.Resolve(model, expr));
+            ReportAxis BindAxis(ReportAxis axis)
+            {
+                if (axis.Population is { } population)
+                {
+                    var candidates = ForRows(population);
+                    CheckScores(candidates);
+                    axis = axis with { Population = candidates };
+                }
+                axes.Add(axis.KeyAttributeId);
+                return axis;
+            }
+            var displayed = axes;
+            axes = [];
+            var restriction = report.RestrictRows is { } cut ? ForRows(cut) : null;
+            var rowSet = report.RowSet is HierarchyRows { Expanded: { } open } tree
+                ? tree with { Expanded = ForRows(open) } : report.RowSet;
+            if (report.Rows != null) axes.Add(report.KeyAttributeId);
+            List<ReportAxis> nested = [];
+            foreach (var row in report.AdditionalRows) nested.Add(BindAxis(row));
+            var across = report.Across is { } other ? BindAxis(other) : null;
+            axes = displayed;
             report = report with
             {
-                RestrictRows = report.RestrictRows is { } restriction ? ForRows(restriction) : null,
-                AdditionalRows = report.AdditionalRows.Select(row => row.Population is { } population
-                    ? row with { Population = ForRows(population) } : row).ToArray(),
-                RowSet = report.RowSet is HierarchyRows { Expanded: { } open } tree
-                    ? tree with { Expanded = ForRows(open) } : report.RowSet,
+                RestrictRows = restriction,
+                AdditionalRows = nested.ToArray(),
+                Across = across,
+                RowSet = rowSet,
                 Columns = report.Columns.Select(c => c is ExpressionColumn e
                     ? e with { Expression = BoundReadings.Resolve(model, e.Expression) } : c).ToArray()
             };
             if (report.RestrictRows != null) CheckScores(report.RestrictRows);
-            if (report.AdditionalRows.Any(row => row.Population != null))
-            {
-                var displayed = axes;
-                axes = [report.KeyAttributeId];
-                foreach (var row in report.AdditionalRows)
-                {
-                    if (row.Population != null) CheckScores(row.Population);
-                    axes.Add(row.KeyAttributeId);
-                }
-                axes = displayed;
-            }
             if (report.RowSet is HierarchyRows { Expanded: { } branches }) CheckScores(branches);
             if (report.Matrix?.Keep is { } predicate) Check(predicate);
             foreach (var column in report.Columns.OfType<ExpressionColumn>()) Check(column.Expression);
@@ -282,7 +294,7 @@ internal static partial class MeasureProjection
                 return value;
             }
 
-            if (show.Arguments.Skip(2).Any(a => a is not ({ Name: "across", Value: Symbol } or
+            if (show.Arguments.Skip(2).Any(a => a is not ({ Name: "across", Value: not Call { Operation: "tuple" } } or
                 { Name: "drill", Value: Symbol("detail") })))
                 return MatrixReport(request.Name, show, rows.Value, values, Consume);
 
@@ -299,65 +311,56 @@ internal static partial class MeasureProjection
             }
             var groups = rows.Value is Call { Operation: "tuple" } tuple ? tuple.Arguments : [rows];
             TreeDisplay? tree = null;
-            if (groups.Count == 1 && show.Arguments.Count == 2 &&
-                (rows.Value is Symbol axisName && !IsMemberAxis(axisName.Name) || rows.Value is Call { Operation: "expand" }))
-                tree = ConsumeTerm(rows.Value) switch
-                {
-                    ParentMap map => new TreeDisplay(map, null),
-                    TreeDisplay display => display,
-                    _ => throw new InvalidOperationException("Expected a role or a hierarchy on the row axis.")
-                };
+            bool single = groups.Count == 1 && show.Arguments.Count == 2;
             IReadOnlyList<int>? selected = null;
             EntitySet? rowSet = null;
             (string, RolePopulation?) Selection(string role, Term set)
             {
                 var bound = ConsumeTerm(set);
                 if (RestrictedPopulation(bound,role) is { } population) return (role, population);
-                if (bound is EntitySet setRows && setRows.Key == Key(model, DomainTable(model, role)) &&
-                    groups.Count == 1 && show.Arguments.Count == 2)
+                if (single && bound is EntitySet setRows && setRows.Key == Key(model, DomainTable(model, role)))
                 {
                     rowSet = setRows;
                     return (role, null);
                 }
-                if (bound is not KeySet keys || keys.Role != role || groups.Count != 1 || show.Arguments.Count != 2)
+                if (!single || bound is not KeySet keys || keys.Role != role)
                     throw new InvalidOperationException($"Expected a single row role and compatible selection for '{role}'.");
                 selected = keys.Keys;
                 return (role, null);
             }
-            var (axis, cut) = groups[0].Value switch
+            (string, RolePopulation?) Axis(Term term)
             {
-                _ when tree != null => (tree.Map.Storage.Role, (RolePopulation?)null),
-                Symbol s => (s.Name, (RolePopulation?)null),
-                Call {Operation: "in", Arguments: [{Value: Symbol s}, var set]} => Selection(s.Name, set.Value),
-                _ => throw new InvalidOperationException("Expected a role or a ranked subset of that role.")
-            };
+                if (term is Symbol name && IsMemberAxis(name.Name)) return (name.Name, null);
+                if (term is Call { Operation: "in", Arguments: [{ Value: Symbol role }, var set] })
+                    return Selection(role.Name, set.Value);
+                var bound = ConsumeTerm(term);
+                // A plain selection already limits the role's candidates. A mixed set
+                // has no implicit coordinate, even when both roles share their keys.
+                if (PopulationOf(bound) is { } members)
+                    return (members.Role, bound is SelectedRole ? null : members);
+                if (single && bound is ParentMap or TreeDisplay)
+                {
+                    tree = bound is ParentMap map ? new TreeDisplay(map, null) : (TreeDisplay)bound;
+                    return (tree.Map.Storage.Role, null);
+                }
+                throw new InvalidOperationException("Expected a role or its member selection. Use 'role in selection' for a mixed set.");
+            }
+            var (axis, cut) = Axis(groups[0].Value);
             var dimension = DomainTable(model, axis);
             var key = Key(model, dimension);
             var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { axis };
-            List<ReportAxis> nested = [];
             Dictionary<string, RolePopulation> populations = [];
-            foreach (var group in groups.Skip(1))
+            ReportAxis NextAxis(Term term)
             {
-                var (role, rowsForParent) = group.Value switch
-                {
-                    Symbol inner => (inner.Name, (RolePopulation?)null),
-                    Call { Operation: "in", Arguments: [{ Value: Symbol inner }, var domain] }
-                        => Selection(inner.Name, domain.Value),
-                    _ => throw new InvalidOperationException("Expected a role or a member selection.")
-                };
+                var (role, rowsForParent) = Axis(term);
                 if (!labels.Add(role) || cut != null)
-                    throw new InvalidOperationException("Expected distinct row roles under an unrestricted first role.");
+                    throw new InvalidOperationException("Expected distinct report roles under an unrestricted first role.");
                 if (rowsForParent != null) populations.Add(role, rowsForParent);
-                nested.Add(new(role, Key(model, DomainTable(model, role)).Id));
+                return new(role, Key(model, DomainTable(model, role)).Id);
             }
-            ReportAxis? across = null;
-            if (show.Arguments.SingleOrDefault(a => a.Name == "across")?.Value is Symbol second)
-            {
-                var target = DomainTable(model, second.Name);
-                if (!labels.Add(second.Name) || cut != null)
-                    throw new InvalidOperationException("Expected two distinct, unrestricted report roles.");
-                across = new(second.Name, Key(model, target).Id);
-            }
+            var nested = groups.Skip(1).Select(group => NextAxis(group.Value)).ToArray();
+            var across = show.Arguments.SingleOrDefault(a => a.Name == "across")?.Value is { } second
+                ? NextAxis(second) : null;
 
             string Use(Scalar scalar, params string[] axes)
             {
@@ -387,7 +390,7 @@ internal static partial class MeasureProjection
                 if (across == null && properties != null && properties.TryGetValue(label, out var property)
                     && property.Table == dimension)
                     fields.Add(_ => new MemberColumn(label, property.Id));
-                else if (value is BoundGraph graph && graph.Nodes.Key == key && across == null && nested.Count == 0)
+                else if (value is BoundGraph graph && graph.Nodes.Key == key && across == null && nested.Length == 0)
                     fields.Add(_ => new DependencyNames(label, graph.Layout));
                 else if (value is AxisCalculation calculation)
                     fields.Add(m => new ExpressionColumn(label, calculation.Resolve(m)));
@@ -412,12 +415,12 @@ internal static partial class MeasureProjection
 
             foreach (var field in values.Arguments)
             {
-                Expand(field.Value is Symbol symbol ? symbol.Name : PlanWriter.Show(field.Value), ConsumeTerm(field.Value));
+                Expand(field.Value is Symbol symbol ? symbol.Name : new PlanWriter().Show(field.Value), ConsumeTerm(field.Value));
             }
             Dictionary<string, Func<MetaAnalyticsModel, ReportDetail>> details = [];
             if (show.Arguments.Any(a => a.Name == "drill"))
             {
-                if (cut != null) throw new InvalidOperationException("Detail needs unrestricted role axes.");
+                if (cut != null || populations.Count != 0) throw new InvalidOperationException("Detail needs unrestricted role axes.");
                 foreach (var field in values.Arguments)
                 {
                     if (field.Value is not Symbol { Name: var name }) continue;
@@ -426,11 +429,12 @@ internal static partial class MeasureProjection
                 }
                 if (details.Count == 0) throw new InvalidOperationException("No displayed measure exposes detail.");
             }
+            ReportAxis ResolveAxis(ReportAxis row, MetaAnalyticsModel m) => populations.TryGetValue(row.Name, out var population)
+                ? row with { Population = population.Resolve(m) } : row;
             return new(m => new MeasureReport(request.Name, axis, key.Id, fields.Select(field => field(m)).ToArray(),
-                cut?.Resolve(m), across)
+                cut?.Resolve(m), across == null ? null : ResolveAxis(across, m))
             {
-                AdditionalRows = nested.Select(row => populations.TryGetValue(row.Name, out var population)
-                    ? row with { Population = population.Resolve(m) } : row).ToArray(),
+                AdditionalRows = nested.Select(row => ResolveAxis(row, m)).ToArray(),
                 SelectedKeys = selected,
                 RowSet = tree == null ? rowSet?.Resolve(m) : new HierarchyRows(
                     new(key.Id, tree.Map.Parent.Id, tree.Map.Storage.RootMarker, tree.Map.Storage.MaxDepth),

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ApplicationList>
+    <Application Id="app-meta-analytics-mdx">
+      <Description>Read and write MDX syntax through a MetaAnalyticsMdx workspace.</Description>
+      <ExecutableName>meta-analytics-mdx</ExecutableName>
+      <Name>meta-analytics-mdx</Name>
+    </Application>
+  </ApplicationList>
+</MetaCli>

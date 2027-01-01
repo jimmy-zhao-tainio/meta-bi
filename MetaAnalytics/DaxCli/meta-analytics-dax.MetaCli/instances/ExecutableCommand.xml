@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaCli>
+  <ExecutableCommandList>
+    <ExecutableCommand Id="exec-help" CommandId="cmd-help" />
+    <ExecutableCommand Id="exec-from-expression" CommandId="cmd-from-expression" />
+    <ExecutableCommand Id="exec-from-query" CommandId="cmd-from-query" />
+    <ExecutableCommand Id="exec-to-code" CommandId="cmd-to-code" />
+    <ExecutableCommand Id="exec-to-file" CommandId="cmd-to-file" />
+  </ExecutableCommandList>
+</MetaCli>

@@ -144,7 +144,8 @@ internal sealed partial class AnalysisBinder(MetaAnalyticsModel source, Analytic
                     Domain = TypeFor(((Symbol)d.Body).Name) };
                 rows.AnalysisRoleList.Add(role);
                 var domain = rows.AnalysisSourceList.SingleOrDefault(s => s.Table.Name == role.Domain.Name);
-                if (domain != null && source.DimensionTableList.Any(t => t.TableKind == domain.Table.TableKind))
+                if (domain != null && (source.DimensionTableList.Any(t => t.TableKind == domain.Table.TableKind)
+                    || source.InputTableList.Any(t => t.TableKind == domain.Table.TableKind)))
                     rows.AnalysisRoleDomainList.Add(new() { Id = role.Id + ":domain", AnalysisRole = role, Table = domain.Table });
                 break;
             case Kind.Definition:

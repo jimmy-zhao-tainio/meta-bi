@@ -17,7 +17,5 @@
     <TryConvertCallParameterLink Id="TryConvertCallParameterLink:37" ScalarExpressionId="ScalarExpression:7468" TryConvertCallId="TryConvertCall:37" />
     <TryConvertCallParameterLink Id="TryConvertCallParameterLink:39" ScalarExpressionId="ScalarExpression:8247" TryConvertCallId="TryConvertCall:39" />
     <TryConvertCallParameterLink Id="TryConvertCallParameterLink:40" ScalarExpressionId="ScalarExpression:8249" TryConvertCallId="TryConvertCall:40" />
-    <TryConvertCallParameterLink Id="TryConvertCallParameterLink:42" ScalarExpressionId="ScalarExpression:8613" TryConvertCallId="TryConvertCall:42" />
-    <TryConvertCallParameterLink Id="TryConvertCallParameterLink:43" ScalarExpressionId="ScalarExpression:8722" TryConvertCallId="TryConvertCall:43" />
   </TryConvertCallParameterLinkList>
 </MetaWeave>

@@ -61,6 +61,6 @@ public sealed class SqlServerApplication
         }
         var values = columns.Select(name => expressions.GetValueOrDefault(name) ?? "f." + Quote(name));
         var guard = assertions.Count == 0 ? "" : " WHERE " + string.Join(" AND ", assertions);
-        return $"SELECT {string.Join(", ", values)} FROM {Source(table)} AS f{guard}";
+        return $"SELECT {string.Join(", ", values)} FROM {Source(Projection.SourceTable(table))} AS f{guard}";
     }
 }

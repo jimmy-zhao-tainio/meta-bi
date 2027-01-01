@@ -4,6 +4,9 @@ namespace MetaAnalytics.Script.Analysis;
 
 internal sealed partial class AnalysisBinder
 {
+    private readonly Dictionary<(string Table, string Column), string> references =
+        source.InputTableList.Count > 0 ? TableModel.References(plan) : [];
+
     private AnalysisExpression BindTerm(Term term, Dictionary<string, AnalysisSymbol> locals, int depth = 0,
         bool marker = false)
     {
@@ -26,6 +29,12 @@ internal sealed partial class AnalysisBinder
                 break;
             case TextValue t:
                 rows.AnalysisTextList.Add(new() { Id = Id(), AnalysisExpression = expression, Value = t.Value });
+                break;
+            case Property { Subject: Symbol ownerName } p when !locals.ContainsKey(ownerName.Name)
+                && references.TryGetValue((ownerName.Name, p.Name), out var coordinate):
+                var axis = globals[coordinate];
+                links[p] = axis;
+                rows.AnalysisReferenceList.Add(new() { Id = Id(), AnalysisExpression = expression, AnalysisSymbol = axis });
                 break;
             case Property p:
                 var subject = BindTerm(p.Subject, locals, depth + 1);
@@ -145,10 +154,10 @@ internal sealed partial class AnalysisBinder
             };
             arg.Value = BindTerm(a.Value, env, depth, marker);
             if (op is "grouped" or "current" && !declarations.ContainsKey(function) &&
-                (a.Value is not Symbol observed || declarations.GetValueOrDefault(links[observed])?.Kind != Kind.Role))
+                (!links.TryGetValue(a.Value, out var observed) || declarations.GetValueOrDefault(observed)?.Kind != Kind.Role))
                 throw Error($"'{op}' expects a role.");
-            if (op == "scope" && a.Name != null && a.Value is Symbol member &&
-                declarations.GetValueOrDefault(links[member]) is { Kind: Kind.Role } other &&
+            if (op == "scope" && a.Name != null && links.TryGetValue(a.Value, out var member) &&
+                declarations.GetValueOrDefault(member) is { Kind: Kind.Role } other &&
                 declarations[links[a]].Body != other.Body)
                 throw Error($"'{member.Name}' and '{a.Name}' have different domains.");
             if (record && a.Name != null)

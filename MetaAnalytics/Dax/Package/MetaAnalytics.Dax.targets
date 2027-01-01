@@ -1,0 +1,11 @@
+<Project>
+  <ItemGroup>
+    <_MetaAnalyticsDaxPackagedWorkspace Include="$(MSBuildThisFileDirectory)../contentFiles/any/any/Workspaces/**/*" />
+  </ItemGroup>
+  <Target Name="CopyMetaAnalyticsDaxPackagedWorkspaceToOutput" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="@(_MetaAnalyticsDaxPackagedWorkspace)" DestinationFiles="@(_MetaAnalyticsDaxPackagedWorkspace -> '$(OutDir)Workspaces/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyMetaAnalyticsDaxPackagedWorkspaceToPublish" AfterTargets="Publish" Condition="'$(DesignTimeBuild)' != 'true' and '$(PublishDir)' != ''">
+    <Copy SourceFiles="@(_MetaAnalyticsDaxPackagedWorkspace)" DestinationFiles="@(_MetaAnalyticsDaxPackagedWorkspace -> '$(PublishDir)Workspaces/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

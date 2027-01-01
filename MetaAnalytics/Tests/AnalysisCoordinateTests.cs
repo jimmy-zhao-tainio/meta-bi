@@ -763,6 +763,29 @@ public sealed class AnalysisCoordinateTests
     }
 
     [Fact]
+    public void AFilteredInputCannotBeReducedAsTheEntireDimension()
+    {
+        var source = Source("""
+            input points: Points
+            input area: Number
+            chosen = points where area > 1
+            answer = sum(volume by chosen)
+            """);
+        var binding = Both with
+        {
+            Members = [new("points", "Point")],
+            Properties = [new("area","points","zone")]
+        };
+        var projection = AnalysisConversion.Project(source, binding, [new("answer")]);
+        var model = new MetaAnalyticsWorkspaceBinding().Read(projection.Measures);
+        Assert.DoesNotContain(model.MeasureList, m => m.Name == "answer");
+        var column = Assert.IsType<ExpressionColumn>(Assert.Single(Assert.Single(projection.Reports).Columns));
+        var reading = Assert.IsType<SetReading>(column.Expression);
+        var filter = Assert.IsType<FilteredMembers>(reading.Source);
+        Assert.IsType<DomainMembers>(filter.Source);
+    }
+
+    [Fact]
     public void SetArgumentsRetainTheBoundDimensionEvenForTwoRolesWithTheSameKeyType()
     {
         var binding = Both with { Members = [new("points","Point")] };

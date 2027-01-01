@@ -179,7 +179,13 @@ public sealed record MeasureReport(string Name, ReportAxis? Rows, IReadOnlyList<
     public string Axis => Rows?.Name ?? throw new InvalidOperationException("A summary has no row axis.");
     public string KeyAttributeId => Rows?.KeyAttributeId ?? throw new InvalidOperationException("A summary has no row key.");
 }
-public sealed record AnalysisProjection(InMemoryWorkspace Measures, IReadOnlyList<MeasureReport> Reports);
+public sealed record AnalysisProjection(InMemoryWorkspace Measures, IReadOnlyList<MeasureReport> Reports)
+{
+    // Independent coordinates can read the same physical catalogue. Only
+    // generated table aliases need an entry in this derived source map.
+    internal IReadOnlyDictionary<string,string> CatalogueSources { get; init; } = new Dictionary<string,string>();
+    public string SourceTable(string table) => CatalogueSources.GetValueOrDefault(table, table);
+}
 
 public static class AnalysisConversion
 {
@@ -210,11 +216,20 @@ public static class AnalysisConversion
             if (AnalyticsModels.AnalysisEntities.Any(name =>
                 input.Instance.RecordsByEntity.TryGetValue(name, out var rows) && rows.Count > 0))
                 throw new InvalidOperationException("Analytical rows have no owning program.");
+            if (input.Instance.RecordsByEntity.TryGetValue(nameof(InputTable), out var neutral) && neutral.Count > 0)
+            {
+                var contract = new MetaAnalyticsWorkspaceBinding();
+                var tables = contract.Read(input);
+                TableModel.Prepare(tables);
+                return new(contract.Write(tables, input.Model), []);
+            }
             return new(input, []);
         }
         var binding = new MetaAnalyticsWorkspaceBinding();
         var copy = binding.Read(input);
         var plan = AnalysisReader.Read(copy);
+        TableModel.Prepare(copy);
+        var catalogues = new Dictionary<string,string>(StringComparer.Ordinal);
         if (plan.Choices.Count > 0)
         {
             if (plan.Choices.FirstOrDefault(c => c.Unresolved) is { } pending)
@@ -222,22 +237,23 @@ public static class AnalysisConversion
             if (bindings is { } host && (host.RelatedRoles.Count + host.IndependentRoles.Count + host.Routes.Count > 0))
                 throw new InvalidOperationException("The saved application already supplies the role bindings.");
             bindings ??= new([], []);
-            ScriptModelBuilder.ProjectRoutes(copy, plan.Choices, partitions);
+            ScriptModelBuilder.ProjectRoutes(copy, plan, partitions, catalogues);
         }
         var properties = MeasureProjection.BindReports(copy, bindings);
         // The catalogue is already present. A host-supplied independent
         // dimension, in contrast, is constructed inside BindReports.
         if (plan.Choices.Count > 0)
             bindings = bindings! with { IndependentRoles = plan.Choices.Where(c => c.Independent)
-                .Select(c => new IndependentRoleBinding(c.Role, c.Domain)).ToArray() };
-        // A single relationship supplies one independent coordinate. Sharing
-        // its physical dimension cannot realize two independently set roles.
+                .Select(c => new IndependentRoleBinding(c.Role, copy.AnalysisRoleDomainList.Single(
+                    r => r.AnalysisRole.AnalysisSymbol.Name == c.Role).Table.Name)).ToArray() };
+        // A reusable analysis with no saved application still needs the host
+        // to specify what each coordinate means before we can separate them.
         var collision = copy.AnalysisRoleDomainList.GroupBy(b => b.Table)
             .FirstOrDefault(group => group.Count() > 1);
         if (collision != null)
             throw new InvalidOperationException($"Independent roles on '{collision.Key.Name}' require distinct dimension bindings.");
         List<MeasureProjection.PendingReport> requests = [];
-        var measures = MeasureProjection.Project(plan, copy, out var emitted, out var intermediates,
+        var measures = MeasureProjection.Project(plan, copy, out var emitted, out var intermediates, out var readings,
             includeReports ? requests : null, properties, bindings, summary, members, publicationAxes);
         var unsupported = plan.Declarations.Where(d => d.Kind switch
         {
@@ -264,7 +280,9 @@ public static class AnalysisConversion
             Kind.Role => !copy.AnalysisRoleDomainList.Any(r => r.AnalysisRole.AnalysisSymbol.Name == d.Name),
             Kind.Definition or Kind.Ordering => !emitted.Contains(d.Name) && !intermediates.Contains(d.Name),
             _ => true
-        }).Select(d => $"{d.Kind} '{d.Name}'").ToArray();
+        }).Select(d => readings.Contains(d.Name) && d.Kind == Kind.Definition
+            ? $"Definition '{d.Name}' (report expression only, use show to read it)"
+            : $"{d.Kind} '{d.Name}'").ToArray();
         if (unsupported.Length > 0)
             throw new InvalidOperationException($"Analysis '{plan.Name}' requires bindings or operations outside the measure Weave: "
                 + string.Join(", ", unsupported) + ".");
@@ -276,7 +294,8 @@ public static class AnalysisConversion
         foreach (var name in AnalyticsModels.AnalysisEntities)
             projected.Instance.RecordsByEntity.Remove(name);
         var reports = requests.Select(request => request.Resolve(copy, bindings)).ToArray();
-        if (bindings?.RoleSelections is not { Count: > 0 } selections) return new(projected, reports);
+        var result = new AnalysisProjection(projected, reports) { CatalogueSources = catalogues };
+        if (bindings?.RoleSelections is not { Count: > 0 } selections) return result;
         var keys = new Dictionary<string, IReadOnlyList<int>>();
         foreach (var selection in selections)
         {
@@ -292,12 +311,12 @@ public static class AnalysisConversion
                 throw new InvalidOperationException($"Selection for '{selection.Role}' requires a member report " +
                     "with each associated selection on a displayed axis.");
         }
-        return new(projected, reports.Select(r =>
+        return result with { Reports = reports.Select(r =>
         {
             if (r.Rows != null && r.SelectedKeys != null && keys.TryGetValue(r.KeyAttributeId, out var supplied))
                 return r with { Selections = new Dictionary<string, IReadOnlyList<int>>(keys)
                     { [r.KeyAttributeId] = supplied.Intersect(r.SelectedKeys).ToArray() } };
             return r with { Selections = keys };
-        }).ToArray());
+        }).ToArray() };
     }
 }

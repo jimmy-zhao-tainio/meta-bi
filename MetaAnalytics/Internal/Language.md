@@ -65,11 +65,11 @@ outer name for the duration of its scope.
 
 ## Roles and members
 
-A **domain** is a collection of identifiable things. A **member** is
-one of them. A **role** tells you how those things enter a calculation.
-A festival might use the same domain of people twice, once as directors
-and once as performers. Picking a director would leave the choice of
-performers alone.
+A **domain** answers “which keys identify the same thing?” A movie with
+key 2 is the same movie whether it appears as a feature or a trailer.
+A **member** is one movie in that domain. A **role** determines which
+screenings it selects. In [Two uses of the same table](Tables.md),
+`Screening.Feature` and `Screening.Trailer` give two roles to `Movie`.
 
 A **cell** is one place in a report. Its **context** is the set of
 choices that apply there. The cell for *A Wedding in June* on Tuesday has both a movie
@@ -161,13 +161,31 @@ On Tuesday, the set of movies contains *The Last Train to Kiruna* and
 | `a cross b` | Pairs drawn from the two sets |
 | `count(a)` | Number of members |
 | `one(a)` | The unique member's key, missing unless there is exactly one |
-| `sum(sold by movie in a)` | Add one reading for each movie in `a`. |
+| `sum(sold by movie in a)` | Add one reading for each selected movie that also belongs to `a`. |
 | `mean(fill by selected movie)` | Give each known movie rate equal weight. |
 
 Set operations on pairs require the same roles in the same order.
 Choosing a set in brackets reads the whole group together. Visiting the
 members with `by` lets you calculate separately before combining. See
 [What belongs in the total?](Totals.md).
+
+### What changes during a visit?
+
+| Expression | What happens for each member of `a` |
+|---|---|
+| `sold for m in a` | Bind `m`. Read `sold` in the surrounding cell. |
+| `sold[movie: m] for m in a` | Bind `m` and replace the cell's movie with it for this reading. |
+| `sold by movie in a` | Visit only members also in the current selection of movies. Read `sold` at each one. |
+
+If `a` is `selected movie`, the last two expressions visit the same movies.
+If `a` also contains movies outside that selection, only the explicit
+replacement reads them. Other choices, such as the night, still apply.
+
+Naming a series lets you reuse it. With `sales = sold by selected movie`,
+`sum(sales)` and `mean(sales)` use the same population. A report can
+also read expressions that the model cannot store as measures. For
+example, a calculation that counts visits while holding a report cell
+fixed needs that cell. Asking to publish it alone produces a diagnostic.
 
 ## Functions
 

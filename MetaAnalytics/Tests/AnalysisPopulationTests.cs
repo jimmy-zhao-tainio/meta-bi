@@ -60,6 +60,22 @@ public sealed class AnalysisPopulationTests
     }
 
     [Fact]
+    public void ReturningASetOfDaysThroughARecordDoesNotPickARole()
+    {
+        const string definitions = """
+            keep(Day d) = d
+            entries = {item: keep(d)} for d in c
+            copy = entries.item
+            """;
+        var error = Assert.Throws<InvalidOperationException>(() => Project("sum(units by copy)", definitions: definitions));
+        Assert.Contains("role", error.Message);
+        var report = Project("sum(units by day in copy), sum(units[day:d] for d in copy)", definitions: definitions);
+        var sets = report.Columns.Cast<ExpressionColumn>().Select(c => Assert.IsType<SetReading>(c.Expression).Source).ToArray();
+        Assert.IsType<MemberUnion>(Assert.IsType<MemberIntersection>(sets[0]).Right);
+        Assert.IsType<MemberUnion>(sets[1]);
+    }
+
+    [Fact]
     public void EitherCoordinateCanConsumeTheSameUnion()
     {
         var report = Project("count(c), sum(units by day in c), sum(units by baseline in c), sum(units[day:d] for d in c)");

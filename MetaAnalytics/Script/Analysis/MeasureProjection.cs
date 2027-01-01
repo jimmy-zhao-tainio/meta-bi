@@ -7,10 +7,10 @@ namespace MetaAnalytics.Script.Analysis;
 internal static partial class MeasureProjection
 {
     internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected) =>
-        Project(plan, model, out projected, out _);
+        Project(plan, model, out projected, out _, out _);
 
     internal static Module Project(Plan plan, MetaAnalyticsModel model, out IReadOnlySet<string> projected,
-        out IReadOnlySet<string> intermediates, List<PendingReport>? reports = null,
+        out IReadOnlySet<string> intermediates, out IReadOnlySet<string> readings, List<PendingReport>? reports = null,
         IReadOnlyDictionary<string, Attribute>? properties = null, ReportBindings? bindings = null,
         IReadOnlyList<SummaryItem>? summary = null, MemberRequest? members = null, IReadOnlyList<string>? publicationAxes = null)
     {
@@ -19,6 +19,7 @@ internal static partial class MeasureProjection
         projected = names;
         var consumed = new HashSet<string>(StringComparer.Ordinal);
         intermediates = consumed;
+        readings = new HashSet<string>();
         if (model.AnalyticsModelList.Count > 1 ||
             model.AnalyticsModelList.Count == 1 && model.AnalyticsModelList[0].Name != plan.Name)
             return result;
@@ -27,6 +28,7 @@ internal static partial class MeasureProjection
             plan.Declarations.Any(d => d.Kind == Kind.Report));
         var builder = new Projection(plan, model, result, names, bindings, members, query);
         builder.Build(consumed, reports, properties, summary, publicationAxes);
+        readings = builder.ReportReadings;
         return result;
     }
 
@@ -76,6 +78,8 @@ internal static partial class MeasureProjection
             .SelectMany(f => model.TableList.Where(t => t.TableKind == f.TableKind))
             .ToDictionary(t => t.Name, StringComparer.Ordinal);
         private int sequence;
+        internal IReadOnlySet<string> ReportReadings => globals.Where(g => g.Value is AxisCalculation { Definition: null })
+            .Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
 
         internal void Build(HashSet<string> consumed, List<PendingReport>? reports, IReadOnlyDictionary<string, Attribute>? properties,
             IReadOnlyList<SummaryItem>? summary, IReadOnlyList<string>? publicationAxes)
@@ -139,7 +143,7 @@ internal static partial class MeasureProjection
             }
             else if (value is Fields or Window or RankedDomain or Captured or SelectedRole or RolePopulation or MixedPopulation or Scalar { Body: Reference }
                 or Pairs or Routed or Conditional or EntitySet or AxisCalculation or OrderedReading
-                or Sequence or AtPosition or MemberSeries or RoleSequence or RoleSlice or PeriodSelection
+                or Sequence or AtPosition or MemberSeries or ProjectedItems or RoleSequence or RoleSlice or PeriodSelection
                 or Sample or NormalSample or Fit or KeySet or Instant or Offset or ParentMap or Family or TreeDisplay
                 or CashSeries or Roots or DateInterval or RowList)
                 aliases.Add(name);
@@ -230,6 +234,7 @@ internal static partial class MeasureProjection
                 return Bind(p.Subject, frame, depth + 1) switch
                 {
                     Fields fields => fields.Members.GetValueOrDefault(p.Name),
+                    ProjectedItems rows => rows.Field(p.Name),
                     Fit fit => fit.Property(p.Name),
                     FactRow row => RowField(row.Fact, p.Name, row),
                     MemberRow row => new MemberField(RowAttribute(row.Key, p.Name)),
@@ -276,7 +281,7 @@ internal static partial class MeasureProjection
                 return Observe(Bind(observed.Value, frame, depth + 1) as AxisCalculation ??
                     throw new InvalidOperationException("Observe requires a report expression."));
             if (ScenarioOperation(call, frame, depth) is { } changed) return changed;
-            if (query && CollectionOperation(call, frame, depth) is { } collection) return collection;
+            if ((query || call.Operation == "for") && CollectionOperation(call, frame, depth) is { } collection) return collection;
             if (SamplingOperation(call, frame, depth) is { } draw) return draw;
             if (FamilyOperation(call, frame, depth) is { } relative) return relative;
             if (SeriesOperation(call, frame, depth) is { } series) return series;
@@ -385,7 +390,8 @@ internal static partial class MeasureProjection
             ("measure" or "Measure", Scalar scalar) => scalar.Fact == null ? scalar : Named(scalar),
             ("measure" or "Measure", AxisCalculation cell) when IsNumeric(cell) => cell,
             ("record" or "Record", Fields) => value,
-            ("set" or "Set", EntitySet or Pairs or RoleSlice or Family or RankedDomain or Captured or SelectedRole or RolePopulation or MixedPopulation or RowList) => value,
+            ("set" or "Set", EntitySet or Pairs or RoleSlice or RoleSequence or Family or RankedDomain or Captured
+                or SelectedRole or RolePopulation or MixedPopulation or ProjectedItems or MemberSeries or RowList) => value,
             ("window" or "Window", Window or PeriodSelection) => value,
             _ => null
         };

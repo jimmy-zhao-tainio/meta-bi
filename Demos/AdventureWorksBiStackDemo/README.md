@@ -46,7 +46,7 @@ Each product owns a concrete part of the resulting stack:
 | Turn evidence into quality checks | 200 executable checks across 68 joins and 15 ranked row reductions | The generated SQL checks join matches, competing rows and ties for first place. |
 | Operate the load | 3 pipelines containing 120 transformation tasks, plus one inferred orchestration plan over the same 120 tasks | `meta-pipeline` executes and records work; `meta-orchestration` derives and governs runtime dependencies. |
 | Publish portable analytics | 11 analytical tables, 72 attributes, 11 base measures, 3 hierarchies, and 19 relationships | `meta-analytics` carries engine-neutral `MetaAnalytics`; `meta-convert` and `meta-tabular` produce and operate the Analysis Services model. |
-| Model the conversion itself | One requirement and 24 executable Analytics-to-Tabular transformations | `meta-weave` executes a `MetaWeave` correspondence whose WeaveScript projection is readable and editable modeled transformation. |
+| Model the conversion itself | Tabular bindings and DAX measure definitions | `meta-convert analytics-to-tabular` runs the `bind` direction of the Weave and writes the DAX expressions for the bound measures. |
 
 ## Prerequisites
 

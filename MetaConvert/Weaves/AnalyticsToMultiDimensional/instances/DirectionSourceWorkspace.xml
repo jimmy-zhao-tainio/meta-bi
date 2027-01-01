@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <MetaWeave>
   <DirectionSourceWorkspaceList>
-    <DirectionSourceWorkspace Id="forward/source" DirectionId="forward">
+    <DirectionSourceWorkspace Id="bind/source" DirectionId="bind">
       <ModelName>MetaAnalytics</ModelName>
       <Name>source</Name>
     </DirectionSourceWorkspace>

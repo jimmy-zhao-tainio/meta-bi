@@ -572,6 +572,12 @@ public sealed partial class FactTable
     public TableKind TableKind { get; set; } = null!;
 }
 
+public sealed partial class InputTable
+{
+    public string Id { get; set; } = null!;
+    public TableKind TableKind { get; set; } = null!;
+}
+
 public sealed partial class FirstCalendarDay
 {
     public string Id { get; set; } = null!;
@@ -1593,6 +1599,9 @@ public sealed partial class MetaAnalyticsModel
 
     public List<FactTable> FactTableList { get; set; } = new();
     public RecordCollection<FactTable> FactTables => new(this, static model => model.FactTableList, static record => record.Id);
+
+    public List<InputTable> InputTableList { get; set; } = new();
+    public RecordCollection<InputTable> InputTables => new(this, static model => model.InputTableList, static record => record.Id);
 
     public List<FirstCalendarDay> FirstCalendarDayList { get; set; } = new();
     public RecordCollection<FirstCalendarDay> FirstCalendarDays => new(this, static model => model.FirstCalendarDayList, static record => record.Id);

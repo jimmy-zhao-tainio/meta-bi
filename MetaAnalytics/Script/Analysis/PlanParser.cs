@@ -16,6 +16,51 @@ internal sealed partial class PlanParser
         Expect("analysis");
         var plan = new Plan(Name(), []);
         EndLine();
+        ReadBody(plan);
+        if (plan.Declarations.Count == 0 && plan.Choices.Count == 0) throw Current.Error("Expected an analytical declaration.");
+        return plan;
+    }
+
+    internal static (Module Tables, Plan Analysis) ParseModel(string code)
+    {
+        var parser = new PlanParser(code);
+        return parser.ReadModel();
+    }
+
+    private (Module, Plan) ReadModel()
+    {
+        Token Identifier()
+        {
+            var start = Current;
+            return new(Name(), start.Line, start.Column, start.Kind == Class.QuotedName);
+        }
+        Expect("model");
+        var module = new Module(Identifier());
+        EndLine();
+        while (Current.Syntax == "table" && Peek().IsName)
+        {
+            index++;
+            var table = new Source(Identifier(), [], []);
+            Expect("(");
+            do
+            {
+                var key = Current.Syntax == "key" && Peek().IsName && Take("key");
+                var column = Identifier();
+                Expect(":");
+                table.Fields.Add(new Field(column, Identifier(), key, Take("?")));
+            } while (Take(","));
+            Expect(")");
+            EndLine();
+            module.Sources.Add(table);
+        }
+        if (module.Sources.Count == 0) throw Current.Error("Expected a table declaration.");
+        var plan = new Plan(module.Name.Text, []);
+        ReadBody(plan);
+        return (module, plan);
+    }
+
+    private void ReadBody(Plan plan)
+    {
         while (!End)
         {
             if (Current.Syntax == "apply" && Peek().IsName)
@@ -26,8 +71,6 @@ internal sealed partial class PlanParser
             else plan.Declarations.Add(ReadDeclaration());
             EndLine();
         }
-        if (plan.Declarations.Count == 0 && plan.Choices.Count == 0) throw Current.Error("Expected an analytical declaration.");
-        return plan;
     }
 
     private RoleChoice ReadChoice()

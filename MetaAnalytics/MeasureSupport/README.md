@@ -1,7 +1,7 @@
 # MetaAnalytics measure support ledger
 
 This ledger records the functions and forms that the current MetaAnalytics
-model and its sanctioned weaves can generate. The baseline is revision 5 of
+model and its production converters can generate. The baseline is revision 5 of
 the research corpus, built from Microsoft’s references and SSAS
 16.0.42.209 function discovery. The product snapshot covers shared
 arithmetic and conditional measures, keyed evaluation, calendar windows
@@ -69,7 +69,7 @@ source-value mean to a time-axis aggregation. [Deploy mapper](../../MetaMultiDim
 ## Shared and target-owned scope
 
 MetaAnalytics owns analytical intent that can be stated once and realized
-with equivalent behavior in Tabular and Multidimensional. Each Weave can
+with equivalent behavior in Tabular and Multidimensional. Each converter can
 use the target's native concepts to preserve that behavior. The DAX and MDX
 corpora supply evidence and expose gaps in the shared model. Their coverage
 counts track which contracts we have mapped.
@@ -108,8 +108,10 @@ change the ownership decision.
   scores, with the competition ranking behavior of `RANKX` in this scope.
 - When a new form lands, retain its corpus ID and signature. Record the
   authored construct, admitted form, generated target and verification.
-  Inspect the current weave with `meta-weave emit-transformation` and
-  exercise it through the normal conversion path.
+  Inspect metadata with `meta-weave emit-transformation --direction bind`.
+  Inspect formulas in the [DAX](../../MetaConvert/AnalyticsToTabular/Measures)
+  and [MDX](../../MetaConvert/AnalyticsToMultiDimensional/Measures) builders.
+  Exercise both stages through `meta-convert`.
 
 ## Keyed evaluation verified on both targets
 
@@ -362,7 +364,7 @@ evaluate the source measure in that window.
 [DAX time intelligence](https://learn.microsoft.com/en-us/dax/time-intelligence-functions-dax) ·
 [MDX function reference](https://learn.microsoft.com/en-us/sql/mdx/mdx-function-reference-mdx)
 
-| Analyst intent | MetaAnalytics authoring | Tabular Weave | Multidimensional Weave |
+| Analyst intent | MetaAnalytics authoring | Tabular | Multidimensional |
 |---|---|---|---|
 | From the start of a period through the last visible day | `CalendarToDate` with the period level | Filter day rows to the anchor period and cutoff | `PeriodsToDate` at the declared level |
 | Trailing N calendar days, including the anchor | `CalendarTrailingWindow` with `DayCount` | `TOPN` over dates at or before the anchor | `LastPeriods` |
@@ -375,7 +377,7 @@ named source measure and the active fact relationship to the day key. Use a natu
 hierarchy with a unique date-valued day key and distinct, chronologically
 ordered period keys. A signed offset counts members at the chosen
 level. A corresponding day outside the target period yields missing.
-The Weaves preserve other filters, such as region. Multidimensional queries
+The generated calculations preserve other filters, such as region. Multidimensional queries
 use the declared calendar hierarchy as the day or period coordinate. The
 Weave orders its attributes by key, so member captions can be formatted
 independently of chronology.
@@ -434,7 +436,7 @@ construction takes the results of named numeric measures and combines them
 under the incoming filter context. Each operand can have an authored scope
 of its own, such as a calendar window.
 
-| Authored behavior | Tabular Weave | Multidimensional Weave |
+| Authored behavior | Tabular | Multidimensional |
 |---|---|---|
 | `MeasureArithmetic` adds, subtracts or multiplies two named measures | `+`, `-` or `*` | `+`, `-` or `*` |
 | `PropagateMissingOperands` returns missing if either operand is missing | `ISBLANK` and `BLANK` guard | `IsEmpty` and `NULL` guard |
@@ -474,11 +476,11 @@ missing comparison inputs. Omitted false and missing branches return
 missing. A selected result can itself be missing, in which case the measure
 returns that value.
 
-Both Weaves test the operands for missing values before comparing them.
+Both converters test the operands for missing values before comparing them.
 Tabular uses `ISBLANK` and `IF`. Multidimensional uses `IsEmpty` and
 `IIF`. `MeasureConstant` supplies signed 32-bit integers for thresholds,
 flags or arithmetic operands. The Weaves validate the integer before
-generating a literal. Constants and conditional measures use an owning
+the syntax builders create a literal. Constants and conditional measures use an owning
 table with a source-backed measure when targeting Multidimensional.
 [DAX operators](https://learn.microsoft.com/en-us/dax/dax-operator-reference) ·
 [MDX empty values](https://learn.microsoft.com/en-us/sql/mdx/working-with-empty-values)
@@ -506,7 +508,7 @@ compound condition and can reuse its existing true, false and missing
 branches.
 
 Comparison clauses with a missing operand are unknown. Negation preserves
-unknown. Each Weave checks whether a known clause settles the condition
+unknown. Each generated formula checks whether a known clause settles the condition
 before looking for unknown clauses. The remaining cases are determined
 by the combination.
 
@@ -516,7 +518,7 @@ by the combination.
 | False and unknown | False | Unknown |
 | Unknown and unknown | Unknown | Unknown |
 
-The Weaves generate the checks in deterministic clause order and track
+The builders emit the checks in deterministic clause order. The Weaves track
 every clause operand as a dependency of the conditional measure. Branches
 and clauses participate in cycle validation. [DAX logical operators](https://learn.microsoft.com/en-us/dax/dax-operator-reference) ·
 [MDX empty values](https://learn.microsoft.com/en-us/sql/mdx/working-with-empty-values)

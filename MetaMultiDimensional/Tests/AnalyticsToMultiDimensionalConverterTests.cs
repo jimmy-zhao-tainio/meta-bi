@@ -17,6 +17,36 @@ namespace MetaMultiDimensional.Tests;
 public sealed class AnalyticsToMultiDimensionalConverterTests
 {
     [Fact]
+    public void CubeBindingSuppliesIdentitiesAndEditableMdxSuppliesTheCalculationAndSet()
+    {
+        var source = CreateKeyedAnalyticsModel();
+        var binding = new MetaWeaveScriptExecutionService().ExecuteDirection(
+            LoadSanctionedDirection(),
+            new MetaAnalyticsWorkspaceBinding().Write(source, MetaAnalytics.Core.AnalyticsModels.LoadContract()),
+            new MetaMultiDimensionalWorkspaceBinding().Write(MetaMultiDimensionalModel.CreateEmpty(),
+                Core.MultiDimensionalModels.LoadContract()), includeRelationOutputs: true);
+        Assert.True(binding.IsSuccess, FormatIssues(binding));
+        var cube = new MetaMultiDimensionalWorkspaceBinding().Read(binding.OutputWorkspace!);
+        Assert.Empty(cube.NamedSetList);
+        Assert.Empty(cube.MdxCalculationList);
+        Assert.Equal("date-score:peers", Assert.Single(binding.RelationOutputs["DynamicSet"].Rows).Values[0].StringValue);
+        Assert.Contains(binding.RelationOutputs["CalculatedMember"].Rows, row => row.Values[0].StringValue == "sum");
+
+        var builder = new MeasureMdx(source);
+        var set = builder.NamedSet("date-score:peers");
+        Assert.Single(set.ExistingOperationList);
+        var graph = builder.Calculation("sum");
+        Assert.Single(graph.MemberCalculationList);
+        var target = AnalyticsToMultiDimensionalConverter.Convert(source);
+        Assert.Equal(Assert.Single(target.NamedSetList).Expression, MetaAnalyticsMdx.MdxSyntax.Write(set));
+        Assert.Equal(target.MdxCalculations["sum"].Expression + ";", MetaAnalyticsMdx.MdxSyntax.Write(graph));
+        Assert.Single(graph.IdentifierList, x => x.Name == "Date Score").Name = "Mått ]";
+        Assert.Contains("Sum([__MetaKeyedPeers_date-score], [Measures].[Mått ]]])",
+            MetaAnalyticsMdx.MdxSyntax.Write(graph));
+        Assert.DoesNotContain("Mått", MetaAnalyticsMdx.MdxSyntax.Write(builder.Calculation("sum")));
+    }
+
+    [Fact]
     public void AnUnrelatedReportDimensionNeverBecomesTheGrainOfTheMeasureGroup()
     {
         var source = MetaAnalyticsModel.CreateEmpty();
@@ -970,10 +1000,8 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
     private static Task<MetaWeaveScriptApplicationResult> ExecuteSanctionedWeaveAsync(
         MetaAnalyticsModel source)
     {
-        var result = new MetaWeaveScriptExecutionService().ExecuteDirection(
-            LoadSanctionedDirection(),
-            TypedWorkspaceModelMapper.ToInMemoryWorkspace(source, global::MetaAnalytics.Core.AnalyticsModels.LoadContract(), new global::MetaAnalytics.MetaAnalyticsWorkspaceBinding()),
-            TypedWorkspaceModelMapper.ToInMemoryWorkspace(MetaMultiDimensionalModel.CreateEmpty(), global::MetaMultiDimensional.Core.MultiDimensionalModels.LoadContract(), new global::MetaMultiDimensional.MetaMultiDimensionalWorkspaceBinding()));
+        var result = AnalyticsToMultiDimensionalConverter.ConvertWithDiagnostics(
+            TypedWorkspaceModelMapper.ToInMemoryWorkspace(source, global::MetaAnalytics.Core.AnalyticsModels.LoadContract(), new global::MetaAnalytics.MetaAnalyticsWorkspaceBinding()));
         return Task.FromResult(result);
     }
 
@@ -987,5 +1015,5 @@ public sealed class AnalyticsToMultiDimensionalConverterTests
                 "MetaConvert",
                 "Weaves",
                 "AnalyticsToMultiDimensional"),
-            "forward");
+            "bind");
 }

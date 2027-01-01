@@ -34,6 +34,7 @@ internal static partial class Program
     {
         if (args is ["--iteration"]) return CheckIteration();
         if (args is ["--application"]) return CheckApplication();
+        if (args is ["--tables"]) return CheckTables();
         var cases = Cases().ToArray();
         var names = cases.Select(x => x.Item1).ToArray();
         var examples = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Examples"), "*.mas")

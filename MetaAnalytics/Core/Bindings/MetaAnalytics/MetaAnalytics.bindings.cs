@@ -1151,7 +1151,18 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             index99.Add(source.Id, row);
         }
 
-        var index100 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index100 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.InputTable>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "InputTable"))
+        {
+            var row = new global::MetaAnalytics.InputTable
+            {
+                Id = source.Id
+            };
+            typed.InputTableList.Add(row);
+            index100.Add(source.Id, row);
+        }
+
+        var index101 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyAttribute"))
         {
             var row = new global::MetaAnalytics.KeyAttribute
@@ -1159,10 +1170,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.KeyAttributeList.Add(row);
-            index100.Add(source.Id, row);
+            index101.Add(source.Id, row);
         }
 
-        var index101 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyedMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index102 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyedMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyedMeasure"))
         {
             var row = new global::MetaAnalytics.KeyedMeasure
@@ -1170,10 +1181,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.KeyedMeasureList.Add(row);
-            index101.Add(source.Id, row);
+            index102.Add(source.Id, row);
         }
 
-        var index102 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyedMeasureAverage>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index103 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyedMeasureAverage>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyedMeasureAverage"))
         {
             var row = new global::MetaAnalytics.KeyedMeasureAverage
@@ -1181,10 +1192,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.KeyedMeasureAverageList.Add(row);
-            index102.Add(source.Id, row);
+            index103.Add(source.Id, row);
         }
 
-        var index103 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyedMeasureRank>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index104 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyedMeasureRank>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyedMeasureRank"))
         {
             var row = new global::MetaAnalytics.KeyedMeasureRank
@@ -1192,10 +1203,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.KeyedMeasureRankList.Add(row);
-            index103.Add(source.Id, row);
+            index104.Add(source.Id, row);
         }
 
-        var index104 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyedMeasureSum>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index105 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.KeyedMeasureSum>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyedMeasureSum"))
         {
             var row = new global::MetaAnalytics.KeyedMeasureSum
@@ -1203,10 +1214,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.KeyedMeasureSumList.Add(row);
-            index104.Add(source.Id, row);
+            index105.Add(source.Id, row);
         }
 
-        var index105 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.LastCalendarDay>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index106 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.LastCalendarDay>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "LastCalendarDay"))
         {
             var row = new global::MetaAnalytics.LastCalendarDay
@@ -1214,10 +1225,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.LastCalendarDayList.Add(row);
-            index105.Add(source.Id, row);
+            index106.Add(source.Id, row);
         }
 
-        var index106 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.LastPresentCalendarObservation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index107 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.LastPresentCalendarObservation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "LastPresentCalendarObservation"))
         {
             var row = new global::MetaAnalytics.LastPresentCalendarObservation
@@ -1225,10 +1236,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.LastPresentCalendarObservationList.Add(row);
-            index106.Add(source.Id, row);
+            index107.Add(source.Id, row);
         }
 
-        var index107 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ManyToManyCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index108 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ManyToManyCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ManyToManyCardinality"))
         {
             var row = new global::MetaAnalytics.ManyToManyCardinality
@@ -1236,10 +1247,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ManyToManyCardinalityList.Add(row);
-            index107.Add(source.Id, row);
+            index108.Add(source.Id, row);
         }
 
-        var index108 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ManyToManyRelationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index109 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ManyToManyRelationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ManyToManyRelationship"))
         {
             var row = new global::MetaAnalytics.ManyToManyRelationship
@@ -1247,10 +1258,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ManyToManyRelationshipList.Add(row);
-            index108.Add(source.Id, row);
+            index109.Add(source.Id, row);
         }
 
-        var index109 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ManyToOneCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index110 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ManyToOneCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ManyToOneCardinality"))
         {
             var row = new global::MetaAnalytics.ManyToOneCardinality
@@ -1258,10 +1269,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ManyToOneCardinalityList.Add(row);
-            index109.Add(source.Id, row);
+            index110.Add(source.Id, row);
         }
 
-        var index110 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MaximumAggregateFunction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index111 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MaximumAggregateFunction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MaximumAggregateFunction"))
         {
             var row = new global::MetaAnalytics.MaximumAggregateFunction
@@ -1269,10 +1280,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MaximumAggregateFunctionList.Add(row);
-            index110.Add(source.Id, row);
+            index111.Add(source.Id, row);
         }
 
-        var index111 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MaximumAttributeValue>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index112 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MaximumAttributeValue>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MaximumAttributeValue"))
         {
             var row = new global::MetaAnalytics.MaximumAttributeValue
@@ -1280,10 +1291,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MaximumAttributeValueList.Add(row);
-            index111.Add(source.Id, row);
+            index112.Add(source.Id, row);
         }
 
-        var index112 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Measure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index113 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Measure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Measure"))
         {
             var row = new global::MetaAnalytics.Measure
@@ -1297,10 +1308,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             row.IsHidden = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "IsHidden");
             row.Name = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "Name");
             typed.MeasureList.Add(row);
-            index112.Add(source.Id, row);
+            index113.Add(source.Id, row);
         }
 
-        var index113 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureArithmetic>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index114 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureArithmetic>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureArithmetic"))
         {
             var row = new global::MetaAnalytics.MeasureArithmetic
@@ -1308,10 +1319,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MeasureArithmeticList.Add(row);
-            index113.Add(source.Id, row);
+            index114.Add(source.Id, row);
         }
 
-        var index114 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureComparison>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index115 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureComparison>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureComparison"))
         {
             var row = new global::MetaAnalytics.MeasureComparison
@@ -1319,10 +1330,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MeasureComparisonList.Add(row);
-            index114.Add(source.Id, row);
+            index115.Add(source.Id, row);
         }
 
-        var index115 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureCondition>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index116 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureCondition>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureCondition"))
         {
             var row = new global::MetaAnalytics.MeasureCondition
@@ -1330,10 +1341,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MeasureConditionList.Add(row);
-            index115.Add(source.Id, row);
+            index116.Add(source.Id, row);
         }
 
-        var index116 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureConditionComparison>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index117 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureConditionComparison>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureConditionComparison"))
         {
             var row = new global::MetaAnalytics.MeasureConditionComparison
@@ -1342,10 +1353,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.Negated = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Negated");
             typed.MeasureConditionComparisonList.Add(row);
-            index116.Add(source.Id, row);
+            index117.Add(source.Id, row);
         }
 
-        var index117 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureConditionPresence>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index118 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureConditionPresence>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureConditionPresence"))
         {
             var row = new global::MetaAnalytics.MeasureConditionPresence
@@ -1353,10 +1364,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MeasureConditionPresenceList.Add(row);
-            index117.Add(source.Id, row);
+            index118.Add(source.Id, row);
         }
 
-        var index118 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureConstant>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index119 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureConstant>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureConstant"))
         {
             var row = new global::MetaAnalytics.MeasureConstant
@@ -1365,10 +1376,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.IntegerValue = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "IntegerValue");
             typed.MeasureConstantList.Add(row);
-            index118.Add(source.Id, row);
+            index119.Add(source.Id, row);
         }
 
-        var index119 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureTranslation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index120 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MeasureTranslation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureTranslation"))
         {
             var row = new global::MetaAnalytics.MeasureTranslation
@@ -1378,10 +1389,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             row.Caption = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Caption");
             row.Description = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Description");
             typed.MeasureTranslationList.Add(row);
-            index119.Add(source.Id, row);
+            index120.Add(source.Id, row);
         }
 
-        var index120 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MetadataPermission>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index121 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MetadataPermission>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MetadataPermission"))
         {
             var row = new global::MetaAnalytics.MetadataPermission
@@ -1389,10 +1400,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MetadataPermissionList.Add(row);
-            index120.Add(source.Id, row);
+            index121.Add(source.Id, row);
         }
 
-        var index121 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MinimumAggregateFunction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index122 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MinimumAggregateFunction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MinimumAggregateFunction"))
         {
             var row = new global::MetaAnalytics.MinimumAggregateFunction
@@ -1400,10 +1411,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MinimumAggregateFunctionList.Add(row);
-            index121.Add(source.Id, row);
+            index122.Add(source.Id, row);
         }
 
-        var index122 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MinimumAttributeValue>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index123 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MinimumAttributeValue>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MinimumAttributeValue"))
         {
             var row = new global::MetaAnalytics.MinimumAttributeValue
@@ -1411,10 +1422,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MinimumAttributeValueList.Add(row);
-            index122.Add(source.Id, row);
+            index123.Add(source.Id, row);
         }
 
-        var index123 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MissingOperandPolicy>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index124 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MissingOperandPolicy>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MissingOperandPolicy"))
         {
             var row = new global::MetaAnalytics.MissingOperandPolicy
@@ -1422,10 +1433,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MissingOperandPolicyList.Add(row);
-            index123.Add(source.Id, row);
+            index124.Add(source.Id, row);
         }
 
-        var index124 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MissingValue>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index125 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.MissingValue>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MissingValue"))
         {
             var row = new global::MetaAnalytics.MissingValue
@@ -1433,10 +1444,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MissingValueList.Add(row);
-            index124.Add(source.Id, row);
+            index125.Add(source.Id, row);
         }
 
-        var index125 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ModelPermission>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index126 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ModelPermission>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ModelPermission"))
         {
             var row = new global::MetaAnalytics.ModelPermission
@@ -1444,10 +1455,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ModelPermissionList.Add(row);
-            index125.Add(source.Id, row);
+            index126.Add(source.Id, row);
         }
 
-        var index126 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Multiplication>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index127 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Multiplication>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Multiplication"))
         {
             var row = new global::MetaAnalytics.Multiplication
@@ -1455,10 +1466,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.MultiplicationList.Add(row);
-            index126.Add(source.Id, row);
+            index127.Add(source.Id, row);
         }
 
-        var index127 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NaturalHierarchy>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index128 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NaturalHierarchy>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NaturalHierarchy"))
         {
             var row = new global::MetaAnalytics.NaturalHierarchy
@@ -1466,10 +1477,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.NaturalHierarchyList.Add(row);
-            index127.Add(source.Id, row);
+            index128.Add(source.Id, row);
         }
 
-        var index128 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericEquality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index129 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericEquality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericEquality"))
         {
             var row = new global::MetaAnalytics.NumericEquality
@@ -1477,10 +1488,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.NumericEqualityList.Add(row);
-            index128.Add(source.Id, row);
+            index129.Add(source.Id, row);
         }
 
-        var index129 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericGreaterOrEqual>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index130 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericGreaterOrEqual>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericGreaterOrEqual"))
         {
             var row = new global::MetaAnalytics.NumericGreaterOrEqual
@@ -1488,10 +1499,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.NumericGreaterOrEqualList.Add(row);
-            index129.Add(source.Id, row);
+            index130.Add(source.Id, row);
         }
 
-        var index130 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericGreaterThan>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index131 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericGreaterThan>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericGreaterThan"))
         {
             var row = new global::MetaAnalytics.NumericGreaterThan
@@ -1499,10 +1510,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.NumericGreaterThanList.Add(row);
-            index130.Add(source.Id, row);
+            index131.Add(source.Id, row);
         }
 
-        var index131 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericInequality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index132 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericInequality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericInequality"))
         {
             var row = new global::MetaAnalytics.NumericInequality
@@ -1510,10 +1521,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.NumericInequalityList.Add(row);
-            index131.Add(source.Id, row);
+            index132.Add(source.Id, row);
         }
 
-        var index132 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericLessOrEqual>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index133 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericLessOrEqual>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericLessOrEqual"))
         {
             var row = new global::MetaAnalytics.NumericLessOrEqual
@@ -1521,10 +1532,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.NumericLessOrEqualList.Add(row);
-            index132.Add(source.Id, row);
+            index133.Add(source.Id, row);
         }
 
-        var index133 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericLessThan>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index134 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.NumericLessThan>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericLessThan"))
         {
             var row = new global::MetaAnalytics.NumericLessThan
@@ -1532,10 +1543,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.NumericLessThanList.Add(row);
-            index133.Add(source.Id, row);
+            index134.Add(source.Id, row);
         }
 
-        var index134 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.OneToManyCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index135 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.OneToManyCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "OneToManyCardinality"))
         {
             var row = new global::MetaAnalytics.OneToManyCardinality
@@ -1543,10 +1554,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.OneToManyCardinalityList.Add(row);
-            index134.Add(source.Id, row);
+            index135.Add(source.Id, row);
         }
 
-        var index135 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.OneToOneCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index136 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.OneToOneCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "OneToOneCardinality"))
         {
             var row = new global::MetaAnalytics.OneToOneCardinality
@@ -1554,10 +1565,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.OneToOneCardinalityList.Add(row);
-            index135.Add(source.Id, row);
+            index136.Add(source.Id, row);
         }
 
-        var index136 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ParentAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index137 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ParentAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ParentAttribute"))
         {
             var row = new global::MetaAnalytics.ParentAttribute
@@ -1565,10 +1576,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ParentAttributeList.Add(row);
-            index136.Add(source.Id, row);
+            index137.Add(source.Id, row);
         }
 
-        var index137 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Perspective>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index138 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Perspective>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Perspective"))
         {
             var row = new global::MetaAnalytics.Perspective
@@ -1578,10 +1589,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             row.Description = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Description");
             row.Name = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "Name");
             typed.PerspectiveList.Add(row);
-            index137.Add(source.Id, row);
+            index138.Add(source.Id, row);
         }
 
-        var index138 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index139 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveAttribute"))
         {
             var row = new global::MetaAnalytics.PerspectiveAttribute
@@ -1589,10 +1600,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PerspectiveAttributeList.Add(row);
-            index138.Add(source.Id, row);
+            index139.Add(source.Id, row);
         }
 
-        var index139 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveHierarchy>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index140 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveHierarchy>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveHierarchy"))
         {
             var row = new global::MetaAnalytics.PerspectiveHierarchy
@@ -1600,10 +1611,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PerspectiveHierarchyList.Add(row);
-            index139.Add(source.Id, row);
+            index140.Add(source.Id, row);
         }
 
-        var index140 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index141 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveMeasure"))
         {
             var row = new global::MetaAnalytics.PerspectiveMeasure
@@ -1611,10 +1622,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PerspectiveMeasureList.Add(row);
-            index140.Add(source.Id, row);
+            index141.Add(source.Id, row);
         }
 
-        var index141 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveTable>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index142 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveTable>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveTable"))
         {
             var row = new global::MetaAnalytics.PerspectiveTable
@@ -1622,10 +1633,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PerspectiveTableList.Add(row);
-            index141.Add(source.Id, row);
+            index142.Add(source.Id, row);
         }
 
-        var index142 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveTranslation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index143 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PerspectiveTranslation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveTranslation"))
         {
             var row = new global::MetaAnalytics.PerspectiveTranslation
@@ -1635,10 +1646,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             row.Caption = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Caption");
             row.Description = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Description");
             typed.PerspectiveTranslationList.Add(row);
-            index142.Add(source.Id, row);
+            index143.Add(source.Id, row);
         }
 
-        var index143 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Population>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index144 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Population>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Population"))
         {
             var row = new global::MetaAnalytics.Population
@@ -1647,10 +1658,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.Name = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "Name");
             typed.PopulationList.Add(row);
-            index143.Add(source.Id, row);
+            index144.Add(source.Id, row);
         }
 
-        var index144 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationItem>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index145 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationItem>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationItem"))
         {
             var row = new global::MetaAnalytics.PopulationItem
@@ -1659,10 +1670,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.Position = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "Position");
             typed.PopulationItemList.Add(row);
-            index144.Add(source.Id, row);
+            index145.Add(source.Id, row);
         }
 
-        var index145 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationOffset>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index146 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationOffset>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationOffset"))
         {
             var row = new global::MetaAnalytics.PopulationOffset
@@ -1671,10 +1682,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.Offset = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "Offset");
             typed.PopulationOffsetList.Add(row);
-            index145.Add(source.Id, row);
+            index146.Add(source.Id, row);
         }
 
-        var index146 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationOrder>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index147 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationOrder>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationOrder"))
         {
             var row = new global::MetaAnalytics.PopulationOrder
@@ -1683,10 +1694,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.Name = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "Name");
             typed.PopulationOrderList.Add(row);
-            index146.Add(source.Id, row);
+            index147.Add(source.Id, row);
         }
 
-        var index147 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationPosition>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index148 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationPosition>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationPosition"))
         {
             var row = new global::MetaAnalytics.PopulationPosition
@@ -1694,10 +1705,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PopulationPositionList.Add(row);
-            index147.Add(source.Id, row);
+            index148.Add(source.Id, row);
         }
 
-        var index148 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationRank>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index149 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationRank>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationRank"))
         {
             var row = new global::MetaAnalytics.PopulationRank
@@ -1705,10 +1716,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PopulationRankList.Add(row);
-            index148.Add(source.Id, row);
+            index149.Add(source.Id, row);
         }
 
-        var index149 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationRole>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index150 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationRole>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationRole"))
         {
             var row = new global::MetaAnalytics.PopulationRole
@@ -1716,10 +1727,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PopulationRoleList.Add(row);
-            index149.Add(source.Id, row);
+            index150.Add(source.Id, row);
         }
 
-        var index150 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationSum>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index151 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationSum>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationSum"))
         {
             var row = new global::MetaAnalytics.PopulationSum
@@ -1727,10 +1738,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PopulationSumList.Add(row);
-            index150.Add(source.Id, row);
+            index151.Add(source.Id, row);
         }
 
-        var index151 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationTotal>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index152 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PopulationTotal>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationTotal"))
         {
             var row = new global::MetaAnalytics.PopulationTotal
@@ -1738,10 +1749,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PopulationTotalList.Add(row);
-            index151.Add(source.Id, row);
+            index152.Add(source.Id, row);
         }
 
-        var index152 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PresenceExpectation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index153 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PresenceExpectation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PresenceExpectation"))
         {
             var row = new global::MetaAnalytics.PresenceExpectation
@@ -1749,10 +1760,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PresenceExpectationList.Add(row);
-            index152.Add(source.Id, row);
+            index153.Add(source.Id, row);
         }
 
-        var index153 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PresentValue>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index154 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PresentValue>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PresentValue"))
         {
             var row = new global::MetaAnalytics.PresentValue
@@ -1760,10 +1771,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PresentValueList.Add(row);
-            index153.Add(source.Id, row);
+            index154.Add(source.Id, row);
         }
 
-        var index154 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PreviousRoleMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index155 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PreviousRoleMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PreviousRoleMeasure"))
         {
             var row = new global::MetaAnalytics.PreviousRoleMeasure
@@ -1771,10 +1782,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PreviousRoleMeasureList.Add(row);
-            index154.Add(source.Id, row);
+            index155.Add(source.Id, row);
         }
 
-        var index155 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PropagateMissingOperands>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index156 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.PropagateMissingOperands>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PropagateMissingOperands"))
         {
             var row = new global::MetaAnalytics.PropagateMissingOperands
@@ -1782,10 +1793,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.PropagateMissingOperandsList.Add(row);
-            index155.Add(source.Id, row);
+            index156.Add(source.Id, row);
         }
 
-        var index156 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RatioMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index157 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RatioMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RatioMeasure"))
         {
             var row = new global::MetaAnalytics.RatioMeasure
@@ -1793,10 +1804,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RatioMeasureList.Add(row);
-            index156.Add(source.Id, row);
+            index157.Add(source.Id, row);
         }
 
-        var index157 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReadAndRefreshModel>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index158 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReadAndRefreshModel>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ReadAndRefreshModel"))
         {
             var row = new global::MetaAnalytics.ReadAndRefreshModel
@@ -1804,10 +1815,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ReadAndRefreshModelList.Add(row);
-            index157.Add(source.Id, row);
+            index158.Add(source.Id, row);
         }
 
-        var index158 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReadMetadata>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index159 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReadMetadata>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ReadMetadata"))
         {
             var row = new global::MetaAnalytics.ReadMetadata
@@ -1815,10 +1826,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ReadMetadataList.Add(row);
-            index158.Add(source.Id, row);
+            index159.Add(source.Id, row);
         }
 
-        var index159 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReadModel>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index160 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReadModel>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ReadModel"))
         {
             var row = new global::MetaAnalytics.ReadModel
@@ -1826,10 +1837,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ReadModelList.Add(row);
-            index159.Add(source.Id, row);
+            index160.Add(source.Id, row);
         }
 
-        var index160 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReferencedRelationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index161 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReferencedRelationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ReferencedRelationship"))
         {
             var row = new global::MetaAnalytics.ReferencedRelationship
@@ -1837,10 +1848,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ReferencedRelationshipList.Add(row);
-            index160.Add(source.Id, row);
+            index161.Add(source.Id, row);
         }
 
-        var index161 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReferentialIntegrityGuarantee>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index162 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.ReferentialIntegrityGuarantee>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ReferentialIntegrityGuarantee"))
         {
             var row = new global::MetaAnalytics.ReferentialIntegrityGuarantee
@@ -1848,10 +1859,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.ReferentialIntegrityGuaranteeList.Add(row);
-            index161.Add(source.Id, row);
+            index162.Add(source.Id, row);
         }
 
-        var index162 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RefreshModel>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index163 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RefreshModel>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RefreshModel"))
         {
             var row = new global::MetaAnalytics.RefreshModel
@@ -1859,10 +1870,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RefreshModelList.Add(row);
-            index162.Add(source.Id, row);
+            index163.Add(source.Id, row);
         }
 
-        var index163 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RegularAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index164 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RegularAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RegularAttribute"))
         {
             var row = new global::MetaAnalytics.RegularAttribute
@@ -1870,10 +1881,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RegularAttributeList.Add(row);
-            index163.Add(source.Id, row);
+            index164.Add(source.Id, row);
         }
 
-        var index164 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RegularRelationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index165 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RegularRelationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RegularRelationship"))
         {
             var row = new global::MetaAnalytics.RegularRelationship
@@ -1881,10 +1892,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RegularRelationshipList.Add(row);
-            index164.Add(source.Id, row);
+            index165.Add(source.Id, row);
         }
 
-        var index165 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RelationalSource>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index166 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RelationalSource>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RelationalSource"))
         {
             var row = new global::MetaAnalytics.RelationalSource
@@ -1892,10 +1903,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RelationalSourceList.Add(row);
-            index165.Add(source.Id, row);
+            index166.Add(source.Id, row);
         }
 
-        var index166 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Relationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index167 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Relationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Relationship"))
         {
             var row = new global::MetaAnalytics.Relationship
@@ -1903,10 +1914,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RelationshipList.Add(row);
-            index166.Add(source.Id, row);
+            index167.Add(source.Id, row);
         }
 
-        var index167 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RelationshipCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index168 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RelationshipCardinality>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RelationshipCardinality"))
         {
             var row = new global::MetaAnalytics.RelationshipCardinality
@@ -1914,10 +1925,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RelationshipCardinalityList.Add(row);
-            index167.Add(source.Id, row);
+            index168.Add(source.Id, row);
         }
 
-        var index168 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RelationshipKind>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index169 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RelationshipKind>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RelationshipKind"))
         {
             var row = new global::MetaAnalytics.RelationshipKind
@@ -1925,10 +1936,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RelationshipKindList.Add(row);
-            index168.Add(source.Id, row);
+            index169.Add(source.Id, row);
         }
 
-        var index169 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RigidAttributeRelationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index170 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RigidAttributeRelationship>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RigidAttributeRelationship"))
         {
             var row = new global::MetaAnalytics.RigidAttributeRelationship
@@ -1936,10 +1947,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RigidAttributeRelationshipList.Add(row);
-            index169.Add(source.Id, row);
+            index170.Add(source.Id, row);
         }
 
-        var index170 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RoleMember>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index171 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RoleMember>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RoleMember"))
         {
             var row = new global::MetaAnalytics.RoleMember
@@ -1948,10 +1959,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.MemberName = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "MemberName");
             typed.RoleMemberList.Add(row);
-            index170.Add(source.Id, row);
+            index171.Add(source.Id, row);
         }
 
-        var index171 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RoleMemberKind>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index172 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RoleMemberKind>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RoleMemberKind"))
         {
             var row = new global::MetaAnalytics.RoleMemberKind
@@ -1959,10 +1970,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RoleMemberKindList.Add(row);
-            index171.Add(source.Id, row);
+            index172.Add(source.Id, row);
         }
 
-        var index172 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RoleReading>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index173 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RoleReading>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RoleReading"))
         {
             var row = new global::MetaAnalytics.RoleReading
@@ -1970,10 +1981,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RoleReadingList.Add(row);
-            index172.Add(source.Id, row);
+            index173.Add(source.Id, row);
         }
 
-        var index173 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RoleReduction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index174 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.RoleReduction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RoleReduction"))
         {
             var row = new global::MetaAnalytics.RoleReduction
@@ -1981,10 +1992,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.RoleReductionList.Add(row);
-            index173.Add(source.Id, row);
+            index174.Add(source.Id, row);
         }
 
-        var index174 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SecurityRole>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index175 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SecurityRole>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SecurityRole"))
         {
             var row = new global::MetaAnalytics.SecurityRole
@@ -1994,10 +2005,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             row.Description = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Description");
             row.Name = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "Name");
             typed.SecurityRoleList.Add(row);
-            index174.Add(source.Id, row);
+            index175.Add(source.Id, row);
         }
 
-        var index175 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SelectedPopulationOrder>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index176 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SelectedPopulationOrder>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SelectedPopulationOrder"))
         {
             var row = new global::MetaAnalytics.SelectedPopulationOrder
@@ -2005,10 +2016,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.SelectedPopulationOrderList.Add(row);
-            index175.Add(source.Id, row);
+            index176.Add(source.Id, row);
         }
 
-        var index176 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SelectedPopulationReading>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index177 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SelectedPopulationReading>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SelectedPopulationReading"))
         {
             var row = new global::MetaAnalytics.SelectedPopulationReading
@@ -2016,10 +2027,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.SelectedPopulationReadingList.Add(row);
-            index176.Add(source.Id, row);
+            index177.Add(source.Id, row);
         }
 
-        var index177 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SelectedRoleMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index178 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SelectedRoleMeasure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SelectedRoleMeasure"))
         {
             var row = new global::MetaAnalytics.SelectedRoleMeasure
@@ -2027,10 +2038,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.SelectedRoleMeasureList.Add(row);
-            index177.Add(source.Id, row);
+            index178.Add(source.Id, row);
         }
 
-        var index178 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SortByAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index179 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SortByAttribute>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SortByAttribute"))
         {
             var row = new global::MetaAnalytics.SortByAttribute
@@ -2039,10 +2050,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.Description = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Description");
             typed.SortByAttributeList.Add(row);
-            index178.Add(source.Id, row);
+            index179.Add(source.Id, row);
         }
 
-        var index179 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Subtraction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index180 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Subtraction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Subtraction"))
         {
             var row = new global::MetaAnalytics.Subtraction
@@ -2050,10 +2061,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.SubtractionList.Add(row);
-            index179.Add(source.Id, row);
+            index180.Add(source.Id, row);
         }
 
-        var index180 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SumAggregateFunction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index181 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SumAggregateFunction>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SumAggregateFunction"))
         {
             var row = new global::MetaAnalytics.SumAggregateFunction
@@ -2061,10 +2072,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.SumAggregateFunctionList.Add(row);
-            index180.Add(source.Id, row);
+            index181.Add(source.Id, row);
         }
 
-        var index181 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SumAttributeValues>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index182 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.SumAttributeValues>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SumAttributeValues"))
         {
             var row = new global::MetaAnalytics.SumAttributeValues
@@ -2072,10 +2083,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.SumAttributeValuesList.Add(row);
-            index181.Add(source.Id, row);
+            index182.Add(source.Id, row);
         }
 
-        var index182 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Table>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index183 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.Table>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Table"))
         {
             var row = new global::MetaAnalytics.Table
@@ -2087,10 +2098,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             row.IsHidden = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "IsHidden");
             row.Name = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "Name");
             typed.TableList.Add(row);
-            index182.Add(source.Id, row);
+            index183.Add(source.Id, row);
         }
 
-        var index183 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TableKind>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index184 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TableKind>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "TableKind"))
         {
             var row = new global::MetaAnalytics.TableKind
@@ -2098,10 +2109,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.TableKindList.Add(row);
-            index183.Add(source.Id, row);
+            index184.Add(source.Id, row);
         }
 
-        var index184 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TablePermission>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index185 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TablePermission>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "TablePermission"))
         {
             var row = new global::MetaAnalytics.TablePermission
@@ -2110,10 +2121,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.Description = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Description");
             typed.TablePermissionList.Add(row);
-            index184.Add(source.Id, row);
+            index185.Add(source.Id, row);
         }
 
-        var index185 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TableTranslation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index186 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TableTranslation>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "TableTranslation"))
         {
             var row = new global::MetaAnalytics.TableTranslation
@@ -2123,10 +2134,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             row.Caption = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Caption");
             row.Description = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalValue(source, "Description");
             typed.TableTranslationList.Add(row);
-            index185.Add(source.Id, row);
+            index186.Add(source.Id, row);
         }
 
-        var index186 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TopRoleMembers>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index187 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TopRoleMembers>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "TopRoleMembers"))
         {
             var row = new global::MetaAnalytics.TopRoleMembers
@@ -2135,10 +2146,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             row.MemberCount = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredValue(source, "MemberCount");
             typed.TopRoleMembersList.Add(row);
-            index186.Add(source.Id, row);
+            index187.Add(source.Id, row);
         }
 
-        var index187 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TreatMissingOperandsAsZero>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index188 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.TreatMissingOperandsAsZero>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "TreatMissingOperandsAsZero"))
         {
             var row = new global::MetaAnalytics.TreatMissingOperandsAsZero
@@ -2146,10 +2157,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.TreatMissingOperandsAsZeroList.Add(row);
-            index187.Add(source.Id, row);
+            index188.Add(source.Id, row);
         }
 
-        var index188 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.UnidirectionalCrossFiltering>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index189 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.UnidirectionalCrossFiltering>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "UnidirectionalCrossFiltering"))
         {
             var row = new global::MetaAnalytics.UnidirectionalCrossFiltering
@@ -2157,10 +2168,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.UnidirectionalCrossFilteringList.Add(row);
-            index188.Add(source.Id, row);
+            index189.Add(source.Id, row);
         }
 
-        var index189 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.UnnaturalHierarchy>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index190 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.UnnaturalHierarchy>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "UnnaturalHierarchy"))
         {
             var row = new global::MetaAnalytics.UnnaturalHierarchy
@@ -2168,10 +2179,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.UnnaturalHierarchyList.Add(row);
-            index189.Add(source.Id, row);
+            index190.Add(source.Id, row);
         }
 
-        var index190 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.UnspecifiedHierarchyStructure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index191 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.UnspecifiedHierarchyStructure>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "UnspecifiedHierarchyStructure"))
         {
             var row = new global::MetaAnalytics.UnspecifiedHierarchyStructure
@@ -2179,10 +2190,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.UnspecifiedHierarchyStructureList.Add(row);
-            index190.Add(source.Id, row);
+            index191.Add(source.Id, row);
         }
 
-        var index191 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.UserRoleMember>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index192 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.UserRoleMember>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "UserRoleMember"))
         {
             var row = new global::MetaAnalytics.UserRoleMember
@@ -2190,10 +2201,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.UserRoleMemberList.Add(row);
-            index191.Add(source.Id, row);
+            index192.Add(source.Id, row);
         }
 
-        var index192 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.WholeCalendarPeriod>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index193 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.WholeCalendarPeriod>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "WholeCalendarPeriod"))
         {
             var row = new global::MetaAnalytics.WholeCalendarPeriod
@@ -2201,10 +2212,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.WholeCalendarPeriodList.Add(row);
-            index192.Add(source.Id, row);
+            index193.Add(source.Id, row);
         }
 
-        var index193 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.WindowsGroupRoleMember>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index194 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.WindowsGroupRoleMember>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "WindowsGroupRoleMember"))
         {
             var row = new global::MetaAnalytics.WindowsGroupRoleMember
@@ -2212,10 +2223,10 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.WindowsGroupRoleMemberList.Add(row);
-            index193.Add(source.Id, row);
+            index194.Add(source.Id, row);
         }
 
-        var index194 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.WindowsUserRoleMember>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
+        var index195 = new global::System.Collections.Generic.Dictionary<string, global::MetaAnalytics.WindowsUserRoleMember>(global::Meta.Operations.Domain.MetaIdentity.Comparer);
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "WindowsUserRoleMember"))
         {
             var row = new global::MetaAnalytics.WindowsUserRoleMember
@@ -2223,7 +2234,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 Id = source.Id
             };
             typed.WindowsUserRoleMemberList.Add(row);
-            index194.Add(source.Id, row);
+            index195.Add(source.Id, row);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Addition"))
@@ -2235,7 +2246,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AdministerModel"))
         {
             var row = index1[source.Id];
-            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index125);
+            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index126);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AllClauses"))
@@ -2247,7 +2258,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AllowCubeRead"))
         {
             var row = index4[source.Id];
-            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index125);
+            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index126);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AnalysisApplication"))
@@ -2334,7 +2345,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         {
             var row = index17[source.Id];
             row.AnalysisSymbol = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AnalysisSymbolId", index38);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AnalysisNumber"))
@@ -2371,7 +2382,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         {
             var row = index22[source.Id];
             row.AnalysisSymbol = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AnalysisSymbolId", index38);
-            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index143);
+            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index144);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AnalysisProgram"))
@@ -2421,7 +2432,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         {
             var row = index29[source.Id];
             row.AnalysisRole = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AnalysisRoleId", index28);
-            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index182);
+            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index183);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AnalysisRoleMap"))
@@ -2457,14 +2468,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         {
             var row = index34[source.Id];
             row.AnalysisSymbol = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AnalysisSymbolId", index38);
-            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index146);
+            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index147);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AnalysisSource"))
         {
             var row = index35[source.Id];
             row.AnalysisSymbol = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AnalysisSymbolId", index38);
-            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index182);
+            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index183);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AnalysisStatement"))
@@ -2524,15 +2535,15 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             row.AttributeKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "AttributeKindId", index49);
             row.AttributeSummarization = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "AttributeSummarizationId", index53);
             row.DataCategory = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "DataCategoryId", index76);
-            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index182);
+            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index183);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AttributePermission"))
         {
             var row = index50[source.Id];
             row.Attribute = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AttributeId", index48);
-            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index120);
-            row.SecurityRole = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SecurityRoleId", index174);
+            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index121);
+            row.SecurityRole = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SecurityRoleId", index175);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "AttributeRelationship"))
@@ -2579,9 +2590,9 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             var row = index60[source.Id];
             row.CalendarResult = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CalendarResultId", index62);
             row.CalendarWindow = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CalendarWindowId", index66);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.Relationship = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipId", index166);
-            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index112);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.Relationship = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipId", index167);
+            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "CalendarPeriod"))
@@ -2620,12 +2631,12 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ConditionalMeasure"))
         {
             var row = index68[source.Id];
-            row.MeasureComparison = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "MeasureComparisonId", index114);
-            row.MeasureCondition = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "MeasureConditionId", index115);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.WhenFalse = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "WhenFalseId", index112);
-            row.WhenMissing = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "WhenMissingId", index112);
-            row.WhenTrue = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "WhenTrueId", index112);
+            row.MeasureComparison = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "MeasureComparisonId", index115);
+            row.MeasureCondition = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "MeasureConditionId", index116);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.WhenFalse = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "WhenFalseId", index113);
+            row.WhenMissing = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "WhenMissingId", index113);
+            row.WhenTrue = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "WhenTrueId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "CorrespondingCalendarDay"))
@@ -2661,7 +2672,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "DataMiningRelationship"))
         {
             var row = index77[source.Id];
-            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index168);
+            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index169);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "DataSource"))
@@ -2681,25 +2692,25 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "DenyMetadataAccess"))
         {
             var row = index82[source.Id];
-            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index120);
+            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index121);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "DenyModelAccess"))
         {
             var row = index83[source.Id];
-            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index125);
+            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index126);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "DescendingPopulationOrder"))
         {
             var row = index84[source.Id];
-            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index146);
+            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index147);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "DimensionTable"))
         {
             var row = index85[source.Id];
-            row.TableKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableKindId", index183);
+            row.TableKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableKindId", index184);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "DistinctCountAggregateFunction"))
@@ -2717,13 +2728,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "FactRelationship"))
         {
             var row = index89[source.Id];
-            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index168);
+            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index169);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "FactTable"))
         {
             var row = index90[source.Id];
-            row.TableKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableKindId", index183);
+            row.TableKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableKindId", index184);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "FirstCalendarDay"))
@@ -2747,14 +2758,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "GroupRoleMember"))
         {
             var row = index94[source.Id];
-            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleMemberKindId", index171);
+            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleMemberKindId", index172);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Hierarchy"))
         {
             var row = index95[source.Id];
             row.HierarchyKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "HierarchyKindId", index96);
-            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index182);
+            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index183);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "HierarchyLevel"))
@@ -2774,581 +2785,587 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "InheritMetadataAccess"))
         {
             var row = index99[source.Id];
-            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index120);
+            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index121);
+        }
+
+        foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "InputTable"))
+        {
+            var row = index100[source.Id];
+            row.TableKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableKindId", index184);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyAttribute"))
         {
-            var row = index100[source.Id];
+            var row = index101[source.Id];
             row.AttributeKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AttributeKindId", index49);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyedMeasure"))
         {
-            var row = index101[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.Relationship = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipId", index166);
-            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index112);
+            var row = index102[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.Relationship = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipId", index167);
+            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyedMeasureAverage"))
         {
-            var row = index102[source.Id];
-            row.KeyedMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "KeyedMeasureId", index101);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
+            var row = index103[source.Id];
+            row.KeyedMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "KeyedMeasureId", index102);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyedMeasureRank"))
         {
-            var row = index103[source.Id];
-            row.KeyedMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "KeyedMeasureId", index101);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
+            var row = index104[source.Id];
+            row.KeyedMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "KeyedMeasureId", index102);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "KeyedMeasureSum"))
         {
-            var row = index104[source.Id];
-            row.KeyedMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "KeyedMeasureId", index101);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
+            var row = index105[source.Id];
+            row.KeyedMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "KeyedMeasureId", index102);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "LastCalendarDay"))
-        {
-            var row = index105[source.Id];
-            row.CalendarResult = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CalendarResultId", index62);
-        }
-
-        foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "LastPresentCalendarObservation"))
         {
             var row = index106[source.Id];
             row.CalendarResult = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CalendarResultId", index62);
         }
 
-        foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ManyToManyCardinality"))
+        foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "LastPresentCalendarObservation"))
         {
             var row = index107[source.Id];
-            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index167);
+            row.CalendarResult = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CalendarResultId", index62);
+        }
+
+        foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ManyToManyCardinality"))
+        {
+            var row = index108[source.Id];
+            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index168);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ManyToManyRelationship"))
         {
-            var row = index108[source.Id];
-            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index168);
+            var row = index109[source.Id];
+            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index169);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ManyToOneCardinality"))
         {
-            var row = index109[source.Id];
-            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index167);
+            var row = index110[source.Id];
+            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index168);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MaximumAggregateFunction"))
         {
-            var row = index110[source.Id];
+            var row = index111[source.Id];
             row.AggregateFunction = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AggregateFunctionId", index2);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MaximumAttributeValue"))
         {
-            var row = index111[source.Id];
+            var row = index112[source.Id];
             row.AttributeSummarization = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AttributeSummarizationId", index53);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Measure"))
         {
-            var row = index112[source.Id];
+            var row = index113[source.Id];
             row.AggregateFunction = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "AggregateFunctionId", index2);
             row.SourceAttribute = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "SourceAttributeId", index48);
-            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index182);
+            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index183);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureArithmetic"))
         {
-            var row = index113[source.Id];
+            var row = index114[source.Id];
             row.ArithmeticOperation = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ArithmeticOperationId", index47);
-            row.LeftMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "LeftMeasureId", index112);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.MissingOperandPolicy = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MissingOperandPolicyId", index123);
-            row.RightMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RightMeasureId", index112);
+            row.LeftMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "LeftMeasureId", index113);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.MissingOperandPolicy = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MissingOperandPolicyId", index124);
+            row.RightMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RightMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureComparison"))
         {
-            var row = index114[source.Id];
+            var row = index115[source.Id];
             row.ComparisonOperator = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ComparisonOperatorId", index67);
-            row.LeftMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "LeftMeasureId", index112);
-            row.RightMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RightMeasureId", index112);
+            row.LeftMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "LeftMeasureId", index113);
+            row.RightMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RightMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureCondition"))
         {
-            var row = index115[source.Id];
+            var row = index116[source.Id];
             row.ConditionCombination = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ConditionCombinationId", index69);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureConditionComparison"))
         {
-            var row = index116[source.Id];
-            row.MeasureComparison = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureComparisonId", index114);
-            row.MeasureCondition = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureConditionId", index115);
+            var row = index117[source.Id];
+            row.MeasureComparison = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureComparisonId", index115);
+            row.MeasureCondition = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureConditionId", index116);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureConditionPresence"))
         {
-            var row = index117[source.Id];
-            row.MeasureCondition = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureConditionId", index115);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.PresenceExpectation = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PresenceExpectationId", index152);
+            var row = index118[source.Id];
+            row.MeasureCondition = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureConditionId", index116);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.PresenceExpectation = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PresenceExpectationId", index153);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureConstant"))
         {
-            var row = index118[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
+            var row = index119[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MeasureTranslation"))
         {
-            var row = index119[source.Id];
+            var row = index120[source.Id];
             row.Culture = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CultureId", index75);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MinimumAggregateFunction"))
         {
-            var row = index121[source.Id];
+            var row = index122[source.Id];
             row.AggregateFunction = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AggregateFunctionId", index2);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MinimumAttributeValue"))
         {
-            var row = index122[source.Id];
+            var row = index123[source.Id];
             row.AttributeSummarization = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AttributeSummarizationId", index53);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "MissingValue"))
         {
-            var row = index124[source.Id];
-            row.PresenceExpectation = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PresenceExpectationId", index152);
+            var row = index125[source.Id];
+            row.PresenceExpectation = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PresenceExpectationId", index153);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Multiplication"))
         {
-            var row = index126[source.Id];
+            var row = index127[source.Id];
             row.ArithmeticOperation = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ArithmeticOperationId", index47);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NaturalHierarchy"))
         {
-            var row = index127[source.Id];
+            var row = index128[source.Id];
             row.HierarchyKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "HierarchyKindId", index96);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericEquality"))
         {
-            var row = index128[source.Id];
+            var row = index129[source.Id];
             row.ComparisonOperator = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ComparisonOperatorId", index67);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericGreaterOrEqual"))
         {
-            var row = index129[source.Id];
+            var row = index130[source.Id];
             row.ComparisonOperator = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ComparisonOperatorId", index67);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericGreaterThan"))
         {
-            var row = index130[source.Id];
+            var row = index131[source.Id];
             row.ComparisonOperator = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ComparisonOperatorId", index67);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericInequality"))
         {
-            var row = index131[source.Id];
+            var row = index132[source.Id];
             row.ComparisonOperator = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ComparisonOperatorId", index67);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericLessOrEqual"))
         {
-            var row = index132[source.Id];
+            var row = index133[source.Id];
             row.ComparisonOperator = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ComparisonOperatorId", index67);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "NumericLessThan"))
         {
-            var row = index133[source.Id];
+            var row = index134[source.Id];
             row.ComparisonOperator = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ComparisonOperatorId", index67);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "OneToManyCardinality"))
         {
-            var row = index134[source.Id];
-            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index167);
+            var row = index135[source.Id];
+            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index168);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "OneToOneCardinality"))
         {
-            var row = index135[source.Id];
-            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index167);
+            var row = index136[source.Id];
+            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index168);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ParentAttribute"))
         {
-            var row = index136[source.Id];
+            var row = index137[source.Id];
             row.AttributeKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AttributeKindId", index49);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Perspective"))
         {
-            var row = index137[source.Id];
+            var row = index138[source.Id];
             row.AnalyticsModel = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AnalyticsModelId", index45);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveAttribute"))
         {
-            var row = index138[source.Id];
+            var row = index139[source.Id];
             row.Attribute = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AttributeId", index48);
-            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index137);
+            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index138);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveHierarchy"))
         {
-            var row = index139[source.Id];
+            var row = index140[source.Id];
             row.Hierarchy = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "HierarchyId", index95);
-            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index137);
+            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index138);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveMeasure"))
         {
-            var row = index140[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index137);
+            var row = index141[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index138);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveTable"))
         {
-            var row = index141[source.Id];
-            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index137);
-            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index182);
+            var row = index142[source.Id];
+            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index138);
+            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index183);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PerspectiveTranslation"))
         {
-            var row = index142[source.Id];
+            var row = index143[source.Id];
             row.Culture = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CultureId", index75);
-            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index137);
+            row.Perspective = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PerspectiveId", index138);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Population"))
         {
-            var row = index143[source.Id];
-            row.Occurrences = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "OccurrencesId", index112);
+            var row = index144[source.Id];
+            row.Occurrences = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "OccurrencesId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationItem"))
         {
-            var row = index144[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index146);
-            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index112);
+            var row = index145[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index147);
+            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationOffset"))
         {
-            var row = index145[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index146);
-            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index112);
+            var row = index146[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index147);
+            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationOrder"))
         {
-            var row = index146[source.Id];
-            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index143);
-            row.SortMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SortMeasureId", index112);
+            var row = index147[source.Id];
+            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index144);
+            row.SortMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SortMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationPosition"))
         {
-            var row = index147[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index146);
+            var row = index148[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index147);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationRank"))
         {
-            var row = index148[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index146);
+            var row = index149[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index147);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationRole"))
         {
-            var row = index149[source.Id];
-            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index143);
-            row.Relationship = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipId", index166);
+            var row = index150[source.Id];
+            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index144);
+            row.Relationship = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipId", index167);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationSum"))
         {
-            var row = index150[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index143);
-            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index112);
+            var row = index151[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index144);
+            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PopulationTotal"))
         {
-            var row = index151[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index143);
-            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index112);
+            var row = index152[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.Population = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationId", index144);
+            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PresentValue"))
         {
-            var row = index153[source.Id];
-            row.PresenceExpectation = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PresenceExpectationId", index152);
+            var row = index154[source.Id];
+            row.PresenceExpectation = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PresenceExpectationId", index153);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PreviousRoleMeasure"))
         {
-            var row = index154[source.Id];
-            row.RoleReading = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleReadingId", index172);
+            var row = index155[source.Id];
+            row.RoleReading = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleReadingId", index173);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "PropagateMissingOperands"))
         {
-            var row = index155[source.Id];
-            row.MissingOperandPolicy = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MissingOperandPolicyId", index123);
+            var row = index156[source.Id];
+            row.MissingOperandPolicy = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MissingOperandPolicyId", index124);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RatioMeasure"))
         {
-            var row = index156[source.Id];
-            row.DenominatorMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "DenominatorMeasureId", index112);
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.NumeratorMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "NumeratorMeasureId", index112);
+            var row = index157[source.Id];
+            row.DenominatorMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "DenominatorMeasureId", index113);
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.NumeratorMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "NumeratorMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ReadAndRefreshModel"))
         {
-            var row = index157[source.Id];
-            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index125);
+            var row = index158[source.Id];
+            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index126);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ReadMetadata"))
         {
-            var row = index158[source.Id];
-            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index120);
+            var row = index159[source.Id];
+            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index121);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ReadModel"))
         {
-            var row = index159[source.Id];
-            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index125);
+            var row = index160[source.Id];
+            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index126);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "ReferencedRelationship"))
         {
-            var row = index160[source.Id];
-            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index168);
+            var row = index161[source.Id];
+            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index169);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RefreshModel"))
         {
-            var row = index162[source.Id];
-            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index125);
+            var row = index163[source.Id];
+            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index126);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RegularAttribute"))
         {
-            var row = index163[source.Id];
+            var row = index164[source.Id];
             row.AttributeKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AttributeKindId", index49);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RegularRelationship"))
         {
-            var row = index164[source.Id];
-            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index168);
+            var row = index165[source.Id];
+            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index169);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RelationalSource"))
         {
-            var row = index165[source.Id];
+            var row = index166[source.Id];
             row.DataSourceKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "DataSourceKindId", index80);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Relationship"))
         {
-            var row = index166[source.Id];
+            var row = index167[source.Id];
             row.CrossFilterDirection = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "CrossFilterDirectionId", index74);
             row.ExplicitFilterPath = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "ExplicitFilterPathId", index88);
             row.FromAttribute = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "FromAttributeId", index48);
-            row.FromTable = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "FromTableId", index182);
+            row.FromTable = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "FromTableId", index183);
             row.GranularityAttribute = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "GranularityAttributeId", index48);
-            row.IntermediateTable = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "IntermediateTableId", index182);
-            row.ReferentialIntegrityGuarantee = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "ReferentialIntegrityGuaranteeId", index161);
-            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index167);
-            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index168);
+            row.IntermediateTable = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "IntermediateTableId", index183);
+            row.ReferentialIntegrityGuarantee = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "ReferentialIntegrityGuaranteeId", index162);
+            row.RelationshipCardinality = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipCardinalityId", index168);
+            row.RelationshipKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipKindId", index169);
             row.ToAttribute = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ToAttributeId", index48);
-            row.ToTable = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ToTableId", index182);
+            row.ToTable = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ToTableId", index183);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RigidAttributeRelationship"))
         {
-            var row = index169[source.Id];
+            var row = index170[source.Id];
             row.AttributeRelationshipType = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AttributeRelationshipTypeId", index52);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RoleMember"))
         {
-            var row = index170[source.Id];
-            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "RoleMemberKindId", index171);
-            row.SecurityRole = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SecurityRoleId", index174);
+            var row = index171[source.Id];
+            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "RoleMemberKindId", index172);
+            row.SecurityRole = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SecurityRoleId", index175);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RoleReading"))
         {
-            var row = index172[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
-            row.Relationship = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipId", index166);
-            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index112);
+            var row = index173[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
+            row.Relationship = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RelationshipId", index167);
+            row.SourceMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "RoleReduction"))
         {
-            var row = index173[source.Id];
+            var row = index174[source.Id];
             row.AggregateFunction = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AggregateFunctionId", index2);
-            row.RoleReading = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleReadingId", index172);
+            row.RoleReading = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleReadingId", index173);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SecurityRole"))
         {
-            var row = index174[source.Id];
+            var row = index175[source.Id];
             row.AnalyticsModel = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AnalyticsModelId", index45);
-            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index125);
+            row.ModelPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ModelPermissionId", index126);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SelectedPopulationOrder"))
         {
-            var row = index175[source.Id];
-            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index146);
+            var row = index176[source.Id];
+            row.PopulationOrder = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "PopulationOrderId", index147);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SelectedPopulationReading"))
         {
-            var row = index176[source.Id];
-            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index112);
+            var row = index177[source.Id];
+            row.Measure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SelectedRoleMeasure"))
         {
-            var row = index177[source.Id];
-            row.RoleReading = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleReadingId", index172);
+            var row = index178[source.Id];
+            row.RoleReading = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleReadingId", index173);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SortByAttribute"))
         {
-            var row = index178[source.Id];
+            var row = index179[source.Id];
             row.SortAttribute = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SortAttributeId", index48);
             row.SourceAttribute = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SourceAttributeId", index48);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Subtraction"))
         {
-            var row = index179[source.Id];
+            var row = index180[source.Id];
             row.ArithmeticOperation = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "ArithmeticOperationId", index47);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SumAggregateFunction"))
         {
-            var row = index180[source.Id];
+            var row = index181[source.Id];
             row.AggregateFunction = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AggregateFunctionId", index2);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "SumAttributeValues"))
         {
-            var row = index181[source.Id];
+            var row = index182[source.Id];
             row.AttributeSummarization = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AttributeSummarizationId", index53);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "Table"))
         {
-            var row = index182[source.Id];
+            var row = index183[source.Id];
             row.AnalyticsModel = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "AnalyticsModelId", index45);
             row.DataCategory = global::Meta.TypedModels.TypedWorkspaceBindingValidation.OptionalTarget(source, "DataCategoryId", index76);
-            row.TableKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableKindId", index183);
+            row.TableKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableKindId", index184);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "TablePermission"))
         {
-            var row = index184[source.Id];
-            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index120);
-            row.SecurityRole = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SecurityRoleId", index174);
-            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index182);
+            var row = index185[source.Id];
+            row.MetadataPermission = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MetadataPermissionId", index121);
+            row.SecurityRole = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SecurityRoleId", index175);
+            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index183);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "TableTranslation"))
         {
-            var row = index185[source.Id];
+            var row = index186[source.Id];
             row.Culture = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CultureId", index75);
-            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index182);
+            row.Table = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "TableId", index183);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "TopRoleMembers"))
         {
-            var row = index186[source.Id];
-            row.RoleReduction = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleReductionId", index173);
-            row.SortMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SortMeasureId", index112);
+            var row = index187[source.Id];
+            row.RoleReduction = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleReductionId", index174);
+            row.SortMeasure = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "SortMeasureId", index113);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "TreatMissingOperandsAsZero"))
         {
-            var row = index187[source.Id];
-            row.MissingOperandPolicy = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MissingOperandPolicyId", index123);
+            var row = index188[source.Id];
+            row.MissingOperandPolicy = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "MissingOperandPolicyId", index124);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "UnidirectionalCrossFiltering"))
         {
-            var row = index188[source.Id];
+            var row = index189[source.Id];
             row.CrossFilterDirection = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CrossFilterDirectionId", index74);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "UnnaturalHierarchy"))
         {
-            var row = index189[source.Id];
+            var row = index190[source.Id];
             row.HierarchyKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "HierarchyKindId", index96);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "UnspecifiedHierarchyStructure"))
         {
-            var row = index190[source.Id];
+            var row = index191[source.Id];
             row.HierarchyKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "HierarchyKindId", index96);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "UserRoleMember"))
         {
-            var row = index191[source.Id];
-            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleMemberKindId", index171);
+            var row = index192[source.Id];
+            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleMemberKindId", index172);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "WholeCalendarPeriod"))
         {
-            var row = index192[source.Id];
+            var row = index193[source.Id];
             row.CalendarDaySelection = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "CalendarDaySelectionId", index59);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "WindowsGroupRoleMember"))
         {
-            var row = index193[source.Id];
-            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleMemberKindId", index171);
+            var row = index194[source.Id];
+            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleMemberKindId", index172);
         }
 
         foreach (var source in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Records(state, "WindowsUserRoleMember"))
         {
-            var row = index194[source.Id];
-            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleMemberKindId", index171);
+            var row = index195[source.Id];
+            row.RoleMemberKind = global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequiredTarget(source, "RoleMemberKindId", index172);
         }
 
         return typed;
@@ -3462,101 +3479,102 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         var index97 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.HierarchyLevelList, row => row.Id, "HierarchyLevel");
         var index98 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.HierarchyTranslationList, row => row.Id, "HierarchyTranslation");
         var index99 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.InheritMetadataAccessList, row => row.Id, "InheritMetadataAccess");
-        var index100 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyAttributeList, row => row.Id, "KeyAttribute");
-        var index101 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyedMeasureList, row => row.Id, "KeyedMeasure");
-        var index102 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyedMeasureAverageList, row => row.Id, "KeyedMeasureAverage");
-        var index103 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyedMeasureRankList, row => row.Id, "KeyedMeasureRank");
-        var index104 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyedMeasureSumList, row => row.Id, "KeyedMeasureSum");
-        var index105 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.LastCalendarDayList, row => row.Id, "LastCalendarDay");
-        var index106 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.LastPresentCalendarObservationList, row => row.Id, "LastPresentCalendarObservation");
-        var index107 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ManyToManyCardinalityList, row => row.Id, "ManyToManyCardinality");
-        var index108 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ManyToManyRelationshipList, row => row.Id, "ManyToManyRelationship");
-        var index109 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ManyToOneCardinalityList, row => row.Id, "ManyToOneCardinality");
-        var index110 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MaximumAggregateFunctionList, row => row.Id, "MaximumAggregateFunction");
-        var index111 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MaximumAttributeValueList, row => row.Id, "MaximumAttributeValue");
-        var index112 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureList, row => row.Id, "Measure");
-        var index113 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureArithmeticList, row => row.Id, "MeasureArithmetic");
-        var index114 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureComparisonList, row => row.Id, "MeasureComparison");
-        var index115 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureConditionList, row => row.Id, "MeasureCondition");
-        var index116 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureConditionComparisonList, row => row.Id, "MeasureConditionComparison");
-        var index117 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureConditionPresenceList, row => row.Id, "MeasureConditionPresence");
-        var index118 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureConstantList, row => row.Id, "MeasureConstant");
-        var index119 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureTranslationList, row => row.Id, "MeasureTranslation");
-        var index120 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MetadataPermissionList, row => row.Id, "MetadataPermission");
-        var index121 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MinimumAggregateFunctionList, row => row.Id, "MinimumAggregateFunction");
-        var index122 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MinimumAttributeValueList, row => row.Id, "MinimumAttributeValue");
-        var index123 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MissingOperandPolicyList, row => row.Id, "MissingOperandPolicy");
-        var index124 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MissingValueList, row => row.Id, "MissingValue");
-        var index125 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ModelPermissionList, row => row.Id, "ModelPermission");
-        var index126 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MultiplicationList, row => row.Id, "Multiplication");
-        var index127 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NaturalHierarchyList, row => row.Id, "NaturalHierarchy");
-        var index128 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericEqualityList, row => row.Id, "NumericEquality");
-        var index129 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericGreaterOrEqualList, row => row.Id, "NumericGreaterOrEqual");
-        var index130 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericGreaterThanList, row => row.Id, "NumericGreaterThan");
-        var index131 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericInequalityList, row => row.Id, "NumericInequality");
-        var index132 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericLessOrEqualList, row => row.Id, "NumericLessOrEqual");
-        var index133 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericLessThanList, row => row.Id, "NumericLessThan");
-        var index134 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.OneToManyCardinalityList, row => row.Id, "OneToManyCardinality");
-        var index135 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.OneToOneCardinalityList, row => row.Id, "OneToOneCardinality");
-        var index136 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ParentAttributeList, row => row.Id, "ParentAttribute");
-        var index137 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveList, row => row.Id, "Perspective");
-        var index138 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveAttributeList, row => row.Id, "PerspectiveAttribute");
-        var index139 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveHierarchyList, row => row.Id, "PerspectiveHierarchy");
-        var index140 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveMeasureList, row => row.Id, "PerspectiveMeasure");
-        var index141 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveTableList, row => row.Id, "PerspectiveTable");
-        var index142 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveTranslationList, row => row.Id, "PerspectiveTranslation");
-        var index143 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationList, row => row.Id, "Population");
-        var index144 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationItemList, row => row.Id, "PopulationItem");
-        var index145 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationOffsetList, row => row.Id, "PopulationOffset");
-        var index146 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationOrderList, row => row.Id, "PopulationOrder");
-        var index147 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationPositionList, row => row.Id, "PopulationPosition");
-        var index148 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationRankList, row => row.Id, "PopulationRank");
-        var index149 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationRoleList, row => row.Id, "PopulationRole");
-        var index150 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationSumList, row => row.Id, "PopulationSum");
-        var index151 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationTotalList, row => row.Id, "PopulationTotal");
-        var index152 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PresenceExpectationList, row => row.Id, "PresenceExpectation");
-        var index153 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PresentValueList, row => row.Id, "PresentValue");
-        var index154 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PreviousRoleMeasureList, row => row.Id, "PreviousRoleMeasure");
-        var index155 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PropagateMissingOperandsList, row => row.Id, "PropagateMissingOperands");
-        var index156 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RatioMeasureList, row => row.Id, "RatioMeasure");
-        var index157 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReadAndRefreshModelList, row => row.Id, "ReadAndRefreshModel");
-        var index158 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReadMetadataList, row => row.Id, "ReadMetadata");
-        var index159 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReadModelList, row => row.Id, "ReadModel");
-        var index160 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReferencedRelationshipList, row => row.Id, "ReferencedRelationship");
-        var index161 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReferentialIntegrityGuaranteeList, row => row.Id, "ReferentialIntegrityGuarantee");
-        var index162 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RefreshModelList, row => row.Id, "RefreshModel");
-        var index163 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RegularAttributeList, row => row.Id, "RegularAttribute");
-        var index164 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RegularRelationshipList, row => row.Id, "RegularRelationship");
-        var index165 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RelationalSourceList, row => row.Id, "RelationalSource");
-        var index166 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RelationshipList, row => row.Id, "Relationship");
-        var index167 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RelationshipCardinalityList, row => row.Id, "RelationshipCardinality");
-        var index168 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RelationshipKindList, row => row.Id, "RelationshipKind");
-        var index169 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RigidAttributeRelationshipList, row => row.Id, "RigidAttributeRelationship");
-        var index170 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RoleMemberList, row => row.Id, "RoleMember");
-        var index171 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RoleMemberKindList, row => row.Id, "RoleMemberKind");
-        var index172 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RoleReadingList, row => row.Id, "RoleReading");
-        var index173 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RoleReductionList, row => row.Id, "RoleReduction");
-        var index174 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SecurityRoleList, row => row.Id, "SecurityRole");
-        var index175 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SelectedPopulationOrderList, row => row.Id, "SelectedPopulationOrder");
-        var index176 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SelectedPopulationReadingList, row => row.Id, "SelectedPopulationReading");
-        var index177 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SelectedRoleMeasureList, row => row.Id, "SelectedRoleMeasure");
-        var index178 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SortByAttributeList, row => row.Id, "SortByAttribute");
-        var index179 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SubtractionList, row => row.Id, "Subtraction");
-        var index180 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SumAggregateFunctionList, row => row.Id, "SumAggregateFunction");
-        var index181 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SumAttributeValuesList, row => row.Id, "SumAttributeValues");
-        var index182 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TableList, row => row.Id, "Table");
-        var index183 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TableKindList, row => row.Id, "TableKind");
-        var index184 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TablePermissionList, row => row.Id, "TablePermission");
-        var index185 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TableTranslationList, row => row.Id, "TableTranslation");
-        var index186 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TopRoleMembersList, row => row.Id, "TopRoleMembers");
-        var index187 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TreatMissingOperandsAsZeroList, row => row.Id, "TreatMissingOperandsAsZero");
-        var index188 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.UnidirectionalCrossFilteringList, row => row.Id, "UnidirectionalCrossFiltering");
-        var index189 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.UnnaturalHierarchyList, row => row.Id, "UnnaturalHierarchy");
-        var index190 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.UnspecifiedHierarchyStructureList, row => row.Id, "UnspecifiedHierarchyStructure");
-        var index191 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.UserRoleMemberList, row => row.Id, "UserRoleMember");
-        var index192 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.WholeCalendarPeriodList, row => row.Id, "WholeCalendarPeriod");
-        var index193 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.WindowsGroupRoleMemberList, row => row.Id, "WindowsGroupRoleMember");
-        var index194 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.WindowsUserRoleMemberList, row => row.Id, "WindowsUserRoleMember");
+        var index100 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.InputTableList, row => row.Id, "InputTable");
+        var index101 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyAttributeList, row => row.Id, "KeyAttribute");
+        var index102 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyedMeasureList, row => row.Id, "KeyedMeasure");
+        var index103 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyedMeasureAverageList, row => row.Id, "KeyedMeasureAverage");
+        var index104 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyedMeasureRankList, row => row.Id, "KeyedMeasureRank");
+        var index105 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.KeyedMeasureSumList, row => row.Id, "KeyedMeasureSum");
+        var index106 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.LastCalendarDayList, row => row.Id, "LastCalendarDay");
+        var index107 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.LastPresentCalendarObservationList, row => row.Id, "LastPresentCalendarObservation");
+        var index108 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ManyToManyCardinalityList, row => row.Id, "ManyToManyCardinality");
+        var index109 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ManyToManyRelationshipList, row => row.Id, "ManyToManyRelationship");
+        var index110 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ManyToOneCardinalityList, row => row.Id, "ManyToOneCardinality");
+        var index111 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MaximumAggregateFunctionList, row => row.Id, "MaximumAggregateFunction");
+        var index112 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MaximumAttributeValueList, row => row.Id, "MaximumAttributeValue");
+        var index113 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureList, row => row.Id, "Measure");
+        var index114 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureArithmeticList, row => row.Id, "MeasureArithmetic");
+        var index115 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureComparisonList, row => row.Id, "MeasureComparison");
+        var index116 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureConditionList, row => row.Id, "MeasureCondition");
+        var index117 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureConditionComparisonList, row => row.Id, "MeasureConditionComparison");
+        var index118 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureConditionPresenceList, row => row.Id, "MeasureConditionPresence");
+        var index119 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureConstantList, row => row.Id, "MeasureConstant");
+        var index120 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MeasureTranslationList, row => row.Id, "MeasureTranslation");
+        var index121 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MetadataPermissionList, row => row.Id, "MetadataPermission");
+        var index122 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MinimumAggregateFunctionList, row => row.Id, "MinimumAggregateFunction");
+        var index123 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MinimumAttributeValueList, row => row.Id, "MinimumAttributeValue");
+        var index124 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MissingOperandPolicyList, row => row.Id, "MissingOperandPolicy");
+        var index125 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MissingValueList, row => row.Id, "MissingValue");
+        var index126 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ModelPermissionList, row => row.Id, "ModelPermission");
+        var index127 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.MultiplicationList, row => row.Id, "Multiplication");
+        var index128 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NaturalHierarchyList, row => row.Id, "NaturalHierarchy");
+        var index129 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericEqualityList, row => row.Id, "NumericEquality");
+        var index130 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericGreaterOrEqualList, row => row.Id, "NumericGreaterOrEqual");
+        var index131 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericGreaterThanList, row => row.Id, "NumericGreaterThan");
+        var index132 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericInequalityList, row => row.Id, "NumericInequality");
+        var index133 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericLessOrEqualList, row => row.Id, "NumericLessOrEqual");
+        var index134 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.NumericLessThanList, row => row.Id, "NumericLessThan");
+        var index135 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.OneToManyCardinalityList, row => row.Id, "OneToManyCardinality");
+        var index136 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.OneToOneCardinalityList, row => row.Id, "OneToOneCardinality");
+        var index137 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ParentAttributeList, row => row.Id, "ParentAttribute");
+        var index138 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveList, row => row.Id, "Perspective");
+        var index139 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveAttributeList, row => row.Id, "PerspectiveAttribute");
+        var index140 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveHierarchyList, row => row.Id, "PerspectiveHierarchy");
+        var index141 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveMeasureList, row => row.Id, "PerspectiveMeasure");
+        var index142 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveTableList, row => row.Id, "PerspectiveTable");
+        var index143 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PerspectiveTranslationList, row => row.Id, "PerspectiveTranslation");
+        var index144 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationList, row => row.Id, "Population");
+        var index145 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationItemList, row => row.Id, "PopulationItem");
+        var index146 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationOffsetList, row => row.Id, "PopulationOffset");
+        var index147 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationOrderList, row => row.Id, "PopulationOrder");
+        var index148 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationPositionList, row => row.Id, "PopulationPosition");
+        var index149 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationRankList, row => row.Id, "PopulationRank");
+        var index150 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationRoleList, row => row.Id, "PopulationRole");
+        var index151 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationSumList, row => row.Id, "PopulationSum");
+        var index152 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PopulationTotalList, row => row.Id, "PopulationTotal");
+        var index153 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PresenceExpectationList, row => row.Id, "PresenceExpectation");
+        var index154 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PresentValueList, row => row.Id, "PresentValue");
+        var index155 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PreviousRoleMeasureList, row => row.Id, "PreviousRoleMeasure");
+        var index156 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.PropagateMissingOperandsList, row => row.Id, "PropagateMissingOperands");
+        var index157 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RatioMeasureList, row => row.Id, "RatioMeasure");
+        var index158 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReadAndRefreshModelList, row => row.Id, "ReadAndRefreshModel");
+        var index159 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReadMetadataList, row => row.Id, "ReadMetadata");
+        var index160 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReadModelList, row => row.Id, "ReadModel");
+        var index161 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReferencedRelationshipList, row => row.Id, "ReferencedRelationship");
+        var index162 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.ReferentialIntegrityGuaranteeList, row => row.Id, "ReferentialIntegrityGuarantee");
+        var index163 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RefreshModelList, row => row.Id, "RefreshModel");
+        var index164 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RegularAttributeList, row => row.Id, "RegularAttribute");
+        var index165 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RegularRelationshipList, row => row.Id, "RegularRelationship");
+        var index166 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RelationalSourceList, row => row.Id, "RelationalSource");
+        var index167 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RelationshipList, row => row.Id, "Relationship");
+        var index168 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RelationshipCardinalityList, row => row.Id, "RelationshipCardinality");
+        var index169 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RelationshipKindList, row => row.Id, "RelationshipKind");
+        var index170 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RigidAttributeRelationshipList, row => row.Id, "RigidAttributeRelationship");
+        var index171 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RoleMemberList, row => row.Id, "RoleMember");
+        var index172 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RoleMemberKindList, row => row.Id, "RoleMemberKind");
+        var index173 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RoleReadingList, row => row.Id, "RoleReading");
+        var index174 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.RoleReductionList, row => row.Id, "RoleReduction");
+        var index175 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SecurityRoleList, row => row.Id, "SecurityRole");
+        var index176 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SelectedPopulationOrderList, row => row.Id, "SelectedPopulationOrder");
+        var index177 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SelectedPopulationReadingList, row => row.Id, "SelectedPopulationReading");
+        var index178 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SelectedRoleMeasureList, row => row.Id, "SelectedRoleMeasure");
+        var index179 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SortByAttributeList, row => row.Id, "SortByAttribute");
+        var index180 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SubtractionList, row => row.Id, "Subtraction");
+        var index181 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SumAggregateFunctionList, row => row.Id, "SumAggregateFunction");
+        var index182 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.SumAttributeValuesList, row => row.Id, "SumAttributeValues");
+        var index183 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TableList, row => row.Id, "Table");
+        var index184 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TableKindList, row => row.Id, "TableKind");
+        var index185 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TablePermissionList, row => row.Id, "TablePermission");
+        var index186 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TableTranslationList, row => row.Id, "TableTranslation");
+        var index187 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TopRoleMembersList, row => row.Id, "TopRoleMembers");
+        var index188 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.TreatMissingOperandsAsZeroList, row => row.Id, "TreatMissingOperandsAsZero");
+        var index189 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.UnidirectionalCrossFilteringList, row => row.Id, "UnidirectionalCrossFiltering");
+        var index190 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.UnnaturalHierarchyList, row => row.Id, "UnnaturalHierarchy");
+        var index191 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.UnspecifiedHierarchyStructureList, row => row.Id, "UnspecifiedHierarchyStructure");
+        var index192 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.UserRoleMemberList, row => row.Id, "UserRoleMember");
+        var index193 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.WholeCalendarPeriodList, row => row.Id, "WholeCalendarPeriod");
+        var index194 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.WindowsGroupRoleMemberList, row => row.Id, "WindowsGroupRoleMember");
+        var index195 = global::Meta.TypedModels.TypedWorkspaceBindingValidation.Index(model.WindowsUserRoleMemberList, row => row.Id, "WindowsUserRoleMember");
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index0))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
@@ -3580,7 +3598,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.ModelPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index125, "AdministerModel.ModelPermission");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index126, "AdministerModel.ModelPermission");
                 target.RelationshipIds.Add("ModelPermissionId", row.ModelPermission.Id);
             }
 
@@ -3619,7 +3637,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.ModelPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index125, "AllowCubeRead.ModelPermission");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index126, "AllowCubeRead.ModelPermission");
                 target.RelationshipIds.Add("ModelPermissionId", row.ModelPermission.Id);
             }
 
@@ -3900,7 +3918,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "AnalysisMeasure.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "AnalysisMeasure.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
@@ -4019,7 +4037,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Population is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index143, "AnalysisPopulation.Population");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index144, "AnalysisPopulation.Population");
                 target.RelationshipIds.Add("PopulationId", row.Population.Id);
             }
 
@@ -4174,7 +4192,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Table is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index182, "AnalysisRoleDomain.Table");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index183, "AnalysisRoleDomain.Table");
                 target.RelationshipIds.Add("TableId", row.Table.Id);
             }
 
@@ -4285,7 +4303,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.PopulationOrder is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index146, "AnalysisSequence.PopulationOrder");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index147, "AnalysisSequence.PopulationOrder");
                 target.RelationshipIds.Add("PopulationOrderId", row.PopulationOrder.Id);
             }
 
@@ -4306,7 +4324,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Table is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index182, "AnalysisSource.Table");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index183, "AnalysisSource.Table");
                 target.RelationshipIds.Add("TableId", row.Table.Id);
             }
 
@@ -4547,7 +4565,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Table is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index182, "Attribute.Table");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index183, "Attribute.Table");
                 target.RelationshipIds.Add("TableId", row.Table.Id);
             }
 
@@ -4579,13 +4597,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.MetadataPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index120, "AttributePermission.MetadataPermission");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index121, "AttributePermission.MetadataPermission");
                 target.RelationshipIds.Add("MetadataPermissionId", row.MetadataPermission.Id);
             }
 
             if (row.SecurityRole is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SecurityRole, row.SecurityRole.Id, index174, "AttributePermission.SecurityRole");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SecurityRole, row.SecurityRole.Id, index175, "AttributePermission.SecurityRole");
                 target.RelationshipIds.Add("SecurityRoleId", row.SecurityRole.Id);
             }
 
@@ -4753,19 +4771,19 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "CalendarMeasure.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "CalendarMeasure.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             if (row.Relationship is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Relationship, row.Relationship.Id, index166, "CalendarMeasure.Relationship");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Relationship, row.Relationship.Id, index167, "CalendarMeasure.Relationship");
                 target.RelationshipIds.Add("RelationshipId", row.Relationship.Id);
             }
 
             if (row.SourceMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index112, "CalendarMeasure.SourceMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index113, "CalendarMeasure.SourceMeasure");
                 target.RelationshipIds.Add("SourceMeasureId", row.SourceMeasure.Id);
             }
 
@@ -4895,37 +4913,37 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.MeasureComparison is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureComparison, row.MeasureComparison.Id, index114, "ConditionalMeasure.MeasureComparison");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureComparison, row.MeasureComparison.Id, index115, "ConditionalMeasure.MeasureComparison");
                 target.RelationshipIds.Add("MeasureComparisonId", row.MeasureComparison.Id);
             }
 
             if (row.MeasureCondition is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureCondition, row.MeasureCondition.Id, index115, "ConditionalMeasure.MeasureCondition");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureCondition, row.MeasureCondition.Id, index116, "ConditionalMeasure.MeasureCondition");
                 target.RelationshipIds.Add("MeasureConditionId", row.MeasureCondition.Id);
             }
 
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "ConditionalMeasure.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "ConditionalMeasure.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             if (row.WhenFalse is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.WhenFalse, row.WhenFalse.Id, index112, "ConditionalMeasure.WhenFalse");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.WhenFalse, row.WhenFalse.Id, index113, "ConditionalMeasure.WhenFalse");
                 target.RelationshipIds.Add("WhenFalseId", row.WhenFalse.Id);
             }
 
             if (row.WhenMissing is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.WhenMissing, row.WhenMissing.Id, index112, "ConditionalMeasure.WhenMissing");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.WhenMissing, row.WhenMissing.Id, index113, "ConditionalMeasure.WhenMissing");
                 target.RelationshipIds.Add("WhenMissingId", row.WhenMissing.Id);
             }
 
             if (row.WhenTrue is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.WhenTrue, row.WhenTrue.Id, index112, "ConditionalMeasure.WhenTrue");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.WhenTrue, row.WhenTrue.Id, index113, "ConditionalMeasure.WhenTrue");
                 target.RelationshipIds.Add("WhenTrueId", row.WhenTrue.Id);
             }
 
@@ -5048,7 +5066,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.RelationshipKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index168, "DataMiningRelationship.RelationshipKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index169, "DataMiningRelationship.RelationshipKind");
                 target.RelationshipIds.Add("RelationshipKindId", row.RelationshipKind.Id);
             }
 
@@ -5131,7 +5149,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.MetadataPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index120, "DenyMetadataAccess.MetadataPermission");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index121, "DenyMetadataAccess.MetadataPermission");
                 target.RelationshipIds.Add("MetadataPermissionId", row.MetadataPermission.Id);
             }
 
@@ -5146,7 +5164,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.ModelPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index125, "DenyModelAccess.ModelPermission");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index126, "DenyModelAccess.ModelPermission");
                 target.RelationshipIds.Add("ModelPermissionId", row.ModelPermission.Id);
             }
 
@@ -5161,7 +5179,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.PopulationOrder is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index146, "DescendingPopulationOrder.PopulationOrder");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index147, "DescendingPopulationOrder.PopulationOrder");
                 target.RelationshipIds.Add("PopulationOrderId", row.PopulationOrder.Id);
             }
 
@@ -5176,7 +5194,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.TableKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.TableKind, row.TableKind.Id, index183, "DimensionTable.TableKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.TableKind, row.TableKind.Id, index184, "DimensionTable.TableKind");
                 target.RelationshipIds.Add("TableKindId", row.TableKind.Id);
             }
 
@@ -5230,7 +5248,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.RelationshipKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index168, "FactRelationship.RelationshipKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index169, "FactRelationship.RelationshipKind");
                 target.RelationshipIds.Add("RelationshipKindId", row.RelationshipKind.Id);
             }
 
@@ -5245,7 +5263,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.TableKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.TableKind, row.TableKind.Id, index183, "FactTable.TableKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.TableKind, row.TableKind.Id, index184, "FactTable.TableKind");
                 target.RelationshipIds.Add("TableKindId", row.TableKind.Id);
             }
 
@@ -5305,7 +5323,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.RoleMemberKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index171, "GroupRoleMember.RoleMemberKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index172, "GroupRoleMember.RoleMemberKind");
                 target.RelationshipIds.Add("RoleMemberKindId", row.RoleMemberKind.Id);
             }
 
@@ -5334,7 +5352,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Table is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index182, "Hierarchy.Table");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index183, "Hierarchy.Table");
                 target.RelationshipIds.Add("TableId", row.Table.Id);
             }
 
@@ -5408,7 +5426,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.MetadataPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index120, "InheritMetadataAccess.MetadataPermission");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index121, "InheritMetadataAccess.MetadataPermission");
                 target.RelationshipIds.Add("MetadataPermissionId", row.MetadataPermission.Id);
             }
 
@@ -5416,6 +5434,21 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index100))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
+            if (row.TableKind is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.TableKind, row.TableKind.Id, index184, "InputTable.TableKind");
+                target.RelationshipIds.Add("TableKindId", row.TableKind.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("InputTable").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index101))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5430,52 +5463,31 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("KeyAttribute").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index101))
-        {
-            var target = new global::Meta.Operations.Domain.GenericRecord
-            {
-                Id = row.Id
-            };
-            if (row.Measure is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "KeyedMeasure.Measure");
-                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
-            }
-
-            if (row.Relationship is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Relationship, row.Relationship.Id, index166, "KeyedMeasure.Relationship");
-                target.RelationshipIds.Add("RelationshipId", row.Relationship.Id);
-            }
-
-            if (row.SourceMeasure is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index112, "KeyedMeasure.SourceMeasure");
-                target.RelationshipIds.Add("SourceMeasureId", row.SourceMeasure.Id);
-            }
-
-            instance.GetOrCreateEntityRecords("KeyedMeasure").Add(target);
-        }
-
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index102))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
                 Id = row.Id
             };
-            if (row.KeyedMeasure is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.KeyedMeasure, row.KeyedMeasure.Id, index101, "KeyedMeasureAverage.KeyedMeasure");
-                target.RelationshipIds.Add("KeyedMeasureId", row.KeyedMeasure.Id);
-            }
-
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "KeyedMeasureAverage.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "KeyedMeasure.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
-            instance.GetOrCreateEntityRecords("KeyedMeasureAverage").Add(target);
+            if (row.Relationship is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Relationship, row.Relationship.Id, index167, "KeyedMeasure.Relationship");
+                target.RelationshipIds.Add("RelationshipId", row.Relationship.Id);
+            }
+
+            if (row.SourceMeasure is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index113, "KeyedMeasure.SourceMeasure");
+                target.RelationshipIds.Add("SourceMeasureId", row.SourceMeasure.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("KeyedMeasure").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index103))
@@ -5486,17 +5498,17 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.KeyedMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.KeyedMeasure, row.KeyedMeasure.Id, index101, "KeyedMeasureRank.KeyedMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.KeyedMeasure, row.KeyedMeasure.Id, index102, "KeyedMeasureAverage.KeyedMeasure");
                 target.RelationshipIds.Add("KeyedMeasureId", row.KeyedMeasure.Id);
             }
 
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "KeyedMeasureRank.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "KeyedMeasureAverage.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
-            instance.GetOrCreateEntityRecords("KeyedMeasureRank").Add(target);
+            instance.GetOrCreateEntityRecords("KeyedMeasureAverage").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index104))
@@ -5507,20 +5519,41 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.KeyedMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.KeyedMeasure, row.KeyedMeasure.Id, index101, "KeyedMeasureSum.KeyedMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.KeyedMeasure, row.KeyedMeasure.Id, index102, "KeyedMeasureRank.KeyedMeasure");
                 target.RelationshipIds.Add("KeyedMeasureId", row.KeyedMeasure.Id);
             }
 
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "KeyedMeasureSum.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "KeyedMeasureRank.Measure");
+                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("KeyedMeasureRank").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index105))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
+            if (row.KeyedMeasure is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.KeyedMeasure, row.KeyedMeasure.Id, index102, "KeyedMeasureSum.KeyedMeasure");
+                target.RelationshipIds.Add("KeyedMeasureId", row.KeyedMeasure.Id);
+            }
+
+            if (row.Measure is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "KeyedMeasureSum.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             instance.GetOrCreateEntityRecords("KeyedMeasureSum").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index105))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index106))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5535,7 +5568,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("LastCalendarDay").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index106))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index107))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5550,7 +5583,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("LastPresentCalendarObservation").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index107))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index108))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5558,26 +5591,11 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.RelationshipCardinality is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index167, "ManyToManyCardinality.RelationshipCardinality");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index168, "ManyToManyCardinality.RelationshipCardinality");
                 target.RelationshipIds.Add("RelationshipCardinalityId", row.RelationshipCardinality.Id);
             }
 
             instance.GetOrCreateEntityRecords("ManyToManyCardinality").Add(target);
-        }
-
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index108))
-        {
-            var target = new global::Meta.Operations.Domain.GenericRecord
-            {
-                Id = row.Id
-            };
-            if (row.RelationshipKind is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index168, "ManyToManyRelationship.RelationshipKind");
-                target.RelationshipIds.Add("RelationshipKindId", row.RelationshipKind.Id);
-            }
-
-            instance.GetOrCreateEntityRecords("ManyToManyRelationship").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index109))
@@ -5586,16 +5604,31 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
+            if (row.RelationshipKind is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index169, "ManyToManyRelationship.RelationshipKind");
+                target.RelationshipIds.Add("RelationshipKindId", row.RelationshipKind.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("ManyToManyRelationship").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index110))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
             if (row.RelationshipCardinality is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index167, "ManyToOneCardinality.RelationshipCardinality");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index168, "ManyToOneCardinality.RelationshipCardinality");
                 target.RelationshipIds.Add("RelationshipCardinalityId", row.RelationshipCardinality.Id);
             }
 
             instance.GetOrCreateEntityRecords("ManyToOneCardinality").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index110))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index111))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5610,7 +5643,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("MaximumAggregateFunction").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index111))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index112))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5625,7 +5658,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("MaximumAttributeValue").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index112))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index113))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5657,14 +5690,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Table is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index182, "Measure.Table");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index183, "Measure.Table");
                 target.RelationshipIds.Add("TableId", row.Table.Id);
             }
 
             instance.GetOrCreateEntityRecords("Measure").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index113))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index114))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5678,32 +5711,32 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.LeftMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.LeftMeasure, row.LeftMeasure.Id, index112, "MeasureArithmetic.LeftMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.LeftMeasure, row.LeftMeasure.Id, index113, "MeasureArithmetic.LeftMeasure");
                 target.RelationshipIds.Add("LeftMeasureId", row.LeftMeasure.Id);
             }
 
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "MeasureArithmetic.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "MeasureArithmetic.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             if (row.MissingOperandPolicy is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MissingOperandPolicy, row.MissingOperandPolicy.Id, index123, "MeasureArithmetic.MissingOperandPolicy");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MissingOperandPolicy, row.MissingOperandPolicy.Id, index124, "MeasureArithmetic.MissingOperandPolicy");
                 target.RelationshipIds.Add("MissingOperandPolicyId", row.MissingOperandPolicy.Id);
             }
 
             if (row.RightMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RightMeasure, row.RightMeasure.Id, index112, "MeasureArithmetic.RightMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RightMeasure, row.RightMeasure.Id, index113, "MeasureArithmetic.RightMeasure");
                 target.RelationshipIds.Add("RightMeasureId", row.RightMeasure.Id);
             }
 
             instance.GetOrCreateEntityRecords("MeasureArithmetic").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index114))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index115))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5717,20 +5750,20 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.LeftMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.LeftMeasure, row.LeftMeasure.Id, index112, "MeasureComparison.LeftMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.LeftMeasure, row.LeftMeasure.Id, index113, "MeasureComparison.LeftMeasure");
                 target.RelationshipIds.Add("LeftMeasureId", row.LeftMeasure.Id);
             }
 
             if (row.RightMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RightMeasure, row.RightMeasure.Id, index112, "MeasureComparison.RightMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RightMeasure, row.RightMeasure.Id, index113, "MeasureComparison.RightMeasure");
                 target.RelationshipIds.Add("RightMeasureId", row.RightMeasure.Id);
             }
 
             instance.GetOrCreateEntityRecords("MeasureComparison").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index115))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index116))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5745,7 +5778,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("MeasureCondition").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index116))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index117))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5755,20 +5788,20 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 target.Values.Add("Negated", row.Negated);
             if (row.MeasureComparison is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureComparison, row.MeasureComparison.Id, index114, "MeasureConditionComparison.MeasureComparison");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureComparison, row.MeasureComparison.Id, index115, "MeasureConditionComparison.MeasureComparison");
                 target.RelationshipIds.Add("MeasureComparisonId", row.MeasureComparison.Id);
             }
 
             if (row.MeasureCondition is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureCondition, row.MeasureCondition.Id, index115, "MeasureConditionComparison.MeasureCondition");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureCondition, row.MeasureCondition.Id, index116, "MeasureConditionComparison.MeasureCondition");
                 target.RelationshipIds.Add("MeasureConditionId", row.MeasureCondition.Id);
             }
 
             instance.GetOrCreateEntityRecords("MeasureConditionComparison").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index117))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index118))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5776,26 +5809,26 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.MeasureCondition is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureCondition, row.MeasureCondition.Id, index115, "MeasureConditionPresence.MeasureCondition");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MeasureCondition, row.MeasureCondition.Id, index116, "MeasureConditionPresence.MeasureCondition");
                 target.RelationshipIds.Add("MeasureConditionId", row.MeasureCondition.Id);
             }
 
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "MeasureConditionPresence.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "MeasureConditionPresence.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             if (row.PresenceExpectation is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PresenceExpectation, row.PresenceExpectation.Id, index152, "MeasureConditionPresence.PresenceExpectation");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PresenceExpectation, row.PresenceExpectation.Id, index153, "MeasureConditionPresence.PresenceExpectation");
                 target.RelationshipIds.Add("PresenceExpectationId", row.PresenceExpectation.Id);
             }
 
             instance.GetOrCreateEntityRecords("MeasureConditionPresence").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index118))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index119))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5805,14 +5838,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 target.Values.Add("IntegerValue", row.IntegerValue);
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "MeasureConstant.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "MeasureConstant.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             instance.GetOrCreateEntityRecords("MeasureConstant").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index119))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index120))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5830,14 +5863,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "MeasureTranslation.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "MeasureTranslation.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             instance.GetOrCreateEntityRecords("MeasureTranslation").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index120))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index121))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5846,7 +5879,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("MetadataPermission").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index121))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index122))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5861,7 +5894,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("MinimumAggregateFunction").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index122))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index123))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5876,7 +5909,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("MinimumAttributeValue").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index123))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index124))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5885,7 +5918,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("MissingOperandPolicy").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index124))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index125))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5893,14 +5926,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.PresenceExpectation is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PresenceExpectation, row.PresenceExpectation.Id, index152, "MissingValue.PresenceExpectation");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PresenceExpectation, row.PresenceExpectation.Id, index153, "MissingValue.PresenceExpectation");
                 target.RelationshipIds.Add("PresenceExpectationId", row.PresenceExpectation.Id);
             }
 
             instance.GetOrCreateEntityRecords("MissingValue").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index125))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index126))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5909,7 +5942,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("ModelPermission").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index126))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index127))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5924,7 +5957,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("Multiplication").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index127))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index128))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5939,7 +5972,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("NaturalHierarchy").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index128))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index129))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5954,7 +5987,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("NumericEquality").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index129))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index130))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5969,7 +6002,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("NumericGreaterOrEqual").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index130))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index131))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5984,7 +6017,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("NumericGreaterThan").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index131))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index132))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -5999,7 +6032,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("NumericInequality").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index132))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index133))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6014,7 +6047,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("NumericLessOrEqual").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index133))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index134))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6029,21 +6062,6 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("NumericLessThan").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index134))
-        {
-            var target = new global::Meta.Operations.Domain.GenericRecord
-            {
-                Id = row.Id
-            };
-            if (row.RelationshipCardinality is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index167, "OneToManyCardinality.RelationshipCardinality");
-                target.RelationshipIds.Add("RelationshipCardinalityId", row.RelationshipCardinality.Id);
-            }
-
-            instance.GetOrCreateEntityRecords("OneToManyCardinality").Add(target);
-        }
-
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index135))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
@@ -6052,14 +6070,29 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.RelationshipCardinality is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index167, "OneToOneCardinality.RelationshipCardinality");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index168, "OneToManyCardinality.RelationshipCardinality");
+                target.RelationshipIds.Add("RelationshipCardinalityId", row.RelationshipCardinality.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("OneToManyCardinality").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index136))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
+            if (row.RelationshipCardinality is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index168, "OneToOneCardinality.RelationshipCardinality");
                 target.RelationshipIds.Add("RelationshipCardinalityId", row.RelationshipCardinality.Id);
             }
 
             instance.GetOrCreateEntityRecords("OneToOneCardinality").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index136))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index137))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6074,7 +6107,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("ParentAttribute").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index137))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index138))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6093,7 +6126,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("Perspective").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index138))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index139))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6107,14 +6140,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Perspective is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index137, "PerspectiveAttribute.Perspective");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index138, "PerspectiveAttribute.Perspective");
                 target.RelationshipIds.Add("PerspectiveId", row.Perspective.Id);
             }
 
             instance.GetOrCreateEntityRecords("PerspectiveAttribute").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index139))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index140))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6128,32 +6161,11 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Perspective is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index137, "PerspectiveHierarchy.Perspective");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index138, "PerspectiveHierarchy.Perspective");
                 target.RelationshipIds.Add("PerspectiveId", row.Perspective.Id);
             }
 
             instance.GetOrCreateEntityRecords("PerspectiveHierarchy").Add(target);
-        }
-
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index140))
-        {
-            var target = new global::Meta.Operations.Domain.GenericRecord
-            {
-                Id = row.Id
-            };
-            if (row.Measure is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "PerspectiveMeasure.Measure");
-                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
-            }
-
-            if (row.Perspective is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index137, "PerspectiveMeasure.Perspective");
-                target.RelationshipIds.Add("PerspectiveId", row.Perspective.Id);
-            }
-
-            instance.GetOrCreateEntityRecords("PerspectiveMeasure").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index141))
@@ -6162,22 +6174,43 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
+            if (row.Measure is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "PerspectiveMeasure.Measure");
+                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
+            }
+
             if (row.Perspective is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index137, "PerspectiveTable.Perspective");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index138, "PerspectiveMeasure.Perspective");
+                target.RelationshipIds.Add("PerspectiveId", row.Perspective.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("PerspectiveMeasure").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index142))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
+            if (row.Perspective is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index138, "PerspectiveTable.Perspective");
                 target.RelationshipIds.Add("PerspectiveId", row.Perspective.Id);
             }
 
             if (row.Table is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index182, "PerspectiveTable.Table");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index183, "PerspectiveTable.Table");
                 target.RelationshipIds.Add("TableId", row.Table.Id);
             }
 
             instance.GetOrCreateEntityRecords("PerspectiveTable").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index142))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index143))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6195,14 +6228,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Perspective is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index137, "PerspectiveTranslation.Perspective");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Perspective, row.Perspective.Id, index138, "PerspectiveTranslation.Perspective");
                 target.RelationshipIds.Add("PerspectiveId", row.Perspective.Id);
             }
 
             instance.GetOrCreateEntityRecords("PerspectiveTranslation").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index143))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index144))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6212,14 +6245,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 target.Values.Add("Name", row.Name);
             if (row.Occurrences is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Occurrences, row.Occurrences.Id, index112, "Population.Occurrences");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Occurrences, row.Occurrences.Id, index113, "Population.Occurrences");
                 target.RelationshipIds.Add("OccurrencesId", row.Occurrences.Id);
             }
 
             instance.GetOrCreateEntityRecords("Population").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index144))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index145))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6229,26 +6262,26 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 target.Values.Add("Position", row.Position);
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "PopulationItem.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "PopulationItem.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             if (row.PopulationOrder is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index146, "PopulationItem.PopulationOrder");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index147, "PopulationItem.PopulationOrder");
                 target.RelationshipIds.Add("PopulationOrderId", row.PopulationOrder.Id);
             }
 
             if (row.SourceMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index112, "PopulationItem.SourceMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index113, "PopulationItem.SourceMeasure");
                 target.RelationshipIds.Add("SourceMeasureId", row.SourceMeasure.Id);
             }
 
             instance.GetOrCreateEntityRecords("PopulationItem").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index145))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index146))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6258,26 +6291,26 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 target.Values.Add("Offset", row.Offset);
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "PopulationOffset.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "PopulationOffset.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             if (row.PopulationOrder is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index146, "PopulationOffset.PopulationOrder");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index147, "PopulationOffset.PopulationOrder");
                 target.RelationshipIds.Add("PopulationOrderId", row.PopulationOrder.Id);
             }
 
             if (row.SourceMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index112, "PopulationOffset.SourceMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index113, "PopulationOffset.SourceMeasure");
                 target.RelationshipIds.Add("SourceMeasureId", row.SourceMeasure.Id);
             }
 
             instance.GetOrCreateEntityRecords("PopulationOffset").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index146))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index147))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6287,38 +6320,17 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 target.Values.Add("Name", row.Name);
             if (row.Population is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index143, "PopulationOrder.Population");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index144, "PopulationOrder.Population");
                 target.RelationshipIds.Add("PopulationId", row.Population.Id);
             }
 
             if (row.SortMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SortMeasure, row.SortMeasure.Id, index112, "PopulationOrder.SortMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SortMeasure, row.SortMeasure.Id, index113, "PopulationOrder.SortMeasure");
                 target.RelationshipIds.Add("SortMeasureId", row.SortMeasure.Id);
             }
 
             instance.GetOrCreateEntityRecords("PopulationOrder").Add(target);
-        }
-
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index147))
-        {
-            var target = new global::Meta.Operations.Domain.GenericRecord
-            {
-                Id = row.Id
-            };
-            if (row.Measure is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "PopulationPosition.Measure");
-                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
-            }
-
-            if (row.PopulationOrder is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index146, "PopulationPosition.PopulationOrder");
-                target.RelationshipIds.Add("PopulationOrderId", row.PopulationOrder.Id);
-            }
-
-            instance.GetOrCreateEntityRecords("PopulationPosition").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index148))
@@ -6329,17 +6341,17 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "PopulationRank.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "PopulationPosition.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             if (row.PopulationOrder is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index146, "PopulationRank.PopulationOrder");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index147, "PopulationPosition.PopulationOrder");
                 target.RelationshipIds.Add("PopulationOrderId", row.PopulationOrder.Id);
             }
 
-            instance.GetOrCreateEntityRecords("PopulationRank").Add(target);
+            instance.GetOrCreateEntityRecords("PopulationPosition").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index149))
@@ -6348,19 +6360,19 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.Population is not null)
+            if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index143, "PopulationRole.Population");
-                target.RelationshipIds.Add("PopulationId", row.Population.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "PopulationRank.Measure");
+                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
-            if (row.Relationship is not null)
+            if (row.PopulationOrder is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Relationship, row.Relationship.Id, index166, "PopulationRole.Relationship");
-                target.RelationshipIds.Add("RelationshipId", row.Relationship.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index147, "PopulationRank.PopulationOrder");
+                target.RelationshipIds.Add("PopulationOrderId", row.PopulationOrder.Id);
             }
 
-            instance.GetOrCreateEntityRecords("PopulationRole").Add(target);
+            instance.GetOrCreateEntityRecords("PopulationRank").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index150))
@@ -6369,25 +6381,19 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.Measure is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "PopulationSum.Measure");
-                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
-            }
-
             if (row.Population is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index143, "PopulationSum.Population");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index144, "PopulationRole.Population");
                 target.RelationshipIds.Add("PopulationId", row.Population.Id);
             }
 
-            if (row.SourceMeasure is not null)
+            if (row.Relationship is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index112, "PopulationSum.SourceMeasure");
-                target.RelationshipIds.Add("SourceMeasureId", row.SourceMeasure.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Relationship, row.Relationship.Id, index167, "PopulationRole.Relationship");
+                target.RelationshipIds.Add("RelationshipId", row.Relationship.Id);
             }
 
-            instance.GetOrCreateEntityRecords("PopulationSum").Add(target);
+            instance.GetOrCreateEntityRecords("PopulationRole").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index151))
@@ -6398,23 +6404,23 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "PopulationTotal.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "PopulationSum.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             if (row.Population is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index143, "PopulationTotal.Population");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index144, "PopulationSum.Population");
                 target.RelationshipIds.Add("PopulationId", row.Population.Id);
             }
 
             if (row.SourceMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index112, "PopulationTotal.SourceMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index113, "PopulationSum.SourceMeasure");
                 target.RelationshipIds.Add("SourceMeasureId", row.SourceMeasure.Id);
             }
 
-            instance.GetOrCreateEntityRecords("PopulationTotal").Add(target);
+            instance.GetOrCreateEntityRecords("PopulationSum").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index152))
@@ -6423,7 +6429,25 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            instance.GetOrCreateEntityRecords("PresenceExpectation").Add(target);
+            if (row.Measure is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "PopulationTotal.Measure");
+                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
+            }
+
+            if (row.Population is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Population, row.Population.Id, index144, "PopulationTotal.Population");
+                target.RelationshipIds.Add("PopulationId", row.Population.Id);
+            }
+
+            if (row.SourceMeasure is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index113, "PopulationTotal.SourceMeasure");
+                target.RelationshipIds.Add("SourceMeasureId", row.SourceMeasure.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("PopulationTotal").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index153))
@@ -6432,13 +6456,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.PresenceExpectation is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PresenceExpectation, row.PresenceExpectation.Id, index152, "PresentValue.PresenceExpectation");
-                target.RelationshipIds.Add("PresenceExpectationId", row.PresenceExpectation.Id);
-            }
-
-            instance.GetOrCreateEntityRecords("PresentValue").Add(target);
+            instance.GetOrCreateEntityRecords("PresenceExpectation").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index154))
@@ -6447,13 +6465,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.RoleReading is not null)
+            if (row.PresenceExpectation is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleReading, row.RoleReading.Id, index172, "PreviousRoleMeasure.RoleReading");
-                target.RelationshipIds.Add("RoleReadingId", row.RoleReading.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PresenceExpectation, row.PresenceExpectation.Id, index153, "PresentValue.PresenceExpectation");
+                target.RelationshipIds.Add("PresenceExpectationId", row.PresenceExpectation.Id);
             }
 
-            instance.GetOrCreateEntityRecords("PreviousRoleMeasure").Add(target);
+            instance.GetOrCreateEntityRecords("PresentValue").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index155))
@@ -6462,13 +6480,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.MissingOperandPolicy is not null)
+            if (row.RoleReading is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MissingOperandPolicy, row.MissingOperandPolicy.Id, index123, "PropagateMissingOperands.MissingOperandPolicy");
-                target.RelationshipIds.Add("MissingOperandPolicyId", row.MissingOperandPolicy.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleReading, row.RoleReading.Id, index173, "PreviousRoleMeasure.RoleReading");
+                target.RelationshipIds.Add("RoleReadingId", row.RoleReading.Id);
             }
 
-            instance.GetOrCreateEntityRecords("PropagateMissingOperands").Add(target);
+            instance.GetOrCreateEntityRecords("PreviousRoleMeasure").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index156))
@@ -6477,25 +6495,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.DenominatorMeasure is not null)
+            if (row.MissingOperandPolicy is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.DenominatorMeasure, row.DenominatorMeasure.Id, index112, "RatioMeasure.DenominatorMeasure");
-                target.RelationshipIds.Add("DenominatorMeasureId", row.DenominatorMeasure.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MissingOperandPolicy, row.MissingOperandPolicy.Id, index124, "PropagateMissingOperands.MissingOperandPolicy");
+                target.RelationshipIds.Add("MissingOperandPolicyId", row.MissingOperandPolicy.Id);
             }
 
-            if (row.Measure is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "RatioMeasure.Measure");
-                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
-            }
-
-            if (row.NumeratorMeasure is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.NumeratorMeasure, row.NumeratorMeasure.Id, index112, "RatioMeasure.NumeratorMeasure");
-                target.RelationshipIds.Add("NumeratorMeasureId", row.NumeratorMeasure.Id);
-            }
-
-            instance.GetOrCreateEntityRecords("RatioMeasure").Add(target);
+            instance.GetOrCreateEntityRecords("PropagateMissingOperands").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index157))
@@ -6504,13 +6510,25 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.ModelPermission is not null)
+            if (row.DenominatorMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index125, "ReadAndRefreshModel.ModelPermission");
-                target.RelationshipIds.Add("ModelPermissionId", row.ModelPermission.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.DenominatorMeasure, row.DenominatorMeasure.Id, index113, "RatioMeasure.DenominatorMeasure");
+                target.RelationshipIds.Add("DenominatorMeasureId", row.DenominatorMeasure.Id);
             }
 
-            instance.GetOrCreateEntityRecords("ReadAndRefreshModel").Add(target);
+            if (row.Measure is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "RatioMeasure.Measure");
+                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
+            }
+
+            if (row.NumeratorMeasure is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.NumeratorMeasure, row.NumeratorMeasure.Id, index113, "RatioMeasure.NumeratorMeasure");
+                target.RelationshipIds.Add("NumeratorMeasureId", row.NumeratorMeasure.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("RatioMeasure").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index158))
@@ -6519,13 +6537,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.MetadataPermission is not null)
+            if (row.ModelPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index120, "ReadMetadata.MetadataPermission");
-                target.RelationshipIds.Add("MetadataPermissionId", row.MetadataPermission.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index126, "ReadAndRefreshModel.ModelPermission");
+                target.RelationshipIds.Add("ModelPermissionId", row.ModelPermission.Id);
             }
 
-            instance.GetOrCreateEntityRecords("ReadMetadata").Add(target);
+            instance.GetOrCreateEntityRecords("ReadAndRefreshModel").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index159))
@@ -6534,13 +6552,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.ModelPermission is not null)
+            if (row.MetadataPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index125, "ReadModel.ModelPermission");
-                target.RelationshipIds.Add("ModelPermissionId", row.ModelPermission.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index121, "ReadMetadata.MetadataPermission");
+                target.RelationshipIds.Add("MetadataPermissionId", row.MetadataPermission.Id);
             }
 
-            instance.GetOrCreateEntityRecords("ReadModel").Add(target);
+            instance.GetOrCreateEntityRecords("ReadMetadata").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index160))
@@ -6549,13 +6567,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.RelationshipKind is not null)
+            if (row.ModelPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index168, "ReferencedRelationship.RelationshipKind");
-                target.RelationshipIds.Add("RelationshipKindId", row.RelationshipKind.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index126, "ReadModel.ModelPermission");
+                target.RelationshipIds.Add("ModelPermissionId", row.ModelPermission.Id);
             }
 
-            instance.GetOrCreateEntityRecords("ReferencedRelationship").Add(target);
+            instance.GetOrCreateEntityRecords("ReadModel").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index161))
@@ -6564,7 +6582,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            instance.GetOrCreateEntityRecords("ReferentialIntegrityGuarantee").Add(target);
+            if (row.RelationshipKind is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index169, "ReferencedRelationship.RelationshipKind");
+                target.RelationshipIds.Add("RelationshipKindId", row.RelationshipKind.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("ReferencedRelationship").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index162))
@@ -6573,16 +6597,25 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
+            instance.GetOrCreateEntityRecords("ReferentialIntegrityGuarantee").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index163))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
             if (row.ModelPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index125, "RefreshModel.ModelPermission");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index126, "RefreshModel.ModelPermission");
                 target.RelationshipIds.Add("ModelPermissionId", row.ModelPermission.Id);
             }
 
             instance.GetOrCreateEntityRecords("RefreshModel").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index163))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index164))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6597,7 +6630,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("RegularAttribute").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index164))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index165))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6605,14 +6638,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.RelationshipKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index168, "RegularRelationship.RelationshipKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index169, "RegularRelationship.RelationshipKind");
                 target.RelationshipIds.Add("RelationshipKindId", row.RelationshipKind.Id);
             }
 
             instance.GetOrCreateEntityRecords("RegularRelationship").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index165))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index166))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6627,7 +6660,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("RelationalSource").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index166))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index167))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6653,7 +6686,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.FromTable is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.FromTable, row.FromTable.Id, index182, "Relationship.FromTable");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.FromTable, row.FromTable.Id, index183, "Relationship.FromTable");
                 target.RelationshipIds.Add("FromTableId", row.FromTable.Id);
             }
 
@@ -6665,25 +6698,25 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.IntermediateTable is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.IntermediateTable, row.IntermediateTable.Id, index182, "Relationship.IntermediateTable");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.IntermediateTable, row.IntermediateTable.Id, index183, "Relationship.IntermediateTable");
                 target.RelationshipIds.Add("IntermediateTableId", row.IntermediateTable.Id);
             }
 
             if (row.ReferentialIntegrityGuarantee is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ReferentialIntegrityGuarantee, row.ReferentialIntegrityGuarantee.Id, index161, "Relationship.ReferentialIntegrityGuarantee");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ReferentialIntegrityGuarantee, row.ReferentialIntegrityGuarantee.Id, index162, "Relationship.ReferentialIntegrityGuarantee");
                 target.RelationshipIds.Add("ReferentialIntegrityGuaranteeId", row.ReferentialIntegrityGuarantee.Id);
             }
 
             if (row.RelationshipCardinality is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index167, "Relationship.RelationshipCardinality");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipCardinality, row.RelationshipCardinality.Id, index168, "Relationship.RelationshipCardinality");
                 target.RelationshipIds.Add("RelationshipCardinalityId", row.RelationshipCardinality.Id);
             }
 
             if (row.RelationshipKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index168, "Relationship.RelationshipKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RelationshipKind, row.RelationshipKind.Id, index169, "Relationship.RelationshipKind");
                 target.RelationshipIds.Add("RelationshipKindId", row.RelationshipKind.Id);
             }
 
@@ -6695,20 +6728,11 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.ToTable is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ToTable, row.ToTable.Id, index182, "Relationship.ToTable");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ToTable, row.ToTable.Id, index183, "Relationship.ToTable");
                 target.RelationshipIds.Add("ToTableId", row.ToTable.Id);
             }
 
             instance.GetOrCreateEntityRecords("Relationship").Add(target);
-        }
-
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index167))
-        {
-            var target = new global::Meta.Operations.Domain.GenericRecord
-            {
-                Id = row.Id
-            };
-            instance.GetOrCreateEntityRecords("RelationshipCardinality").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index168))
@@ -6717,10 +6741,19 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            instance.GetOrCreateEntityRecords("RelationshipKind").Add(target);
+            instance.GetOrCreateEntityRecords("RelationshipCardinality").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index169))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
+            instance.GetOrCreateEntityRecords("RelationshipKind").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index170))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6735,7 +6768,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("RigidAttributeRelationship").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index170))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index171))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6745,26 +6778,17 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 target.Values.Add("MemberName", row.MemberName);
             if (row.RoleMemberKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index171, "RoleMember.RoleMemberKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index172, "RoleMember.RoleMemberKind");
                 target.RelationshipIds.Add("RoleMemberKindId", row.RoleMemberKind.Id);
             }
 
             if (row.SecurityRole is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SecurityRole, row.SecurityRole.Id, index174, "RoleMember.SecurityRole");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SecurityRole, row.SecurityRole.Id, index175, "RoleMember.SecurityRole");
                 target.RelationshipIds.Add("SecurityRoleId", row.SecurityRole.Id);
             }
 
             instance.GetOrCreateEntityRecords("RoleMember").Add(target);
-        }
-
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index171))
-        {
-            var target = new global::Meta.Operations.Domain.GenericRecord
-            {
-                Id = row.Id
-            };
-            instance.GetOrCreateEntityRecords("RoleMemberKind").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index172))
@@ -6773,28 +6797,37 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
+            instance.GetOrCreateEntityRecords("RoleMemberKind").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index173))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
             if (row.Measure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "RoleReading.Measure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "RoleReading.Measure");
                 target.RelationshipIds.Add("MeasureId", row.Measure.Id);
             }
 
             if (row.Relationship is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Relationship, row.Relationship.Id, index166, "RoleReading.Relationship");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Relationship, row.Relationship.Id, index167, "RoleReading.Relationship");
                 target.RelationshipIds.Add("RelationshipId", row.Relationship.Id);
             }
 
             if (row.SourceMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index112, "RoleReading.SourceMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SourceMeasure, row.SourceMeasure.Id, index113, "RoleReading.SourceMeasure");
                 target.RelationshipIds.Add("SourceMeasureId", row.SourceMeasure.Id);
             }
 
             instance.GetOrCreateEntityRecords("RoleReading").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index173))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index174))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6808,14 +6841,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.RoleReading is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleReading, row.RoleReading.Id, index172, "RoleReduction.RoleReading");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleReading, row.RoleReading.Id, index173, "RoleReduction.RoleReading");
                 target.RelationshipIds.Add("RoleReadingId", row.RoleReading.Id);
             }
 
             instance.GetOrCreateEntityRecords("RoleReduction").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index174))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index175))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6833,26 +6866,11 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.ModelPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index125, "SecurityRole.ModelPermission");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.ModelPermission, row.ModelPermission.Id, index126, "SecurityRole.ModelPermission");
                 target.RelationshipIds.Add("ModelPermissionId", row.ModelPermission.Id);
             }
 
             instance.GetOrCreateEntityRecords("SecurityRole").Add(target);
-        }
-
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index175))
-        {
-            var target = new global::Meta.Operations.Domain.GenericRecord
-            {
-                Id = row.Id
-            };
-            if (row.PopulationOrder is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index146, "SelectedPopulationOrder.PopulationOrder");
-                target.RelationshipIds.Add("PopulationOrderId", row.PopulationOrder.Id);
-            }
-
-            instance.GetOrCreateEntityRecords("SelectedPopulationOrder").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index176))
@@ -6861,13 +6879,13 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
-            if (row.Measure is not null)
+            if (row.PopulationOrder is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index112, "SelectedPopulationReading.Measure");
-                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.PopulationOrder, row.PopulationOrder.Id, index147, "SelectedPopulationOrder.PopulationOrder");
+                target.RelationshipIds.Add("PopulationOrderId", row.PopulationOrder.Id);
             }
 
-            instance.GetOrCreateEntityRecords("SelectedPopulationReading").Add(target);
+            instance.GetOrCreateEntityRecords("SelectedPopulationOrder").Add(target);
         }
 
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index177))
@@ -6876,16 +6894,31 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             {
                 Id = row.Id
             };
+            if (row.Measure is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Measure, row.Measure.Id, index113, "SelectedPopulationReading.Measure");
+                target.RelationshipIds.Add("MeasureId", row.Measure.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("SelectedPopulationReading").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index178))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
             if (row.RoleReading is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleReading, row.RoleReading.Id, index172, "SelectedRoleMeasure.RoleReading");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleReading, row.RoleReading.Id, index173, "SelectedRoleMeasure.RoleReading");
                 target.RelationshipIds.Add("RoleReadingId", row.RoleReading.Id);
             }
 
             instance.GetOrCreateEntityRecords("SelectedRoleMeasure").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index178))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index179))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6908,7 +6941,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("SortByAttribute").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index179))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index180))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6923,7 +6956,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("Subtraction").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index180))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index181))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6938,7 +6971,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("SumAggregateFunction").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index181))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index182))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6953,7 +6986,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("SumAttributeValues").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index182))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index183))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6981,14 +7014,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.TableKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.TableKind, row.TableKind.Id, index183, "Table.TableKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.TableKind, row.TableKind.Id, index184, "Table.TableKind");
                 target.RelationshipIds.Add("TableKindId", row.TableKind.Id);
             }
 
             instance.GetOrCreateEntityRecords("Table").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index183))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index184))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -6997,7 +7030,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("TableKind").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index184))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index185))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -7007,26 +7040,26 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 target.Values.Add("Description", row.Description);
             if (row.MetadataPermission is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index120, "TablePermission.MetadataPermission");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MetadataPermission, row.MetadataPermission.Id, index121, "TablePermission.MetadataPermission");
                 target.RelationshipIds.Add("MetadataPermissionId", row.MetadataPermission.Id);
             }
 
             if (row.SecurityRole is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SecurityRole, row.SecurityRole.Id, index174, "TablePermission.SecurityRole");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SecurityRole, row.SecurityRole.Id, index175, "TablePermission.SecurityRole");
                 target.RelationshipIds.Add("SecurityRoleId", row.SecurityRole.Id);
             }
 
             if (row.Table is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index182, "TablePermission.Table");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index183, "TablePermission.Table");
                 target.RelationshipIds.Add("TableId", row.Table.Id);
             }
 
             instance.GetOrCreateEntityRecords("TablePermission").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index185))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index186))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -7044,14 +7077,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
 
             if (row.Table is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index182, "TableTranslation.Table");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.Table, row.Table.Id, index183, "TableTranslation.Table");
                 target.RelationshipIds.Add("TableId", row.Table.Id);
             }
 
             instance.GetOrCreateEntityRecords("TableTranslation").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index186))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index187))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -7061,20 +7094,20 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
                 target.Values.Add("MemberCount", row.MemberCount);
             if (row.RoleReduction is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleReduction, row.RoleReduction.Id, index173, "TopRoleMembers.RoleReduction");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleReduction, row.RoleReduction.Id, index174, "TopRoleMembers.RoleReduction");
                 target.RelationshipIds.Add("RoleReductionId", row.RoleReduction.Id);
             }
 
             if (row.SortMeasure is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SortMeasure, row.SortMeasure.Id, index112, "TopRoleMembers.SortMeasure");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.SortMeasure, row.SortMeasure.Id, index113, "TopRoleMembers.SortMeasure");
                 target.RelationshipIds.Add("SortMeasureId", row.SortMeasure.Id);
             }
 
             instance.GetOrCreateEntityRecords("TopRoleMembers").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index187))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index188))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -7082,14 +7115,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.MissingOperandPolicy is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MissingOperandPolicy, row.MissingOperandPolicy.Id, index123, "TreatMissingOperandsAsZero.MissingOperandPolicy");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.MissingOperandPolicy, row.MissingOperandPolicy.Id, index124, "TreatMissingOperandsAsZero.MissingOperandPolicy");
                 target.RelationshipIds.Add("MissingOperandPolicyId", row.MissingOperandPolicy.Id);
             }
 
             instance.GetOrCreateEntityRecords("TreatMissingOperandsAsZero").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index188))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index189))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -7104,7 +7137,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("UnidirectionalCrossFiltering").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index189))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index190))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -7119,7 +7152,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("UnnaturalHierarchy").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index190))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index191))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -7134,7 +7167,7 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("UnspecifiedHierarchyStructure").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index191))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index192))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -7142,14 +7175,14 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.RoleMemberKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index171, "UserRoleMember.RoleMemberKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index172, "UserRoleMember.RoleMemberKind");
                 target.RelationshipIds.Add("RoleMemberKindId", row.RoleMemberKind.Id);
             }
 
             instance.GetOrCreateEntityRecords("UserRoleMember").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index192))
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index193))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
             {
@@ -7164,21 +7197,6 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             instance.GetOrCreateEntityRecords("WholeCalendarPeriod").Add(target);
         }
 
-        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index193))
-        {
-            var target = new global::Meta.Operations.Domain.GenericRecord
-            {
-                Id = row.Id
-            };
-            if (row.RoleMemberKind is not null)
-            {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index171, "WindowsGroupRoleMember.RoleMemberKind");
-                target.RelationshipIds.Add("RoleMemberKindId", row.RoleMemberKind.Id);
-            }
-
-            instance.GetOrCreateEntityRecords("WindowsGroupRoleMember").Add(target);
-        }
-
         foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index194))
         {
             var target = new global::Meta.Operations.Domain.GenericRecord
@@ -7187,7 +7205,22 @@ public sealed class MetaAnalyticsWorkspaceBinding : global::Meta.TypedModels.ITy
             };
             if (row.RoleMemberKind is not null)
             {
-                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index171, "WindowsUserRoleMember.RoleMemberKind");
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index172, "WindowsGroupRoleMember.RoleMemberKind");
+                target.RelationshipIds.Add("RoleMemberKindId", row.RoleMemberKind.Id);
+            }
+
+            instance.GetOrCreateEntityRecords("WindowsGroupRoleMember").Add(target);
+        }
+
+        foreach (var row in global::Meta.TypedModels.TypedWorkspaceBindingValidation.Ordered(index195))
+        {
+            var target = new global::Meta.Operations.Domain.GenericRecord
+            {
+                Id = row.Id
+            };
+            if (row.RoleMemberKind is not null)
+            {
+                global::Meta.TypedModels.TypedWorkspaceBindingValidation.RequireCanonical(row.RoleMemberKind, row.RoleMemberKind.Id, index172, "WindowsUserRoleMember.RoleMemberKind");
                 target.RelationshipIds.Add("RoleMemberKindId", row.RoleMemberKind.Id);
             }
 
