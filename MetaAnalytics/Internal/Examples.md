@@ -192,4 +192,4 @@ On the last row, `threshold` stays at 30% while `fill` takes the value
 of each candidate movie. If the test were `fill > fill`, both sides
 would change together and no movie could pass.
 
-[← Compare two nights](Comparison.md) · [Next · Two uses of the same table →](Tables.md) · [Function parameters](Language.md#functions)
+[← Compare two nights](Comparison.md) · [Next · The bicycle computer →](Practice.md) · [Function parameters](Language.md#functions)

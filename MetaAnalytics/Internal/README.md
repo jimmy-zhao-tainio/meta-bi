@@ -149,20 +149,24 @@ on the `model` and `table` declarations you've just learned.
 
 ### The model
 
-The numbered lessons use the same four screenings to introduce a
-second way to organise a script. They put the data definitions and
-shared measures in a `module` and the reports in an `analysis`. Several
-analyses can then use the same model.
+In `Tickets.mas` you wrote the tables, the calculation and both reports
+together under `model Festival`. Now suppose the cinema and the
+distributor want to write their own reports while sharing a single
+definition of ticket sales.
 
-For these lessons, start a separate file called `First.mas` with the
-[Festival model in Cinema.mas](Lessons/Cinema.mas). It puts the movie
-titles and night names directly on each screening. It also names the
-two ways of grouping screenings, so `by Screening.NightID` becomes
-`by night` and `by Screening.MovieID` becomes `by movie`. The results
-stay the same.
+The numbered lessons split the work between two sections. Each has
+its own opening line.
 
-[Lesson 1](Tutorial.md) shows the complete input table and the model.
-Add its `analysis Festival` block below the model in `First.mas`.
+| Start a section with | What belongs there |
+|---|---|
+| `module Festival` | The data definitions and measures everyone shares. |
+| `analysis Festival` | The calculations and reports a particular reader needs. |
+
+For [lesson 1](Tutorial.md), leave `Tickets.mas` as it is. Start
+`First.mas` with the [shared definitions in Cinema.mas](Lessons/Cinema.mas).
+They describe the same four screenings in a single table and name the
+two ways to group them, `night` and `movie`. Lesson 1 shows how to
+use those names in your first `analysis`.
 
 | Lesson | What you will write |
 |---|---|

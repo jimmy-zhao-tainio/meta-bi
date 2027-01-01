@@ -164,4 +164,4 @@ A previous key need not have an observation.
 
 </details>
 
-[← Two uses of the same table](Tables.md) · [Order and time](Language.md#order-and-time) · [Work with the scripts](Local.md)
+[← Worked examples](Examples.md) · [Order and time](Language.md#order-and-time) · [Work with the scripts](Local.md)

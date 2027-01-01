@@ -35,8 +35,7 @@ ticket count.
 ## Describe the two tables
 
 Start a new file called `Trailers.mas`. Append the code blocks on this
-page in order. This example uses a different dataset from the first
-three lessons.
+page in order.
 
 ```mas
 model Festival
@@ -45,13 +44,9 @@ table Movie(key MovieID: Int32, Title: String)
 table Screening(key ScreeningID: Int32, Feature: Movie, Trailer: Movie, Tickets: Int64)
 ```
 
-`model Festival` names the model. In this form the tables, calculations
-and reports live in the same section. You can write a report immediately
-after its calculation. There is no separate `analysis` header.
-
-Each `table` describes the columns By expects the application to supply.
-The data above shows the values for this lesson. The application chooses
-where to read them.
+`model Festival` names the model. Each `table` describes the columns
+the application supplies. Look at the types of `Feature` and `Trailer`.
+Both point to `Movie`, so we describe the movies only once.
 
 | Declaration | What it tells By |
 |---|---|
@@ -253,4 +248,4 @@ count departing passengers on one occasion and arriving passengers
 on another. The [flight example](../DeploymentTests/Applications.md)
 shows how to save that decision.
 
-[← Worked examples](Examples.md) · [Next · The bicycle computer →](Practice.md) · [Table syntax](Grammar.md#tables-and-reports)
+[← First report](README.md) · [Next · Add a calculation →](Tutorial.md) · [Table syntax](Grammar.md#tables-and-reports)

@@ -2,9 +2,23 @@
 
 [By](README.md) · [Lessons](README.md#continue) · [Examples](Examples.md) · [Reference](Language.md) · [Files](Local.md)
 
-The cinema wants **capacity, sales and empty seats** on the same row
-for each night. The model already supplies the first two measures.
-Define the third in the analysis.
+Return to the [first festival](README.md#the-data). The cinema wants
+**capacity, sales and empty seats** on the same row for each night.
+The distributor already uses the ticket sales figure. How can we add
+the cinema's calculation without changing the definitions they share?
+
+## Separate the shared definitions from the report
+
+In `Tickets.mas`, `model Festival` introduced the tables and reports
+together. Here we'll write two sections in a new file.
+
+- `module Festival` begins the **module**. It describes the data and
+  defines the measures the cinema and distributor share.
+- `analysis Festival` begins the **analysis**. It uses those measures
+  to calculate empty seats and request the cinema's reports.
+
+For this lesson the cinema supplies one table. Each screening includes
+the movie title and night name alongside their IDs.
 
 **Screening**
 
@@ -15,8 +29,8 @@ Define the third in the analysis.
 | 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
 | 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
 
-<details>
-<summary>Model definition for these four screenings</summary>
+Start `First.mas` with the following module. If you already copied
+[Cinema.mas](Lessons/Cinema.mas), you have this part.
 
 ```mas
 module Festival
@@ -37,14 +51,24 @@ sold = sum(Screening.Tickets)
 seats = sum(Screening.Capacity)
 ```
 
-</details>
+`source Screening` describes the input table. To see how the module
+connects a screening to a night, follow the name `Night`.
+
+| Declaration | What it tells By |
+|---|---|
+| `domain Night(key NightID: Int32)` | A night is identified by its integer key. Monday and Tuesday are the two members of this domain. |
+| `role night: Night` | The module calls the night of a screening `night`. The name after `:` tells us which domain supplies the choices. |
+| `NightID: Night` | The `NightID` column of `Screening` contains a night key. |
+| `night = NightID` in the `by` clause | Use that column to decide which screenings belong to each night. |
+
+The same pattern connects `movie` to `MovieID`. The module defines
+`sold` by adding tickets and `seats` by adding the capacities of the
+rooms used for the screenings.
 
 ## Choose the inputs
 
-Keep the model in `First.mas` and replace everything from
-`analysis Festival` onwards with this block. If you started here, copy
-the model above first. The new input, `seats`, uses the model's sum of
-`Screening.Capacity`.
+Append the following analysis to `First.mas`. The name `Festival`
+must match the module name exactly, including capitalisation.
 
 ```mas
 analysis Festival
@@ -56,6 +80,16 @@ role movie: Movie
 
 show sold by night
 ```
+
+Here each `input` names a measure the analysis uses. `Number` means that
+the measure returns a numeric value. When the module is in the same
+file, By can find those measures even if you omit the `input` lines.
+
+Why declare `night` again? The module connects a column to the `Night`
+domain. The analysis gives that domain a name to use in reports. Here
+we chose `night` in both places. We could have written `role evening: Night`
+and `show sold by evening` in the analysis alone. That would change
+the first column's name to `evening` and leave the sales unchanged.
 
 From here on, append the new calculations and reports in lessons 1–3
 to this analysis. Try the exercises in a separate copy.
@@ -129,4 +163,4 @@ would contribute to that same row.
 
 </details>
 
-[← First report](README.md) · [Next · Choose what to average →](Totals.md)
+[← Two uses of the same table](Tables.md) · [Next · Choose what to average →](Totals.md)
