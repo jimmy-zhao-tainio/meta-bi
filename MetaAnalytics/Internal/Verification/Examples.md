@@ -1,17 +1,47 @@
-# Reading By through examples
+# By verification cases
 
-[First steps](README.md) · [Reference](Language.md) · [Generated DAX and MDX](Translation.md#inspect-any-translation)
+[By manual](../README.md) · [Verification](README.md) · **Cases** · [Semantics](Language.md) · [DAX and MDX](Translation.md) · [Coverage](../Ledger.md)
 
-Two shops earn margins of 20% and 40%. Together they earn 38%. Which margin
-should go in the total row?
+The [offline reader](README.md#read-several-analyses-together) recognises
+45 cases. The original 30 retain their sketch numbers. Each case links
+to its source. Excerpts below use the declarations in that source and
+any additional definitions supplied by its test fixture.
 
-Start with **Grain** and **Totals**. The numbers refer to the original sketches,
-so you can also go straight to a particular experiment. Each title opens
-the complete By source. The short passages below use the declarations in those files.
+| Original cases | What the tests distinguish |
+|---|---|
+| [Grain, Totals, Missing, Labels, Invoice](#what-counts-as-one-observation) | Orders, customers, dates and individual lines |
+| [Shares, Change, Comparison, Leaders, Performance, Regional](#what-changes-when-the-question-moves) | Row context, selection and the scope of a ranking |
+| [Airports, Addresses, Unserved, Buyers, Organisation, Catalogue](#keep-the-right-identities-together) | Identities that must stay together when filtering or traversing relationships |
+| [Visits, Observations, Race, Comparable, Defending](#which-order-matters) | Input order, time, competition rank and the period used to choose winners |
+| [Session, Revisions, Expansion](#supply-a-context-then-vary-it) | Inputs supplied by the caller and changes defined by the analysis |
+| [Uncertainty, Regression, Sampling, CashFlows](#ask-what-the-data-can-support) | Observations, estimates and model assumptions |
+| [Concentration](#put-it-together) | A change in the mean share held by leading products across markets |
 
-For a first pass, read the first two sections, [Defending](#follow-the-winners)
-and [Concentration](#put-it-together). They cover most of what changes when
-you reuse a calculation somewhere else.
+## Additional cases
+
+The 15 further cases include a second binding of **Addresses** called
+**Adjusted**. The first column is the suffix of the deployment command.
+For example, `prepare-composition` generates three case directories.
+[Inspect a translation](Translation.md#inspect-any-translation) or
+[compare native results](#check-a-reading).
+
+| Fixture | Source | Check |
+|---|---|---|
+| `routes` | [Adjusted](../../DeploymentTests/Program.Routes.cs) | Only the order amount follows the new address. |
+| `composition` | [Incidents](../../DeploymentTests/Incidents.mas) | Two incidents on one order versus two orders for one buyer. |
+| `composition` | [Standing](../../DeploymentTests/Standing.mas) | [Place and position](#who-came-third) can disagree at a tie. |
+| `composition` | [Outlook](../../DeploymentTests/Outlook.mas) | The observations supply both parameters of a normal distribution. |
+| `balances` | [Balances](../../DeploymentTests/Balances.mas) | [Closing balances](#what-did-we-know-at-month-end) depend on the date chosen for each account. |
+| `terms` | [Terms](../../DeploymentTests/Terms.mas) | [The same annuity factor](#one-factor-two-contracts) contributes to a loan payment and a bond price. |
+| `codes` | [Codes](../../DeploymentTests/Codes.mas) | [Conversion failure](Language.md#reading-a-failed-calculation) differs from an absent input. |
+| `numbers` | [Numbers](../../DeploymentTests/Numbers.mas) | Byte shifts discard overflow. |
+| `quantiles` | [Quantiles](../../DeploymentTests/Quantiles.mas) | Inverse probabilities at the endpoints return missing values. |
+| `routing` | [Routing](../../DeploymentTests/Routing.mas) | [Ambiguous names](#when-a-name-is-ambiguous) produce several candidate desks. |
+| `crosswalk` | [Crosswalk](../../DeploymentTests/Crosswalk.mas) | The same unit has different keys in two hierarchies. |
+| `trace` | [Trace](../../DeploymentTests/Trace.mas) | [Display order](#when-the-viewer-chooses-the-order) changes a station's neighbours. |
+| `scorecard` | [Scorecard](../../DeploymentTests/Scorecard.mas) | [Two equal totals](#when-two-equal-totals-mean-different-things) diverge under reassignment. |
+| `cataloguefacts` | [CatalogueFacts](../../DeploymentTests/CatalogueFacts.mas) | [Storage and grants](../Ledger.md#where-external-evidence-comes-from) change independently of the visible data. |
+| `transit` | [Transit](../../DeploymentTests/Transit.mas) | [A revised forecast](#compare-a-forecast-with-what-happened) changes the errors on four unchanged journeys. |
 
 ## What counts as one observation?
 
@@ -39,15 +69,15 @@ Its zero counts in the mean. An unused order key contributes no observation.
 
 In **Totals**, the binding supplies `margin` as profit divided by revenue.
 
-```text
-overall = margin[shop: selected]
-typical = mean(margin by selected shop)
-```
-
 | Shop | Profit | Revenue | Margin |
 |---|---:|---:|---:|
 | 1 | 2 | 10 | 20% |
 | 2 | 36 | 90 | 40% |
+
+```mas
+overall = margin[shop: selected]
+typical = mean(margin by selected shop)
+```
 
 `overall` evaluates the division once for the selection, giving 38/100.
 `typical` evaluates it twice and averages the results, giving 30%.
@@ -85,8 +115,9 @@ restriction gives 100. The two shares are 40% and 20%. The deployed
 distinction visible even when only the winning shop appears. Hiding the
 runner-up leaves its revenue in the selected denominator.
 
-Try a second change. In [MarketRankings](../../DeploymentTests/MarketRankings.mas)
-remove the middle shop from three selected shops. The two remaining shops have
+The [deployed case](README.md#reading-a-calculation) uses different data.
+[MarketRankings](../../DeploymentTests/MarketRankings.mas) excludes the
+middle shop from three selected shops to form the set `outside`. The two remaining shops have
 cost rates of 40/80 and 50/200. Their mean is 37.5%. Their pooled rate is
 90/280, about 32.14%. The entire selection costs 186/400, or 46.5%.
 
@@ -97,8 +128,9 @@ outerRate = rate[shop: outside]
 typicalRate = mean(rate by shop in outside)
 ```
 
-In the [refreshed data](../../DeploymentTests/Portfolio.cs) a different shop
-occupies the middle. The three readings become 39.4%, 19.375% and 17.5%.
+In the [refreshed data](../../DeploymentTests/Portfolio.cs), shop 1 replaces
+shop 2 in the middle. The market rate is 39.4%, the pooled rate for the
+outside shops is 19.375% and their mean rate is 17.5%.
 
 Follow shop 1 in `Shares-current`. It starts with 80 of the selected
 400 and ends with 180 of 500. The other two shops still earn 320.
@@ -115,8 +147,9 @@ On that row `identity` is 1. Inside `check`, the same definition visits
 shops 1 and 3, then 2 and 3 after refresh. The sum changes from 4 to 5.
 At the pair as a whole, `identity[shop: outside]` is missing both times.
 
-**Change** takes a calculation as an argument. Follow the brackets into
-the definition of `change`.
+In **Change**, the function `change` takes a measure as its argument.
+The [annual fixture](Language.md#reading-a-definition) supplies revenue
+and profit for 2024 and 2025.
 
 ```text
 change(measure x) = x - x[year: previous(year)]
@@ -154,16 +187,15 @@ fixedWinner = typical[region: strongest]
 perShop = mean(revenue[region: strongest] by selected shop)
 ```
 
-In `fixedWinner`, shop 1 elects **both** regions. Keep that pair while
-visiting the shops. Their totals are 40, 80 and 10. The mean is **43⅓**.
+In `fixedWinner`, both regions tie at shop 1. The calculation keeps
+that pair for every shop. Their totals are 40, 80 and 10. The mean is **43⅓**.
 
-In `perShop`, each shop holds an election. Shop 1 keeps both regions,
+In `perShop`, the ranking runs once per shop. Shop 1 keeps both regions,
 shop 2 keeps region 1 and shop 3 keeps region 1. The readings are 40, 50
 and 10. The mean is **33⅓**.
 
-There is a tempting third answer. Average each row of the table and
-add the results. You get 26⅔ + 25 = 51⅔. That gives the two regions
-different denominators. Neither question asked for it.
+A result of **51⅔** indicates that the query added the two regional
+means, 26⅔ and 25. Those means have different denominators.
 
 Now keep the same shop and ask what the winners sold in the preceding
 year. The last year in the domain before 2025 is 2020. In that year
@@ -176,7 +208,8 @@ lastForCurrent = priorRevenue[region: strongest]
 lastForPrior = inWinner[year: previous(year)]
 ```
 
-Today's winners sold **110**. That year's winner sold **60**.
+The two regions tied in 2025 sold **110** in 2020. The region that
+led in 2020 sold **60** that year.
 Open [the complete calculations](../../DeploymentTests/RegionalRankings.mas)
 and compare the `stages`, `ahead` and `predecessor` reports.
 
@@ -201,8 +234,8 @@ show fixedKeys, visitedKeys, peerCount by shop
 | 2 | 3 | 4 | 3 |
 | 3 | 6 | 4 | 3 |
 
-At shop 3, `fixedKeys` reads 2 three times. `visitedKeys` elects a
-winner at each visit and reads 1 + 1 + 2. The last column changes the
+At shop 3, `fixedKeys` reads 2 three times. `visitedKeys` repeats
+the ranking at each shop and reads 1 + 1 + 2. The last column changes the
 test. Rank the three shops by the **already chosen** region key. All
 three must tie, even when the chosen region has no sales at a shop.
 If shop 3 wins alone, the inner ranking has reopened the outer choice.
@@ -225,10 +258,10 @@ locked = hold(leaders)
 reranked = choose(leaders)
 ```
 
-**How well does our winner do elsewhere?** Shop 1 wins here. Follow
-it to region 2 and its revenue falls to 80. The mean is **575**.
+`locked` keeps shop 1, the leader in region 1. Its revenues of 1,070
+and 80 give a mean of **575**.
 
-**How well do regional winners do?** Region 2 chooses shop 3. The
+`reranked` chooses shop 1 in region 1 and shop 3 in region 2. The
 mean of 1,070 and 840 is **955**. The only change in the two functions
 is the parameter kind.
 
@@ -278,7 +311,9 @@ Why did 20 disappear? The same three people still earn the highest
 salaries. Employee 20 now reports to 90, whose branch is closed.
 In the full tree, 20 still has one child and three descendants.
 
-In **Unserved**, one route carries two requests. That matters twice.
+In **Unserved**, one route carries two requests. The [fixture](../../DeploymentTests/Program.Routes.cs)
+adds the request data and the following definitions to the original analysis.
+The set `served` contains distinct origin and destination pairs in the flights.
 
 ```text
 requested = distinct (origin, destination) in requests
@@ -458,7 +493,7 @@ without writing to a planning system.
 
 **CashFlows** separates finding candidate rates from choosing a single
 rate. The two-root schedule admits 10% and 20%. Both are positive, so
-`one(returns where rate > 0)` is empty. A repeated root gives one distinct
+`one(returns where rate > 0)` returns a missing value. A repeated root gives one distinct
 rate. The [cash-flow fixture](../../DeploymentTests/README.md#cash-flows)
 describes the schedules and bounds the implementation handles.
 
@@ -585,8 +620,8 @@ In [Routing](../../DeploymentTests/Routing.mas), ticket 1 starts at desk
 10. After refresh, desks 40 and 50 both answer to Alpha. The ticket
 still has a row. Its count is two and its assignment is missing.
 
-The operator needs the candidates. Reuse the same definition in the
-second axis of another report.
+The candidate report uses the same definition to select a set of
+desks for each ticket.
 
 ```text
 name = desk.label
@@ -601,8 +636,9 @@ and read its depth and descendants on each side.
 
 ## When the viewer chooses the order
 
-Move station 2 from just after station 4 to just after station 3.
-Which value should the operator see under *previous*?
+The [two display requests](../../DeploymentTests/Program.Reports.cs)
+supply station keys in the orders `4, 2, 1, 6, 3` and `3, 2, 6, 4, 1`.
+They put station 2 after different predecessors.
 
 ```text
 screen = displayed(point)
@@ -631,7 +667,7 @@ enters a visible neighbourhood.
 
 ## When two equal totals mean different things
 
-The [module](../../DeploymentTests/Program.Scorecard.cs) defines two
+The [model](../../DeploymentTests/Program.Scorecard.cs) defines two
 totals for the same depot.
 
 ```text
@@ -669,9 +705,18 @@ in the analysis, including the function that prints the list.
 
 ## Compare a forecast with what happened
 
-[Transit](../../DeploymentTests/Transit.mas) asks a timetable for an estimate
-before comparing it with the journey time. The timetable receives the
-length and the number of stops. Only the analysis sees `elapsed`.
+[Transit](../../DeploymentTests/Transit.mas) sends distance and stop count
+to a predictor named `timetable`. The [training data](../../DeploymentTests/TransitData.cs)
+contain three examples. The second run changes only the middle example.
+
+| Length (km) | Stops | Initial time (min) | Revised time (min) |
+|---:|---:|---:|---:|
+| 10 | 1 | 14 | 14 |
+| 10 | 3 | 24 | 30 |
+| 20 | 2 | 32 | 32 |
+
+The analysis uses the observed journey times to calculate signed errors.
+The predictor has no access to those times.
 
 ```text
 analysis Transit
@@ -689,8 +734,7 @@ bias = mean(delay by selected journey)
 show elapsed, expected, delay, bias by journey
 ```
 
-Replace one training time of 24 minutes with 30. Keep all four journeys
-and their observed times fixed.
+All four journeys stay fixed across the two runs.
 
 | Length | Stops | Elapsed | First forecast | Revised forecast | Revised delay |
 |---:|---:|---:|---:|---:|---:|
@@ -703,8 +747,8 @@ Why does the fourth forecast move by only three minutes? That journey
 is equally close to the training examples at (10 km, 1 stop) and
 (10 km, 3 stops). This particular
 predictor averages tied neighbours. The mean signed delay across the
-four journeys goes from **+1** to **−1.25** minutes. The same definition
-works with a different [predictor binding](Language.md#external-predictions).
+four journeys goes from **+1** to **−1.25** minutes. See the [predictor binding](Language.md#external-predictions)
+for the input and result contracts.
 
 ## Check a reading
 

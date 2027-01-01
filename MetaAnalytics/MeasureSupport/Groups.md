@@ -1,12 +1,14 @@
 # MetaAnalytics v1 capability groups
 
-The group ledger tracks analyst acceptance cases and their product evidence.
-Each revision 5 construction family has one owner below.
+Each row groups related target constructs from revision 5 of the
+[measure support ledger](README.md) under a single acceptance case.
 
 **Status** applies to the stated acceptance case. **Verified on both** means
 the generated models passed on live Tabular and Multidimensional engines.
-**Partial** means a narrower product case passed. **Open** means the group
-has yet to land a product slice.
+**Partial** means a narrower case passed. **Open** means this ledger has
+no recorded measure mapping for the case. A By report can answer a
+related question using a query evaluated on a deployed model. The table
+links to those tests separately.
 
 The corpus columns show **mapped records / total records** for each group's
 families and name one representative unmapped entry. A mapping can cover one
@@ -28,10 +30,10 @@ See [DAX](DAX.tsv), [MDX and MDX/VBA](MDX.tsv), and
 | Aggregation and composition | cardinality, numeric-fold | Distinguish a total over facts from a sum or mean over selected keys. | Verified on both | 22 / 63 · `COUNTX` open | 7 / 34 · set-based `DistinctCount` open | Both engines distinguished customers from customer-months. [Evidence](README.md#customers-and-customer-months) |
 | Order, rank and windows | rank-window | Preserve peers when showing a single subject and assign tied ranks with gaps. | Verified on both | 4 / 18 · `WINDOW` open | 10 / 24 · `TopCount` open | Both engines verified [keyed rank](README.md#keyed-evaluation-verified-on-both-targets). Query-scoped [population orders](README.md#order-position-and-navigation) also distinguished a shared rank from a unique position. General frames and reset rules remain open. |
 | Dates, calendars and balances | calendar-selection, scalar-calendar, pick-observation | Distinguish selected days shifted to another period from the whole period, and select the last eligible balance. | Partial | 14 / 126 · `DATEADD` open | 10 / 35 · `ParallelPeriod` open | Both engines verified to-date, trailing, whole-period and corresponding-day windows with totals and observation picks. Shifting a full selected subset and scalar calendar operations remain open. [Evidence](README.md#calendar-windows-and-observations) |
-| Statistics and sampling | paired-estimation, quantile, distribution, sampling | Keep paired observations intact and declare the estimator, sample requirements and result shape. | Open | 0 / 59 · `LINESTX` open | 0 / 21 · `LinRegSlope` open | Research includes candidate checks and native variance probes. Product generation remains open. |
-| Finance | cash-flow | Value dated cash flows with a declared day-count convention and solver outcome. | Open | 0 / 102 · `XIRR` open | 0 / 13 · `IRR` open | Product generation remains open. |
+| Statistics and sampling | paired-estimation, quantile, distribution, sampling | Keep paired observations intact and declare the estimator, sample requirements and result shape. | Open | 0 / 59 · `LINESTX` open | 0 / 21 · `LinRegSlope` open | Research includes candidate checks and native variance probes. By tests cover [regression and uncertainty](../DeploymentTests/README.md#statistical-readings) and [stratified sampling](../DeploymentTests/README.md#stratified-sampling). |
+| Finance | cash-flow | Value dated cash flows with a declared day-count convention and solver outcome. | Open | 0 / 102 · `XIRR` open | 0 / 13 · `IRR` open | The [By cash flow tests](../DeploymentTests/README.md#cash-flows) compare actual days over 365 with equal periods and check yield for schedules of up to four payments. |
 | Reporting and output | group-and-total, output-host | Distinguish the report grouping and subtotal from visible keys. | Partial | 2 / 36 · `ROLLUPADDISSUBTOTAL` open | 0 / 4 · `VisualTotals` open | A single displayed rank subject retained its peers, and a DAX query verified the distinct-count subtotal. The caller supplied the report shape in both cases. |
-| Model and execution context | metadata-session | Apply a rule to a supplied measure and bind external context or metadata explicitly. | Open | 0 / 95 · `SELECTEDMEASURE` open | 0 / 25 · `CustomData` open | Product generation remains open. |
+| Model and execution context | metadata-session | Apply a rule to a supplied measure and bind external context or metadata explicitly. | Open | 0 / 95 · `SELECTEDMEASURE` open | 0 / 25 · `CustomData` open | The [By session tests](../DeploymentTests/README.md#session-context) supply time, region and currency in the request. The [catalogue tests](../DeploymentTests/README.md#storage-and-permissions) read SQL Server metadata at refresh. |
 | **Total** | | | | **98 / 828** | **72 / 416** | The full baseline also includes 12 native cube records, five with product mappings. |
 
 When a product slice lands, record its authored case, generated targets and

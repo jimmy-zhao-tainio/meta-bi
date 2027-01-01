@@ -1,6 +1,12 @@
-# Worked examples
+# Five worked examples
 
-[By](README.md) · [Tutorial](Tutorial.md) · **Examples** · [Reference](Language.md) · [DAX and MDX](Translation.md)
+[By](README.md) · [Lessons](README.md#continue) · [Examples](Examples.md) · [Reference](Language.md) · [Files](Local.md)
+
+The first three reports change which movies contribute to a measure.
+The last two show what happens when you pass a calculation or its
+value to a function.
+
+[Share of sales](#share-of-the-audience) · [Other movies](#everyone-else) · [Rankings](#two-ways-to-pick-a-winner) · [Measure parameters](#a-reusable-comparison) · [Value parameters](#keep-a-number-while-visiting-other-movies)
 
 **Screening**
 
@@ -11,227 +17,179 @@
 | 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
 | 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
 
-The [cinema model](README.md#the-model) connects `movie` to `MovieID`
-and `night` to `NightID`. It defines the two measures we’ll use.
+The [Festival model](README.md#the-model) connects `night` to `NightID`
+and `movie` to `MovieID`. It defines
+`sold = sum(Screening.Tickets)` and `seats = sum(Screening.Capacity)`.
 
-```mas
-sold = sum(Screening.Tickets)
-seats = sum(Screening.Capacity)
-```
-
-Each example below starts with the resulting inputs to the calculation.
-Where we examine a single night, only that night's rows are shown.
-
-| I want to… | Use |
-|---|---|
-| [Keep a total beside each detail](#share-of-the-audience) | `selected` |
-| [Compare a movie with the rest](#everyone-else) | `current` and `except` |
-| [Choose a movie by one number and report another](#two-ways-to-pick-a-winner) | `top` |
-| [Apply the same calculation twice](#a-reusable-comparison) | a `measure` parameter |
-| [Compare several movies with the one on my row](#keep-a-number-while-visiting-other-movies) | a `value` parameter |
-
-Each example is a separate analysis using the same cinema model.
-The [combined script](Lessons/Programme.mas) puts all five reports in
-one analysis and declares their inputs and roles once.
-For a fresh problem with different data, try [the cycling exercise](Practice.md).
-
-## Share of the audience
-
-**What share of Tuesday's tickets went to *A Wedding in June*?**
-
-On Tuesday, rows 3 and 4 supply the ticket counts.
-
-| Movie | sold |
-|---|---:|
-| The Last Train to Kiruna | 18 |
-| A Wedding in June | 30 |
-
-On a movie row, `sold` counts tickets for that movie. For the denominator
-we need the tickets for both movies on the same night.
+Start with the block below. Append any one example or all five, once
+each. [Programme.mas](Lessons/Programme.mas) contains the finished analysis.
 
 ```mas
 analysis Festival
 
 input sold: Number
+input seats: Number
 role movie: Movie
 role night: Night
 
+fill = sold / seats
+```
+
+The tables show both nights, with names in place of keys. A dash means
+the calculation has no value.
+
+## Share of the audience
+
+**What share of the night's tickets went to each movie?**
+
+On each row, `sold` gives the numerator. For the denominator, replace
+the current movie with the movies selected for the report. Leave the
+night unchanged.
+
+```mas
 house = sold[movie: selected]
 share = sold / house
 show sold, house, share by night, movie
 ```
 
-| Movie on Tuesday | sold | house | share |
-|---|---:|---:|---:|
-| The Last Train to Kiruna | 18 | 48 | 37.5% |
-| A Wedding in June | 30 | 48 | 62.5% |
+| Night | Movie | sold | house | share |
+|---|---|---:|---:|---:|
+| Monday | The Last Train to Kiruna | 80 | 84 | 95.2% |
+| Monday | A Wedding in June | 4 | 84 | 4.8% |
+| Tuesday | The Last Train to Kiruna | 18 | 48 | 37.5% |
+| Tuesday | A Wedding in June | 30 | 48 | 62.5% |
 
-On the row for *A Wedding in June*, `sold` gives 30. Inside `house` we
-restore both selected movies and keep Tuesday. That gives 18 + 30.
-Both rows use the same denominator.
+Here the report includes both movies. To see the difference between
+`selected` and `all`, keep the same screenings and ask for just one
+movie. Group by movie alone so that each row includes both nights.
 
-If you select only *A Wedding in June*, its share becomes 100%. To keep
-both movies in the denominator, use `sold[movie: all]` with the same
-two-movie catalogue.
+<details>
+<summary>What if the application selects just movie 2?</summary>
+
+Keep `house` and `share`. Try this report in a separate copy.
+
+```mas
+festivalSales = sold[movie: all]
+festivalShare = sold / festivalSales
+show sold, house, share, festivalSales, festivalShare by movie
+```
+
+This time each movie covers **both nights**. The application running
+the report supplies the selection. Compare the row for *A Wedding in
+June* under two requests.
+
+| Movie keys requested | sold | house | share | festivalSales | festivalShare |
+|---|---:|---:|---:|---:|---:|
+| 1 and 2 | 34 | 132 | 25.8% | 132 | 25.8% |
+| 2 only | 34 | 34 | 100% | 132 | 25.8% |
+
+The same 34 tickets account for all sales in the second selection.
+`[movie: all]` still includes every movie available to the query.
+The [Shares case](Verification/README.md#reading-a-calculation) shows
+how a caller supplies a selection.
+
+</details>
 
 ## Everyone else
 
-**How many tickets went to other movies that night?**
+**How many tickets went to the other selected movies that night?**
 
-Monday's two screenings give these inputs.
-
-| Movie | sold |
-|---|---:|
-| The Last Train to Kiruna | 80 |
-| A Wedding in June | 4 |
-
-The two movies are the whole Monday programme. For each movie, take it
-out of the set and read the ticket count (`sold`) for the remaining movies.
+`current(movie)` returns the set of movies in the current cell.
+`except` removes that set from the report selection.
 
 ```mas
-analysis Festival
-
-input sold: Number
-role movie: Movie
-role night: Night
-
 others = (selected movie) except current(movie)
 elsewhere = sold[movie: others]
 show sold, elsewhere by night, movie
 ```
 
-| Movie on Monday | sold | elsewhere |
-|---|---:|---:|
-| The Last Train to Kiruna | 80 | 4 |
-| A Wedding in June | 4 | 80 |
+| Night | Movie | sold | elsewhere |
+|---|---|---:|---:|
+| Monday | The Last Train to Kiruna | 80 | 4 |
+| Monday | A Wedding in June | 4 | 80 |
+| Tuesday | The Last Train to Kiruna | 18 | 30 |
+| Tuesday | A Wedding in June | 30 | 18 |
 
-On the row for *The Last Train to Kiruna*, the set `others` contains
-only *A Wedding in June*. Reading `sold` for that set gives 4. With a longer
-programme the same expression would combine all the other selected movies.
-
-One person can attend both screenings. To count distinct people,
-you would also need a way to identify them.
+With two movies, the numbers appear to swap places. With ten movies
+selected, `others` on a single movie row would contain the remaining
+nine. `sold[movie: others]` evaluates one total for the whole set.
 
 ## Two ways to pick a winner
 
-**Did the movie that sold the most tickets also fill the largest fraction
-of its room?**
+**Did the best-selling movie also have the highest occupancy?**
 
-Each movie plays once per night. Each row therefore uses the ticket
-count and capacity from a single screening.
-
-| Screening | Night | Movie | sold | seats |
-|---:|---|---|---:|---:|
-| 1 | Monday | The Last Train to Kiruna | 80 | 100 |
-| 2 | Monday | A Wedding in June | 4 | 20 |
-| 3 | Tuesday | The Last Train to Kiruna | 18 | 20 |
-| 4 | Tuesday | A Wedding in June | 30 | 100 |
-
-Rank the movies once by the ticket count (`sold`) and once by the
-fraction of available seats they filled (`sold / seats`).
+`top 1` chooses the highest score. `with ties` keeps all movies sharing
+that score. The result is a set of movies, so you can use it in brackets.
 
 ```mas
-analysis Festival
-
-input sold: Number
-input seats: Number
-role movie: Movie
-role night: Night
-
-fill = sold / seats
 popular = top 1 movie by sold with ties
 busiest = top 1 movie by fill with ties
 show sold[movie: popular], sold[movie: busiest] by night
 ```
 
-| Night | Tickets for the sales leader | Tickets for the fill leader |
+| Night | Tickets for the sales leader | Tickets for the occupancy leader |
 |---|---:|---:|
 | Monday | 80 | 80 |
 | Tuesday | 30 | 18 |
 
-On Tuesday, *A Wedding in June* leads with 30 tickets. *The Last Train to Kiruna*
-fills the larger fraction of its room at 90%. The report asks for
-**tickets** in both columns, so the second answer is 18. Change the
-second expression to `fill[movie: busiest]` to see 90%.
-
-`with ties` keeps every movie tied for first. If two movies both sell 25
-and share the lead, reading `sold` for the winning set gives 50.
+On Tuesday, *The Last Train to Kiruna* leads on occupancy. The report
+shows 18 because `fill` chooses the movie and `sold` supplies the value.
+To display the winning rate instead, use `fill[movie: busiest]`.
 
 ## A reusable comparison
 
-**Did ticket sales and room size move together?**
+**Did sales and room capacity change in the same direction?**
 
-| Movie | Monday sold | Tuesday sold | Monday seats | Tuesday seats |
-|---|---:|---:|---:|---:|
-| The Last Train to Kiruna | 80 | 18 | 100 | 20 |
-| A Wedding in June | 4 | 30 | 20 | 100 |
-
-For each movie, subtract Monday's ticket count from Tuesday's. Repeat
-the subtraction for room capacity. The model calls those two inputs
-`sold` and `seats`.
+A function can apply the same comparison to several measures.
+Declaring `x` as a `measure` lets the function evaluate the argument
+twice, once on the current night and once on the previous night.
 
 ```mas
-analysis Festival
-
-input sold: Number
-input seats: Number
-role movie: Movie
-role night: Night
-
 change(measure x) = x - x[night: previous(night)]
 show change(sold), change(seats) by night, movie
 ```
 
-| Movie | Change in tickets | Change in room size |
-|---|---:|---:|
-| The Last Train to Kiruna | −62 | −80 |
-| A Wedding in June | +26 | +80 |
+| Night | Movie | change(sold) | change(seats) |
+|---|---|---:|---:|
+| Monday | The Last Train to Kiruna | — | — |
+| Monday | A Wedding in June | — | — |
+| Tuesday | The Last Train to Kiruna | −62 | −80 |
+| Tuesday | A Wedding in June | +26 | +80 |
 
-A `measure` parameter lets the function read its argument twice, once
-here and once on the previous night. For *A Wedding in June*, sales changed
-by 30 − 4 and room size changed by 100 − 20.
+Try adding `change(fill)` to the list after `show`. Which part of the
+division will the brackets move?
 
-Try `change(fill)`. The function now evaluates the division on each
-night. You should recognise the two ten-point gains from
-[lesson 3](Comparison.md).
+<details>
+<summary>Expand the call</summary>
+
+`change(fill)` means `fill - fill[night: previous(night)]`. The previous
+rate uses both the previous sales and the previous capacity. Both movies
+gained ten percentage points on Tuesday.
+
+</details>
 
 ## Keep a number while visiting other movies
 
-**How many movies filled a greater fraction of their room than this one?**
+**How many movies had higher occupancy than the one on this row?**
 
-Tuesday's screenings give these inputs.
-
-| Movie | sold | seats |
-|---|---:|---:|
-| The Last Train to Kiruna | 18 | 20 |
-| A Wedding in June | 30 | 100 |
-
-Divide tickets sold by seats available. That gives the fill rates we
-want to compare, 90% for *The Last Train to Kiruna* and 30% for *A Wedding in June*.
+A `value` parameter keeps the result from the call. Use it as a fixed
+threshold while `where` tests each selected movie. `count` returns the
+number that pass.
 
 ```mas
-analysis Festival
-
-input sold: Number
-input seats: Number
-role movie: Movie
-role night: Night
-
-fill = sold / seats
 above(value threshold) = count(selected movie where fill > threshold)
 show fill, above(fill) by night, movie
 ```
 
-| Movie on Tuesday | fill | above(fill) |
-|---|---:|---:|
-| The Last Train to Kiruna | 90% | 0 |
-| A Wedding in June | 30% | 1 |
+| Night | Movie | fill | above(fill) |
+|---|---|---:|---:|
+| Monday | The Last Train to Kiruna | 80% | 0 |
+| Monday | A Wedding in June | 20% | 1 |
+| Tuesday | The Last Train to Kiruna | 90% | 0 |
+| Tuesday | A Wedding in June | 30% | 1 |
 
-Start on the row for *A Wedding in June*. The call gives `threshold` the
-**value** 30%. When you visit *The Last Train to Kiruna*, `fill` becomes 90%
-while `threshold` stays at 30%. Only one movie passes the test.
+On the last row, `threshold` stays at 30% while `fill` takes the value
+of each candidate movie. If the test were `fill > fill`, both sides
+would change together and no movie could pass.
 
-If you wrote `fill > fill` inside the test, both sides would follow
-the visit. No movie would ever pass.
-
-[Try a new problem · The bicycle computer →](Practice.md)
+[← Compare two nights](Comparison.md) · [Next · Two uses of the same table →](Tables.md) · [Function parameters](Language.md#functions)

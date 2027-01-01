@@ -1,10 +1,11 @@
 # By, DAX and MDX
 
-[By](README.md) · [Tutorial](Tutorial.md) · [Examples](Examples.md) · [Reference](Language.md) · **DAX and MDX**
+[By](README.md) · [Lessons](README.md#continue) · [Examples](Examples.md) · [Reference](Language.md) · [Files](Local.md)
 
-If you already use DAX or MDX, start with the question you recognise.
-Each section follows one definition from [Festival.mas](Lessons/Festival.mas)
-through the [cinema model](Lessons/Cinema.mas).
+A By report translates to a query. A named calculation can also become
+a measure in the target model. The first comparison shows complete queries.
+The remaining three show model expressions, which need their surrounding
+model to run.
 
 [Report rows](#one-row-per-night) · [Division](#a-fraction-at-any-level) · [Averages](#an-average-over-movies) · [Previous night](#one-night-earlier)
 
@@ -17,32 +18,27 @@ through the [cinema model](Lessons/Cinema.mas).
 | 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
 | 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
 
-The [cinema model](README.md#the-model) connects `movie` to `MovieID`
-and `night` to `NightID`. It defines the two measures we’ll use.
+The [Festival model](README.md#the-model) connects `night` to `NightID`
+and `movie` to `MovieID`. It defines
+`sold = sum(Screening.Tickets)` and `seats = sum(Screening.Capacity)`.
 
-```mas
-sold = sum(Screening.Tickets)
-seats = sum(Screening.Capacity)
-```
-
-All four By excerpts belong to the same analysis. It starts with
-these declarations.
+Use these declarations for all four By excerpts. The corresponding
+DAX and MDX assume the Festival model, including its dimensions and
+measures, already exists on the target.
 
 ```mas
 analysis Festival
 
 input sold: Number
 input seats: Number
-role movie: Movie
 role night: Night
+role movie: Movie
 ```
-
-The first pair below shows whole queries. The other pairs show
-generated model expressions, laid out for reading.
 
 ## One row per night
 
-We want one ticket total per night.
+The first report returns the night key and the sales measure. The text
+labels in the later lessons are added for display.
 
 **By**
 
@@ -59,9 +55,9 @@ EVALUATE SELECTCOLUMNS(VALUES('Night'[NightID]),
 ORDER BY [night] ASC
 ```
 
-`VALUES` supplies the night keys. `SELECTCOLUMNS` asks for the key and
-the measure on each row. Reading the measure there applies that row's
-night to the ticket count.
+`VALUES` supplies the night keys. `SELECTCOLUMNS` evaluates `[sold]`
+for each key. The measure reference turns the current row into a filter
+on that night.
 
 **MDX**
 
@@ -77,9 +73,9 @@ Order(
 FROM [Festival]
 ```
 
-The members on axis 1 give the rows. The measures on axis 0 give the
-two columns. The first measure returns the key of the current member.
-The second gives the ticket count.
+Axis 1 orders the nights by key. Axis 0 requests the key of the
+current member and the sales measure. Both queries describe the same
+two columns.
 
 | night | sold |
 |---:|---:|
@@ -88,7 +84,7 @@ The second gives the ticket count.
 
 ## A fraction at any level
 
-What fraction of all available seats did the cinema sell on Monday?
+The position of the division determines what happens at a total.
 
 **By**
 
@@ -110,15 +106,13 @@ CREATE MEMBER CURRENTCUBE.[Measures].[fill] AS
       NULL, Divide([Measures].[sold], [Measures].[seats]))
 ```
 
-The two inputs are sums in the model. At Monday's total they have the
-values 84 and 120. The division takes place at that total, giving 70%.
-This explains why the rows of percentages in [lesson 2](Totals.md)
-can have a total above their arithmetic mean.
+Both expressions divide the measures in the current context. At Monday's
+total that yields 70%. The MDX guard preserves missing operands before
+division. To give each movie equal weight, introduce an iteration.
 
 ## An average over movies
 
-On Monday, *The Last Train to Kiruna* filled 80% of its room and *A Wedding in June* filled 20%.
-What if each movie contributes equally?
+Keep the definition of `fill`. Here the unit of iteration is one movie.
 
 **By**
 
@@ -134,7 +128,8 @@ typical = AVERAGEX(ALLSELECTED('Movie'[MovieID]), [fill])
 
 **MDX**
 
-The generated named set has this expression.
+The generated named set `[__MetaRole_model:Festival:measure:typical:role]`
+uses this expression.
 
 ```mdx
 EXISTING [Movie].[MovieID].[MovieID].Members
@@ -147,13 +142,13 @@ CREATE MEMBER CURRENTCUBE.[Measures].[typical] AS
   Avg([__MetaRole_model:Festival:measure:typical:role], [Measures].[fill])
 ```
 
-Look for the two parts of `fill by selected movie`. The set supplies the
-movies. The other argument tells the engine what to calculate for each.
-On Monday we get **50%** from 80% and 20%.
+`ALLSELECTED` and the MDX set supply the movies for this example.
+`AVERAGEX` and `Avg` evaluate `fill` for each one. The Monday result
+is **50%**. Compare the two columns in [lesson 2](Totals.md).
 
-A report can also carry its own selection. The query writer can express
-that selection directly in the request, including the treatment of empty
-sets. These model expressions show the calculation in the festival model.
+These are expressions in the example model. A generated report query
+can also specify its own selection and how to handle an empty set.
+The surrounding query therefore matters when comparing engines.
 
 ## One night earlier
 
@@ -194,7 +189,8 @@ DAX finds the largest available key below the current one. MDX uses the
 order of the members in the hierarchy. The model puts the two nights in
 the same order on both targets.
 
-The movie never changes. Find *A Wedding in June* on Tuesday. Its current
-reading is 30%. Its earlier reading is Monday's **20%**.
+The movie filter stays in effect in both expressions. For *A Wedding
+in June* on Tuesday, `fill` is 30% and `earlier` is Monday's 20%.
+With no preceding key, the result is missing.
 
-[Return to the tutorial](Tutorial.md) · [Look up the bracket rules](Language.md#brackets)
+[Return to the tutorial](Tutorial.md) · [Look up the bracket rules](Language.md#brackets) · [Edit DAX and MDX in Meta workspaces](NativeSyntax.md)

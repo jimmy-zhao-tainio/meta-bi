@@ -1,0 +1,28 @@
+model Festival
+
+table Movie(key MovieID: Int32, Title: String)
+table Screening(key ScreeningID: Int32, Feature: Movie, Trailer: Movie, Tickets: Int64)
+
+sold = sum(Screening.Tickets)
+
+show sold by Screening.Feature
+show sold by Screening.Trailer
+
+show sold by Screening.Feature across Screening.Trailer
+
+share = sold / sold[Screening.Trailer: all]
+show share by Screening.Feature across Screening.Trailer
+
+films = selected Screening.Feature
+show sold by films
+
+direct = m for m in films
+show sold by direct
+
+same(Movie film) = film
+copy = same(m) for m in films
+show sold by copy
+
+bothLists = films union selected Screening.Trailer
+show sold by Screening.Feature in bothLists
+show sold by Screening.Trailer in bothLists

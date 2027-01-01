@@ -1,32 +1,49 @@
-# Concentration on two deployed models
+# By deployment tests
 
-The question is whether changing the data can change the leaders, their
-shares, the population of markets and the preceding period without generating
-another expression. The experiment keeps the original
-[analysis](../Script/Examples/Analysis/Concentration.mas) intact.
+These tests run By analyses on Tabular and Multidimensional models backed
+by SQL Server. A run changes the source data, queries both models before
+and after refresh, and checks that their deployed definitions stay fixed.
+
+- [Concentration](#concentration-on-two-deployed-models) follows one analysis from source to results.
+- Use the [group index](#named-test-groups) to find the command for another analysis.
+- To test queries with embedded input values and no deployment, see [Native tests](../NativeTests/README.md).
+
+## Concentration on two deployed models
+
+The [analysis](../Script/Examples/Analysis/Concentration.mas) calculates
+the share of each market’s revenue earned by the top five products. The
+test changes the leaders, their shares, the set of markets and the
+available years. It checks which products qualify when several tie for
+fifth place and which year counts as the previous one when a year is missing.
 
 ## Reproduce
 
-Use the repository's .NET 8 build environment on Windows x64. This is an
-opt-in integration test. It needs a default SQL Server on localhost, SSAS
+Run the PowerShell commands from the repository root with .NET 8 on
+Windows x64. Use a new directory for each test group. The `prepare` step
+runs offline. To inspect the generated models without creating any databases,
+stop after that step.
+
+The `run` step needs a default SQL Server on localhost, SSAS
 instances `localhost\TABULAR` and `localhost\MULTI`, and integrated
 authentication. The Windows caller needs permission to create a test database
 on each server, create users for existing logins and process the two models.
-The fixture expects SQL logins for the two local SSAS service accounts
+The fixture expects SQL Server logins for the two local SSAS service accounts
 `NT SERVICE\MSOLAP$TABULAR` and `NT SERVICE\MSOLAP$MULTI`. It grants
-them SELECT on the four new tables only.
-
-Run from the repository root with a new directory.
+them SELECT on the four new tables for Concentration. The databases
+remain on the servers after the test.
 
 ```powershell
 $project = "MetaAnalytics/DeploymentTests"
 $run = "artifacts/concentration-review"
 dotnet build $project
+if ($LASTEXITCODE) { throw "Build failed" }
 dotnet run --no-build --project $project -- prepare $run
+if ($LASTEXITCODE) { throw "Preparation failed" }
 dotnet run --no-build --project $project -- run $run
+if ($LASTEXITCODE) { throw "Deployment test failed" }
 ```
 
-`prepare` requires no server. It imports the binding module and analysis,
+`prepare` imports the model definition and the analysis,
 saves and reloads the MetaAnalytics workspace and checks it against the input
 graph. Each production converter runs its Weave's `bind` direction, builds
 the corresponding DAX or MDX syntax trees and renders them into the deployment
@@ -40,12 +57,18 @@ checks the new readings. It compares creation timestamps, database IDs, all
 Tabular measure names and expressions, and all cube script commands across
 the refresh. No conversion or deployment occurs between the readings.
 
-The catalogs remain available under the name in `database.txt`. To query the
-refreshed models again, run the following. This writes to `recheck-after`.
-The corresponding `check-before` operation expects the original data.
+The catalog name is in `database.txt`. To query the refreshed models again,
+use `check-after`. It writes the individual readings to `recheck-after/`
+and the report to `recheck-after-report.tsv`. The corresponding
+`check-before` operation expects the original data.
 
 ```powershell
 dotnet run --no-build --project $project -- check-after $run
+```
+
+The model and converter tests run separately.
+
+```powershell
 dotnet test MetaAnalytics/Tests
 dotnet test MetaTabular/Tests --filter FullyQualifiedName~AnalyticsToTabularConverterTests
 dotnet test MetaMultiDimensional/Tests --filter FullyQualifiedName~AnalyticsToMultiDimensionalConverterTests
@@ -98,10 +121,11 @@ uses an absolute tolerance of 1e-10 for numbers.
   The last two have undefined shares. The mean of the three defined
   concentrations is 35/38. For markets 1 and 2 it is 73/76, including
   when displaying only the row for market 2. The preceding key is 2024.
-* In 2027 the four positive amounts sum to 29. The fifth product returns
-  two. A missing product ranks below that return. A sixth amount of −2
-  ties and is included. A sixth amount of −3 falls outside the cut, so
-  the admitted sum is 27 and the total is 24. A ratio above one is valid.
+* In 2027 the four positive amounts sum to 29 in each of markets 1, 2
+  and 3. Product 5 contributes −2. Product 6 has no sales record in
+  market 1, ties at −2 in market 2 and falls below the cutoff at −3 in
+  market 3. In market 3 the leaders account for 27 out of a total of 24.
+  Excluding the −3 from the numerator raises the share above 100%.
 
 ## Evidence and scope
 
@@ -125,31 +149,84 @@ still evaluate a calculated measure per member. Separate roles on a single
 physical dimension require distinct bindings. Other client query shapes,
 including a year subcube hiding the previous key, are outside this test.
 
+## Named test groups
+
+Choose a group for the [PowerShell loop](#reports-on-shared-data).
+The group name is the suffix of all three commands. For example, `annual`
+uses `prepare-annual`, `run-annual` and `check-annual`. The
+[command dispatcher](Program.cs) lists the available operations.
+
+| Group | Analyses | What to inspect |
+|---|---|---|
+| `annual` | Change, Comparison | [Margins and year-on-year changes](#annual-and-seasonal-results) |
+| `seasonal` | Leaders, Defending | [Tied winners across seasons](#annual-and-seasonal-results) |
+| `routes` | Airports, Addresses, Adjusted, Unserved | [Routes and pairs](#routes-and-pairs) |
+| `portfolio` | Buyers, Shares, Performance | [Members, selections and ranking](#members-selections-and-ranking) |
+| `readings` | Grain, Missing, Totals | [Grain, missing values and totals](#grain-missing-values-and-totals) |
+| `sequences` | Visits, Observations | [Ordered records](#ordered-records) |
+| `contexts` | Race, Comparable, Revisions | [Context and navigation](#context-and-navigation) |
+| `statistics` | Regression, Uncertainty | [Statistical readings](#statistical-readings) |
+| `detail` | Invoice | [Drill through](#drill-through) |
+| `proposal` | Expansion | [Scenarios and proposals](#scenarios-and-proposals) |
+| `labels` | Labels | [Member expressions](#member-expressions) |
+| `session` | Session | [Session context](#session-context) |
+| `regional` | Regional | [Regional matrix](#regional-matrix) |
+| `organisation` | Organisation | [Parent hierarchies](#parent-hierarchies) |
+| `balances` | Balances | [Sparse calendars and closing balances](#calendars-and-contract-terms) |
+| `terms` | Terms | [Contract terms and growth factors](#calendars-and-contract-terms) |
+| `routing` | Routing | [Tickets and desks](#matching-display-and-definitions) |
+| `crosswalk` | Crosswalk | [Units in two hierarchies](#matching-display-and-definitions) |
+| `trace` | Trace | [Display order](#matching-display-and-definitions) |
+| `scorecard` | Scorecard | [Changes to measure definitions](#matching-display-and-definitions) |
+| `codes` | Codes | [Parsing and text comparisons](#matching-display-and-definitions) |
+| `numbers` | Numbers | [Numeric conversions and overflow](#matching-display-and-definitions) |
+| `quantiles` | Quantiles | [Draws and distributions](#matching-display-and-definitions) |
+| `cataloguefacts` | CatalogueFacts | [Storage and permissions](#storage-and-permissions) |
+| `transit` | Transit | [External scoring](#external-scoring) |
+| `cash` | CashFlows | [Cash flows](#cash-flows) |
+| `catalogue` | Catalogue | [Dependency catalogue](#dependency-catalogue) |
+| `sampling` | Sampling | [Stratified sampling](#stratified-sampling) |
+| `composition` | Standing, Incidents, Outlook | [Composing analytical definitions](#composing-analytical-definitions) |
+
 ## Reports on shared data
 
-Each pair uses one SQL database and two independently deployed models per
-engine. Run the following from the repository root with the same prerequisites
-and fresh output directories. Each `run-*` deploys once, changes the data and
-processes the existing models. Each `check-*` only queries the refreshed models.
+Each group shares one SQL database. Each analysis gets its own model on
+each engine. Use the [same prerequisites](#reproduce) as Concentration.
+Run the loop from the repository root with a fresh directory per group.
+Replace `"annual", "seasonal"` with the [group names](#named-test-groups)
+you want to run. For offline generation only, keep just `"prepare"` in
+the inner loop.
 
 ```powershell
 $project = "MetaAnalytics/DeploymentTests"
 dotnet build $project
-foreach ($pair in "annual", "seasonal") {
-    $dir = "artifacts/review-$pair"
+if ($LASTEXITCODE) { throw "Build failed" }
+foreach ($group in "annual", "seasonal") {
+    $dir = "artifacts/review-$group"
     foreach ($step in "prepare", "run", "check") {
-        dotnet run --no-build --project $project -- "$step-$pair" $dir
-        if ($LASTEXITCODE) { throw "$step-$pair failed" }
+        dotnet run --no-build --project $project -- "$step-$group" $dir
+        if ($LASTEXITCODE) { throw "$step-$group failed" }
     }
 }
-dotnet test MetaAnalytics/Tests --filter FullyQualifiedName~AnalysisProjectionTests
 ```
 
-In each directory, compare `initial.sql` and `mutation.sql` with the hand-written
-answers in [Annual.cs](Annual.cs) or [Seasonal.cs](Seasonal.cs). The TSV files
-pair every expected cell with the server value and its type. In each analysis
-subdirectory, `request.dax` and `request.mdx` are the actual queries, alongside
-the original script, bindings, workspaces, measures and server definitions.
+The `run` step deploys once, changes the data and refreshes the existing
+models. The `check` step repeats the queries on the refreshed models.
+Compare `before.tsv`, `unrefreshed.tsv`, `after.tsv` and `recheck-after.tsv`
+in the group directory. Each row gives the expected and returned values,
+the native type and the comparison result. Each analysis subdirectory
+contains the original script, bindings, workspaces, measures, server
+definitions and the queries `request.dax` and `request.mdx`.
+
+### Annual and seasonal results
+
+Compare `initial.sql` and `mutation.sql` with the expected results in
+[Annual.cs](Annual.cs) or [Seasonal.cs](Seasonal.cs). To run the projection
+tests separately, use the following filter.
+
+```powershell
+dotnet test MetaAnalytics/Tests --filter FullyQualifiedName~AnalysisProjectionTests
+```
 
 | Analysis | What distinguishes the answers |
 |---|---|
@@ -181,17 +258,12 @@ non-additive calculations over captured sets.
 
 ## Routes and pairs
 
-The [third fixture](Routes.cs) runs three original analyses under four
-bindings. It uses the same servers and authentication described above.
+Use `routes` in the [PowerShell loop](#reports-on-shared-data). The
+[route fixture](Routes.cs) runs three analyses under four bindings.
+For this group and `portfolio`, the following filter runs both the
+projection and coordinate tests.
 
 ```powershell
-$project = "MetaAnalytics/DeploymentTests"
-$dir = "artifacts/review-routes"
-dotnet build $project
-foreach ($step in "prepare", "run", "check") {
-    dotnet run --no-build --project $project -- "$step-routes" $dir
-    if ($LASTEXITCODE) { throw "$step-routes failed" }
-}
 dotnet test MetaAnalytics/Tests --filter "FullyQualifiedName~AnalysisProjectionTests|FullyQualifiedName~AnalysisCoordinateTests"
 ```
 
@@ -228,19 +300,9 @@ facts. Separate related dimensions let the row keep filtering those facts.
 
 ## Members, selections and ranking
 
-The [portfolio data](Portfolio.cs) supplies hand-calculated answers for three
-analyses. Use the same Windows and server prerequisites as above.
-
-```powershell
-$project = "MetaAnalytics/DeploymentTests"
-$dir = "artifacts/review-portfolio"
-dotnet build $project
-foreach ($step in "prepare", "run", "check") {
-    dotnet run --no-build --project $project -- "$step-portfolio" $dir
-    if ($LASTEXITCODE) { throw "$step-portfolio failed" }
-}
-dotnet test MetaAnalytics/Tests --filter "FullyQualifiedName~AnalysisProjectionTests|FullyQualifiedName~AnalysisCoordinateTests"
-```
+Use `portfolio` in the [PowerShell loop](#reports-on-shared-data).
+The [portfolio data](Portfolio.cs) supplies hand-calculated answers for
+three analyses. See [Routes and pairs](#routes-and-pairs) for the test filter.
 
 **Buyers** asks two questions about the same orders. One intersects the two
 sets of orders before finding their buyers. The other finds the buyers of
@@ -291,24 +353,14 @@ Shops 2 and 5 tie at 20% for fifth place. Shop 5 precedes shop 2 in
 moves it ahead of shop 5 after refresh. A second refresh admits shop 7
 and drops shop 1. The report displays the chosen members in key order.
 
-The binding module and its original analysis are imported together. This
-allows a module such as Buyers to provide only relationships and attributes.
+Importing the model definition and analysis together lets the Buyers
+model supply only relationships and attributes.
 The analysis, bindings, generated queries and answers remain separate files.
 
 ## Grain, missing values and totals
 
-Run the three original scripts against the shared [SQL fixture](Readings.cs)
-with a fresh directory and the same servers as above.
-
-```powershell
-$project = "MetaAnalytics/DeploymentTests"
-$dir = "artifacts/readings"
-dotnet build $project
-foreach ($step in "prepare", "run", "check") {
-    dotnet run --no-build --project $project -- "$step-readings" $dir
-    if ($LASTEXITCODE) { throw "$step failed" }
-}
-```
+Use `readings` in the [PowerShell loop](#reports-on-shared-data).
+The three scripts share a [SQL fixture](Readings.cs).
 
 The client supplies source bindings and requests named results. The only
 view exposes line identities. All prices, quantities and amounts come from
@@ -329,7 +381,7 @@ the tables. Each refresh checks the original deployed definitions.
 
 ## Ordered records
 
-Use the same commands with `"$step-sequences"` and a fresh directory.
+Use `sequences` in the [PowerShell loop](#reports-on-shared-data).
 [Sequences](Sequences.cs) exposes the row keys through views. The input
 positions break ties after the authored ordering fields.
 
@@ -349,7 +401,7 @@ without changing the deployed model.
 
 ## Context and navigation
 
-Use the same commands with `"$step-contexts"` and a fresh directory.
+Use `contexts` in the [PowerShell loop](#reports-on-shared-data).
 [Contexts](Contexts.cs) contains the raw rows and expected cells.
 
 * **Race** orders riders inside each race by time, bib and declared input
@@ -372,7 +424,7 @@ additive measure for the matched day sets.
 
 ## Statistical readings
 
-Use the same commands with `"$step-statistics"` and a fresh directory.
+Use `statistics` in the [PowerShell loop](#reports-on-shared-data).
 [StatisticsData](StatisticsData.cs) supplies the raw series and expected
 values. Both clients request the same fields from the original scripts.
 
@@ -397,7 +449,8 @@ probability reading assumes a normal distribution fitted to one sample.
 
 ## Drill through
 
-Run `"$step-detail"` with a fresh directory. [InvoiceData](InvoiceData.cs)
+Use `detail` in the [PowerShell loop](#reports-on-shared-data).
+[InvoiceData](InvoiceData.cs)
 includes two identical items on invoice 70, a full refund and a sale
 whose recorded amount differs from quantity times price. The line view
 exposes raw columns and a unique key. Customer and product come from
@@ -411,7 +464,8 @@ refresh. A coordinate with no transactions yields an empty result.
 
 ## Scenarios and proposals
 
-Use `"$step-proposal"` with a fresh directory. [ProposalData](ProposalData.cs)
+Use `proposal` in the [PowerShell loop](#reports-on-shared-data).
+[ProposalData](ProposalData.cs)
 supplies one budget row per year and region. The model defines profit as
 `(price - cost) * volume`. Only the analysis defines the changes to price
 and volume. The client requests the publication at the same grain and
@@ -427,7 +481,7 @@ a gain and a second region with zero volume.
 
 ## Member expressions
 
-Use the same commands with `"$step-labels"` and a fresh directory.
+Use `labels` in the [PowerShell loop](#reports-on-shared-data).
 [LabelsData](LabelsData.cs) supplies one purchase for each customer and
 country. The client supplies 1 March 2026 and country keys 1 and 3.
 Both targets calculate completed years, eligibility, amounts and labels.
@@ -439,7 +493,8 @@ or quantities. No permission decisions are stored in the source tables.
 
 ## Session context
 
-Run `"$step-session"` with a fresh directory. [SessionData](SessionData.cs)
+Use `session` in the [PowerShell loop](#reports-on-shared-data).
+[SessionData](SessionData.cs)
 stores raw sales and one quote per currency and day. Two requests share
 the same deployed models. The client supplies the instant, UTC offset,
 culture, allowed regions, currency and selected period. The binding maps
@@ -453,7 +508,8 @@ The region selection is a report filter. It provides no access control.
 
 ## Regional matrix
 
-Use `"$step-regional"` with a fresh directory. [RegionalData](RegionalData.cs)
+Use `regional` in the [PowerShell loop](#reports-on-shared-data).
+[RegionalData](RegionalData.cs)
 includes sales either side of the year range. The model supplies revenue,
 profit and their ratio. Within each region and quarter the report keeps
 profitable shops and sorts them by revenue, with declared feed order
@@ -503,7 +559,8 @@ the ranking incorrectly leaves shop 3 alone.
 
 ## Parent hierarchies
 
-Use `"$step-organisation"` with a fresh directory. [OrganisationData](OrganisationData.cs)
+Use `organisation` in the [PowerShell loop](#reports-on-shared-data).
+[OrganisationData](OrganisationData.cs)
 stores employee keys, immediate manager keys and individual payments.
 The model binding declares 0 as the root marker and a maximum depth of
 six links. The query checks one more link. Roots have no peers. Neither
@@ -527,8 +584,8 @@ models and checks the final values again.
 
 ## Calendars and contract terms
 
-Use the [shared data commands](#reports-on-shared-data) with `balances`,
-`terms` and `cash` as the three loop values. Each group has one analysis.
+Use `balances` and `terms` in the [PowerShell loop](#reports-on-shared-data).
+See [Cash flows](#cash-flows) for the separate `cash` group.
 
 - [Balances](Balances.mas) uses a sparse calendar with keys deliberately
   out of order. The [fixture](BalanceData.cs) supplies three accounts,
@@ -545,7 +602,7 @@ Use the [shared data commands](#reports-on-shared-data) with `balances`,
 
 ## Matching, display and definitions
 
-Use the [shared data commands](#reports-on-shared-data) with `routing`,
+Use the [PowerShell loop](#reports-on-shared-data) with `routing`,
 `crosswalk`, `trace`, `scorecard`, `codes`, `numbers` and `quantiles`.
 Each directory contains one model per engine. The client supplies the
 two orders for Trace and selects which authored requests to run in
@@ -556,14 +613,14 @@ two orders for Trace and selects which authored requests to run in
 | [Routing](Routing.mas) | [Tickets and desks](RoutingData.cs) have no required transaction between them. The assignment report retains five tickets. The pairs report expands four matches before refresh and six after it. |
 | [Crosswalk](Crosswalk.mas) | [Two trees](CrosswalkData.cs) describe the same units with different keys. Compare depth and descendant count when one tree changes shape. |
 | [Trace](Trace.mas) | [The client](Program.Reports.cs) supplies 4,2,1,6,3 and 3,2,6,4,1. In the [observations](TraceData.cs), station 5 changes from 999 to 234. It contributes only to the off-screen total. Station 6 enters after refresh. The script chooses neighbours, coverage positions and the printed path. |
-| [Scorecard](Scorecard.mas) | The [input module](Program.Scorecard.cs) defines two base measures and two equivalent totals with different dependencies. Compare the scenario effect on both with the individual changes in [the expected rows](ScorecardData.cs). No inventory is supplied to the report. |
+| [Scorecard](Scorecard.mas) | The [model definition](Program.Scorecard.cs) defines two base measures and two equivalent totals with different dependencies. Compare the scenario effect on both with the individual changes in [the expected rows](ScorecardData.cs). No inventory is supplied to the report. |
 | [Codes](Codes.mas) | [Inputs](CodesData.cs) include a sign, malformed text, case differences and literal punctuation. In the diagnostic query an absent character and a failed parse produce different flags. |
 | [Numbers](Numbers.mas) | [Rows](NumbersData.cs) exercise byte overflow, invalid bases, zero choices, angles and negative integers. The script derives parity, cosine and hyperbolic sine. |
 | [Quantiles](Quantiles.mas) | The [SQL fixture](QuantileData.cs) supplies two uniform draws from the Park–Miller sequence with seed 1 and fixed probabilities including 0 and 1. By transforms the draws. Refresh changes the distribution of draw 10 while keeping the draw itself. |
 
 ## Storage and permissions
 
-Use `cataloguefacts` in the [shared data commands](#reports-on-shared-data).
+Use `cataloguefacts` in the [PowerShell loop](#reports-on-shared-data).
 The [fixture](CatalogueFactsData.cs) creates three tables and two empty
 roles in the isolated database. SQL views expose partition settings,
 role identities and explicit object permissions from the SQL Server
@@ -580,7 +637,7 @@ The test does not determine a user's effective access.
 
 ## External scoring
 
-Use `transit` in the [same commands](#reports-on-shared-data).
+Use `transit` in the [PowerShell loop](#reports-on-shared-data).
 [Transit](Transit.mas) specifies the inputs to a timetable and the
 comparison to make with its answers. [The host](Program.Transit.cs)
 binds the journey key and result measure. It runs `features.dax` and
@@ -599,7 +656,8 @@ Before refresh both reports still read the old predictions.
 
 ## Cash flows
 
-Run `"$step-cash"` with a fresh directory. [CashFlowsData](CashFlowsData.cs)
+Use `cash` in the [PowerShell loop](#reports-on-shared-data).
+[CashFlowsData](CashFlowsData.cs)
 changes one contract five times including the initial load. Only dates,
 amounts and identities are supplied. Payment key defines input order.
 The native queries have capacity for four payments, reject overflow and
@@ -622,7 +680,8 @@ receipts, with a residual check on the iterative solution.
 
 ## Dependency catalogue
 
-Run `"$step-catalogue"` with a fresh directory. [CatalogueData](CatalogueData.cs)
+Use `catalogue` in the [PowerShell loop](#reports-on-shared-data).
+[CatalogueData](CatalogueData.cs)
 supplies measures, consumers and direct links. The report lists financial
 measures and their direct dependencies in feed order, including dependencies
 in other units. The second report finds measures no report reaches.
@@ -635,7 +694,8 @@ nodes. Both queries check the bound against the node population.
 
 ## Stratified sampling
 
-Use `"$step-sampling"` with a fresh directory. [Sampling](../Script/Examples/Analysis/Sampling.mas)
+Use `sampling` in the [PowerShell loop](#reports-on-shared-data).
+[Sampling](../Script/Examples/Analysis/Sampling.mas)
 requests 500 customers without replacement and a distinct visitor count.
 [The binding](Program.Sampling.cs) supplies the grouping column, a unique
 feed order, the two frame sizes and the fact that records visits.
@@ -657,8 +717,8 @@ frame size requires a new projection.
 
 ## Composing analytical definitions
 
-Use `prepare-composition`, `run-composition` and `check-composition` with
-the same fresh directory. The three analyses share a relational fixture.
+Use `composition` in the [PowerShell loop](#reports-on-shared-data).
+The three analyses share a relational fixture.
 
 [Standing](Standing.mas) calculates each rider's gap to the rider ahead.
 `localMean` works on elapsed times and on gaps. Each neighbour has their
@@ -672,11 +732,12 @@ qualifies and who fits in two seats. `slots` reads absolute positions
 with only race on the display. The refresh moves rider 4 ahead of rider 1
 in feed order. Both tie for second in race 2. No rider holds slot seven.
 
-[Incidents](Incidents.mas) passes three groups of buyers through one
-definition. An order that is both late and damaged qualifies for the
-narrowest group. Two different orders can qualify a buyer for the wider
-group. The share of the wider group in the narrowest changes from one
-half to two thirds after refresh.
+[Incidents](Incidents.mas) compares three groups of buyers. The `both`
+group includes everyone who received a late order and a damaged order.
+The `joint` group includes those who experienced both problems on the
+same order. The remaining buyers in `both` form the `separate` group.
+The fraction of buyers in `both` who also belong to `joint` rises from
+1/2 to 2/3 after refresh.
 
 [Outlook](Outlook.mas) passes a record containing a centre and spread
 to a probability calculation. The analyst chooses the median and its

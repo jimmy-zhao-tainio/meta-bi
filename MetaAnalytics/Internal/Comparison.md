@@ -1,8 +1,10 @@
-# 3. What changed?
+# 3. Compare two nights
 
-[By](README.md) · [1. Your first report](Tutorial.md) · [2. Totals](Totals.md) · **3. What changed?**
+[By](README.md) · [Lessons](README.md#continue) · [Examples](Examples.md) · [Reference](Language.md) · [Files](Local.md)
 
-**How many tickets would Tuesday's fill rates represent in Monday's rooms?**
+Both movies filled a larger share of their seats on Tuesday, yet sales
+fell from 84 to 48. The movies also swapped rooms. **How many tickets
+would Tuesday's occupancy rates represent with Monday's room assignments?**
 
 **Screening**
 
@@ -13,64 +15,62 @@
 | 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
 | 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
 
-The [cinema model](README.md#the-model) connects `movie` to `MovieID`
-and `night` to `NightID`. It defines the two measures we’ll use.
+The [Festival model](README.md#the-model) connects `night` to `NightID`
+and `movie` to `MovieID`. It defines
+`sold = sum(Screening.Tickets)` and `seats = sum(Screening.Capacity)`.
 
-```mas
-sold = sum(Screening.Tickets)
-seats = sum(Screening.Capacity)
-```
+<details>
+<summary>Starting a new analysis on this page?</summary>
 
-Dividing `sold` by `seats` gives the fill rate for each screening.
-
-| Screening | Night | Movie | sold | seats | fill |
-|---:|---|---|---:|---:|---:|
-| 1 | Monday | The Last Train to Kiruna | 80 | 100 | 80% |
-| 2 | Monday | A Wedding in June | 4 | 20 | 20% |
-| 3 | Tuesday | The Last Train to Kiruna | 18 | 20 | 90% |
-| 4 | Tuesday | A Wedding in June | 30 | 100 | 30% |
-
-Sales fell from 84 tickets to 48. To explain the difference, we'll
-change the fill rates first, then swap the rooms.
-
-## Look back one night
-
-Start with the same two measures, both roles and the definition of
-`fill` from [lesson 2](Totals.md). The new calculation begins at
-`earlier`.
+Use these lines with the [model definition](README.md#the-model).
+If you followed lesson 2, you already have them.
 
 ```mas
 analysis Festival
 
 input sold: Number
 input seats: Number
-role movie: Movie
 role night: Night
+role movie: Movie
 
 fill = sold / seats
+```
+
+</details>
+
+## Change one role
+
+Keep `fill = sold / seats` from [lesson 2](Totals.md). Append these lines.
+
+```mas
 earlier = fill[night: previous(night)]
 gain = fill - earlier
 show fill, earlier, gain by night, movie
 ```
 
-| Night and movie | fill | earlier | gain |
-|---|---:|---:|---:|
-| Monday, The Last Train to Kiruna | 80% | — | — |
-| Monday, A Wedding in June | 20% | — | — |
-| Tuesday, The Last Train to Kiruna | 90% | 80% | +10 points |
-| Tuesday, A Wedding in June | 30% | 20% | +10 points |
+The brackets change the night for the expression immediately to their
+left. `previous(night)` chooses the preceding key in the night domain.
+The movie stays fixed.
 
-Find the Tuesday screening of *A Wedding in June*. To read `earlier`, look up
-Monday's screening of the same movie. Moving up one row would give you
-*The Last Train to Kiruna* instead. The brackets change only the night.
+| Night | Movie | fill | earlier | gain |
+|---|---|---:|---:|---:|
+| Monday | The Last Train to Kiruna | 80% | — | — |
+| Monday | A Wedding in June | 20% | — | — |
+| Tuesday | The Last Train to Kiruna | 90% | 80% | +10 pp |
+| Tuesday | A Wedding in June | 30% | 20% | +10 pp |
 
-Monday has no previous night in the model. The dash means **missing**.
-A zero in the gain column would mean the fill rate stayed the same.
+On the last row, `earlier` comes from the **second** row. The row just
+above it belongs to a different movie. Reordering the display would
+leave `previous(night)` unchanged.
 
-## Bring back just the room size
+A dash means **missing**. Monday has no predecessor. A zero gain would
+mean both rates were known and equal. The table shows changes in
+percentage points (pp).
 
-Now move the brackets. We want to keep Tuesday's rate and borrow
-Monday's capacity.
+## Change the capacity alone
+
+For the proposed comparison we need Tuesday's `fill` and Monday's
+`seats`. Which of those expressions should carry the brackets?
 
 ```mas
 oldSeats = seats[night: previous(night)]
@@ -78,18 +78,25 @@ estimate = fill * oldSeats
 show oldSeats, fill, estimate by night, movie
 ```
 
-Here are the two Tuesday rows.
+The Tuesday rows give the two estimates.
 
 | Movie | oldSeats | fill | estimate |
 |---|---:|---:|---:|
 | The Last Train to Kiruna | 100 | 90% | 90 |
 | A Wedding in June | 20 | 30% | 6 |
 
-This is a way to account for the difference. It assumes the same
-fractions would apply in the other rooms. We have no observations of
-how many people would actually have bought tickets there.
+## Keep the movie in the calculation
 
-## Add the estimates
+The cinema needs one result per night. Compare where the multiplication
+happens in these two reports.
+
+| Expression | When does the multiplication happen? |
+|---|---|
+| `show estimate by night` | Once for the whole night, after pooling both movies |
+| `show sum(estimate by selected movie) by night` | Once per movie, before the products are added |
+
+The second keeps each movie's rate paired with its own previous
+capacity. Append this version to the analysis to compare it with actual sales.
 
 ```mas
 sameRooms = sum(estimate by selected movie)
@@ -101,28 +108,23 @@ show sold, sameRooms by night
 | Monday | 84 | — |
 | Tuesday | 48 | 96 |
 
-With Monday's rooms, the higher fill rates account for **12 more tickets**
-(84 to 96). Changing the allocation at those rates accounts for **48 fewer**
-(96 to 48). Together that gives the drop of **36** we set out to explain.
+Grouping by night alone gives **48** on Tuesday. It loses the room
+assignments. Calculating per movie first gives **96**, assuming
+Tuesday’s rates would hold in Monday’s rooms. The data alone cannot
+tell us how many tickets people would actually have bought.
 
-## Why does the placement of `by` matter?
+## Move the brackets
 
-What would happen if we showed `estimate` directly by night,
-without first calculating it for each movie?
+What would `(fill * seats)[night: previous(night)]` measure on the
+Tuesday row for *A Wedding in June*? Compare it with `estimate`.
 
 <details>
-<summary>Check your answer</summary>
+<summary>Check which operands moved</summary>
 
-At Tuesday's total, `fill` is 40% and `oldSeats` is 120.
-Their product is **48**. We lost the fact that *The Last Train to Kiruna*
-had the large room on Monday. Reading the product separately for each
-movie keeps each rate with its own room size and gives **96**.
+The brackets apply to the entire parenthesised product. Both the rate and
+the capacity come from Monday, giving **4** tickets. `estimate` moves
+only capacity to Monday and keeps Tuesday's rate, giving **6**.
 
 </details>
 
-You can now read the last line of the [whole analysis](Lessons/Festival.mas)
-backwards. The report asks for `sameRooms`. That measure sums the
-estimates. Each estimate uses a fill rate here and a capacity one night
-earlier. Every change of question has a place in the expression.
-
-[← Totals](Totals.md) · [Next · Try the worked examples →](Examples.md) · [See the DAX and MDX](Translation.md)
+[← Choose what to average](Totals.md) · [Complete analysis](Lessons/Festival.mas) · [Next · Worked examples →](Examples.md)
