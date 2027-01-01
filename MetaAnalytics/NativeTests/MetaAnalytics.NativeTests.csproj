@@ -10,5 +10,6 @@
     <PackageReference Include="Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64" Version="19.84.1" />
     <None Include="../Script/Examples/Analysis/*.mas" Link="Examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../DeploymentTests/Iteration.mas" Link="Iteration.mas" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Internal/Lessons/Trailers.mas" Link="Trailers.mas" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

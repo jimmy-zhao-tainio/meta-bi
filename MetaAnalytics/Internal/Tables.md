@@ -236,10 +236,10 @@ The union grew. Neither report gained a row. A restriction can only
 keep or remove existing choices. The two reports still read the same
 18 tickets at the intersection of feature 1 and trailer 3.
 
-The [finite data test](../NativeTests/Program.Tables.cs) supplies these
-two selections directly. The [report interface](Language.md#reports)
-for a deployed model requires each selected relationship to appear
-on an axis of the report.
+These two selections can be supplied directly when running the
+[lesson with its input rows](../NativeTests/README.md#check-the-table-lesson-and-iteration).
+For a deployed model, the [report interface](Language.md#reports)
+requires each selected relationship to appear on an axis of the report.
 
 For a calculation that deliberately chooses a different movie, see
 [what changes during a visit](Language.md#what-changes-during-a-visit).

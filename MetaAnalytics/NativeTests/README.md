@@ -58,6 +58,30 @@ corresponding SSMS query window, select the catalog and run it unchanged.
 MDX uses the cube name in the FROM clause. Read the raw cells from left
 to right. Formatted values may hide precision or missing results.
 
+## Check the table lesson and iteration
+
+These two checks use the same connections as the 30 analyses. They
+compare the returned cells directly and need no output directory.
+
+```powershell
+dotnet run --project MetaAnalytics/NativeTests -- --tables
+if ($LASTEXITCODE) { throw "Table checks failed" }
+dotnet run --project MetaAnalytics/NativeTests -- --iteration
+if ($LASTEXITCODE) { throw "Iteration checks failed" }
+```
+
+`--tables` reads the [complete lesson script](../Internal/Lessons/Trailers.mas)
+and checks all nine reports after export and reimport. The
+[test](Program.Tables.cs) supplies the two tables printed in the
+[lesson](../Internal/Tables.md#the-data). The named selection, direct
+iteration and function call must each return 98, 34 and a missing
+value in movie key order. Switching to trailers gives 30, 80 and 22.
+
+`--iteration` checks [which choices change during a visit](../Internal/Language.md#what-changes-during-a-visit).
+The [test](Program.Iteration.cs) supplies two days, independently
+selects the reporting day and baseline, then checks the results with
+both days available. It also checks the unknown member.
+
 ## Verify a saved run
 
 `Verify-By.ps1` requires all 30 analyses and both engines. It decodes the

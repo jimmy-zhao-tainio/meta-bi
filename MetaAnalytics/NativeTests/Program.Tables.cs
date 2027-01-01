@@ -17,17 +17,7 @@ internal static partial class Program
             return Binding.Read(Binding.Write(copy, Contract.Value));
         }
 
-        var festival = Reload("""
-            model Festival
-            table Movie(key MovieID: Int32, Title: String)
-            table Screening(key ScreeningID: Int32, Feature: Movie, Trailer: Movie, Tickets: Int64)
-            sold = sum(Screening.Tickets)
-            share = sold / sold[Screening.Trailer: all]
-            show sold by Screening.Feature
-            show sold by Screening.Trailer
-            show sold by Screening.Feature across Screening.Trailer
-            show share by Screening.Feature across Screening.Trailer
-            """);
+        var festival = Reload(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Trailers.mas")));
         var refunds = Reload("""
             model Festival
             table Refund(key RefundID: Int32, Original: Screening, Returned: Int64)
@@ -50,6 +40,7 @@ internal static partial class Program
             .Table("Screening","ScreeningID Feature Trailer Tickets",[1,1,2,80],[2,2,3,4],[3,1,3,18],[4,2,1,30]);
         var data = Sales();
         var singleTrailer = Sales().Selected("Screening.Trailer",3);
+        var twoChoices = Sales().Selected("Screening.Feature",1).Selected("Screening.Trailer",3);
         var returned = Sales().Table("Refund","RefundID Original Returned",[11,1,1],[12,2,2],[13,1,4],[14,4,0]);
         var flights = new AnalysisData()
             .Table("Airport","AirportID",[1],[2])
@@ -62,15 +53,28 @@ internal static partial class Program
             void Expect(string name, AnalysisQuery query, params object?[] expected) =>
                 Program.Expect(engine, $"{target} {name}", query, expected);
 
-            Expect("feature", AnalysisQuery.Report(festival,data), 1,98, 2,34, 3,null);
-            Expect("trailer", AnalysisQuery.Report(festival,data,1), 1,30, 2,80, 3,22);
+            object?[] byFeature = [1,98, 2,34, 3,null];
+            object?[] byTrailer = [1,30, 2,80, 3,22];
+            Expect("feature", AnalysisQuery.Report(festival,data), byFeature);
+            Expect("trailer", AnalysisQuery.Report(festival,data,1), byTrailer);
             Expect("feature and trailer", AnalysisQuery.Report(festival,data,2),
                 1,1,null, 1,2,80,   1,3,18,
                 2,1,30,   2,2,null, 2,3,4,
                 3,1,null, 3,2,null, 3,3,null);
+            Expect("audience share", AnalysisQuery.Report(festival,data,3),
+                1,1,null,   1,2,80d/98, 1,3,18d/98,
+                2,1,30d/34, 2,2,null,   2,3,4d/34,
+                3,1,null,   3,2,null,   3,3,null);
             // Reset the trailer selection only. The denominator still varies by feature.
             Expect("share", AnalysisQuery.Report(festival,singleTrailer,3),
                 1,3,18d/98, 2,3,4d/34, 3,3,null);
+            Expect("selected features", AnalysisQuery.Report(festival,data,4), byFeature);
+            Expect("m for m in films", AnalysisQuery.Report(festival,data,5), byFeature);
+            Expect("same(m) for m in films", AnalysisQuery.Report(festival,data,6), byFeature);
+            Expect("union by feature", AnalysisQuery.Report(festival,data,7), byFeature);
+            Expect("union by trailer", AnalysisQuery.Report(festival,data,8), byTrailer);
+            Expect("restricted feature", AnalysisQuery.Report(festival,twoChoices,7), 1,18);
+            Expect("restricted trailer", AnalysisQuery.Report(festival,twoChoices,8), 3,18);
             Expect("screening as observation", AnalysisQuery.Report(refunds,returned), 1,98, 2,34, 3,null);
             Expect("screening as catalogue", AnalysisQuery.Report(refunds,returned,1), 1,5, 2,2, 3,null, 4,0);
             Expect("passengers", AnalysisQuery.Report(travel,flights), 1,14, 2,7);
