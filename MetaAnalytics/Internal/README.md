@@ -1,162 +1,175 @@
 # By
 
-By is a language for writing analytical reports. You define a calculation
-once and choose how to group the results each time you use it.
+By is a language for writing analytical reports. It lets you define
+**what to calculate** once and decide **how to group the data** each
+time you use that calculation.
 
-A cinema needs ticket sales **by night** and **by movie**. Both reports
-use the same four screenings.
+## One calculation, two reports
+
+Suppose you're preparing the box office figures for a film festival.
+You have one record of ticket sales for each screening and two people
+waiting for a report.
+
+- The cinema manager asks, “How many tickets did we sell **each night**?”
+- The distributor asks, “How many tickets did we sell **for each movie**?”
+
+Both reports add up tickets. They group the screenings differently.
+In By, the two requests differ by a single word.
+
+## The data
+
+The cinema shows both movies on Monday and again on Tuesday.
+It supplies three tables.
+
+**Movie**
+
+| MovieID | Title |
+|---:|---|
+| 1 | The Last Train to Kiruna |
+| 2 | A Wedding in June |
+
+**Night**
+
+| NightID | Name |
+|---:|---|
+| 1 | Monday |
+| 2 | Tuesday |
 
 **Screening**
 
-| id | MovieID | Movie | NightID | Night | Tickets | Capacity |
-|---:|---:|---|---:|---|---:|---:|
-| 1 | 1 | The Last Train to Kiruna | 1 | Monday | 80 | 100 |
-| 2 | 2 | A Wedding in June | 1 | Monday | 4 | 20 |
-| 3 | 1 | The Last Train to Kiruna | 2 | Tuesday | 18 | 20 |
-| 4 | 2 | A Wedding in June | 2 | Tuesday | 30 | 100 |
+| id | MovieID | NightID | Tickets | Capacity |
+|---:|---:|---:|---:|---:|
+| 1 | 1 | 1 | 80 | 100 |
+| 2 | 2 | 1 | 4 | 20 |
+| 3 | 1 | 2 | 18 | 20 |
+| 4 | 2 | 2 | 30 | 100 |
 
-We will write the ticket calculation once. To switch between the two
-reports we will change just one word.
+Each row of `Screening` describes one performance. `Tickets` is the
+number of tickets sold for that performance. `Capacity` is the number
+of seats in the room.
 
-This script has two parts. The **model** describes the data and the
-calculations it supplies. The **analysis** requests reports and can
-define further calculations. Keeping the two parts separate lets us
-use the same model for several analyses.
+## Describe the tables
 
-## The model
-
-Start a new text file called `First.mas` with the following model.
-The keyword `module` begins the definition. `Festival` is the name
-of the model.
+Start a text file called `Tickets.mas`. Append the code blocks on this
+page in order.
 
 ```mas
-module Festival
+model Festival
 
-domain Movie(key MovieID: Int32)
-domain Night(key NightID: Int32)
-role movie: Movie
-role night: Night
+table Movie(key MovieID: Int32, Title: String)
+table Night(key NightID: Int32, Name: String)
 
-source Screening(
+table Screening(
     key id: Int32,
-    MovieID: Movie, Movie: String,
-    NightID: Night, Night: String,
-    Tickets: Int64, Capacity: Int64
-) by movie = MovieID, night = NightID
-
-sold = sum(Screening.Tickets)
-seats = sum(Screening.Capacity)
+    MovieID: Movie,
+    NightID: Night,
+    Tickets: Int64,
+    Capacity: Int64
+)
 ```
 
-Read the definition from the calculation back to the data.
+`model Festival` gives the model a name. Each `table` describes the
+columns By expects the application to supply. The application chooses
+where to read the data.
 
-| Part of `sold = sum(Screening.Tickets)` | Meaning |
+Read `key MovieID: Int32` in three parts. `MovieID` is the column name.
+The type after `:` tells By that the column holds 32-bit integers.
+`key` means that the value identifies one row in `Movie`. Similarly,
+`NightID` identifies a night and `id` identifies a screening.
+`String` holds text and `Int64` holds 64-bit integers.
+
+Why does `MovieID` have the type `Int32` in one table and `Movie` in
+the other?
+
+| Declaration | What the value 2 means |
 |---|---|
-| `Screening.Tickets` | The dot selects the `Tickets` column of the source named `Screening`. |
-| `sum(…)` | Add the values of that column for the screenings in the current group. |
-| `sold =` | Give that calculation the name `sold` so reports can use it. |
+| `key MovieID: Int32` in `Movie` | This is the unique ID of *A Wedding in June*. |
+| `MovieID: Movie` in `Screening` | This screening is of *A Wedding in June*. Several screenings can refer to that movie. |
 
-We call such a calculation a **measure**. `seats` is a second measure
-that sums `Capacity`. We will use it in [lesson 1](Tutorial.md).
+Using a table name as a type makes the column a **reference**. By
+uses the key of the named table to look up each value. The same rule
+connects `Screening.NightID` to `Night`. The dot in `Screening.NightID`
+means “the `NightID` column of `Screening`”.
 
-`source Screening(…)` describes the columns the application supplies.
-It gives each column a name and a type separated by `:`. `Int32` and
-`Int64` hold 32-bit and 64-bit integers. `String` holds text.
-`key id` says that `id` identifies a single screening.
-
-To group screenings by night, we need to know which values identify
-the same night. The **domain** `Night` defines that identity. Each
-night is a **member** of the domain. The **role** `night` tells us
-how a night is used here, as the night of a screening.
-
-| Declaration | What it establishes |
-|---|---|
-| `domain Night(key NightID: Int32)` | A night has an integer key called `NightID`. |
-| `role night: Night` | A **role** names a particular use of a domain. Here `night` means the night of the screening. |
-| `NightID: Night` | The `NightID` column in `Screening` holds a key from the `Night` domain. |
-| `night = NightID` | The `by` clause on the source connects the role to that column. |
-
-In `NightID: Night`, the name after `:` is the domain. In `Night: String`,
-the name before `:` is a column holding the label, such as Monday.
-The report groups by key and returns that key, 1. Movies work the same
-way. Two movies with the same title would still form separate groups
-if their keys differed.
-
-## The analysis
-
-Add this block below the model in `First.mas`. The name after `analysis`
-must match the name after `module` exactly, including case.
+## Define the calculation
 
 ```mas
-analysis Festival
-
-input sold: Number
-role night: Night
-role movie: Movie
-
-show sold by night
+sold = sum(Screening.Tickets)
 ```
 
-`input sold: Number` tells you which numeric input this analysis uses.
-The model supplies the measure `sold`. In a combined script, By can
-also find `sold` without the `input` line. Keeping the line lets you
-read the analysis on its own.
+`sum` adds the values of `Screening.Tickets` for the screenings in
+the current group. The `=` gives this calculation the name `sold`.
+By calls a named calculation like this a **measure**.
 
-The two `role` lines give the analysis names for grouping by night
-and by movie. In this two-section form, the analysis declares each role
-it uses. We include `movie` now so the next report can use it.
+The definition of `sold` mentions neither nights nor movies. We choose
+how to group the screenings when we ask for a report.
 
-`show` requests a report. `sold` tells By what to calculate.
-`by night` asks for one result per night. These are the expected rows
-for the four screenings above.
+## Sales by night
 
-| night | sold |
+```mas
+show sold by Screening.NightID
+```
+
+`show` requests a report. `sold` says what to calculate. The reference
+after `by` gives us one row per night. By evaluates `sold` separately
+for each row.
+
+| Screening.NightID | sold |
 |---:|---:|
 | 1 | 84 |
 | 2 | 48 |
 
-## Change one word
+The first column contains the keys from `Night`. For Monday, key 1,
+the group includes both movies.
 
-Keep the declarations. Replace the report line with this one.
+## Sales by movie
+
+Add a second report. Change only the column name after the dot.
 
 ```mas
-show sold by movie
+show sold by Screening.MovieID
 ```
 
-| movie | sold |
+| Screening.MovieID | sold |
 |---:|---:|
 | 1 | 98 |
 | 2 | 34 |
 
-## Why declare the role twice?
+Now the first column contains the keys from `Movie`. For *The Last
+Train to Kiruna*, key 1, the group includes both nights.
 
-In the model, `night` connects the source column `NightID` to `Night`.
-In the analysis, `night` is the name you put after `by`. The link
-between the two declarations is the domain name, `Night`.
-
-To see which name matters, replace **only the analysis** with this one.
-
-```mas
-analysis Festival
-
-input sold: Number
-role screeningNight: Night
-
-show sold by screeningNight
-```
-
-The first column is now called `screeningNight`. The keys and sales
-are unchanged. The model still says `by movie = MovieID, night = NightID`.
+Both reports are in the same file. Each uses the original definition
+of `sold`.
 
 ## Continue
 
+What happens when a screening refers to two movies, one as the feature
+and one as the trailer? [Two uses of the same table](Tables.md) builds
+on the `model` and `table` declarations you've just learned.
+
+### The model
+
+The numbered lessons use the same four screenings to introduce a
+second way to organise a script. They put the data definitions and
+shared measures in a `module` and the reports in an `analysis`. Several
+analyses can then use the same model.
+
+For these lessons, start a separate file called `First.mas` with the
+[Festival model in Cinema.mas](Lessons/Cinema.mas). It puts the movie
+titles and night names directly on each screening. It also names the
+two ways of grouping screenings, so `by Screening.NightID` becomes
+`by night` and `by Screening.MovieID` becomes `by movie`. The results
+stay the same.
+
+[Lesson 1](Tutorial.md) shows the complete input table and the model.
+Add its `analysis Festival` block below the model in `First.mas`.
+
 | Lesson | What you will write |
 |---|---|
-| [1. Add a calculation](Tutorial.md) | A report with two existing measures and a third of your own. |
-| [2. Choose what to average](Totals.md) | A table with a total and a separate calculation that weights each movie equally. |
+| [1. Add a calculation](Tutorial.md) | A report with capacity, ticket sales and empty seats on each row. |
+| [2. Choose what to average](Totals.md) | Two ways to calculate occupancy when the rooms differ in size. |
 | [3. Compare two nights](Comparison.md) | A calculation that changes the night for just one part of an expression. |
 | [Five worked examples](Examples.md) | Shares, sets, rankings and functions in a single analysis. |
-| [Two uses of the same table](Tables.md) | A new dataset with a feature and a trailer at each screening. Write the tables and reports together in one `model`. |
 | [Practice on a bicycle log](Practice.md) | A new model and an analysis of readings taken at irregular intervals. |
 
 MetaAnalytics translates these reports into DAX for tabular models
